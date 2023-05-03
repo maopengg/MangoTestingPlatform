@@ -14,7 +14,7 @@ DRIVER = 'Mango Actuator'
 SERVER = 'Mango Server'
 WEB = 'mango-console'
 
-# *************************** 平台mysql配置 *************************** #
+# *************************** 执行端mysql配置 *************************** #
 MYSQL_HOST = '127.0.0.1'
 MYSQL_PORT = 3306
 MYSQL_USER = 'root'
