@@ -94,8 +94,8 @@ ASGI_APPLICATION = 'PyAutoTest.asgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'test_auto',
-        'USER': 'test_auto',
+        'NAME': 'auto_test',
+        'USER': 'auto_test',
         'PASSWORD': '',
         'HOST': '43.139.104.105',
         'PORT': 3306,
