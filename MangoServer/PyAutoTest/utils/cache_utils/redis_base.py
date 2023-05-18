@@ -34,6 +34,9 @@ class RedisSting:
         """设置新值并获取原来的值"""
         return self.conn.getset(key, value)
 
+    def get(self, key):
+        return self.conn.get(key)
+
     def get_range(self, key, start, end):
         """获取子序列 start起始位置 end结束位置"""
         return self.conn.getrange(key, start, end)
