@@ -7,6 +7,7 @@ import logging
 
 import requests
 import time
+from requests import Response
 from requests.exceptions import *
 
 from PyAutoTest.auto_test.auto_system.service.cache_data_value import CacheDataValue
@@ -22,6 +23,7 @@ class HTTPRequest:
 
     def __init__(self):
         self.timeout = CacheDataValue.get_cache_value(CacheDataKeyEnum.API_TIMEOUT.name)
+        # pass
 
     def http(self, request_data: RequestDataModel) -> ResponseDataModel:
         s = time.time()
@@ -64,3 +66,20 @@ class HTTPRequest:
             response_json=response_json,
             response_text=response.text
         )
+
+    @classmethod
+    def test_http(cls, request_data: RequestDataModel) -> Response:
+        s = time.time()
+        print(request_data.model_dump_json())
+        response = requests.request(
+            method=request_data.method,
+            url=request_data.url,
+            headers=request_data.headers,
+            params=request_data.params,
+            data=request_data.data,
+            json=request_data.json_data,
+            files=request_data.file,
+            timeout=int(30)
+        )
+        end = time.time() - s
+        return response
