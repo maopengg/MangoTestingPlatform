@@ -8,10 +8,8 @@
 
 <script lang="ts" setup>
   import { ref } from 'vue'
-  import curlconverter from 'curlconverter'
   const name = ref('')
   function f() {
-    name.value = curlconverter.toJsonString(name.value)
     console.log(name.value)
   }
 </script>
