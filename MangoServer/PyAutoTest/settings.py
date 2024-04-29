@@ -20,8 +20,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 mysql_db_name = 'mango_server'
 mysql_user = 'root'
-mysql_password = ''
 # mysql_password = ''
+mysql_password = ''
 mysql_ip = 'localhost'
 # mysql_ip = '127.0.0.1'
 mysql_port = 3306
