@@ -83,8 +83,8 @@
                 <template v-if="item.key === 'index'" #cell="{ record }">
                   {{ record.id }}
                 </template>
-                <template v-else-if="item.key === 'project'" #cell="{ record }">
-                  {{ record.project?.name }}
+                <template v-else-if="item.key === 'project_product'" #cell="{ record }">
+                  {{ record.project_product?.name }}
                 </template>
                 <template v-else-if="item.key === 'executor_name'" #cell="{ record }">
                   {{ record.executor_name ? record.executor_name.nickname : '-' }}
@@ -112,14 +112,6 @@
                   >
                   <a-tag color="green" size="small" v-else-if="record.environment === 2"
                     >生产环境</a-tag
-                  >
-                </template>
-                <template v-else-if="item.key === 'test_type'" #cell="{ record }">
-                  <a-tag color="orangered" size="small" v-if="record.test_type === 0">WEB</a-tag>
-                  <a-tag color="cyan" size="small" v-else-if="record.test_type === 1">安卓</a-tag>
-                  <a-tag color="green" size="small" v-else-if="record.test_type === 2">IOS</a-tag>
-                  <a-tag color="green" size="small" v-else-if="record.test_type === 3"
-                    >PC桌面</a-tag
                   >
                 </template>
                 <template v-else-if="item.key === 'actions'" #cell="{ record }">
@@ -183,17 +175,6 @@
                   allow-search
                 />
               </template>
-              <template v-else-if="item.type === 'select' && item.key === 'test_type'">
-                <a-select
-                  v-model="item.value"
-                  :placeholder="item.placeholder"
-                  :options="testObjData.platformEnum"
-                  :field-names="fieldNames"
-                  value-key="key"
-                  allow-clear
-                  allow-search
-                />
-              </template>
             </a-form-item>
           </a-form>
         </template>
@@ -204,12 +185,7 @@
 
 <script lang="ts" setup>
   import { get, post, put, deleted } from '@/api/http'
-  import {
-    systemTestObject,
-    userNickname,
-    systemEnumPlatform,
-    systemTestObjectPutStatus,
-  } from '@/api/url'
+  import { systemTestObject, userNickname, systemTestObjectPutStatus } from '@/api/url'
   import {
     usePagination,
     useRowKey,
@@ -237,7 +213,6 @@
   const testObj = useTestObj()
   const testObjData = reactive({
     nickname: [],
-    platformEnum: [],
     isAdd: false,
     updateId: 0,
     actionTitle: '添加测试对象',
@@ -310,21 +285,7 @@
         return true
       },
     },
-    {
-      label: '客户端类型',
-      key: 'test_type',
-      value: '',
-      type: 'select',
-      required: true,
-      placeholder: '请选择客户端类型',
-      validator: function () {
-        if (this.value === null && this.value === '') {
-          Message.error(this.placeholder || '')
-          return false
-        }
-        return true
-      },
-    },
+
     {
       label: '绑定环境',
       key: 'environment',
@@ -360,26 +321,23 @@
   const tableColumns = useTableColumn([
     table.indexColumn,
     {
-      title: '项目名称',
-      key: 'project',
-      dataIndex: 'project',
+      title: '产品',
+      key: 'project_product',
+      dataIndex: 'project_product',
+      align: 'left',
       width: 150,
     },
     {
       title: '环境名称',
       key: 'name',
       dataIndex: 'name',
+      align: 'left',
     },
     {
       title: '域名/包名',
       key: 'value',
       dataIndex: 'value',
       align: 'left',
-    },
-    {
-      title: '客户端类型',
-      key: 'test_type',
-      dataIndex: 'test_type',
     },
     {
       title: '环境类型',
@@ -542,19 +500,6 @@
       .catch(console.log)
   }
 
-  function getPlatform() {
-    get({
-      url: systemEnumPlatform,
-      data: () => {
-        return {}
-      },
-    })
-      .then((res) => {
-        testObjData.platformEnum = res.data
-      })
-      .catch(console.log)
-  }
-
   const onModifyStatus = async (newValue: boolean, id: number, field: string) => {
     let dataObj: any = {
       id: id,
@@ -586,7 +531,6 @@
     nextTick(async () => {
       doRefresh()
       getNickName()
-      getPlatform()
       uEnvironment.getEnvironment()
     })
   })
