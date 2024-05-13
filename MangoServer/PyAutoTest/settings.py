@@ -18,10 +18,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # ************************ ↓需要修改的内容↓ ************************ #
 
-mysql_db_name = 'test_mango_server'
+mysql_db_name = 'mango_server'
 mysql_user = 'root'
-# mysql_password = ''
 mysql_password = ''
+# mysql_password = ''
 mysql_ip = 'localhost'
 # mysql_ip = '127.0.0.1'
 mysql_port = 3306
