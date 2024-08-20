@@ -5,7 +5,7 @@
 # @Author : 毛鹏
 import asyncio
 
-from tools.database.mysql_control import MysqlConnect
+from src.tools.database import MysqlConnect
 
 
 class SqlAssertion:
