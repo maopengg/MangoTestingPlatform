@@ -1,7 +1,7 @@
 from PySide6.QtWidgets import QApplication, QWidget, QHBoxLayout, QPushButton, QLabel, QComboBox
 
 
-class PaginationWidget(QWidget):
+class MangoPagination(QWidget):
     def __init__(self):
         super().__init__()
 
