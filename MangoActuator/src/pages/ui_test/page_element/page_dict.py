@@ -73,7 +73,7 @@ table_column = [
 
     {
         'key': 'project_product',
-        'name': '项目产品名称',
+        'name': '产品名称',
         'item': 'project_product',
         'width': 100
     },
@@ -81,7 +81,7 @@ table_column = [
         'key': 'name',
         'name': '页面名称',
         'item': '',
-        'width': 100
+        'width': 150
     },
     {
         'key': 'url',

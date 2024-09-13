@@ -12,7 +12,7 @@ from src.components.message import response_message
 from src.components.title_info import TitleInfoWidget
 from src.models.gui_model import TableColumnModel, TableMenuItemModel, FieldListModel, FormDataModel
 from src.models.network_model import ResponseModel
-from src.network.http.http_ui import HttpUi
+from src.network import Http
 from src.settings.settings import THEME
 from .element_dict import table_menu, table_column, from_data, field_list
 
@@ -52,7 +52,7 @@ class ElementPage(QWidget):
     def show_data(self, is_refresh=False):
         self.title_info.init(self.data, self.field_list)
         self.page_id = self.data.get('id')
-        response_model: ResponseModel = HttpUi.get_page_element(self.page, self.page_size,
+        response_model: ResponseModel = Http.get_page_element(self.page, self.page_size,
                                                                 {'page_id': self.page_id})
         self.table_widget.set_data(response_model.data, response_model.totalSize)
         if is_refresh:
@@ -70,7 +70,7 @@ class ElementPage(QWidget):
         dialog.exec()  # 显示对话框，直到关闭
         if dialog.data:
             dialog.data['page'] = self.page_id
-            response_model: ResponseModel = HttpUi.post_page_element(dialog.data)
+            response_model: ResponseModel = Http.post_page_element(dialog.data)
             response_message(self, response_model)
         self.show_data()
 
@@ -89,12 +89,12 @@ class ElementPage(QWidget):
         if dialog.data:
             dialog.data['page'] = self.page_id
             dialog.data['id'] = row['id']
-            response_model: ResponseModel = HttpUi.put_page_element(dialog.data)
+            response_model: ResponseModel = Http.put_page_element(dialog.data)
             response_message(self, response_model)
         self.show_data()
 
     def delete(self, row):
-        response_model: ResponseModel = HttpUi.delete_page_element(row.get('id'))
+        response_model: ResponseModel = Http.delete_page_element(row.get('id'))
         response_message(self, response_model)
         self.show_data()
 
