@@ -10,11 +10,10 @@ from PySide6.QtWidgets import QWidget, QVBoxLayout
 from src.components import *
 from src.components.message import response_message
 from src.components.title_info import TitleInfoWidget
-from src.models.gui_model import TableColumnModel, TableMenuItemModel, FieldListModel, FormDataModel
+from src.models.gui_model import *
 from src.models.network_model import ResponseModel
 from src.network import Http
-from src.settings.settings import THEME
-from .element_dict import table_menu, table_column, from_data, field_list
+from .element_dict import *
 
 
 class ElementPage(QWidget):
@@ -30,6 +29,7 @@ class ElementPage(QWidget):
         self.table_menu = [TableMenuItemModel(**i) for i in table_menu]
         self.field_list = [FieldListModel(**i) for i in field_list]
         self.form_data = [FormDataModel(**i) for i in from_data]
+        self.right_data = [RightDataModel(**i) for i in right_data]
 
         self.layout = QVBoxLayout()
         self.setLayout(self.layout)
@@ -37,34 +37,34 @@ class ElementPage(QWidget):
         self.title_info = TitleInfoWidget()
         self.layout.addWidget(self.title_info)
 
-        self.right_data = [
-            {'name': '新增', 'theme': THEME.blue, 'func': self.add},
-            {'name': '返回', 'theme': THEME.orange, 'func': self.back}
-        ]
         self.right_but = RightButton(self.right_data)
+        self.right_but.clicked.connect(self.callback)
         self.layout.addWidget(self.right_but)
 
         self.table_widget = TableList(self.table_column, self.table_menu, )
         self.table_widget.pagination.clicked.connect(self.pagination_clicked)
-        self.table_widget.clicked.connect(self.handle_button_click)
+        self.table_widget.clicked.connect(self.callback)
         self.layout.addWidget(self.table_widget)
 
     def show_data(self, is_refresh=False):
         self.title_info.init(self.data, self.field_list)
         self.page_id = self.data.get('id')
         response_model: ResponseModel = Http.get_page_element(self.page, self.page_size,
-                                                                {'page_id': self.page_id})
+                                                              {'page_id': self.page_id})
         self.table_widget.set_data(response_model.data, response_model.totalSize)
         if is_refresh:
             response_message(self, response_model)
 
-    def handle_button_click(self, data):
-        getattr(self, data['action'])(data['row'])
+    def callback(self, data):
+        if data.get('row'):
+            getattr(self, data['action'])(data.get('row'))
+        else:
+            getattr(self, data['action'])()
 
     def debug(self, row):
         warning_notification(self, '点击了调试')
 
-    def add(self, row):
+    def add(self):
         form_data = copy.deepcopy(self.form_data)
         dialog = DialogWidget('新建页面', form_data)
         dialog.exec()  # 显示对话框，直到关闭
@@ -74,8 +74,8 @@ class ElementPage(QWidget):
             response_message(self, response_model)
         self.show_data()
 
-    def back(self, row):
-        self.parent.set_page('page', row)
+    def back(self):
+        self.parent.set_page('page')
 
     def edit(self, row):
         form_data = copy.deepcopy(self.form_data)
