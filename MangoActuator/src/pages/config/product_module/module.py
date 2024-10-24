@@ -4,7 +4,7 @@
 # @Time   : 2024-09-01 下午9:01
 # @Author : 毛鹏
 
-from src.network import Http
+from src.network import HTTP
 from src.pages.parent.sub import SubPage
 from .module_dict import *
 
@@ -20,7 +20,7 @@ class ModulePage(SubPage):
                          form_data=form_data)
         self.superior_page = 'product'
         self.id_key = 'project_product'
-        self.get = Http.get_module
-        self.post = Http.post_module
-        self.put = Http.put_module
-        self._delete = Http.delete_module
+        self.get = HTTP.get_module
+        self.post = HTTP.post_module
+        self.put = HTTP.put_module
+        self._delete = HTTP.delete_module
