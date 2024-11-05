@@ -236,16 +236,8 @@ class CaseStepsPage(SubPage):
     def delete_after_sql(self, unique_id):
         self.remove(self.v_layout_3_1_list, self.v_layout_3_1, unique_id, self.save_after_sql)
 
-    def clear_layout(self):
-        while self.scroll_area.layout.count():
-            item = self.scroll_area.layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
-            else:
-                del item
-
     def click_row(self, row):
-        self.clear_layout()
+        WidgetTool.remove_layout(self.scroll_area.layout)
         if row.get('case_data'):
             for case_data in row.get('case_data'):
                 card_layout = QGridLayout()
