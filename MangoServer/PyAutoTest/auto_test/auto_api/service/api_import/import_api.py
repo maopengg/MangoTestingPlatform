@@ -92,7 +92,7 @@ class ImportApi:
         return host, path, query_params
 
     @classmethod
-    def from_data(cls, data:str=None):
+    def from_data(cls, data: str = None):
         data = '''
         ------WebKitFormBoundaryL30SdvU0YozVLK4A
         Content-Disposition: form-data; name="username"
