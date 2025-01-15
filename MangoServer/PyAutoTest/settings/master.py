@@ -22,7 +22,7 @@ DEBUG = True
 
 REDIS = False
 # ************************ Minio配置 ************************ #
-MINIO_STORAGE_ENDPOINT = 'localhost:9000'
+MINIO_STORAGE_ENDPOINT = 'minio' # 访问IP+端口
 MINIO_STORAGE_ACCESS_KEY = ''
 MINIO_STORAGE_SECRET_KEY = ''
 MINIO_STORAGE_USE_HTTPS = False  # 如果使用 HTTPS，设置为 True
