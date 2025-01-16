@@ -13,16 +13,16 @@ MYSQL_PORT = 3306
 MYSQL_DB_NAME = 'mango_server'
 MYSQL_USER = 'root'
 MYSQL_PASSWORD = ''
-MYSQL_IP = 'db'
+MYSQL_IP = '127.0.0.1'
 
 # ************************ DEBUG配置 ************************ #
-DEBUG = False
+DEBUG = True
 
 # ************************ REDIS配置 ************************ #
 
 REDIS = False
 # ************************ Minio配置 ************************ #
-MINIO_STORAGE_ENDPOINT = 'minio:9000'
+MINIO_STORAGE_ENDPOINT = '127.0.0.1:9000'
 MINIO_STORAGE_ACCESS_KEY = ''
 MINIO_STORAGE_SECRET_KEY = ''
 MINIO_STORAGE_USE_HTTPS = False  # 如果使用 HTTPS，设置为 True
