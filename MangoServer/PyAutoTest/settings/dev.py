@@ -16,6 +16,9 @@ MYSQL_PASSWORD = ''
 MYSQL_IP = '127.0.0.1'
 
 # ************************ DEBUG配置 ************************ #
+# 这里也控制了是否使用minio
+# True开启debug就不会使用minio
+# 生产环境=True，生产环境=False，使用minio
 DEBUG = True
 
 # ************************ REDIS配置 ************************ #
@@ -23,8 +26,8 @@ DEBUG = True
 REDIS = False
 # ************************ Minio配置 ************************ #
 MINIO_STORAGE_ENDPOINT = '127.0.0.1:9000'
-MINIO_STORAGE_ACCESS_KEY = ''
-MINIO_STORAGE_SECRET_KEY = ''
+MINIO_STORAGE_ACCESS_KEY = ''  # ACCESS_KEY
+MINIO_STORAGE_SECRET_KEY = ''  # SECRET_KEY
 MINIO_STORAGE_USE_HTTPS = False  # 如果使用 HTTPS，设置为 True
 MINIO_STORAGE_MEDIA_BUCKET_NAME = 'mango-file'  # 桶名称
 MINIO_STORAGE_AUTO_CREATE_MEDIA_BUCKET = True  # 桶不存在时自动创建
