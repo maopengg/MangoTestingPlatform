@@ -86,17 +86,17 @@
                 </a-tab-pane>
                 <a-tab-pane key="13" title="默认请求头">
                   <a-space direction="vertical">
-                    <a-space>
-                      <span>请求头</span>
-                      <a-textarea
-                        placeholder="请输入默认请求头，如果用例步骤中没有，则使用此处请求头，有则把两处请求头合并，合并以用例步骤中为准"
-                        v-model="pageData.record.front_headers"
-                        allow-clear
-                        :auto-size="{ minRows: 10, maxRows: 15 }"
-                        @blur="upDataCase"
-                        style="width: 500px"
-                      />
-                    </a-space>
+                    <a-checkbox-group
+                      direction="vertical"
+                      v-model="pageData.record.front_headers"
+                      @change="changeHeaders"
+                      v-for="item of data.headers_list"
+                      :key="item.id"
+                    >
+                      <a-checkbox :value="item.id">
+                        {{ item.key + ': ' + item.value }}
+                      </a-checkbox>
+                    </a-checkbox-group>
                   </a-space>
                 </a-tab-pane>
               </a-tabs>
@@ -126,24 +126,14 @@
                       {{ record.api_info.name }}
                     </template>
                     <template v-else-if="item.dataIndex === 'method'" #cell="{ record }">
-                      <a-tag color="green" size="small" v-if="record.api_info.method === 0"
-                        >GET
-                      </a-tag>
-                      <a-tag color="gold" size="small" v-else-if="record.api_info.method === 1"
-                        >POST
-                      </a-tag>
-                      <a-tag color="arcoblue" size="small" v-else-if="record.api_info.method === 2"
-                        >PUT
-                      </a-tag>
-                      <a-tag color="magenta" size="small" v-else-if="record.api_info.method === 3"
-                        >DELETE
-                      </a-tag>
+                      <a-tag :color="enumStore.colors[record.api_info.method]" size="small">{{
+                        enumStore.method[record.api_info.method].title
+                      }}</a-tag>
                     </template>
                     <template v-else-if="item.dataIndex === 'status'" #cell="{ record }">
-                      <a-tag color="green" size="small" v-if="record.status === 1">通过</a-tag>
-                      <a-tag color="red" size="small" v-else-if="record.status === 0">失败</a-tag>
-                      <a-tag color="red" size="small" v-else-if="record.status === 2">待开始</a-tag>
-                      <a-tag color="red" size="small" v-else-if="record.status === 3">进行中</a-tag>
+                      <a-tag :color="enumStore.status_colors[record.status]" size="small">{{
+                        enumStore.task_status[record.status].title
+                      }}</a-tag>
                     </template>
                     <template v-else-if="item.dataIndex === 'actions'" #cell="{ record }">
                       <a-button type="text" size="mini" @click="caseRun(record.case_sort)"
@@ -191,13 +181,18 @@
             <a-tab-pane key="0" title="请求配置">
               <a-tabs @tab-click="(key) => tabsChange(key)" :active-key="data.tabsKey">
                 <a-tab-pane key="00" title="请求头">
-                  <a-textarea
-                    placeholder="请输入请求头，json格式或字符串"
-                    v-model="data.request.headers"
-                    allow-clear
-                    auto-size
-                    @blur="blurSave('header', data.request.headers)"
-                  />
+                  <a-space direction="vertical">
+                    <a-checkbox-group
+                      direction="vertical"
+                      v-model="data.request.header"
+                      @change="changeHeadersApi"
+                      v-for="item of data.headers_list"
+                    >
+                      <a-checkbox :value="item.id">
+                        {{ item.key + ': ' + item.value }}
+                      </a-checkbox>
+                    </a-checkbox-group>
+                  </a-space>
                 </a-tab-pane>
                 <a-tab-pane key="01" title="参数">
                   <a-textarea
@@ -541,12 +536,15 @@
   import { getUiPageStepsDetailedAss } from '@/api/uitest/page-steps-detailed'
   import { getUserProductAllModuleName } from '@/api/system/product'
   import useUserStore from '@/store/modules/user'
+  import { useEnum } from '@/store/modules/get-enum'
+  import { getApiHeaders } from '@/api/apitest/headers'
 
   const userStore = useUserStore()
 
   const modalDialogRef = ref<ModalDialogType | null>(null)
   const formModel = ref({})
   const pageData: any = usePageData()
+  const enumStore = useEnum()
 
   const route = useRoute()
   const data: any = reactive({
@@ -566,7 +564,8 @@
     productModuleName: [],
     apiList: [],
     ass: [],
-
+    caseHeadersList: [],
+    caseDetailsHeadersList: [],
     apiType: '2',
     apiSonType: '0',
     caseDetailsTypeKey: '0',
@@ -610,7 +609,27 @@
       data.tabsKey = '50'
     }
   }
-
+  function changeHeaders(selectedValues: any) {
+    const value = {
+      id: pageData.record.id,
+      front_headers: selectedValues,
+    }
+    putApiCase(value)
+      .then((res) => {
+        Message.success(res.msg)
+        doRefresh()
+      })
+      .catch(console.log)
+  }
+  function changeHeadersApi(selectedValues: any) {
+    if (Object.keys(data.selectDataObj).length !== 0) {
+      putApiCaseDetailed({ id: data.selectDataObj.id, header: selectedValues }, route.query.case_id)
+        .then((res) => {
+          Message.success(res.msg)
+        })
+        .catch(console.log)
+    }
+  }
   function switchSonType(key: any) {
     data.apiSonType = key
   }
@@ -642,7 +661,7 @@
       posterior_sql: pageData.record.posterior_sql,
       front_sql: pageData.record.front_sql,
       front_custom: pageData.record.front_custom,
-      front_headers: pageData.record.front_headers === '' ? null : pageData.record.front_headers,
+      front_headers: pageData.record.front_headers,
     })
       .then((res) => {
         Message.success(res.msg)
@@ -691,6 +710,7 @@
   }
 
   function doRefresh() {
+    data.caseHeadersList = pageData.record.front_headers
     getApiCaseDetailed(route.query.case_id)
       .then((res) => {
         data.data = res.data
@@ -700,15 +720,27 @@
       })
       .catch(console.log)
   }
+  function doRefreshHeaders() {
+    const value = {
+      page: 1,
+      pageSize: 10000,
+      project_product_id: route.query.project_product,
+    }
+    getApiHeaders(value)
+      .then((res) => {
+        data.headers_list = res.data
+      })
+      .catch(console.log)
+  }
 
   function caseRun(case_sort: number | null) {
     Message.loading('用例开始执行中~')
     getApiCaseRun(route.query.case_id, userStore.selected_environment, case_sort)
       .then((res) => {
         Message.success(res.msg)
+        doRefresh()
       })
       .catch(console.log)
-    doRefresh()
   }
 
   function onProductModuleName() {
@@ -807,15 +839,12 @@
 
   function select(record: any) {
     data.selectDataObj = record
+    console.log(data.selectDataObj)
     data.result_data = record.result_data
     if (typeof record.ass_response_whole == 'object') {
       data.selectDataObj['ass_response_whole'] = formatJson(record.ass_response_whole)
     }
-    try {
-      data.request.headers = formatJson(JSON.parse(record.header))
-    } catch (e) {
-      data.request.headers = record.header
-    }
+    data.request.header = record.header
     data.request.data = formatJson(record.data)
     data.request.params = formatJson(record.params)
     data.request.json = formatJson(record.json)
@@ -844,6 +873,7 @@
   onMounted(() => {
     nextTick(async () => {
       doRefresh()
+      doRefreshHeaders()
       onProductModuleName()
       getUiRunSortAss()
     })
