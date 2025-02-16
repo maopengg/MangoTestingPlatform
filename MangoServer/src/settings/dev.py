@@ -10,7 +10,7 @@ IS_SQLITE = False  # 是否选用sqlite作为数据源，默认使用mysql
 
 # ************************ Mysql配置 ************************ #
 MYSQL_PORT = 3306
-MYSQL_DB_NAME = 'mango_server'
+MYSQL_DB_NAME = 'dev_mango_server'
 MYSQL_USER = 'root'
 MYSQL_PASSWORD = ''
 MYSQL_IP = '127.0.0.1'
@@ -20,7 +20,7 @@ MYSQL_IP = '127.0.0.1'
 # True开启debug就不会使用minio
 # 生产环境=True，生产环境=False，使用minio
 DEBUG = True
-
+IS_DEBUG_LOG = True
 # ************************ REDIS配置 ************************ #
 
 REDIS = False
