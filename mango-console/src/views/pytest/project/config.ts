@@ -19,21 +19,6 @@ export const formItems: FormItem[] = reactive([
       return true
     },
   },
-  {
-    label: '文件名称',
-    key: 'name',
-    value: ref(''),
-    type: 'input',
-    required: true,
-    placeholder: '请输入页面名称',
-    validator: function () {
-      if (!this.value && this.value !== '0') {
-        Message.error(this.placeholder || '')
-        return false
-      }
-      return true
-    },
-  },
 ])
 export const tableColumns = useTableColumn([
   table.indexColumn,
@@ -44,7 +29,7 @@ export const tableColumns = useTableColumn([
     width: 180,
   },
   {
-    title: '文件名称',
+    title: '项目目录名称',
     key: 'name',
     dataIndex: 'name',
   },

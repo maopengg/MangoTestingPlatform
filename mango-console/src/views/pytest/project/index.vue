@@ -1,7 +1,7 @@
 <template>
   <TableBody ref="tableBody">
     <template #header>
-      <a-card :bordered="false">
+      <a-card :bordered="false" title="项目绑定">
         <template #extra>
           <a-button type="primary" size="small" @click="clickUpdate">更新项目</a-button>
         </template>
@@ -33,11 +33,18 @@
               {{ record.id }}
             </template>
             <template v-else-if="item.key === 'project_product'" #cell="{ record }">
-              {{ record?.project_product?.project?.name + '/' + record?.project_product?.name }}
+              <span v-if="record?.project_product?.project && record?.project_product?.name">
+                {{ record.project_product.project.name + '/' + record.project_product.name }}
+              </span>
             </template>
+
             <template v-else-if="item.key === 'module'" #cell="{ record }">
-              {{ record.module?.superior_module ? record.module?.superior_module + '/' : ''
-              }}{{ record.module?.name }}
+              <span v-if="record?.module?.name">
+                <span v-if="record.module.superior_module">
+                  {{ record.module.superior_module + '/' }}
+                </span>
+                {{ record.module.name }}
+              </span>
             </template>
             <template v-else-if="item.key === 'client'" #cell="{ record }">
               <a-tag
@@ -48,12 +55,14 @@
             </template>
             <template v-else-if="item.key === 'actions'" #cell="{ record }">
               <a-button type="text" size="mini" @click="onUpdate(record)">编辑</a-button>
-              <a-button type="text" size="mini" @click="onClick(record)">添加元素</a-button>
+              <a-button type="text" size="mini" @click="onClick(record)">模块</a-button>
               <a-dropdown trigger="hover">
                 <a-button type="text" size="mini">···</a-button>
                 <template #content>
                   <a-doption>
-                    <a-button type="text" size="mini" @click="onPageCopy(record.id)">复制</a-button>
+                    <a-button type="text" size="mini" @click="onPageCopy(record.id)"
+                      >初始化文件</a-button
+                    >
                   </a-doption>
                   <a-doption>
                     <a-button status="danger" type="text" size="mini" @click="onDelete(record)"
@@ -187,6 +196,7 @@
     getPytestUpdate()
       .then((res) => {
         Message.success(res.msg)
+        doRefresh()
       })
       .catch(console.log)
   }
