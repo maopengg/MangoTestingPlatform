@@ -27,12 +27,14 @@ IS_DEBUG_LOG = True
 
 REDIS = False
 # ************************ Minio配置 ************************ #
-MINIO_STORAGE_ENDPOINT = '127.0.0.1:9000'
-MINIO_STORAGE_ACCESS_KEY = ''  # ACCESS_KEY
-MINIO_STORAGE_SECRET_KEY = ''  # SECRET_KEY
-MINIO_STORAGE_USE_HTTPS = False  # 如果使用 HTTPS，设置为 True
-MINIO_STORAGE_MEDIA_BUCKET_NAME = 'mango-file'  # 桶名称
-MINIO_STORAGE_AUTO_CREATE_MEDIA_BUCKET = True  # 桶不存在时自动创建
+IS_MINIO = False
+if IS_MINIO:
+    MINIO_STORAGE_ENDPOINT = '127.0.0.1:9000'
+    MINIO_STORAGE_ACCESS_KEY = ''  # ACCESS_KEY
+    MINIO_STORAGE_SECRET_KEY = ''  # SECRET_KEY
+    MINIO_STORAGE_USE_HTTPS = False  # 如果使用 HTTPS，设置为 True
+    MINIO_STORAGE_MEDIA_BUCKET_NAME = 'mango-file'  # 桶名称
+    MINIO_STORAGE_AUTO_CREATE_MEDIA_BUCKET = True  # 桶不存在时自动创建
 
 # ************************ 是否允许删除 ************************ #
 IS_DELETE = True
