@@ -42,8 +42,9 @@ IS_DELETE = True
 IS_SEND_MAIL = False
 
 # **************** 个人配置，开源用户忽略这部分代码 **************** #
+IS_TRUE = False
 file_name = 'src/settings/database.json'
-if os.path.exists(file_name):
+if os.path.exists(file_name) and IS_TRUE:
     # 读取数据
     with open(file_name, 'r') as file:
         data = json.load(file)
