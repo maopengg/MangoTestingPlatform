@@ -14,9 +14,7 @@ from src.tools.decorator.request_log import request_log
 
 
 class HttpBase:
-    headers = {
-        'Authorization': 'example-token'
-    }
+    headers = {}
 
     @classmethod
     @request_log()
