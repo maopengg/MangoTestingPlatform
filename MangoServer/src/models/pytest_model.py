@@ -19,3 +19,24 @@ class UpdateFileModel(BaseModel):
     auto_test: list[FileModel] | list = []
     init_file_path: str
     module_name: list[str] | list
+
+
+class PytestCaseModel(BaseModel):
+    send_user: str
+    test_suite_details: int | None
+    test_suite_id: int | None
+    id: int
+    name: str
+    project_product: int
+    project_product_name: str
+    module_name: str
+    test_env: int
+    case_people: str
+    file_path: str
+
+
+class PytestCaseResultModel(BaseModel):
+    id: int
+    name: str
+    status: int
+    result_data: dict | list | None = None
