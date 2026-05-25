@@ -15,8 +15,6 @@ DEFAULT_ALLOWED_HOSTS = [
     "[::1]:*",
     "43.142.161.61:8000",
     "43.142.161.61:*",
-    "example.com",
-    "example.com",
 ]
 
 DEFAULT_ALLOWED_ORIGINS = [
@@ -24,8 +22,6 @@ DEFAULT_ALLOWED_ORIGINS = [
     "http://localhost:*",
     "http://[::1]:*",
     "http://43.142.161.61:8000",
-    "https://example.com",
-    "https://example.com",
 ]
 
 os.environ.setdefault("DJANGO_ALLOW_ASYNC_UNSAFE", "true")
