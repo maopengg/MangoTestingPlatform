@@ -10,10 +10,10 @@
 IS_SQLITE = False
 
 # MySQL 连接信息：请替换为自己的测试数据库。
-MYSQL_DB_NAME = 'mango_server'
-MYSQL_USER = 'test'
+MYSQL_DB_NAME = 'test_mango_server'
+MYSQL_USER = 'root'
 MYSQL_PASSWORD = ''
-MYSQL_IP = '127.0.0.1'
+MYSQL_IP = 'db'
 MYSQL_PORT = 3306
 
 

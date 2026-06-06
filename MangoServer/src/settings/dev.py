@@ -14,8 +14,8 @@ IS_SQLITE = False
 
 # MySQL 连接信息：如果使用 docker-compose，host 通常填 db；如果连接外部数据库，填数据库域名/IP。
 MYSQL_PORT = 3306
-MYSQL_DB_NAME = 'mango_server'
-MYSQL_USER = 'dev'
+MYSQL_DB_NAME = 'dev_mango_server'
+MYSQL_USER = 'root'
 MYSQL_PASSWORD = ''
 MYSQL_IP = '127.0.0.1'
 

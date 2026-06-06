@@ -10,9 +10,9 @@ IS_SQLITE = False
 
 # MySQL 连接信息：docker-compose 会通过 .env 注入数据库容器；如果不使用容器，请改为自己的数据库地址。
 MYSQL_DB_NAME = 'mango_server'
-MYSQL_USER = 'test'
+MYSQL_USER = 'root'
 MYSQL_PASSWORD = ''
-MYSQL_IP = '127.0.0.1'
+MYSQL_IP = 'db'
 MYSQL_PORT = 3306
 
 # ************************ 调试与日志 ************************ #
