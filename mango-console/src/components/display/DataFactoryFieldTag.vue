@@ -11,7 +11,7 @@
   import type { DataFactoryFieldRule } from '@/types/data-factory'
   import { getFieldTag } from '@/components/DataFactory/fieldTags'
   import { useEnum } from '@/store/modules/get-enum'
-  import { getEnumTagColor } from '@/utils/business-format'
+  import { getEnumTagColor } from '@/utils/formatting/business-format'
 
   const props = defineProps<{ record: DataFactoryFieldRule; field: string }>()
   const enumStore = useEnum()

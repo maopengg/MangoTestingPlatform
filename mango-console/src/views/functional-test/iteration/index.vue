@@ -23,7 +23,7 @@
                 :max-tag-count="1"
                 :options="statusOptions"
                 :loading="enumsRegion.loading.value"
-                :field-names="fieldNames"
+
                 allow-clear
             /></a-form-item>
             <a-form-item label="负责人"
@@ -33,7 +33,7 @@
                 :max-tag-count="1"
                 :options="userOptions"
                 :loading="usersRegion.loading.value"
-                :field-names="fieldNames"
+
                 allow-clear
                 allow-search
             /></a-form-item>
@@ -46,9 +46,9 @@
           </a-space>
         </template>
         <div class="mango-iteration-page__table">
-          
-          
-          
+
+
+
           <MangoRequestFeedback v-if="navigationError" :message="&quot;详情页面打开失败，请重新点击排期。&quot;" />
           <a-table
             class="mango-native-scroll-table"
@@ -130,9 +130,9 @@
   />
 </template>
 <script lang="ts" setup>
-  import { useDebouncedSearch } from '@/hooks/useDebouncedSearch'
+  import { useDebouncedSearch } from '@/hooks/table/useDebouncedSearch'
 
-import { requestFailureMessage } from '@/utils/load-error'
+import { requestFailureMessage } from '@/utils/request/load-error'
 
   import {
     computed,
@@ -150,14 +150,14 @@ import { requestFailureMessage } from '@/utils/load-error'
   import TableHeader from '@/components/table/TableHeader.vue'
   import TableFooter from '@/components/table/TableFooter.vue'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
-  import { usePagination } from '@/hooks/table'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
+  import { usePagination } from '@/hooks/table/table'
   import { useEnum } from '@/store/modules/get-enum'
   import useUserStore from '@/store/modules/user'
   import { getUserName } from '@/api/user/user'
-  import { formatProjectProductPath } from '@/utils/business-format'
+  import { formatProjectProductPath } from '@/utils/formatting/business-format'
   import { deleteFunctionalIteration, getFunctionalIterations } from '@/api/functional-test'
-  import type { NavigationCreateSource } from '@/utils/navigation-create-defaults'
+  import type { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
   import IterationEditor from './components/IterationEditor.vue'
   import { iterationColumns } from './config'
   import { iterationList, iterationObject } from './presentation'
@@ -171,7 +171,6 @@ import { requestFailureMessage } from '@/utils/load-error'
     route = useRoute(),
     user = useUserStore(),
     enumStore = useEnum()
-  const fieldNames = { value: 'key', label: 'title' }
   const navigationProjectProduct = ref<number | null>(null)
   const filters = reactive({
     name: '',
@@ -215,11 +214,11 @@ import { requestFailureMessage } from '@/utils/load-error'
       iterationList((await getUserName()).data).map((value) => {
         const item = iterationObject(value)
         if (
-          (typeof item.key !== 'string' && typeof item.key !== 'number') ||
-          typeof item.title !== 'string'
+          (typeof item.value !== 'string' && typeof item.value !== 'number') ||
+          typeof item.label !== 'string'
         )
           throw Error('用户选项格式错误')
-        return { key: item.key, title: item.title }
+        return { value: item.value, label: item.label }
       })
   )
   const enumsRegion = region(
@@ -237,7 +236,7 @@ import { requestFailureMessage } from '@/utils/load-error'
   )
   const pagination = usePagination(loadRows, loading)
   const enumTitle = (value: number) =>
-    statusOptions.value.find((item) => Number(item.key) === value)?.title || '-'
+    statusOptions.value.find((item) => Number(item.value) === value)?.label || '-'
   const formatRate = (value: number) => `${value.toFixed(2).replace(/\.00$/, '')}%`
   async function loadRows() {
     if (!available()) {

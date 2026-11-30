@@ -38,7 +38,7 @@
 <script setup lang="ts">
   import { reactive, ref } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import { postSystemNotice, putSystemNotice } from '@/api/system/notice_group'
+  import { postSystemNotice, putSystemNotice } from '@/api/system/resources/notice-group'
   import { noticeFields } from '../config'
   import { createNoticeDraft, noticePayload } from '../form'
   import { useNoticeScope } from '../composables/useNoticeScope'

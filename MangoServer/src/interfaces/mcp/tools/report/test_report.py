@@ -50,8 +50,7 @@ def _enum_options(enum_cls) -> list[dict]:
 
 
 def _report_status_options() -> list[dict]:
-    return [{"value": item['key'], "label": item['title']}
-            for item in EnumCatalogService.task_status_options()]
+    return EnumCatalogService.task_status_options()
 
 
 def _format_report(item: TestSuite) -> dict:

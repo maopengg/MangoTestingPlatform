@@ -19,7 +19,7 @@ function setup(write = async () => ({ code: 200 }), switchMode = false) {
     modules: {
       vue: { ...vue, onMounted: fn => callbacks.mount.push(fn), onActivated: fn => callbacks.activate.push(fn), onDeactivated: fn => callbacks.deactivate.push(fn), onBeforeUnmount: fn => callbacks.unmount.push(fn) },
       'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission },
-      '@/components/business/ui-case-step-create': loadModule('src/components/business/ui-case-step-create.ts'),
+      '@/components/business/uitest/steps/ui-case-step-create': loadModule('src/components/business/uitest/steps/ui-case-step-create.ts'),
       '@arco-design/web-vue': { Message: { success: msg => messages.push(msg) } },
     },
   })

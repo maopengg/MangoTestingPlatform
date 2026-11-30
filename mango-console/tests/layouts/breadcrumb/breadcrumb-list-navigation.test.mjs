@@ -31,7 +31,7 @@ new Function('exports', 'require', ts.transpileModule(descriptor.script.content,
 }).outputText)(breadcrumbExports, (name) => {
   if (name === 'vue') return vue
   if (name === 'vue-router') return vueRouter
-  { if (['@/utils/load-error', '@/utils/api-response'].includes(name)) return loadFeedbackModule(name); throw new Error(`Unexpected dependency: ${name}`) }
+  { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(name)) return loadFeedbackModule(name); throw new Error(`Unexpected dependency: ${name}`) }
 })
 
 const renderer = vue.createRenderer({

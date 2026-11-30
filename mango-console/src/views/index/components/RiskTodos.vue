@@ -152,13 +152,13 @@
 </template>
 
 <script lang="ts" setup>
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import useUserStore from '@/store/modules/user'
-  import { usePagePolling, type PollingContext } from '@/hooks/use-page-polling'
-  import { scaleDensityPixels } from '@/hooks/useDisplayDensity'
+  import { usePagePolling, type PollingContext } from '@/hooks/request/use-page-polling'
+  import { scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
   import { Message, Modal } from '@arco-design/web-vue'
   import { IconCheckCircle, IconExclamationCircleFill } from '@arco-design/web-vue/es/icon'
   import { getSystemWorkbenchTodos, postSystemWorkbenchTodoHandled } from '@/api/system'

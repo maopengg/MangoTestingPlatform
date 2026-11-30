@@ -303,10 +303,10 @@
 </template>
 
 <script setup lang="ts">
-  import { usePagePolling, type PollingContext } from '@/hooks/use-page-polling'
+  import { usePagePolling, type PollingContext } from '@/hooks/request/use-page-polling'
   import { Message, Modal } from '@arco-design/web-vue'
   import * as echarts from 'echarts'
-  import { makeChartDensityAware } from '@/utils/chartDensity'
+  import { makeChartDensityAware } from '@/utils/chart/chart-density'
   import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
   import { useRouter } from 'vue-router'
   import {

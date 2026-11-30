@@ -9,7 +9,7 @@
     @update:visible="onVisibleChange"
   >
     <MangoRequestFeedback v-if="saveError" :message="&quot;保存失败，输入已保留。若版本冲突，请核对最新记录后重试。&quot;" />
-    
+
     <a-form :model="form" layout="horizontal" :disabled="saving">
       <a-grid :cols="2" :col-gap="16">
         <a-grid-item
@@ -20,14 +20,14 @@
             ><a-select
               v-model="form.priority"
               :options="enumStore.case_level"
-              :field-names="fieldNames" /></a-form-item
+ /></a-form-item
         ></a-grid-item>
         <a-grid-item :span="2"
           ><a-form-item label="测试类型" required
             ><a-select
               v-model="form.test_types"
               :options="enumStore.manual_test_type"
-              :field-names="fieldNames"
+
               multiple /></a-form-item
         ></a-grid-item>
         <a-grid-item
@@ -56,21 +56,21 @@
             ><a-select
               v-model="form.scenario_layer"
               :options="enumStore.api_case_scenario_layer"
-              :field-names="fieldNames" /></a-form-item
+ /></a-form-item
         ></a-grid-item>
         <a-grid-item
           ><a-form-item label="验证类型" required
             ><a-select
               v-model="form.scenario_type"
               :options="enumStore.api_case_scenario_type"
-              :field-names="fieldNames" /></a-form-item
+ /></a-form-item
         ></a-grid-item>
         <a-grid-item :span="2"
           ><a-form-item label="执行场景" required
             ><a-select
               v-model="form.scenario_tags"
               :options="enumStore.api_case_scenario_tag"
-              :field-names="fieldNames"
+
               multiple /></a-form-item
         ></a-grid-item>
         <a-grid-item :span="2"
@@ -87,7 +87,7 @@
               v-model="form.owner"
               :options="ownerOptions"
               :loading="usersLoading"
-              :field-names="fieldNames"
+
               allow-search
               placeholder="请选择负责人" /></a-form-item
         ></a-grid-item>
@@ -128,11 +128,11 @@
   </a-drawer>
 </template>
 <script setup lang="ts">
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import { computed, onActivated, onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
-  import ProductModuleSelect from '@/components/business/ProductModuleSelect.vue'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
+  import ProductModuleSelect from '@/components/business/navigation/ProductModuleSelect.vue'
   import { useEnum } from '@/store/modules/get-enum'
   import { postManualCase, putManualCase } from '@/api/functional-test'
   import { getUserName } from '@/api/user/user'
@@ -161,20 +161,19 @@
     (event: 'changed', suiteId: number): void
     (event: 'busy', value: boolean): void
   }>()
-  const enumStore = useEnum(),
-    fieldNames = { value: 'key', label: 'title' }
+  const enumStore = useEnum()
   const visible = ref(false),
     saving = ref(false),
     saveError = ref(false)
   const usersLoading = ref(false),
     usersError = ref(false)
-  const users = ref<Array<{ key: number; title: string }>>([])
+  const users = ref<Array<{ value: number; label: string }>>([])
   const fallbackOwner = ref('')
   const form: SuiteCaseForm = reactive(createSuiteCaseForm())
   const ownerOptions = computed(() => {
     const id = relationId(form.owner)
-    return id !== null && !users.value.some((item) => item.key === id)
-      ? [...users.value, { key: id, title: fallbackOwner.value || `ID ${id}` }]
+    return id !== null && !users.value.some((item) => item.value === id)
+      ? [...users.value, { value: id, label: fallbackOwner.value || `ID ${id}` }]
       : users.value
   })
   let active = true,
@@ -242,12 +241,12 @@
       const response = await getUserName()
       if (!current(version) || sequence !== userSequence) return
       if (!Array.isArray(response.data)) throw new Error('Invalid users response')
-      const options: Array<{ key: number; title: string }> = []
+      const options: Array<{ value: number; label: string }> = []
       for (const item of response.data as unknown[]) {
         const option = objectValue(item),
-          id = resourceId(option.key)
-        if (!id || typeof option.title !== 'string') throw new Error('Invalid user option')
-        options.push({ key: id, title: option.title })
+          id = resourceId(option.value)
+        if (!id || typeof option.label !== 'string') throw new Error('Invalid user option')
+        options.push({ value: id, label: option.label })
       }
       users.value = options
     } catch (loadFailure0) {

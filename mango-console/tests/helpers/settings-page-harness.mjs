@@ -15,7 +15,7 @@ export function settingsPageHarness(options = {}) {
       vue: { ...vue, onMounted: f => callbacks.mount.push(f), onActivated: f => callbacks.activate.push(f), onDeactivated: f => callbacks.deactivate.push(f), onBeforeUnmount: f => callbacks.unmount.push(f) },
       'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission },
       '@/store/modules/get-enum': { useEnum: () => ({ environment_type: options.environmentOptions || [], getEnum: options.enumRead || (async () => {}) }) },
-      '@/hooks/useMenuIcon': { useMenuIcon: () => ({ resolveMenuIcon: () => '' }) },
+      '@/hooks/app/useMenuIcon': { useMenuIcon: () => ({ resolveMenuIcon: () => '' }) },
       '@/store/modules/platform-branding': { default: () => ({ apply() {} }) },
       '@arco-design/web-vue': { Message: Object.fromEntries(['warning', 'error', 'success'].map(kind => [kind, value => messages.push([kind, value])])), Modal: {} },
     },

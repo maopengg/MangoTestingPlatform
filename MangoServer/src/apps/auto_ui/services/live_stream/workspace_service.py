@@ -25,8 +25,8 @@ from src.apps.auto_ui.services.execution.executor_slot import ExecutorSlotLeaseS
 from src.apps.auto_ui.services.live_stream.constants import REALTIME_COMMAND_TTL_SECONDS
 from src.apps.auto_ui.services.execution.cases.test_case import TestCase
 from src.apps.system.enums import ClientTypeEnum
-from src.apps.system.services.socket_link.connection_service import SocketConnectionService
-from src.apps.system.services.socket_link.message_service import SocketMessageService
+from src.apps.system.services.websocket.connection_service import SocketConnectionService
+from src.apps.system.services.websocket.message_service import SocketMessageService
 from src.common.logging import log
 
 

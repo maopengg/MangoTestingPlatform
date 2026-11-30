@@ -55,10 +55,10 @@ function panel(name, api = {}) {
   const endpoints = { [method]: args => { calls.push(args); return api.read ? api.read(args) : Promise.resolve(name === 'AutomationStats' ? statistics() : name === 'HotProductChart' ? activity() : trend()) } }
   const modules = {
     vue: vueModule, 'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user },
-    '@/hooks/useDisplayDensity': { displayDensityScale: scale, scaleDensityPixels: value => value * scale.value },
+    '@/hooks/app/useDisplayDensity': { displayDensityScale: scale, scaleDensityPixels: value => value * scale.value },
     '@/views/index/composables/use-home-menu-icon': { useHomeMenuIcon: () => ({ resolveMenuIcon: (_path, fallback) => fallback }) },
     '@arco-design/web-vue/es/icon': Object.fromEntries(['IconCalendar', 'IconCode', 'IconDesktop', 'IconSettings', 'IconStorage', 'IconThunderbolt'].map(name => [name, { name }])),
-    '@/hooks/useEcharts': { default: useEcharts }, 'echarts/core': { dispose(dom) { const chart = chartByDom.get(dom); if (chart) chart.disposed = true; chartByDom.delete(dom) } },
+    '@/hooks/chart/useEcharts': { default: useEcharts }, 'echarts/core': { dispose(dom) { const chart = chartByDom.get(dom); if (chart) chart.disposed = true; chartByDom.delete(dom) } },
   }
   const cache = new Map()
   function load(filename) {
@@ -70,7 +70,7 @@ function panel(name, api = {}) {
       if (id in modules) return modules[id]
       if (id.startsWith('@/api/')) return endpoints
       if (id.startsWith('.')) return load(path.resolve(path.dirname(filename), id) + '.ts')
-      { if (['@/utils/load-error', '@/utils/api-response'].includes(id)) return loadFeedbackModule(id); throw Error(`Unmocked ${id}`) }
+      { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(id)) return loadFeedbackModule(id); throw Error(`Unmocked ${id}`) }
     }, window, document, getComputedStyle, ResizeObserver)
     return exports
   }

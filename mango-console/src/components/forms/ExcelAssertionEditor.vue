@@ -62,7 +62,7 @@
 <script setup lang="ts">
   import { computed } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import { getUiUploadFileValueFromCascader } from '@/utils/ui-test-file'
+  import { getUiUploadFileValueFromCascader } from '@/components/forms/ui-test-file'
 
   type AssertionField = 'actual' | 'expect'
 

@@ -203,7 +203,7 @@
 </template>
 
 <script lang="ts" setup>
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import { computed, onMounted, onActivated, onDeactivated, onBeforeUnmount, reactive, ref, watch } from 'vue'
   import { Message, Modal } from '@arco-design/web-vue'
   import type { ModalDialogType } from '@/types/components'

@@ -19,9 +19,9 @@ test('history owns a subject snapshot, selects first version and preserves zero 
     const source = subject(); await f.open(source); source.title = 'Outside change'
     assert.equal(f.subject.value.title, 'Example case')
     assert.equal(f.activeHistory.value.id, 2); assert.equal(f.historySnapshot.value.priority, 0)
-    assert.equal(f.enumLabel([{ key: '0', title: 'Highest' }], 0), 'Highest')
+    assert.equal(f.enumLabel([{ value: '0', label: 'Highest' }], 0), 'Highest')
     assert.equal(f.enumLabel([], 0), '0')
-    assert.equal(f.enumLabels([{ key: 0, title: 'Type zero' }], [0]), 'Type zero')
+    assert.equal(f.enumLabels([{ value: 0, label: 'Type zero' }], [0]), 'Type zero')
     f.activeHistory.value = f.historyVersions.value[1]
     await f.loadHistory(); assert.equal(f.activeHistory.value.id, 1)
   } finally { f.close() }

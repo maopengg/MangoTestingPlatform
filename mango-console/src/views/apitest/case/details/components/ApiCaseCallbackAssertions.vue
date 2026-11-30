@@ -169,7 +169,7 @@
     { immediate: true }
   )
   const statusTitle = (status: string) =>
-    (enums as any).api_callback_status?.find((item: any) => item.key === status)?.title || status
+    (enums as any).api_callback_status?.find((item: any) => item.value === status)?.label || status
 </script>
 <style scoped>
   .mango-callback-assertions {

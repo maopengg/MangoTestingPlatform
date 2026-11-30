@@ -11,7 +11,7 @@ import { deferred, flush as flushVue } from './helpers/case-details-harness.mjs'
 
 const pageFile = path.resolve('src/views/redirect/index.vue'),
   headerFile = path.resolve('src/layouts/actions/index.vue'),
-  hookFile = path.resolve('src/hooks/use-route-refresh.ts')
+  hookFile = path.resolve('src/hooks/app/use-route-refresh.ts')
 async function flush() {
   await flushVue()
   await new Promise((resolve) => setImmediate(resolve))
@@ -88,7 +88,7 @@ function setup(kind = 'page', { replace, realRouter } = {}) {
         isFullscreen: vue.ref(false),
       }),
     },
-    '@/hooks/useEmit': { default: () => ({ emit() {} }) },
+    '@/hooks/app/useEmit': { default: () => ({ emit() {} }) },
     '@/store/modules/app-config': { default: () => ({ actionBar: {} }) },
     '@/store/modules/notification-message': {
       useNotificationMessage: () => ({ setTodoPendingCount() {} }),
@@ -107,19 +107,19 @@ function setup(kind = 'page', { replace, realRouter } = {}) {
         compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
       }).outputText
     )(exports, (id) => {
-      if (!(id in modules)) { if (['@/utils/load-error', '@/utils/api-response'].includes(id)) return loadFeedbackModule(id); throw Error('Unexpected dependency ' + id) }
+      if (!(id in modules)) { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(id)) return loadFeedbackModule(id); throw Error('Unexpected dependency ' + id) }
       return modules[id]
     })
     return exports
   }
-  modules['@/hooks/use-route-refresh'] = load(hookFile)
+  modules['@/hooks/app/use-route-refresh'] = load(hookFile)
   const scope = vue.effectScope(),
     bindings = scope.run(() =>
       kind === 'page'
         ? load(pageFile, true).default.setup()
         : kind === 'header'
         ? load(headerFile, true).default.setup()
-        : modules['@/hooks/use-route-refresh'].useRouteRefresh()
+        : modules['@/hooks/app/use-route-refresh'].useRouteRefresh()
     )
   return {
     ...bindings,

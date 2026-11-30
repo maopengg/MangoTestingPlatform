@@ -13,10 +13,10 @@
           <template #extra>{{ supportsApi ? `每份报告的上限；当前平台容量 ${platformLimit}` : '当前类型不包含API，此配置暂不生效' }}</template>
         </a-form-item>
         <a-form-item class="mango-simple-form-item" label="负责人" required>
-          <a-select v-model="form.case_people" :options="availableUsers" :field-names="fieldNames" allow-search :disabled="saving" />
+          <a-select v-model="form.case_people" :options="availableUsers" allow-search :disabled="saving" />
         </a-form-item>
         <a-form-item class="mango-simple-form-item" label="报告保留策略">
-          <a-select v-model="form.report_retention_policy" :options="retentionOptions" :field-names="fieldNames" :disabled="saving" />
+          <a-select v-model="form.report_retention_policy" :options="retentionOptions" :disabled="saving" />
         </a-form-item>
       </a-form>
     </template>
@@ -24,7 +24,7 @@
 </template>
 
 <script setup lang="ts">
-import { requestFailureMessage } from '@/utils/load-error'
+import { requestFailureMessage } from '@/utils/request/load-error'
 
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
 import { Message } from '@arco-design/web-vue'
@@ -33,12 +33,11 @@ import useUserStore from '@/store/modules/user'
 import usePermissionStore from '@/store/modules/permission'
 import type { ModalDialogType } from '@/types/components'
 import ModalDialog from '@/components/overlays/ModalDialog.vue'
-import { putSystemTasks } from '@/api/system/tasks'
+import { putSystemTasks } from '@/api/system/scheduling/tasks'
 import { assertFineTuningSaved, fineTuningPatch, readFineTuning, readFineTuningTask, validateFineTuning, type FineTuningTask, type FineTuningOption } from '../fine-tuning'
 
 const props = defineProps<{ userOptions: FineTuningOption[]; retentionOptions: FineTuningOption[]; platformLimit: number }>()
 const emit = defineEmits<{ (event: 'saved'): void }>()
-const fieldNames = { value: 'key', label: 'title' }
 const dialog = ref<Pick<ModalDialogType, 'show' | 'close' | 'setConfirmLoading'> | null>(null)
 const task = ref<FineTuningTask | null>(null), saving = ref(false), saveError = ref('')
 const form = reactive(readFineTuning({}))
@@ -50,8 +49,8 @@ const available = () => active && !disposed && route.path === pagePath && docume
 const supportsApi = computed(() => !task.value?.case_types?.length || task.value.case_types.includes(1))
 const availableUsers = computed(() => {
   const owner = form.case_people
-  const options = props.userOptions.map(option => ({ ...option, key: owner !== null && String(option.key) === String(owner) ? owner : option.key }))
-  if (owner !== null && !options.some(option => String(option.key) === String(owner))) options.unshift({ key: owner, title: (String(owner) === String(original.case_people) ? task.value?.owner_name : '') || `用户 ID ${owner}` })
+  const options = props.userOptions.map(option => ({ ...option, value: owner !== null && String(option.value) === String(owner) ? owner : option.value }))
+  if (owner !== null && !options.some(option => String(option.value) === String(owner))) options.unshift({ value: owner, label: (String(owner) === String(original.case_people) ? task.value?.owner_name : '') || `用户 ID ${owner}` })
   return options
 })
 function close() {

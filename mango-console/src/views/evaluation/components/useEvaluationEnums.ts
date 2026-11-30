@@ -18,9 +18,9 @@ export function useEvaluationEnums() {
     | 'evaluation_turn_kind'
     | 'evaluation_item_source'
   const title = (key: Key, value: unknown) =>
-    store[key]?.find((item) => String(item.key) === String(value))?.title || String(value ?? '—')
+    store[key]?.find((item) => String(item.value) === String(value))?.label || String(value ?? '—')
   const options = (key: Key) =>
-    (store[key] || []).map((item) => ({ label: item.title, value: item.key }))
+    (store[key] || []).map((item) => ({ label: item.label, value: item.value }))
   const color = (value: string) =>
     ((
       {

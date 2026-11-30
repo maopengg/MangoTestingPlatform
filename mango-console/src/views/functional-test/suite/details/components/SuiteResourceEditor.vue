@@ -24,7 +24,7 @@
             ><a-select
               v-model="form.context_key"
               :options="groupOptions"
-              :field-names="fieldNames"
+
               disabled /></a-form-item
         ></a-grid-item>
         <a-grid-item
@@ -32,7 +32,7 @@
             ><a-select
               v-model="form.content_type"
               :options="typeOptions"
-              :field-names="fieldNames" /></a-form-item
+ /></a-form-item
         ></a-grid-item>
         <a-grid-item :span="2"
           ><a-alert type="info" class="mango-suite-resource__tip"
@@ -110,7 +110,7 @@
   </a-drawer>
 </template>
 <script setup lang="ts">
-import { requestFailureMessage } from '@/utils/load-error'
+import { requestFailureMessage } from '@/utils/request/load-error'
 
   import {
     computed,
@@ -129,7 +129,7 @@ import { requestFailureMessage } from '@/utils/load-error'
     postFunctionalContextResource,
     putFunctionalContextResource,
   } from '@/api/functional-test'
-  import { postUserFile } from '@/api/system/file_data'
+  import { postUserFile } from '@/api/system/resources/file-data'
   import { resourceContent, resourceUrl, resourceCodeStyle } from '../config'
   import { createResourceForm, resourceDraft, resourceId, objectValue } from '../resource-form'
   import type { SuiteResource, SuiteResourceForm, UploadedResourceFile } from '../resource-form'
@@ -139,14 +139,13 @@ import { requestFailureMessage } from '@/utils/load-error'
     productId: number | null
     contextKey: string
     available: boolean
-    groupOptions: Array<{ key: number | string; title: string }>
-    typeOptions: Array<{ key: number | string; title: string }>
+    groupOptions: Array<{ value: number | string; label: string }>
+    typeOptions: Array<{ value: number | string; label: string }>
   }>()
   const emit = defineEmits<{
     (event: 'changed', suiteId: number): void
     (event: 'busy', value: boolean): void
   }>()
-  const fieldNames = { value: 'key', label: 'title' }
   const visible = ref(false),
     raw = ref(false),
     saving = ref(false),

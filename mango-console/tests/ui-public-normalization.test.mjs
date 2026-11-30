@@ -58,7 +58,7 @@ test('users and enum failures retry independently without masking loaded list', 
     api: {
       getUserName: async () => {
         if (fail) throw Error()
-        return { code: 200, data: [{ key: 0, title: 'Example' }] }
+        return { code: 200, data: [{ value: 0, label: 'Example' }] }
       },
     },
     enums: {
@@ -254,10 +254,10 @@ test('list, users and enums load independently and failures recover without losi
     fail = true
     await h.doRefresh()
     assert.equal(h.rows.value.length, 1)
-    wait.resolve({ code: 200, data: [{ key: 0, title: 'Example user' }] })
+    wait.resolve({ code: 200, data: [{ value: 0, label: 'Example user' }] })
     await flush()
     assert.equal(h.usersLoading.value, false)
-    assert.equal(h.userOptions.value[0].key, 0)
+    assert.equal(h.userOptions.value[0].value, 0)
   } finally {
     h.cleanup()
   }

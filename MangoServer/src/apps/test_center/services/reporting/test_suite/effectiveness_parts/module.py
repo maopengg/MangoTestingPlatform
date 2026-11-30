@@ -192,12 +192,12 @@ class AutomationEffectivenessModuleMixin:
                 'failed_count': counts['fail'],
             }
         scene_options = [
-            {'key': item.value, 'title': AutomationExecutionSceneEnum.get_value(item.value)}
+            {'value': item.value, 'label': AutomationExecutionSceneEnum.get_value(item.value)}
             for item in AutomationExecutionSceneEnum
             if item != AutomationExecutionSceneEnum.UNCLASSIFIED
         ]
         environment_options = [
-            {'key': env.value, 'title': EnvironmentEnum.get_value(env.value)}
+            {'value': env.value, 'label': EnvironmentEnum.get_value(env.value)}
             for env in EnvironmentEnum
             if str(env.value) in matrix
         ]

@@ -88,7 +88,7 @@
   </TableBody>
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { onMounted, ref, reactive } from 'vue'
   import { Message } from '@arco-design/web-vue'
@@ -97,7 +97,7 @@ import { reportLoadError } from '@/utils/load-error'
     getSystemSocketUserList,
     getSystemSocketPutOpenStatus,
     getSystemSocketPutDebug,
-  } from '@/api/system/socket_api'
+  } from '@/api/system/execution/socket-api'
   import ActuatorConfigDrawer from './components/ActuatorConfigDrawer.vue'
   import { getTypeLabel, getTypeClass } from './config'
   import { useActuatorScope } from './composables/useActuatorScope'

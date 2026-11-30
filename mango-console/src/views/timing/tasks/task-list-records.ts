@@ -1,5 +1,5 @@
-import { normalizeEmptyListTotal } from '@/utils/api-response'
-import type { TaskRecentResult } from '@/api/system/tasks'
+import { normalizeEmptyListTotal } from '@/utils/request/api-response'
+import type { TaskRecentResult } from '@/api/system/scheduling/tasks'
 import { readTaskEditorDraft, taskEditorId, taskEditorResponse, type TaskEditorDraft, type TaskEditorId } from './task-editor-records'
 
 interface TaskRelation { id: TaskEditorId; name: string }

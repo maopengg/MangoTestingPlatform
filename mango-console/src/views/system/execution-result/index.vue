@@ -21,13 +21,11 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="fieldNames"
                   :options="selectOptions(item.key)"
                   :loading="selectLoading(item.key)"
                   :placeholder="item.placeholder"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onSearch"
                 />
               </template>
@@ -55,9 +53,9 @@
         </a-alert>
         <MangoRequestFeedback v-else :message="configError"><a-button size="small" :loading="configLoading" @click="loadConfig">重试</a-button></MangoRequestFeedback>
       </a-spin>
-      
-      
-      
+
+
+
 
       <TableTabs>
         <template #extra>
@@ -161,20 +159,19 @@
 </template>
 
 <script lang="ts" setup>
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, onMounted, onBeforeUnmount, onActivated, onDeactivated, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
   import { Message, Modal } from '@arco-design/web-vue'
-  import { fieldNames } from '@/setting'
-  import { usePagination, useRowKey } from '@/hooks/table'
+  import { usePagination, useRowKey } from '@/hooks/table/table'
   import useUserStore from '@/store/modules/user'
   import usePermissionStore from '@/store/modules/permission'
   import { getUserName } from '@/api/user/user'
-  import { getExecutionResultAdminConfig, getExecutionResultAdminList, postExecutionResultAdminCleanup } from '@/api/system/execution_result'
-  import type { ExecutionResultAdminQuery } from '@/api/system/execution_result'
+  import { getExecutionResultAdminConfig, getExecutionResultAdminList, postExecutionResultAdminCleanup } from '@/api/system/reports/execution-result'
+  import type { ExecutionResultAdminQuery } from '@/api/system/reports/execution-result'
   import { useEnum } from '@/store/modules/get-enum'
-  import { getEnumTagColor } from '@/utils/business-format'
+  import { getEnumTagColor } from '@/utils/formatting/business-format'
   import { createConditionItems, tableColumns, tableScrollX } from './config'
   import { buildExecutionAdminQuery, resetExecutionAdminConditions, parseExecutionAdminRows, parseExecutionAdminConfig, parseExecutionAdminOptions, parseExecutionAdminCleanup } from './execution-admin'
   import type { ExecutionAdminConfig, ExecutionAdminRow, ExecutionAdminOption, ExecutionAdminOptionKey } from './execution-admin'
@@ -183,7 +180,7 @@ import { reportLoadError } from '@/utils/load-error'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import ExecutionResultJsonDrawer from './components/ExecutionResultJsonDrawer.vue'
   import ExecutionContentSearchDrawer from '@/components/reports/ExecutionContentSearchDrawer.vue'
-  import type { ContentSearchHit } from '@/api/system/execution_content_search'
+  import type { ContentSearchHit } from '@/api/system/reports/execution-content-search'
 
   const resultDrawer = ref<InstanceType<typeof ExecutionResultJsonDrawer> | null>(null)
   const contentSearch = ref<InstanceType<typeof ExecutionContentSearchDrawer> | null>(null)

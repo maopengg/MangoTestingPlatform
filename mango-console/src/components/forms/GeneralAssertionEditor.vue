@@ -149,7 +149,6 @@
       type: 'cascader',
       options: props.methods,
       expandTrigger: 'hover',
-      valueKey: 'key',
       onChange: updateMethod,
     },
   ])

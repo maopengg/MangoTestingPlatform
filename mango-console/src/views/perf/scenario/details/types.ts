@@ -109,7 +109,7 @@ export interface SourceCaseRelease {
   release_id: number
   case_id: number
   name: string
-  title: string
+  label: string
   disabled: boolean
   compatible: boolean
   incompatible_reasons: string[]

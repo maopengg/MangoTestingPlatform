@@ -5,13 +5,13 @@ import * as pinia from 'pinia'
 import { loadModule } from './helpers/auth-config-harness.mjs'
 import { deferred, flush } from './helpers/case-details-harness.mjs'
 
-const ok = (data = [{ key: 1, title: 'Example user' }]) => ({ code: 200, data, msg: 'ok', totalSize: data.length })
+const ok = (data = [{ value: 1, label: 'Example user' }]) => ({ code: 200, data, msg: 'ok', totalSize: data.length })
 function fixture(fetch = async () => ok()) {
   const useUser = pinia.defineStore('user-name-cache-user', { state: () => ({ userId: 1, roleId: 1, token: 'fixture', selected_environment: 0 }) })
   const root = pinia.createPinia(); pinia.setActivePinia(root)
   const user = useUser(root), calls = []
-  const scoped = loadModule('src/utils/scoped-directory-cache.ts', { vue, '@/store/modules/user': { default: useUser } })
-  const names = loadModule('src/api/user/user-name-cache.ts', { '@/utils/scoped-directory-cache': scoped })
+  const scoped = loadModule('src/utils/cache/scoped-directory-cache.ts', { vue, '@/store/modules/user': { default: useUser } })
+  const names = loadModule('src/api/user/user-name-cache.ts', { '@/utils/cache/scoped-directory-cache': scoped })
   const api = loadModule('src/api/user/user.ts', {
     './user-name-cache': names,
     '@/api/http': Object.fromEntries(['get', 'post', 'put', 'deleted'].map(method => [method, options => {
@@ -34,9 +34,9 @@ test('user name consumers share requests and five-minute results, including inde
     await flush(); assert.equal(count, 1)
     pending.resolve(ok())
     const [a, b] = await Promise.all([first, second])
-    a.data[0].title = 'Local edit'; assert.equal(b.data[0].title, 'Example user')
+    a.data[0].label = 'Local edit'; assert.equal(b.data[0].label, 'Example user')
     now += 299999
-    assert.equal((await h.api.getUserName()).data[0].title, 'Example user')
+    assert.equal((await h.api.getUserName()).data[0].label, 'Example user')
     assert.equal(count, 1)
     now++; await h.api.getUserName(); assert.equal(count, 2)
     await h.api.getUserName(true); assert.equal(count, 3)
@@ -54,7 +54,7 @@ test('successful empty user lists are cached but errors and malformed lists are 
     for (const bad of [{ code: 403, data: [] }, { code: 200, data: null }, ok([{ key: null, title: 'Invalid' }])]) {
       result = bad
       const count = h.calls.length
-      await h.api.getUserName(); await h.api.getUserName(); assert.equal(h.calls.length, count + 2)
+      await assert.rejects(h.api.getUserName()); await assert.rejects(h.api.getUserName()); assert.equal(h.calls.length, count + 2)
     }
   } finally { h.close() }
 })

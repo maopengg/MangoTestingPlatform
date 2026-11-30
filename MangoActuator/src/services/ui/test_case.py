@@ -24,6 +24,7 @@ from mangotools.contracts import TestSuiteDetailResultContract
 from mangoautomation.models import CaseModel, PageStepsResultModel, UiCaseResultModel
 from src.network import HTTP, socket_conn, ActuatorUiEventEnum
 from src.services.ui.auth_cache import UiAuthCacheApplier
+from src.services.notifications.policy import execution_notification_level
 from src.services.runtime.session import AutomationSessionManager
 from src.services.ui.page_steps import PageSteps
 from src.services.ui.live_stream import UiLiveStreamManager, UiRuntimeRegistry
@@ -361,6 +362,7 @@ class TestCase:
         if is_executor_task():
             send_global_msg(
                 msg,
+                level=execution_notification_level(self.case_result.status),
                 log_level='warning' if self.case_result.status == StatusEnum.FAIL.value else 'info',
             )
             return
@@ -379,6 +381,7 @@ class TestCase:
             func_args = self.case_result
         await socket_conn.async_send(
             code=200 if self.case_result.status else 300,
+            level=execution_notification_level(self.case_result.status),
             msg=msg,
             is_notice=ClientTypeEnum.WEB,
             func_name=func_name,
@@ -388,6 +391,7 @@ class TestCase:
         )
         send_global_msg(
             msg,
+            level=execution_notification_level(self.case_result.status),
             log_level='warning' if self.case_result.status == StatusEnum.FAIL.value else 'info',
         )
 

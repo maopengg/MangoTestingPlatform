@@ -22,7 +22,6 @@
             v-if="environmentSelectable && environmentMultiple"
             v-model="form.testEnvs"
             :disabled="submitting"
-            :field-names="fieldNames"
             :options="enumStore.environment_type"
             :placeholder="environmentPlaceholder"
             allow-search
@@ -32,7 +31,6 @@
             v-else-if="environmentSelectable"
             v-model="form.testEnv"
             :disabled="submitting"
-            :field-names="fieldNames"
             :options="enumStore.environment_type"
             :placeholder="environmentPlaceholder"
             allow-search
@@ -101,7 +99,6 @@
 <script lang="ts" setup>
   import { computed, onDeactivated, reactive, ref } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import { fieldNames } from '@/setting'
   import { useEnum } from '@/store/modules/get-enum'
   import ModalDialog from '@/components/overlays/ModalDialog.vue'
 
@@ -156,8 +153,8 @@
   }
   const environments = computed(() => (Array.isArray(enumStore.environment_type) ? enumStore.environment_type : []).flatMap((entry: unknown) => {
     if (!entry || typeof entry !== 'object') return []
-    const row = entry as { key?: unknown; title?: unknown }, id = environmentId(row.key)
-    return id === null ? [] : [{ id, title: typeof row.title === 'string' ? row.title : `环境 ${id}` }]
+    const row = entry as { value?: unknown; label?: unknown }, id = environmentId(row.value)
+    return id === null ? [] : [{ id, title: typeof row.label === 'string' ? row.label : `环境 ${id}` }]
   }))
   const modalRef = ref<InstanceType<typeof ModalDialog> | null>(null)
   const createForm = (): TestExecutionConfig & { testEnvs: number[] } => ({

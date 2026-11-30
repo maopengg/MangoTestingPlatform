@@ -86,8 +86,8 @@ function setup(kind = 'page', api = {}) {
         '@/store/modules/app-config': { default: () => ({ theme: 'dark' }) },
         'md-editor-v3': { MdPreview: {} },
         'md-editor-v3/lib/preview.css': {},
-        '@/hooks/table': { useTableColumn: (values) => values },
-        '@/hooks/use-page-polling': {
+        '@/hooks/table/table': { useTableColumn: (values) => values },
+        '@/hooks/request/use-page-polling': {
           usePagePolling: (callback) => {
             polling.callback = callback
             return {

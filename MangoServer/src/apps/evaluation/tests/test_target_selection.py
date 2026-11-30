@@ -17,7 +17,7 @@ from src.apps.evaluation.services.targets.adapters import PythonTargetAdapter
 class TargetSelectionTests(SimpleTestCase):
     def test_catalog_exposes_only_interface_and_python(self):
         self.assertEqual(EvaluationTargetTypeEnum.get_option(), [
-            {"key": "api_info", "title": "接口管理"}, {"key": "script", "title": "Python 脚本"},
+            {"value": "api_info", "label": "接口管理"}, {"value": "script", "label": "Python 脚本"},
         ])
 
     def test_interface_options_have_explicit_case_permission_mapping(self):

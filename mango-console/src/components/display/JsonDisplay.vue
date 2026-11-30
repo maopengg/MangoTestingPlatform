@@ -97,16 +97,18 @@
   </a-drawer>
 </template>
 
-<script setup>
-  import { computed, ref, nextTick, onMounted, watch } from 'vue'
+<script setup lang="ts">
+  import { computed, ref, nextTick, onMounted, watch, type PropType } from 'vue'
   import VueJsonPretty from 'vue-json-pretty'
   import 'vue-json-pretty/lib/styles.css'
   import { Message } from '@arco-design/web-vue'
   import { postCaseDetailedParameterTestExtractResponseAfter } from '@/api/apitest/case-detailed-parameter'
 
+  type DisplayData = Record<string, unknown> | unknown[] | string | number | boolean | Date | null
+
   const props = defineProps({
     data: {
-      type: [Object, Array, String, Number, Boolean, Date],
+      type: [Object, Array, String, Number, Boolean, Date] as PropType<DisplayData>,
       default: '',
     },
     jsonpath: {
@@ -161,11 +163,11 @@
   const LARGE_JSON_STRING_LENGTH = 120000
   const LARGE_JSON_NODE_COUNT = 900
 
-  const estimateNodeCount = (value, limit = LARGE_JSON_NODE_COUNT + 1) => {
+  const estimateNodeCount = (value: unknown, limit = LARGE_JSON_NODE_COUNT + 1) => {
     if (!value || typeof value !== 'object') {
       return 1
     }
-    const stack = [value]
+    const stack: unknown[] = [value]
     let count = 0
     while (stack.length) {
       const current = stack.pop()
@@ -207,7 +209,7 @@
   /**
    * 检查字符串是否可能包含大数字
    */
-  const mightContainLargeNumbers = (str) => {
+  const mightContainLargeNumbers = (str: string) => {
     // 检查是否可能包含超出安全整数范围的数字
     const largeNumberPattern = /:\s*(\d{16,})/g
     return largeNumberPattern.test(str)
@@ -217,7 +219,7 @@
    * 尝试解析字符串是否为 JSON
    */
   const isValidJson = computed(() => {
-    if (!isString.value) return false
+    if (!isString.value || typeof props.data !== 'string') return false
     try {
       if (props.data.length > LARGE_JSON_STRING_LENGTH) {
         const text = props.data.trim()
@@ -244,7 +246,7 @@
    * 如果是 JSON 字符串，解析成对象，并处理大数字问题
    */
   const jsonFromString = computed(() => {
-    if (!isValidJson.value) return {}
+    if (!isValidJson.value || typeof props.data !== 'string') return {}
 
     try {
       // 对于可能包含大数字的 JSON，使用特殊处理
@@ -301,7 +303,7 @@
   })
 
   const estimatedJsonSize = computed(() => {
-    if (isString.value) {
+    if (isString.value && typeof props.data === 'string') {
       return props.data.length
     }
     if (isObjectOrArray.value) {
@@ -311,7 +313,7 @@
   })
 
   const isLargeJson = computed(() => {
-    if (isString.value) {
+    if (isString.value && typeof props.data === 'string') {
       return props.data.length > LARGE_JSON_STRING_LENGTH
     }
     if (isObjectOrArray.value) {
@@ -325,14 +327,14 @@
   )
 
   const largeJsonSummary = computed(() => {
-    if (isString.value) {
+    if (isString.value && typeof props.data === 'string') {
       return `约 ${Math.ceil(props.data.length / 1024)} KB，点击后再渲染树结构。`
     }
     if (Array.isArray(props.data)) {
       return `${props.data.length} 个数组项，点击后再渲染树结构。`
     }
     if (isObjectOrArray.value) {
-      return `${Object.keys(props.data).length} 个顶层字段，点击后再渲染树结构。`
+      return `${Object.keys(props.data as object).length} 个顶层字段，点击后再渲染树结构。`
     }
     return '点击后再渲染树结构。'
   })
@@ -366,7 +368,7 @@
     return drawerExpanded.value ? expandedDeep : defaultJsonTreeDeep.value
   })
 
-  const formatCopyValue = (value) => {
+  const formatCopyValue = (value: unknown) => {
     if (typeof value === 'object' && value !== null) {
       try {
         return JSON.stringify(value, null, 2)
@@ -380,7 +382,7 @@
     return String(value)
   }
 
-  const fallbackCopy = (text) => {
+  const fallbackCopy = (text: string) => {
     const textarea = document.createElement('textarea')
     textarea.value = text
     textarea.setAttribute('readonly', 'readonly')

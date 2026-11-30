@@ -270,7 +270,7 @@ test('下钻只接受有效图表索引，模块/环境/失败明细ID0和长ID�
 })
 
 test('矩阵有限单元格保留0%和环境0，非法/越界点击不扩大查询范围', async t => {
-  const h = setup({ overview: () => ({ code: 200, data: { scene_matrix: { environments: [{ key: 0, title: 'Env' }], scenes: [{ key: 'smoke', title: 'Scene' }], values: { 0: { smoke: { final_pass_rate: 0, detail_count: 0, failed_count: 0 }, unknown: { final_pass_rate: 100 } } } } } }) }); t.after(h.close)
+  const h = setup({ overview: () => ({ code: 200, data: { scene_matrix: { environments: [{ value: 0, label: 'Env' }], scenes: [{ value: 'smoke', label: 'Scene' }], values: { 0: { smoke: { final_pass_rate: 0, detail_count: 0, failed_count: 0 }, unknown: { final_pass_rate: 100 } } } } } }) }); t.after(h.close)
   h.mount(); await flush(); assert.equal(h.sceneMatrixData.value.length, 1); assert.equal(h.sceneMatrixData.value[0].finalPassRate, 0)
   assert.equal(h.overview.scene_matrix.values['0'].unknown, undefined)
   for (const data of [undefined, {}, { sceneIndex: '0', environmentIndex: 0 }, { sceneIndex: -1, environmentIndex: 0 }, { sceneIndex: 2, environmentIndex: 0 }]) h.onSceneMatrixClick({ data })

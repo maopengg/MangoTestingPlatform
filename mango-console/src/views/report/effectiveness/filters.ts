@@ -1,4 +1,4 @@
-import type { EffectivenessQuery } from '@/api/system/automation-effectiveness'
+import type { EffectivenessQuery } from '@/api/system/reports/automation-effectiveness'
 import { defaultPeriodPreset, periodPresetOptions, type PeriodPreset } from './config'
 import { effectivenessId } from './overview'
 

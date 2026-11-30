@@ -116,7 +116,7 @@
 </template>
 
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
@@ -181,14 +181,14 @@ import { reportLoadError } from '@/utils/load-error'
   }
 
   function enumLabel(
-    options: ReadonlyArray<{ key: string | number; title: string }> = [],
+    options: ReadonlyArray<{ value: string | number; label: string }> = [],
     value: string | number | undefined
   ) {
     if (value === undefined || value === null || value === '') return '-'
-    return options.find((item) => String(item.key) === String(value))?.title ?? String(value)
+    return options.find((item) => String(item.value) === String(value))?.label ?? String(value)
   }
   const enumLabels = (
-    options: ReadonlyArray<{ key: string | number; title: string }> = [],
+    options: ReadonlyArray<{ value: string | number; label: string }> = [],
     values: Array<string | number> = []
   ) => (values.length ? values.map((value) => enumLabel(options, value)).join('、') : '-')
   const automationStatusLabel = (value?: string) =>

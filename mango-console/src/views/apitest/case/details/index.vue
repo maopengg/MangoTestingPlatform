@@ -1,5 +1,6 @@
 <template>
   <TableBody
+    data-onboarding="case-details"
     ref="tableBody"
     :embedded="props.embedded"
     :show-embedded-header="props.embedded"
@@ -213,7 +214,6 @@
                           type: 'select',
                           placeholder: '请选择被测环境',
                           options: caseVariableEnvironmentOptions,
-                          fieldNames: fieldNames,
                           multiple: true,
                           className: 'mango-env-select',
                           containerClassName: 'mango-case-custom-env-field',
@@ -673,7 +673,7 @@
 </template>
 
 <script lang="ts" setup>
-  import type { PollingContext } from '@/hooks/use-page-polling'
+  import type { PollingContext } from '@/hooks/request/use-page-polling'
   import { useApiCaseAutoSave } from './composables/useApiCaseAutoSave'
   import {
     computed,
@@ -687,16 +687,15 @@
     watch,
   } from 'vue'
   import { useRoute } from 'vue-router'
-  import { fieldNames } from '@/setting'
   import { Message, Modal } from '@arco-design/web-vue'
-  import { usePageData } from '@/store/page-data'
-  import { formatJson, formatJsonObj } from '@/utils/tools'
+  import { usePageData } from '@/store/modules/page-data'
+  import { formatJson, formatJsonObj } from '@/utils/serialization/json'
   import {
     COMMON_ENV_VALUE,
     normalizeEnvironmentSelectChange,
     normalizeEnvironmentValues,
     toEnvironmentSelectValue,
-  } from '@/utils/environment-scope'
+  } from '@/utils/environment/environment-scope'
   import { columns, FRONT_FUNC_TEMPLATE, POSTERIOR_FUNC_TEMPLATE } from './config'
   import ApiCaseStepEditor from './components/ApiCaseStepEditor.vue'
   import ApiCaseScenarioEditor from './components/ApiCaseScenarioEditor.vue'
@@ -716,7 +715,7 @@
     getApiCaseDetailed,
     putApiPutCaseSort,
     putApiPutRefreshApiInfo,
-  } from '@/api/apitest/case_detailed'
+  } from '@/api/apitest/case-detailed'
   import useUserStore from '@/store/modules/user'
 
   import { useEnum } from '@/store/modules/get-enum'
@@ -729,7 +728,7 @@
     postVerifyApiCaseAssertions,
     putSetSchema,
   } from '@/api/apitest/case-detailed-parameter'
-  import { getSystemCacheDataKeyValue } from '@/api/system/cache_data'
+  import { getSystemCacheDataKeyValue } from '@/api/system/operations/cache-data'
   import KeyValueList from '@/components/forms/KeyValueList.vue' // 引入新组件
   import AssertionResult from '@/components/feedback/AssertionResult.vue'
   import TipMessage from '@/components/feedback/TipMessage.vue' // 引入断言结果组件
@@ -770,16 +769,16 @@
   import { useApiCaseExecution } from './composables/useApiCaseExecution'
   import { useApiCasePanelLoader } from './composables/useApiCasePanelLoader'
   import { useApiCaseSelection } from './composables/useApiCaseSelection'
-  import VariableReferencePanel from '@/components/business/VariableReferencePanel.vue'
-  import type { ApiCaseRevisionDetail } from '@/types/api-test/case-version'
-  import { parseApiCaseRevisionPayload } from '@/types/api-test/case-revision-payload'
-  import type { ApiCaseExecutionVersion } from '@/utils/api-case-revision'
-  import { cloneLosslessJson } from '@/utils/lossless-json'
+  import VariableReferencePanel from '@/components/business/variables/VariableReferencePanel.vue'
+  import type { ApiCaseRevisionDetail } from '@/types/apitest/case-version'
+  import { parseApiCaseRevisionPayload } from '@/types/apitest/case-revision-payload'
+  import type { ApiCaseExecutionVersion } from '@/views/apitest/case/utils/api-case-revision'
+  import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
   import { getDataFactoryCaseConfig, getDataFactoryDatasourceAlias } from '@/api/data-factory'
   import {
     getExecutionResultDetailResolved,
     getExecutionResultList,
-  } from '@/api/system/execution_result'
+  } from '@/api/system/reports/execution-result'
 
   const requests = createCaseRequestScope()
   let pageActive = true
@@ -857,7 +856,7 @@
   caseRecord.value = defaultCaseRecord()
   const enumStore = useEnum()
   const caseVariableEnvironmentOptions = computed(() => [
-    { key: COMMON_ENV_VALUE, title: '环境通用' },
+    { value: COMMON_ENV_VALUE, label: '环境通用' },
     ...enumStore.environment_type,
   ])
   const versionPanelRef = ref<InstanceType<typeof ApiCaseVersionPanel> | null>(null)
@@ -1091,17 +1090,12 @@
     }
   }
 
-  const sqlEnvironmentOptions = computed(() =>
-    (enumStore.environment_type || []).map((item: any) => ({
-      label: item.title,
-      value: item.key,
-    }))
-  )
+  const sqlEnvironmentOptions = computed(() => enumStore.environment_type || [])
 
   function formatMethodTitle(method: any) {
     const methods = Array.isArray(enumStore.method) ? enumStore.method : []
-    const found = methods.find((item: any) => item.key === method)
-    return found?.title || method || '-'
+    const found = methods.find((item) => item.value === method)
+    return found?.label || method || '-'
   }
 
   function getLatestScenarioTestTime() {
@@ -2087,8 +2081,7 @@
     if (value === null || value === undefined || value === '') return fallback
     if (!Array.isArray(options)) return fallback
     return (
-      options[Number(value)]?.title ||
-      options.find((item: any) => String(item.key) === String(value))?.title ||
+      options.find((item: { value: unknown; label: string }) => String(item.value) === String(value))?.label ||
       fallback
     )
   }
@@ -2145,7 +2138,7 @@
   }
 
   const protocolSavingId = ref<number | null>(null)
-  async function saveProtocolExpectation(item: ApiCaseScenario, value: import('@/types/api-test/case-parameter').ApiProtocolExpectation) {
+  async function saveProtocolExpectation(item: ApiCaseScenario, value: import('@/types/apitest/case-parameter').ApiProtocolExpectation) {
     if (!ensureCaseEditable() || protocolSavingId.value !== null) return
     const id = item.id
     const isCurrent = requests.capture()
@@ -3385,7 +3378,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
 
   function runtimeStatusText(record: any) {
     if (record?.runtime_result_outdated) return '配置变更后未执行'
-    return enumStore.task_status[record?.status]?.title || '-'
+    return enumStore.task_status[record?.status]?.label || '-'
   }
 
   function runtimeStatusColor(record: any) {
@@ -3706,7 +3699,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
       for (const item of items || []) {
         if (String(item?.value || '').startsWith('assert_sql_')) {
           result.push({
-            label: item.label || item.title || item.value,
+            label: item.label,
             value: item.value,
           })
         }

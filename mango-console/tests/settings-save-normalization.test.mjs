@@ -25,7 +25,7 @@ function setup(overrides = {}) {
       '@/store/modules/user': { default: () => user },
       '@/store/modules/permission': { default: () => permission },
       '@/store/modules/get-enum': { useEnum: () => ({ getEnum: overrides.getEnum || (async () => {}) }) },
-      '@/hooks/useMenuIcon': { useMenuIcon: () => ({ resolveMenuIcon: () => '' }) },
+      '@/hooks/app/useMenuIcon': { useMenuIcon: () => ({ resolveMenuIcon: () => '' }) },
       '@/store/modules/platform-branding': { default: () => ({ apply() {} }) },
       '@arco-design/web-vue': { Message: Object.fromEntries(['warning', 'error', 'success'].map(key => [key, value => messages.push([key, value])])),
         Modal: { warning: options => { dialogs.push(options); return { close: () => options.onClose() } } } },

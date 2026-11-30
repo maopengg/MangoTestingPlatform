@@ -151,7 +151,7 @@
   import { computed, ref, useId } from 'vue'
   import { Message } from '@arco-design/web-vue'
   import { fieldTitle, valueType } from './presentation'
-  import { cloneLosslessJson } from '@/utils/lossless-json'
+  import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
   import type { ParameterSchema } from '../types'
   const props = withDefaults(
     defineProps<{

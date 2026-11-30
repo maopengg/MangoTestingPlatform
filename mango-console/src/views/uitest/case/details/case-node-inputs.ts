@@ -1,5 +1,5 @@
-import { cloneLosslessJson } from '@/utils/lossless-json'
-import { requiredUiCaseAssetId, uiCaseAssetObject, type UiCaseAssetId } from '@/components/business/ui-case-step-create'
+import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
+import { requiredUiCaseAssetId, uiCaseAssetObject, type UiCaseAssetId } from '@/components/business/uitest/steps/ui-case-step-create'
 
 export interface CaseNodeInputContext { caseId: UiCaseAssetId; caseStepId: UiCaseAssetId; pageStepId: UiCaseAssetId }
 export function buildCaseNodeInputs(previous: unknown[], nodeId: UiCaseAssetId, value: unknown): unknown[] {

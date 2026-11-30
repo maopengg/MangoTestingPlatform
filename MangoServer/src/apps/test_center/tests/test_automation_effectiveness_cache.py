@@ -321,6 +321,10 @@ class AutomationEffectivenessCacheTests(SimpleTestCase):
         result = AutomationEffectivenessService._scene_matrix(MagicMock(), details)
         row = result['values']['1']['routine_regression']
 
+        self.assertEqual([option['value'] for option in result['environments']], [1])
+        self.assertIn('routine_regression', [option['value'] for option in result['scenes']])
+        for option in [*result['environments'], *result['scenes']]:
+            self.assertEqual(set(option), {'value', 'label'})
         self.assertEqual(row['detail_count'], 6)
         self.assertEqual(row['failed_count'], 2)
         self.assertEqual(row['final_pass_rate'], 66.67)

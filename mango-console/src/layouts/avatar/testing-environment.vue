@@ -1,5 +1,5 @@
 <template>
-  <div class="mango-avatar-container">
+  <div class="mango-avatar-container" data-onboarding="environment">
     <a-dropdown size="large" trigger="hover" :disabled="switching" @select="handleSelect">
       <div class="mango-action-wrapper">
         <span class="mango-nick-name"> {{ userStore.selected_environment_title }} </span>
@@ -7,8 +7,8 @@
         <icon-caret-down v-else class="mango-tip" />
       </div>
       <template #content>
-        <a-doption v-for="item of enumStore.environment_type" :key="item.key" :value="item.key">
-          {{ item.title }}
+        <a-doption v-for="item of enumStore.environment_type" :key="item.value" :value="item.value">
+          {{ item.label }}
         </a-doption>
       </template>
     </a-dropdown>
@@ -21,8 +21,8 @@
   import useUserStore from '@/store/modules/user'
 
   import { updateUserConfig } from '@/api/user/user'
-  import { readUserSelectedEnvironment } from '@/utils/interface-preferences'
-  import { reportLoadError } from '@/utils/load-error'
+  import { readUserSelectedEnvironment } from '@/utils/preferences/interface-preferences'
+  import { reportLoadError } from '@/utils/request/load-error'
   import { useEnum } from '@/store/modules/get-enum'
 
   const enumStore = useEnum()
@@ -59,8 +59,8 @@
     }
     if (enumStore.environment_type) {
       enumStore.environment_type.forEach((item: any) => {
-        if (item.key === key) {
-          userStore.selected_environment_title = item.title
+        if (item.value === key) {
+          userStore.selected_environment_title = item.label
         }
       })
     }

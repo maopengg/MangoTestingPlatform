@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { putUiSteps } from '@/api/uitest/page-steps'
-import { cloneLosslessJson } from '@/utils/lossless-json'
-import { stepResponse, type StepFlow, type StepId } from '@/components/business/ui-page-step'
+import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
+import { stepResponse, type StepFlow, type StepId } from '@/components/business/uitest/steps/ui-page-step'
 
 export function useStepFlowSave(options: { capture: () => () => boolean; id: () => StepId | null; enabled: () => boolean; flow: () => StepFlow; reconcile?: (id: StepId) => void }) {
   const saving = ref(false), status = ref<'saved' | 'dirty' | 'saving' | 'error'>('saved'), error = ref('')

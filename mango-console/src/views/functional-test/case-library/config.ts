@@ -73,13 +73,13 @@ const ENUM_COLOR_TOKENS = {
 } as const
 
 const enumOptions = (
-  items: Array<{ key: string | number; title: string }> = [],
+  items: Array<{ value: string | number; label: string }> = [],
   colors: Record<string, string>
 ): FunctionalGridOption[] =>
   items.map((item) => ({
-    label: item.title,
-    value: item.key,
-    colorToken: colors[String(item.key)] || '--m-primary',
+    label: item.label,
+    value: item.value,
+    colorToken: colors[String(item.value)] || '--m-primary',
   }))
 
 export const formatAutomationBindings = (bindings: unknown = []) => {
@@ -102,19 +102,19 @@ export const formatAutomationBindings = (bindings: unknown = []) => {
 }
 
 interface GridUserOption {
-  key?: string | number
+  value?: string | number
   id?: string | number
-  title?: string
+  label?: string
   name?: string
   username?: string
 }
 const userOptions = (users: GridUserOption[] = []): FunctionalGridOption[] =>
   users.flatMap((item) => {
-    const value = item.key ?? item.id
+    const value = item.value ?? item.id
     if (value === undefined) return []
     return [
       {
-        label: item.title || item.name || item.username || `用户 ${item.key ?? item.id}`,
+        label: item.label || item.name || item.username || `用户 ${item.value ?? item.id}`,
         value,
       },
     ]

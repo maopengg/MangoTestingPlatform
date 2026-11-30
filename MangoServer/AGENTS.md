@@ -105,7 +105,7 @@ MangoServer/
 | functional_test | cases、execution、integration、requirements、suites |
 | monitoring | diagnostics、execution、logging、tasks |
 | perf | capacity、compilation、execution、reporting、scenario、security |
-| system | actuator、ai、catalog、configuration、coordination、initialization、notice、runtime_center、runtime_kv、socket_link |
+| system | actuator、ai、catalog、configuration、coordination、initialization、notice、runtime_center、runtime_kv、websocket |
 | task_center | execution、scheduling、selection、workbench |
 | test_center | datasource、diagnostics、environment、project、reporting、results、storage |
 | user | account、authentication、authorization、preferences、audit |
@@ -116,6 +116,7 @@ MangoServer/
 4. 移动时更新全部调用方、测试 mock/源码定位、动态路径及配套资源；相对导入和 `__file__` 层级必须重新核对。业务实现与模型不随分类顺手重构。
 5. 平台数据的只读 ORM 查询使用 Selector；被测数据源查询涉及连接、审计、限流或执行编排时仍属于 Service，不因文件名含 query 就迁入 Selector。
 6. 分类变更必须通过 compile、Django check、服务分类架构守卫及相关业务回归；进程入口验证 `--help` 或等价导入，不启动真实任务进行验证。
+7. 平台自己的 WebSocket 连接、消息投递、执行器回调、Web 反馈适配及通知级别统一归 `system/services/websocket/`；`notice/` 只负责飞书、邮件、钉钉、企微等外部通知交付。`processes/realtime/` 负责 ASGI 连接对象与运行编排，不复制业务服务；不建立旧模块的转发兼容层。
 
 ### Django App 固定模板
 

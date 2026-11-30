@@ -24,7 +24,6 @@
             :options="field.options || []"
             :placeholder="getFieldPlaceholder(field, item, '请选择')"
             :expand-trigger="field.expandTrigger || 'hover'"
-            :value-key="field.valueKey || 'key'"
             @change="(value) => field.onChange && field.onChange(value, dataList, index)"
             :class="field.className || 'mango-key-cascader'"
           />
@@ -35,7 +34,6 @@
             :allow-clear="getSelectAllowClear(field)"
             :options="field.options || []"
             :placeholder="getFieldPlaceholder(field, item, '请选择')"
-            :field-names="field.fieldNames"
             :multiple="field.multiple"
             :max-tag-count="getSelectMaxTagCount(field)"
             :class="field.className || 'mango-key-select'"
@@ -119,8 +117,6 @@
     // 级联选择器特有属性
     options?: any[] // 选项数据
     expandTrigger?: 'click' | 'hover' // 次级菜单展开方式
-    valueKey?: string // 选项值的键名
-    fieldNames?: any
     allowClear?: boolean
     multiple?: boolean
     maxTagCount?: number

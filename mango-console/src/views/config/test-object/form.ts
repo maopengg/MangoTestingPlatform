@@ -1,4 +1,4 @@
-import { getOptionId } from '@/utils/business-format'
+import { getOptionId } from '@/utils/formatting/business-format'
 import { emptyTargetConfig, validateTargetConfig } from './target-config'
 import type { TestTargetConfig } from './target-config'
 import type { TargetId, TestObjectDraft, TestObjectRecord } from './types'

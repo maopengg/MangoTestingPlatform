@@ -53,27 +53,32 @@
       >此类型不提供业务表发现，请使用逻辑数据源的查询能力</div
     >
     <div class="mango-product-tables-grid">
-      <a-table
-        v-if="binding && supportsTables"
-        :columns="visibleColumns"
-        :data="pagedTables"
-        :loading="loading"
-        :pagination="false"
-        :scroll="{ x: 700 }"
-        row-key="key"
-        size="small"
-        :bordered="false"
-        :row-selection="relational ? rowSelection : undefined"
-        @selection-change="selectedKeys = $event.map(String)"
-      >
-        <template #actions="{ record }"
-          ><MangoTableActions :actions="[{ label: '表结构', onClick: () => viewSchema(record) }]"
-        /></template>
-      </a-table>
+      <div class="mango-product-tables-viewport">
+        <a-table
+          v-if="binding && supportsTables"
+          :columns="visibleColumns"
+          :data="pagedTables"
+          :loading="loading"
+          :pagination="false"
+          :scroll="{ x: 700, y: '100%' }"
+          class="mango-native-scroll-table"
+          row-key="key"
+          size="small"
+          :bordered="false"
+          :row-selection="relational ? rowSelection : undefined"
+          @selection-change="selectedKeys = $event.map(String)"
+        >
+          <template #actions="{ record }"
+            ><MangoTableActions :actions="[{ label: '表结构', onClick: () => viewSchema(record) }]"
+          /></template>
+        </a-table>
+      </div>
       <TableFooter
         v-if="binding && supportsTables"
+        class="mango-product-tables-pagination"
         :pagination="pagination"
         :show-refresh="false"
+        compact-pages
       />
     </div>
   </div>
@@ -85,8 +90,8 @@
       :loading="schemaLoading"
       row-key="name"
       :pagination="false"
-      :scroll="{ x: 850, y: 480 }"
-      class="mango-native-scroll-table"
+      :scroll="{ x: 850 }"
+      class="mango-product-schema-table"
       :bordered="false"
       size="small"
     >
@@ -149,7 +154,7 @@
   </a-modal>
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, reactive, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
@@ -158,13 +163,13 @@ import { reportLoadError } from '@/utils/load-error'
     postDataFactoryDiscoverTable,
     postDataFactoryEntityBatchGenerate,
   } from '@/api/data-factory'
-  import { getDataSourceSchemas } from '@/api/system/data_source'
+  import { getDataSourceSchemas } from '@/api/system/resources/data-source'
   import { useEnum } from '@/store/modules/get-enum'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
-  import ProductModuleSelect from '@/components/business/ProductModuleSelect.vue'
+  import ProductModuleSelect from '@/components/business/navigation/ProductModuleSelect.vue'
   import TableFooter from '@/components/table/TableFooter.vue'
-  import { usePagination } from '@/hooks/table'
-  import { getOptionId } from '@/utils/business-format'
+  import { usePagination } from '@/hooks/table/table'
+  import { getOptionId } from '@/utils/formatting/business-format'
   import { discoveryColumns, schemaColumns } from '../config'
   import { bindingDataSource, requestError } from '../form'
   import { useProductDatasourceScope } from '../composables/useProductDatasourceScope'
@@ -264,7 +269,7 @@ import { reportLoadError } from '@/utils/load-error'
   )
   function environmentName(value: number | null | undefined) {
     return (
-      enums.environment_type?.find((item) => Number(item.key) === value)?.title ||
+      enums.environment_type?.find((item) => Number(item.value) === value)?.label ||
       String(value ?? '未配置')
     )
   }
@@ -512,11 +517,16 @@ import { reportLoadError } from '@/utils/load-error'
 </script>
 <style scoped>
   .mango-product-tables {
+    display: flex;
+    flex-direction: column;
+    height: calc(100% - var(--m-page-gap));
     margin-top: var(--m-page-gap);
     min-width: 0;
+    min-height: 0;
   }
   .mango-product-tables-toolbar {
     display: flex;
+    flex: none;
     align-items: center;
     flex-wrap: nowrap;
     gap: var(--m-page-gap);
@@ -544,7 +554,19 @@ import { reportLoadError } from '@/utils/load-error'
     margin-left: auto;
   }
   .mango-product-tables-grid {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
     min-width: 0;
+    min-height: 0;
+  }
+  .mango-product-tables-viewport {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+  .mango-product-tables-pagination {
+    flex: none;
   }
   .mango-product-tables-description {
     color: var(--m-muted);

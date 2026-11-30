@@ -73,7 +73,7 @@ test('仍保留历史快照只读、发布锁定和防重复提交等业务条�
   const save = new Function('props', 'visible', transpile(declaration.getText(ast)) + '; return save')({ readonly: true }, { value: true })
   assert.equal(await save(), false)
   assert.match(
-    read('components/business/CasePublicationReviewModal.vue'),
+    read('components/business/publication/CasePublicationReviewModal.vue'),
     /loading\.value \|\| publishing\.value \|\| !acknowledged\.value/
   )
 })

@@ -149,7 +149,7 @@ class ReportDispositionTests(SimpleTestCase):
         from src.apps.user.services.authorization.permission import PermissionMenuService
         self.assertIn('change', PermissionMenuService.MENU_ACTIONS['report'])
         self.assertNotIn('change', __import__('src.apps.user.services.authorization.permission', fromlist=['GUEST_ALLOWED_ACTIONS']).GUEST_ALLOWED_ACTIONS)
-        self.assertIn({'key': 'product_pending', 'title': '产品缺陷待修复'}, EnumCatalogService.catalog()['report_failure_reason'])
+        self.assertIn({'value': 'product_pending', 'label': '产品缺陷待修复'}, EnumCatalogService.catalog()['report_failure_reason'])
 
     def test_endpoint_rejects_product_scope_before_mutating(self):
         self.assertEqual(permission_for_view(TestSuiteDetailsViews, 'update_disposition'), 'report:change')

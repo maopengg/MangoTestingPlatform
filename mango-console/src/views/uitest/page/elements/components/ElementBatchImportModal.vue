@@ -17,13 +17,13 @@
   </a-modal>
 </template>
 <script setup lang="ts">
-import { requestFailureMessage } from '@/utils/load-error'
+import { requestFailureMessage } from '@/utils/request/load-error'
 
   import { ref, shallowRef, watch } from 'vue'
   import { getUiElementUpload } from '@/api/uitest/element'
-  import { useLiveWorkbenchScope } from '@/hooks/use-live-workbench-scope'
+  import { useLiveWorkbenchScope } from '@/hooks/uitest/use-live-workbench-scope'
   import { elementResponse } from '../element-records'
-  import { liveId, liveError, type LiveId } from '@/components/business/ui-live-workbench'
+  import { liveId, liveError, type LiveId } from '@/components/business/uitest/workbench/ui-live-workbench'
   const props = defineProps<{ visible: boolean; pageId: LiveId | null }>()
   const emit = defineEmits<{ (event: 'update:visible', visible: boolean): void; (event: 'saved'): void }>()
   const uploading = ref(false), downloading = ref(false), error = ref(''), selectedFile = shallowRef<File | null>(null)

@@ -1,5 +1,6 @@
 <template>
   <TableBody
+    data-onboarding="report-results"
     ref="tableBody"
     plain
     class="mango-detail-workbench-page"
@@ -37,8 +38,7 @@
                   :placeholder="item.placeholder"
                   :options="enumStore.task_status"
                   @change="onSearchRefresh"
-                  :field-names="fieldNames"
-                  value-key="key"
+
                   allow-clear
                   allow-search
                 />
@@ -78,7 +78,7 @@
                   :max-tag-count="item.multiple ? 1 : undefined"
                   :placeholder="item.placeholder"
                   :options="searchOptions(item.key)"
-                  :field-names="fieldNames"
+
                   @change="onSearchRefresh"
                   allow-clear
                   allow-search
@@ -95,10 +95,10 @@
               </template>
             </a-form-item>
           </a-form>
-          
+
         </template>
         <div class="mango-workbench-scroll-x report-chart-scroll">
-          
+
           <div class="report-chart-grid">
             <section class="report-chart-card status-card mango-section-card">
               <Title title="执行报告结果分布" />
@@ -125,7 +125,7 @@
             </section>
           </div>
         </div>
-        
+
         <StickyHorizontalTable :scroll-x="2180" content-class="report-table-region">
           <a-table
             :bordered="false"
@@ -155,7 +155,7 @@
                   <a-tag
                     :color="optionTagColor(enumStore.environment_type, record.test_env)"
                     size="small"
-                    >{{ enumStore.environment_type.find((item) => String(item.key) === String(record.test_env))?.title }}
+                    >{{ enumStore.environment_type.find((item) => String(item.value) === String(record.test_env))?.label }}
                   </a-tag>
                 </template>
                 <template v-else-if="item.key === 'user'" #cell="{ record }">
@@ -169,7 +169,7 @@
                 </template>
                 <template v-else-if="item.key === 'status'" #cell="{ record }">
                   <a-tag :color="enumStore.status_colors[record.report_conclusion ?? record.status]" size="small"
-                    >{{ enumStore.task_status[record.report_conclusion ?? record.status]?.title || '-' }}
+                    >{{ enumStore.task_status[record.report_conclusion ?? record.status]?.label || '-' }}
                   </a-tag>
                 </template>
                 <template v-else-if="item.key === 'excluded_count'" #cell="{ record }">
@@ -203,7 +203,7 @@
                 </template>
                 <template v-else-if="item.key === 'is_notice'" #cell="{ record }">
                   <a-tag :color="enumStore.colors[record.is_notice]" size="small"
-                    >{{ enumStore.test_suite_notice[record.is_notice]?.title || '-' }}
+                    >{{ enumStore.test_suite_notice[record.is_notice]?.label || '-' }}
                   </a-tag>
                 </template>
                 <template v-else-if="item.key === 'execution_scenes'" #cell="{ record }">
@@ -319,7 +319,6 @@
           placeholder="请选择通知组"
           allow-clear
           allow-search
-          value-key="key"
           data-testid="qa-views-report-select-请选择通知组"
         />
         <template v-if="noticeState.error" #extra>
@@ -340,49 +339,48 @@
 </template>
 
 <script lang="ts" setup>
-import { runLoadRequest } from '@/utils/load-error'
+import { runLoadRequest } from '@/utils/request/load-error'
 
-  import { usePagePolling, isPendingExecution, type PollingContext } from '@/hooks/use-page-polling'
-  import { useRowKey } from '@/hooks/table'
+  import { usePagePolling, isPendingExecution, type PollingContext } from '@/hooks/request/use-page-polling'
+  import { useRowKey } from '@/hooks/table/table'
   import { computed, onMounted, onBeforeUnmount, onActivated, onDeactivated, reactive, ref, toRef, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
-  import { fieldNames } from '@/setting'
-  import { usePageData } from '@/store/page-data'
+  import { usePageData } from '@/store/modules/page-data'
   import { createConditionItems, tableColumns } from './config'
   import { applyReportRouteFilters, buildReportFilters, resetReportConditions } from './filters'
   import type { ReportFilters } from './filters'
   import { createReportQuery } from './report-query'
-  import { createReportCounts, parseReportList, parseReportOptions, parseReportOverview, parseReportRow, reportEnvelope, reportObject, reportText, reportId, reportNumber, type ReportId, type ReportRow, type ReportOption, type ReportSummaryKey, type ReportTrendItem } from './report-list'
+  import { createReportCounts, parseReportList, parseReportOptions, parseReportOverview, parseReportRow, parseReportTaskOptions, reportEnvelope, reportObject, reportText, reportId, reportNumber, type ReportId, type ReportRow, type ReportOption, type ReportSummaryKey, type ReportTrendItem } from './report-list'
   import useUserStore from '@/store/modules/user'
   import usePermissionStore from '@/store/modules/permission'
   import {
     getSystemTestSuite,
     postSystemTestSuiteSendNotice,
     postSystemTestSuiteStop,
-  } from '@/api/system/test_suite'
+  } from '@/api/system/reports/test-suite'
   import {
     getSystemTestSuiteDetailsAllRetry,
     retryFailedReportCases,
     getSystemTestSuiteDetailsExecutionOptions,
     getSystemTestSuiteDetailsReport,
-  } from '@/api/system/test_sute_details'
-  import { getScheduledTaskGroupOptions, getSystemTasks } from '@/api/system/tasks'
+  } from '@/api/system/reports/test-suite-details'
+  import { getScheduledTaskGroupOptions, getSystemTasks } from '@/api/system/scheduling/tasks'
   import { useEnum } from '@/store/modules/get-enum'
   import { Message, Modal } from '@arco-design/web-vue'
   import Title from '@/views/index/components/Title.vue'
   import StatusChart from '@/components/chart/StatusChart.vue'
   import ReportTrendChart from './components/ReportTrendChart.vue'
   import ExecutionSceneTagGrid from '@/components/display/ExecutionSceneTagGrid.vue'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
   import StickyHorizontalTable from '@/components/table/StickyHorizontalTable.vue'
   import TestExecutionModal from '@/components/overlays/TestExecutionModal.vue'
   import DiagnosticMarkdownDrawer from '@/components/reports/DiagnosticMarkdownDrawer.vue'
   import OfflineReportExportDialog from '@/components/reports/OfflineReportExportDialog.vue'
-  import type { ReportSource } from '@/api/system/offline_report'
-  import { formatProjectProductPath, formatModulePath, getEnumTagColor, getOptionId } from '@/utils/business-format'
+  import type { ReportSource } from '@/api/system/reports/offline-report'
+  import { formatProjectProductPath, formatModulePath, getEnumTagColor, getOptionId } from '@/utils/formatting/business-format'
   import { getUserName } from '@/api/user/user'
-  import { getSystemNoticeName } from '@/api/system/notice_group'
+  import { getSystemNoticeName } from '@/api/system/resources/notice-group'
 
   const enumStore = useEnum()
   const conditionItems = reactive(createConditionItems())
@@ -464,14 +462,14 @@ import { runLoadRequest } from '@/utils/load-error'
 
   function searchOptions(key: string) {
     const configuredOptions = getConditionItem(key)?.optionItems || []
-    if (configuredOptions.length) return configuredOptions.map(item => ({ key: item.value, title: item.label }))
+    if (configuredOptions.length) return configuredOptions
     if (key === 'test_env') return enumStore.environment_type || []
     if (key === 'case_type') return enumStore.test_case_type || []
     if (key === 'execution_scene') return enumStore.automation_execution_scene || []
     if (key === 'execution_scope') return enumStore.automation_execution_scope || []
     return []
   }
-  function optionTagColor(options: Array<{ key: string | number; title: string }> | null, value: string | number) {
+  function optionTagColor(options: Array<{ value: string | number }> | null, value: string | number) {
     return getEnumTagColor(options, value, enumStore.colors)
   }
   function buildFilterValue() { return buildReportFilters(conditionItems, sidebarModuleIds.value, route.query) }
@@ -531,7 +529,7 @@ import { runLoadRequest } from '@/utils/load-error'
   function loadTaskOptions(projectProductId: ReportId | null = currentProjectProductId()) {
     const params = projectProductId === null ? {} : { project_product: projectProductId }
     return taskQuery.run({ key: JSON.stringify(params), loading: toRef(searchLoading, 'tasks'), error: toRef(searchErrors, 'tasks'),
-      message: '定时任务加载失败，请重试', read: async () => parseReportOptions(await getSystemTasks(params)),
+      message: '定时任务加载失败，请重试', read: async () => parseReportTaskOptions(await getSystemTasks(params)),
       apply: options => { const item = getConditionItem('tasks_id'); if (item) item.optionItems = options },
       fail: () => { const item = getConditionItem('tasks_id'); if (item) item.optionItems = [] },
     })
@@ -579,8 +577,8 @@ import { runLoadRequest } from '@/utils/load-error'
     return doRefresh()
   }
 
-  function optionTitle(options: Array<{ key: ReportId; title: string }> | null, key: ReportId | null) {
-    return options?.find(item => String(item.key) === String(key))?.title || '未分类'
+  function optionTitle(options: ReportOption[] | null, key: ReportId | null) {
+    return options?.find(item => String(item.value) === String(key))?.label || '未分类'
   }
   function onClick(record: ReportRow) {
     const snapshot = parseReportRow(record)

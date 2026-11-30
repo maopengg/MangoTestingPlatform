@@ -45,12 +45,12 @@ export function setupTarget(name, bindings, api = {}, props = {}) {
       '@/store/modules/user': { default: () => user },
       '@/store/modules/get-enum': {
         useEnum: () => ({
-          environment_type: [{ key: 0, title: '测试' }],
-          auto_type: [{ key: 0, title: 'API' }],
+          environment_type: [{ value: 0, label: '测试' }],
+          auto_type: [{ value: 0, label: 'API' }],
           colors: { 0: 'blue' },
         }),
       },
-      '@/hooks/table': {
+      '@/hooks/table/table': {
         useTableIndexColumn: () => ({ key: 'index' }),
         useTableColumn: (columns) => columns,
         usePagination: (callback, loading) =>

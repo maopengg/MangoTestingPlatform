@@ -1,4 +1,4 @@
-import { findCachedRoutes } from '@/store/help'
+import { findCachedRoutes } from '@/store/modules/help'
 import useCachedRouteStore from '@/store/modules/cached-routes'
 import router from '..'
 

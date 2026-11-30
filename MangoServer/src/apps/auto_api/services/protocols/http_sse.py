@@ -4,7 +4,6 @@ from urllib.parse import urlparse
 
 import httpx
 import time
-from django.conf import settings
 
 from src.apps.auto_api.exceptions import (
     AutoApiError,
@@ -22,9 +21,10 @@ from src.common.responses.json_response import is_jsonpath_source
 class HttpSseProtocolClient:
     """标准 HTTP 与 SSE 协议执行器。"""
 
-    def __init__(self, *, test_data, timeout):
+    def __init__(self, *, test_data, timeout, download_scope=None):
         self.test_data = test_data
         self.timeout = timeout
+        self.download_scope = download_scope
 
     def request(self, request_data: ApiExecutionRequest, prepared_body, start_time: float) -> ApiExecutionResponse:
         if request_data.protocol_type == 'sse':
@@ -58,9 +58,10 @@ class HttpSseProtocolClient:
             if request_data.posterior_file:
                 parsed_url = urlparse(request_data.url)
                 file_name = os.path.basename(parsed_url.path)
-                file_path = os.path.join(settings.DOWNLOAD_DIR, file_name)
-                with open(file_path, 'wb') as f:
-                    f.write(response.content)
+                if self.download_scope is None:
+                    from src.apps.auto_api.services.protocols.downloads import ApiDownloadScope
+                    self.download_scope = ApiDownloadScope()
+                file_path = self.download_scope.save([response.content], file_name)
                 self.test_data.set_cache(request_data.posterior_file, file_path)
         except OSError as error:
             log.api.error(f'接口下载文件保存异常，错误数据：{request_data.model_dump_json()}，报错内容：{error}')

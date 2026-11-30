@@ -20,7 +20,7 @@ from src.apps.system.enums import (
     ExecutorTaskStatusEnum,
 )
 from src.apps.system.enums import ServerApiCommandEnum, ServerToolsCommandEnum
-from src.apps.system.services.socket_link.connection_service import SocketConnectionService
+from src.apps.system.services.websocket.connection_service import SocketConnectionService
 from src.apps.task_center.enums import ExecutorTaskErrorCodeEnum
 from src.apps.task_center.exceptions import (
     EXECUTOR_TASK_EXECUTOR_TASK_EXECUTION_CLEANUP_NOT_FOUND,
@@ -855,7 +855,7 @@ class ExecutorTaskService:
                     projected_result.get("username") or getattr(executor_user, "username", None)
             )
 
-            from src.apps.system.services.socket_link.consumer.system import SystemConsumer
+            from src.apps.system.services.websocket.consumer.system import SystemConsumer
 
             if func_name == ServerToolsCommandEnum.GET_ACTUATOR_CONFIG.value:
                 SystemConsumer.save_actuator_config_snapshot(projected_result)
@@ -882,7 +882,7 @@ class ExecutorTaskService:
             ExecutorTaskTypeEnum.PAGE_STEP_DEBUG.value,
             ExecutorTaskTypeEnum.PAGE_STEP_NODE_DEBUG.value,
         }:
-            from src.apps.system.services.socket_link.consumer.ui import UIConsumer
+            from src.apps.system.services.websocket.consumer.ui import UIConsumer
 
             UIConsumer.save_page_steps_result(result_data)
             return
@@ -890,7 +890,7 @@ class ExecutorTaskService:
             ExecutorTaskTypeEnum.UI_CASE.value,
             ExecutorTaskTypeEnum.UI_CASE_STEP.value,
         }:
-            from src.apps.system.services.socket_link.consumer.ui import UIConsumer
+            from src.apps.system.services.websocket.consumer.ui import UIConsumer
 
             UIConsumer.save_test_case_result(result_data)
 

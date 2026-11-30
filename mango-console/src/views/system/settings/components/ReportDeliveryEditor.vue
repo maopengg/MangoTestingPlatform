@@ -26,14 +26,14 @@
 </template>
 
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { onMounted, onActivated, onDeactivated, onBeforeUnmount, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
   import { Message } from '@arco-design/web-vue'
   import useUserStore from '@/store/modules/user'
   import usePermissionStore from '@/store/modules/permission'
-  import { downloadSampleReport, getReportDeliveryMetadata } from '@/api/system/offline_report'
+  import { downloadSampleReport, getReportDeliveryMetadata } from '@/api/system/reports/offline-report'
   import { REPORT_DELIVERY_FIELDS } from '../config'
   import { parseReportDeliveryConfig, parseReportDeliveryMetadata } from '../report-delivery'
   import type { ReportDeliveryConfig } from '../report-delivery'

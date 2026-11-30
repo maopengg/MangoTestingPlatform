@@ -1,5 +1,5 @@
 export type TaskEditorId = number | string
-export interface TaskEditorOption { key: TaskEditorId; title: string; disabled?: boolean }
+export interface TaskEditorOption { value: TaskEditorId; label: string; disabled?: boolean }
 export interface TaskEditorDraft {
   name: string
   project_product: TaskEditorId | null
@@ -81,10 +81,10 @@ export function taskEditorResponse(value: unknown): unknown {
 export function readTaskEditorOptions(value: unknown): TaskEditorOption[] {
   if (!Array.isArray(value)) throw Error('Invalid task options')
   return value.map(entry => {
-    const row = object(entry), key = taskEditorId(row.key ?? row.value ?? row.id)
-    const title = row.title ?? row.label ?? row.name
-    if (key === null || typeof title !== 'string') throw Error('Invalid task option')
-    return { key, title, ...(typeof row.disabled === 'boolean' ? { disabled: row.disabled } : {}) }
+    const row = object(entry)
+    const optionValue = taskEditorId(row.value)
+    if (optionValue === null || typeof row.label !== 'string') throw Error('Invalid task option')
+    return { value: optionValue, label: row.label, ...(typeof row.disabled === 'boolean' ? { disabled: row.disabled } : {}) }
   })
 }
 export function readTaskEditorCapacity(value: unknown): number {
@@ -93,9 +93,9 @@ export function readTaskEditorCapacity(value: unknown): number {
   return limit
 }
 export function taskEditorSelectedOptions(options: TaskEditorOption[], selected: TaskEditorId[], fallback: TaskEditorOption[] = []) {
-  const result = options.map(option => ({ ...option, key: selected.find(id => String(id) === String(option.key)) ?? option.key }))
-  for (const id of selected) if (!result.some(option => String(option.key) === String(id))) {
-    result.push({ key: id, title: fallback.find(option => String(option.key) === String(id))?.title || `ID ${id}` })
+  const result = options.map(option => ({ ...option, value: selected.find(id => String(id) === String(option.value)) ?? option.value }))
+  for (const id of selected) if (!result.some(option => String(option.value) === String(id))) {
+    result.push({ value: id, label: fallback.find(option => String(option.value) === String(id))?.label || `ID ${id}` })
   }
   return result
 }
@@ -104,23 +104,24 @@ export function taskEditorRecordOptions(value: unknown, field: 'case_people' | '
   const values = Array.isArray(selection) ? selection : [selection]
   return values.flatMap(entry => {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return []
-    const row = object(entry), key = taskEditorId(row.id), title = row.name ?? row.title ?? row.label
-    return key !== null && typeof title === 'string' ? [{ key, title }] : []
+    const row = object(entry)
+    const optionValue = taskEditorId(row.id)
+    return optionValue !== null && typeof row.name === 'string' ? [{ value: optionValue, label: row.name }] : []
   })
 }
 const productionScenes = ['stability_monitoring', 'production_inspection', 'production_regression']
 export function taskEditorScenes(options: TaskEditorOption[], form: Pick<TaskEditorDraft, 'test_envs' | 'execution_scope'>) {
-  const eligible = options.filter(option => !['unclassified', 'effectiveness_test'].includes(String(option.key)))
+  const eligible = options.filter(option => !['unclassified', 'effectiveness_test'].includes(String(option.value)))
   const envs = form.test_envs, productionOnly = envs.length > 0 && envs.every(env => env === 2)
-  if (form.execution_scope === 'manual') return eligible.filter(option => option.key !== 'stability_monitoring' || productionOnly)
+  if (form.execution_scope === 'manual') return eligible.filter(option => option.value !== 'stability_monitoring' || productionOnly)
   if (!envs.length || (envs.includes(2) && envs.some(env => env !== 2))) return eligible
-  return eligible.filter(option => envs.includes(2) ? productionScenes.includes(String(option.key)) : option.key !== 'stability_monitoring')
+  return eligible.filter(option => envs.includes(2) ? productionScenes.includes(String(option.value)) : option.value !== 'stability_monitoring')
 }
 export function taskEditorScopes(options: TaskEditorOption[], form: Pick<TaskEditorDraft, 'test_envs' | 'execution_scenes'>) {
   const productionOnly = form.test_envs.length > 0 && form.test_envs.every(env => env === 2)
   const productionAllowed = form.execution_scenes.length > 0 && form.execution_scenes.every(scene => productionScenes.includes(scene))
-  return options.filter(option => ['manual', 'full_product', 'module'].includes(String(option.key))).map(option => ({ ...option,
-    title: option.key === 'module' ? `${option.title}（请前往任务组创建）` : option.title,
-    disabled: option.key === 'module' || (productionOnly && option.key !== 'manual' && !productionAllowed),
+  return options.filter(option => ['manual', 'full_product', 'module'].includes(String(option.value))).map(option => ({ ...option,
+    label: option.value === 'module' ? `${option.label}（请前往任务组创建）` : option.label,
+    disabled: option.value === 'module' || (productionOnly && option.value !== 'manual' && !productionAllowed),
   }))
 }

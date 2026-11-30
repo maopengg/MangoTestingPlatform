@@ -1,5 +1,6 @@
 <template>
   <TableBody
+    data-onboarding="ui-element-list"
     ref="tableBody"
     :embedded="embedded"
     :show-embedded-header="embedded"
@@ -251,31 +252,31 @@
   <UiElementCheckResultPanel v-model:visible="elementCheck.visible" :title="elementCheck.title" :data="elementCheck.data" :apply-loading="deepCheckApplyLoading" :applied="deepCheckApplied" @apply="applyDeepCheckUpdates" />
 </template>
 <script lang="ts" setup>
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import { computed, onMounted, ref } from 'vue'
   import { Message, Modal } from '@arco-design/web-vue'
   import { IconDesktop } from '@arco-design/web-vue/es/icon'
   import { useRoute } from 'vue-router'
-  import { usePageData } from '@/store/page-data'
+  import { usePageData } from '@/store/modules/page-data'
   import useUserStore from '@/store/modules/user'
   import { useEnum } from '@/store/modules/get-enum'
-  import { usePagination } from '@/hooks/table'
+  import { usePagination } from '@/hooks/table/table'
   import { useSelectValueStore } from '@/store/modules/get-ope-value'
   import { deleteUiElement, postUiElementOpenBrowser } from '@/api/uitest/element'
-  import { useLiveWorkbenchScope } from '@/hooks/use-live-workbench-scope'
-  import { useUiLiveWorkbench } from '@/hooks/use-ui-live-workbench'
-  import { liveId, liveError, liveObject, type LiveId } from '@/components/business/ui-live-workbench'
+  import { useLiveWorkbenchScope } from '@/hooks/uitest/use-live-workbench-scope'
+  import { useUiLiveWorkbench } from '@/hooks/uitest/use-ui-live-workbench'
+  import { liveId, liveError, liveObject, type LiveId } from '@/components/business/uitest/workbench/ui-live-workbench'
   import { tableColumns, TABLE_SCROLL_X, aiHealStatusMeta } from './config'
   import { elementId, elementResponse, elementDescriptionSummary, getLocatorGroup, getLocatorRuntime, expectedEventParamSummary, type ElementRow } from './element-records'
   import { useElementResources } from './composables/useElementResources'
-  import { useElementChecks, type ElementWorkbenchPort } from '@/hooks/use-ui-element-checks'
-  import UiElementEditPanel from '@/components/business/UiElementEditPanel.vue'
-  import UiElementAiHealPanel from '@/components/business/UiElementAiHealPanel.vue'
-  import UiElementDeepCheckVariablesDialog from '@/components/business/UiElementDeepCheckVariablesDialog.vue'
-  import UiLiveWorkbenchPanel from '@/components/business/UiLiveWorkbenchPanel.vue'
-  import UiLocatorGroupCell from '@/components/business/UiLocatorGroupCell.vue'
-  import UiElementCheckResultPanel from '@/components/business/UiElementCheckResultPanel.vue'
-  import VariableReferencePanel from '@/components/business/VariableReferencePanel.vue'
+  import { useElementChecks, type ElementWorkbenchPort } from '@/hooks/uitest/use-ui-element-checks'
+  import UiElementEditPanel from '@/components/business/uitest/elements/UiElementEditPanel.vue'
+  import UiElementAiHealPanel from '@/components/business/uitest/elements/UiElementAiHealPanel.vue'
+  import UiElementDeepCheckVariablesDialog from '@/components/business/uitest/elements/UiElementDeepCheckVariablesDialog.vue'
+  import UiLiveWorkbenchPanel from '@/components/business/uitest/workbench/UiLiveWorkbenchPanel.vue'
+  import UiLocatorGroupCell from '@/components/business/uitest/elements/UiLocatorGroupCell.vue'
+  import UiElementCheckResultPanel from '@/components/business/uitest/elements/UiElementCheckResultPanel.vue'
+  import VariableReferencePanel from '@/components/business/variables/VariableReferencePanel.vue'
   import StickyHorizontalTable from '@/components/table/StickyHorizontalTable.vue'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
   import ElementBatchImportModal from './components/ElementBatchImportModal.vue'
@@ -396,7 +397,7 @@
   const handleWorkbenchElementCheckResult = checks.workbenchResult
   const handleWorkbenchElementCheckFinished = checks.workbenchFinished
   const handleElementSaved = refreshAll, handleWorkbenchElementSaved = refreshAll
-  function getElementExpName(value: unknown) { return enumStore.element_exp.find(item => String(item.key) === String(value))?.title || '-' }
+  function getElementExpName(value: unknown) { return enumStore.element_exp.find(item => String(item.value) === String(value))?.label || '-' }
   async function openElementPageBrowser() {
     const current = scope.capture(), pageId = currentPageId.value, environment = liveId(userStore.selected_environment)
     if (!current() || browserOpening.value || pageId === null || environment === null || !isWebClient.value) return

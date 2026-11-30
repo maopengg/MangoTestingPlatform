@@ -1,9 +1,8 @@
 import { RouteRecordRaw } from 'vue-router'
 import { defineStore } from 'pinia'
 import router from '@/router'
-import { getMenuListByRoleId } from '@/api/url'
 import { post } from '@/api/http'
-import { findRootPathRoute, generatorRoutes, mapTwoLevelRouter } from '../help'
+import { findRootPathRoute, generatorRoutes, mapTwoLevelRouter } from '@/store/modules/help'
 import { constantRoutes } from '@/router/routes/constants'
 import { hasPermissionKeys, PermissionRequirement } from '@/utils/permission'
 
@@ -50,7 +49,7 @@ const usePermissionStore = defineStore('permission-route', {
     async getRoutes(isCurrent: () => boolean = () => true) {
       try {
         const res = await post({
-          url: getMenuListByRoleId,
+          url: '/menu',
           data: {},
         })
         if (!isCurrent()) return []

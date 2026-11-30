@@ -7,9 +7,9 @@ import { harness, flush } from './case-details-harness.mjs'
 
 export const groupListBase = path.resolve('src/views/timing/tasks')
 const table = {}
-new Function('exports','require',ts.transpileModule(readFileSync('src/hooks/table.ts','utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(table, name => {
+new Function('exports','require',ts.transpileModule(readFileSync('src/hooks/table/table.ts','utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(table, name => {
   if (name === 'vue') return vue
-  { if (['@/utils/load-error', '@/utils/api-response'].includes(name)) return loadFeedbackModule(name); throw Error('Unexpected table dependency '+name) }
+  { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(name)) return loadFeedbackModule(name); throw Error('Unexpected table dependency '+name) }
 })
 export const groupRecent = (values = {}) => ({ group_execution_id: 0, status: 1, status_key: 'success', status_text: 'Passed', test_env: 0, test_env_text: 'Test', create_time: '2026-11-09 10:00:00', update_time: null, duration_ms: 12, total: 1, success: 1, fail: 0, warning: 0, proceed: 0, stay_begin: 0, stopped: 0, excluded_count: 0, pass_rate: 100, ...values })
 export const groupRow = (values = {}) => ({ id: 0, name: 'Example group', project_product: { id: 0, name: 'Product', project: { id: 0, name: 'Project' } },
@@ -22,7 +22,7 @@ export function setupGroupList(overrides = {}) {
   const callbacks = { mount: [], activate: [], deactivate: [], unmount: [] }, reads = [], writes = [], messages = [], confirmations = [], navigation = []
   const route = vue.reactive({ path: '/timing/tasks/index', fullPath: '/timing/tasks/index' })
   const user = vue.reactive({ userId: 1, roleId: 2, token: 'example-session', selected_environment: 0 }), permission = vue.reactive({ permissionKeys: ['timing.tasks:read'] })
-  const enumStore = vue.reactive({ environment_type: [{ key: 0, title: 'Test' }], test_case_type: [{ key: 1, title: 'API' }], colors: {}, api_case_scenario_tag: [], getEnum: overrides.getEnum || (async () => {}) })
+  const enumStore = vue.reactive({ environment_type: [{ value: 0, label: 'Test' }], test_case_type: [{ value: 1, label: 'API' }], colors: {}, api_case_scenario_tag: [], getEnum: overrides.getEnum || (async () => {}) })
   const api = Object.fromEntries(Object.entries({
     getScheduledTaskGroups: overrides.getScheduledTaskGroups || (async () => groupListResponse()),
     getScheduledTaskGroupDetail: overrides.getScheduledTaskGroupDetail || (async id => ({ code:200,data:groupListDetail({ id }) })),
@@ -34,7 +34,7 @@ export function setupGroupList(overrides = {}) {
   }).map(([name,fn]) => [name,(...args) => { (name.startsWith('get') ? reads : writes).push([name,...args]);return fn(...args) }]))
   const h = harness('TaskGroupManager', 'list,rows,loading,listError,pagination,enumsLoading,enumsError,operationError,groupEditorRef,groupDetailRef,offlineExport,pendingGroups,triggeringIds,deletingIds,switchIds,confirmations,noticeLoadingIds,noticeVisible,noticeSending,noticeLoading,noticeError,noticeGroup,noticeExecutions,noticeExecutionId,sendingGroupId,optionTitle,load,refreshGroups,loadEnums,applyFilters,openCreate,openEdit,openDetail,openOfflineReport,filterTasks,openGroupReport,changeGroupSwitch,triggerGroup,deleteGroup,openResendNotice,loadNoticeExecutions,confirmResendNotice,closeNotice,resume', { base:groupListBase, props:{ projectProductId:0,filters:groupFilters(),...overrides.props }, api,
     modules:{ vue:{ ...vue,onMounted:fn=>callbacks.mount.push(fn),onActivated:fn=>callbacks.activate.push(fn),onDeactivated:fn=>callbacks.deactivate.push(fn),onBeforeUnmount:fn=>callbacks.unmount.push(fn) },
-      '@/hooks/table':table,'vue-router':{useRoute:()=>route,useRouter:()=>({push:value=>{navigation.push(value);return Promise.resolve()}})},
+      '@/hooks/table/table':table,'vue-router':{useRoute:()=>route,useRouter:()=>({push:value=>{navigation.push(value);return Promise.resolve()}})},
       '@/store/modules/user':{default:()=>user},'@/store/modules/permission':{default:()=>permission},'@/store/modules/get-enum':{useEnum:()=>enumStore},
       '@arco-design/web-vue':{Message:Object.fromEntries(['success','warning','error'].map(key=>[key,value=>messages.push([key,value])])),Modal:{confirm(config){const shell={config,closed:false,close(){this.closed=true}};confirmations.push(shell);return shell}}},
     },

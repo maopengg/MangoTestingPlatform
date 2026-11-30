@@ -38,6 +38,6 @@ export interface PublicDraft {
   datasource_alias: PublicEntityId | null
 }
 export interface PublicUserOption {
-  key: PublicEntityId
-  title: string
+  value: PublicEntityId
+  label: string
 }

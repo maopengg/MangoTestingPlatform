@@ -669,7 +669,7 @@
   import { Message } from '@arco-design/web-vue'
   import type { TablePropsType } from '@/types/components'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
-  import { scaleDensityPixels } from '@/hooks/useDisplayDensity'
+  import { scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
   import { colorTokens, customColumns, assertionResultItems, keyValueItems, progressItems, statusOptions, productOptions, treeData, columns, sampleRows, messages, statisticItems, trendItems, rankItems, chartStatusItems, auditGroups, notificationItems, jsonExample, pythonExample, miniJsonExample, tableScrollX } from './test/config'
   import { useRouter } from 'vue-router'
   import AddButton from '@/components/actions/AddButton.vue'

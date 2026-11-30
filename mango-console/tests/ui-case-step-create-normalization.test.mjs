@@ -7,7 +7,7 @@ import { parse, compileScript, compileTemplate, compileStyleAsync } from '@vue/c
 import { harness, deferred, flush } from './helpers/case-details-harness.mjs'
 import { loadModule } from './helpers/auth-config-harness.mjs'
 
-const base = path.resolve('src/components/business'), filename = path.join(base, 'UiCaseStepCreateDialog.vue')
+const base = path.resolve('src/components/business/uitest/steps'), filename = path.join(base, 'UiCaseStepCreateDialog.vue')
 const productResponse = () => ({ code: 200, data: [{ value: 'project:7', label: 'Example project', children: [{ value: 0, label: 'Example product' }] }] })
 const moduleResponse = (id = 0, product = 0) => ({ code: 200, data: [{ value: id, label: 'Example module', project_product_id: product }] })
 const stepResponse = (id = 0, module = 0, product = 0) => ({ code: 200, data: [{ step_id: id, step_name: 'Example step', page_id: 0, page_name: 'Example page', module_id: module, project_product_id: product }] })
@@ -23,7 +23,7 @@ function setup(overrides = {}) {
   const h = harness('UiCaseStepCreateDialog', 'visible,saving,saveError,createdStepId,creationAccepted,form,options,loading,errors,productId,pageStepOptions,locked,optionErrors,dialogRef,open,closeDialog:close,loadProducts,loadModules,loadSteps,onProductChange,onModuleChange,submit', {
     base, filename, props: { caseId: 0, caseStepCount: 3 }, api, modules: {
       vue: { ...vue, onMounted: fn => callbacks.mount.push(fn), onActivated: fn => callbacks.activate.push(fn), onDeactivated: fn => callbacks.deactivate.push(fn), onBeforeUnmount: fn => callbacks.unmount.push(fn) },
-      '@/hooks/use-latest-request': loadModule('src/hooks/use-latest-request.ts'), 'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission },
+      '@/hooks/request/use-latest-request': loadModule('src/hooks/request/use-latest-request.ts'), 'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission },
       '@arco-design/web-vue': { Message: { success: message => messages.push(message) } },
     },
   }); h.dialogRef.value = shell

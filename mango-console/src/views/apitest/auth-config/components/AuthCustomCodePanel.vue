@@ -41,7 +41,7 @@
   </BaseSidePanel>
 </template>
 <script setup lang="ts">
-import { requestFailureMessage } from '@/utils/load-error'
+import { requestFailureMessage } from '@/utils/request/load-error'
 
   import { reactive, onBeforeUnmount, onDeactivated } from 'vue'
   import BaseSidePanel from '@/components/overlays/BaseSidePanel.vue'

@@ -43,10 +43,9 @@
           <a-form-item class="mango-simple-form-item" label="实体名称" required
             ><a-select
               v-model="templateForm.entity"
-              :options="templateEntityOptions"
+              :options="templateEntityOptions.map(item => ({ ...item, value: item.id, label: item.display_name }))"
               :loading="entityLoading"
               @change="onTemplateEntityChange"
-              :field-names="{ value: 'id', label: 'display_name' }"
               :filter-option="filterEntityOption"
               allow-search
           /></a-form-item>
@@ -60,7 +59,6 @@
             ><a-select
               v-model="templateForm.cleanup_strategy"
               :options="enumStore.data_factory_cleanup_strategy"
-              :field-names="enumFieldNames"
           /></a-form-item>
         </a-grid-item>
         <a-grid-item class="mango-simple-form-fields">
@@ -73,7 +71,6 @@
             <a-select
               v-model="templateForm.usage_scope"
               :options="enumStore.data_factory_template_usage_scope"
-              :field-names="enumFieldNames"
               placeholder="请选择场景用途"
               data-testid="qa-views-data-factory-template-select-请选择场景用途"
             />
@@ -93,9 +90,9 @@
   import { Message } from '@arco-design/web-vue'
   import { postDataFactoryTemplate, putDataFactoryTemplate } from '@/api/data-factory'
   import { useEnum } from '@/store/modules/get-enum'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
-  import ProductModuleSelect from '@/components/business/ProductModuleSelect.vue'
-  import { enumFieldNames } from '../config'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
+  import ProductModuleSelect from '@/components/business/navigation/ProductModuleSelect.vue'
+
   import {
     createDraft,
     templatePayload,

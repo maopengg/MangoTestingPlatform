@@ -212,7 +212,7 @@
 </template>
 
 <script lang="ts" setup>
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import {
     computed,
@@ -231,7 +231,7 @@ import { reportLoadError } from '@/utils/load-error'
   import type { FunctionalGridCellChange } from '@/components/table/functional-case-grid'
   import TableBody from '@/components/table/TableBody.vue'
   import TableHeader from '@/components/table/TableHeader.vue'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
   import { useEnum } from '@/store/modules/get-enum'
   import useUserStore from '@/store/modules/user'
   import { getUserName } from '@/api/user/user'
@@ -248,7 +248,7 @@ import { reportLoadError } from '@/utils/load-error'
   import { useCaseSpreadsheet } from './composables/useCaseSpreadsheet'
   import { useCaseDrafts } from './composables/useCaseDrafts'
   import { isPersistedCaseRow, normalizeLibraryCaseRow } from './rows'
-  import type { NavigationCreateSource } from '@/utils/navigation-create-defaults'
+  import type { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
 
   import CaseEditor from './components/CaseEditor.vue'
   import CaseHistoryDrawer from './components/CaseHistoryDrawer.vue'

@@ -4,8 +4,8 @@ import * as vue from 'vue'
 import { loadModule } from './helpers/auth-config-harness.mjs'
 import { deferred, flush } from './helpers/case-details-harness.mjs'
 
-const assets = loadModule('src/components/business/ui-case-step-create.ts')
-const dto = loadModule('src/views/uitest/case/details/runtime-results.ts', { '@/components/business/ui-case-step-create': assets })
+const assets = loadModule('src/components/business/uitest/steps/ui-case-step-create.ts')
+const dto = loadModule('src/views/uitest/case/details/runtime-results.ts', { '@/components/business/uitest/steps/ui-case-step-create': assets })
 const report = loadModule('src/components/reports/ui-report.ts')
 const long = '90071992547409930000'
 const node = (id = 0, changes = {}) => ({ id, status: 1, next_node_id: long, picture_path: 'example.png', ass_msg: 'kept', locator_engine: { used_source: 'configured' }, ...changes })
@@ -24,8 +24,8 @@ function setup(read = async () => response(null)) {
   const module = loadModule('src/views/uitest/case/details/composables/useCaseRuntimeResults.ts', {
     vue: { ...vue, onMounted: fn => callbacks.mount.push(fn), onActivated: fn => callbacks.activate.push(fn), onDeactivated: fn => callbacks.deactivate.push(fn), onBeforeUnmount: fn => callbacks.unmount.push(fn) },
     'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission },
-    '@/components/business/ui-case-step-create': assets, '../runtime-results': dto, '../config': config,
-    '@/api/system/execution_result': { getExecutionResultLatestResolved: query => { reads.push(query); return read(query) } },
+    '@/components/business/uitest/steps/ui-case-step-create': assets, '../runtime-results': dto, '../config': config,
+    '@/api/system/reports/execution-result': { getExecutionResultLatestResolved: query => { reads.push(query); return read(query) } },
   })
   const scope = vue.effectScope(), h = scope.run(() => module.useCaseRuntimeResults({ caseId: () => state.caseId, executionId: () => state.executionId, stepIds: () => state.stepIds, updated: (...args) => updates.push(args), refresh: () => refreshes.push(true), finished: value => finished.push(value) }))
   return { ...h, state, route, user, permission, callbacks, reads, updates, refreshes, finished, timers,

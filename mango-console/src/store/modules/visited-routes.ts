@@ -2,7 +2,7 @@
 // import { RouteLocationNormalized } from 'vue-router'
 // import pinia from '../pinia'
 // // import useCachedRouteStore from '@/store/modules/cached-routes'
-// // import { findCachedRoutes } from '../help'
+// // import { findCachedRoutes } from '@/store/modules/help'
 //
 // const visitedRoutes = JSON.parse(localStorage.getItem('visited-routes') || '[]')
 //

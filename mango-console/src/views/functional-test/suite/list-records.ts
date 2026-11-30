@@ -60,8 +60,8 @@ export type CaseListRow = Omit<ManualCaseDetail, 'priority'> & {
   scenario_tags: string[]
 }
 export interface UserOption {
-  key: number
-  title: string
+  value: number
+  label: string
 }
 const object = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value)
@@ -198,7 +198,7 @@ export function parseUserOptions(value: unknown): UserOption[] {
   if (!Array.isArray(value)) throw Error('Invalid users')
   return value.map((value) => {
     const row = object(value)
-    if (typeof row.title !== 'string') throw Error('Invalid user label')
-    return { key: id(row.key), title: row.title }
+    if (typeof row.label !== 'string') throw Error('Invalid user label')
+    return { value: id(row.value), label: row.label }
   })
 }

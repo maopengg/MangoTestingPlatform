@@ -20,7 +20,7 @@ function page(api = {}, query = { id: '1' }) {
       base,
       api,
       modules: {
-        '@/utils/lossless-json': lossless,
+        '@/utils/serialization/lossless-json': lossless,
         'vue-router': {
           useRoute: () => route,
           useRouter: () => ({
@@ -68,7 +68,7 @@ function editor(name, props, api = {}) {
     name === 'MockResponseEditor'
       ? 'response,headersText,headersError,onHeadersInput,updateField'
       : 'rows,updateField,updateOperator,addItem,removeItem',
-    { base, props, api, modules: { '@/utils/lossless-json': lossless } }
+    { base, props, api, modules: { '@/utils/serialization/lossless-json': lossless } }
   )
 }
 test('Mock page and all owned panels compile scripts and templates', () => {
@@ -271,7 +271,7 @@ function debug(api = {}) {
   return harness(
     'MockDebugPanel',
     'open,close,runDebug,draft,visible,resultVisible,result,loading',
-    { base, api, modules: { '@/utils/lossless-json': lossless } }
+    { base, api, modules: { '@/utils/serialization/lossless-json': lossless } }
   )
 }
 test('debug validates objects, freezes request and prevents duplicate sends; closed results cannot reopen', async () => {

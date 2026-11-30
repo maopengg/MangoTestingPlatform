@@ -8,8 +8,8 @@ const read = (relativePath) =>
 
 const casePageSource = read('../../../../src/views/apitest/case/index.vue')
 const infoPageSource = read('../../../../src/views/apitest/info/index.vue')
-const workbenchSource = read('../../../../src/components/business/ProjectProductNavigationWorkbench.vue')
-const sidebarSource = read('../../../../src/components/business/ProjectProductNavigationSidebar.vue')
+const workbenchSource = read('../../../../src/components/business/navigation/ProjectProductNavigationWorkbench.vue')
+const sidebarSource = read('../../../../src/components/business/navigation/ProjectProductNavigationSidebar.vue')
 
 test('API case and info pages use the shared product navigation workbench', () => {
   for (const source of [casePageSource, infoPageSource]) {

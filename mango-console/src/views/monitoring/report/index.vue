@@ -22,8 +22,7 @@
                   :placeholder="item.placeholder"
                   :options="enumStore.monitoring_log_status"
                   @change="onSearchRefresh"
-                  :field-names="fieldNames"
-                  value-key="key"
+
                   allow-clear
                   allow-search
                 />
@@ -36,7 +35,7 @@
 
     <template #default>
       <div class="mango-monitoring-report">
-        
+
         <a-table
           :scroll="{ x: reportTableScrollX }"
           :bordered="false"
@@ -133,12 +132,11 @@
 </template>
 
 <script lang="ts" setup>
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
-  import { usePagination } from '@/hooks/table'
+  import { usePagination } from '@/hooks/table/table'
   import { computed, ref, watch, onMounted, onActivated, onDeactivated, onBeforeUnmount } from 'vue'
   import { useRoute } from 'vue-router'
-  import { fieldNames } from '@/setting'
   import { createConditionItems, tableColumns, reportTableScrollX } from './config'
   import { createReportQuery, readMonitoringReport, readReportPage } from './records'
   import { getMonitoringReportList } from '@/api/monitoring/report'
@@ -146,7 +144,7 @@ import { reportLoadError } from '@/utils/load-error'
   import BaseSidePanel from '@/components/overlays/BaseSidePanel.vue'
   import { useEnum } from '@/store/modules/get-enum'
   import useUserStore from '@/store/modules/user'
-  import { getStatusTagColor, MONITORING_LOG_STATUS_COLORS } from '@/utils/status-color'
+  import { getStatusTagColor, MONITORING_LOG_STATUS_COLORS } from '@/utils/formatting/status-color'
 
   const conditionItems = createConditionItems()
   const rows = ref<MonitoringReport[]>([])
@@ -167,7 +165,7 @@ import { reportLoadError } from '@/utils/load-error'
   const available = () => mounted && active && route.path === '/monitoring/report/index'
   const monitoringLogStatusColor = (value: number) => getStatusTagColor(MONITORING_LOG_STATUS_COLORS, value)
   const statusTitle = (record: MonitoringReport) =>
-    enumStore.monitoring_log_status.find(item => String(item.key) === String(record.status))?.title || record.status_display || '-'
+    enumStore.monitoring_log_status.find(item => String(item.value) === String(record.status))?.label || record.status_display || '-'
 
   function closeDetail() {
     detailVisible.value = false

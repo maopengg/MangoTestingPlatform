@@ -17,8 +17,8 @@ function setup(request, onDrained) {
     'vue-router': { useRoute: () => ({ path: '/perf/run/details', query: { id: '1' } }), useRouter: () => ({}) },
     '@/store/modules/user': { default: () => ({ userId: 1, roleId: 1, token: 'fixture', selected_environment: 0 }) },
     '@/api/perf': { getPerfRunMetrics: request, unsubscribePerfRun: async () => ({ code: 200 }) },
-    echarts: {}, '@/utils/chartDensity': {},
-    '@/hooks/use-page-polling': { usePagePolling: () => ({ stop() {}, pause() {} }) },
+    echarts: {}, '@/utils/chart/chart-density': {},
+    '@/hooks/request/use-page-polling': { usePagePolling: () => ({ stop() {}, pause() {} }) },
   } })
   let id = '1', draws = 0
   const drained = []

@@ -1,7 +1,7 @@
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import useUserStore from '@/store/modules/user'
-import type { PollingContext } from '@/hooks/use-page-polling'
+import type { PollingContext } from '@/hooks/request/use-page-polling'
 import { readRunRouteId } from '../records'
 import type { RunContext, RunIdentity } from '../types'
 

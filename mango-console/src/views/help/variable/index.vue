@@ -109,13 +109,13 @@
 </template>
 
 <script setup lang="ts">
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
   import { Message, Notification } from '@arco-design/web-vue'
   import useUserStore from '@/store/modules/user'
-  import { scaleDensityPixels } from '@/hooks/useDisplayDensity'
-  import { getSystemRandomData, getSystemRandomList } from '@/api/system/system'
+  import { scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
+  import { getSystemRandomData, getSystemRandomList } from '@/api/system/operations/system'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
   import MethodClassCard from './components/MethodClassCard.vue'
   import { methodMenuSections } from './config'

@@ -5,7 +5,7 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 
-const source = readFileSync(new URL('../src/hooks/useDisplayDensity.ts', import.meta.url), 'utf8')
+const source = readFileSync(new URL('../src/hooks/app/useDisplayDensity.ts', import.meta.url), 'utf8')
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS },
 })
@@ -17,7 +17,7 @@ runInNewContext(outputText, {
     if (name === '@/store/types') return {
       DisplayDensity: { AUTO: 'auto', COMPACT: 'compact', STANDARD: 'standard', COMFORTABLE: 'comfortable' },
     }
-    { if (['@/utils/load-error', '@/utils/api-response'].includes(name)) return loadFeedbackModule(name); throw new Error(`Unexpected dependency: ${name}`) }
+    { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(name)) return loadFeedbackModule(name); throw new Error(`Unexpected dependency: ${name}`) }
   },
 })
 

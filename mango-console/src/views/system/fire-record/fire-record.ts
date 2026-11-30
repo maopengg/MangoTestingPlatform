@@ -1,4 +1,4 @@
-import { normalizeEmptyListTotal } from '@/utils/api-response'
+import { normalizeEmptyListTotal } from '@/utils/request/api-response'
 import type { FireRecordCondition } from './config'
 
 export type FireRecordId = number | string

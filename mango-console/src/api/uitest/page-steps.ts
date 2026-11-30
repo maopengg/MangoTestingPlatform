@@ -1,5 +1,6 @@
+import { type ApiOption, readApiOptionResponse } from '@/api/option-response'
 import { deleted, get, post, put } from '@/api/http'
-import type { UiPageStepsPayload } from '@/types/ui-test/case'
+import type { UiPageStepsPayload } from '@/types/uitest/case'
 import type { FlowData } from '@/types/components'
 
 export function getUiSteps(data: Record<string, unknown>, silentError = false) {
@@ -104,14 +105,14 @@ export function postUiPageStepOpenBrowser(data: {
 }
 
 export function getUiStepsPageStepsName(pageId: number) {
-  return get({
+  return get<ApiOption[]>({
     url: '/ui/page/steps/name',
     data: () => {
       return {
         page_id: pageId,
       }
     },
-  })
+  }).then(readApiOptionResponse)
 }
 
 export function getUiPageStepAssetProducts() {

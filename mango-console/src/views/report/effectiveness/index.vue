@@ -55,7 +55,6 @@
                     <span>测试环境</span>
                     <a-select
                       v-model="draftFilters.test_env"
-                      :field-names="fieldNames"
                       :options="enumStore.environment_type || []"
                       placeholder="全部测试环境"
                       multiple
@@ -67,7 +66,6 @@
                     <span>执行场景</span>
                     <a-select
                       v-model="draftFilters.execution_scene"
-                      :field-names="fieldNames"
                       :options="sceneOptions"
                       placeholder="全部执行场景"
                       multiple
@@ -79,7 +77,6 @@
                     <span>执行范围</span>
                     <a-select
                       v-model="draftFilters.execution_scope"
-                      :field-names="fieldNames"
                       :options="scopeOptions"
                       placeholder="全部执行范围"
                       multiple
@@ -133,7 +130,7 @@
       </TableHeader>
     </template>
     <template #default>
-      
+
       <div id="mango-effectiveness-report-image" class="mango-effectiveness-report-document">
         <div class="mango-effectiveness-paper-page mango-effectiveness-paper-page--summary">
           <span class="mango-effectiveness-paper-page__number">01 / 07 · 质量摘要</span>
@@ -1078,7 +1075,7 @@
 </template>
 
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, nextTick, onMounted, onBeforeUnmount, onActivated, onDeactivated, reactive, ref, watch } from 'vue'
   import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
@@ -1097,14 +1094,13 @@ import { reportLoadError } from '@/utils/load-error'
   } from '@arco-design/web-vue/es/icon'
   import { useEnum } from '@/store/modules/get-enum'
   import { useProject } from '@/store/modules/get-project'
-  import { fieldNames } from '@/setting'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
   import TestReportResultDrawer from '@/components/reports/TestReportResultDrawer.vue'
   import DiagnosticMarkdownDrawer from '@/components/reports/DiagnosticMarkdownDrawer.vue'
   import {
     getAutomationEffectivenessOverview,
     postAutomationEffectivenessCacheClear,
-  } from '@/api/system/automation-effectiveness'
+  } from '@/api/system/reports/automation-effectiveness'
   import EffectivenessChart from './components/EffectivenessChart.vue'
   import EffectivenessAiNote from './components/EffectivenessAiNote.vue'
   import EffectivenessEmptyState from './components/EffectivenessEmptyState.vue'
@@ -1219,10 +1215,10 @@ import { reportLoadError } from '@/utils/load-error'
     return { label: '较高', color: 'green', description: '样本规模、执行记录和环比数据较完整。' }
   })
   const sceneOptions = computed(() =>
-    (enumStore.automation_execution_scene || []).filter((item) => item.key !== 'unclassified')
+    (enumStore.automation_execution_scene || []).filter((item) => item.value !== 'unclassified')
   )
   const scopeOptions = computed(() =>
-    (enumStore.automation_execution_scope || []).filter((item) => item.key !== 'unclassified')
+    (enumStore.automation_execution_scope || []).filter((item) => item.value !== 'unclassified')
   )
   const selectedProjectProductId = computed(() => selectedEffectivenessProduct(filters.project_product))
   const selectedProjectProductTitle = computed(() => {
@@ -1265,13 +1261,13 @@ import { reportLoadError } from '@/utils/load-error'
     () => `筛选条件${activeFilterCount.value ? `（${activeFilterCount.value}）` : ''}`
   )
   const optionTitles = (
-    options: Array<{ key: string | number; title: string }> | null | undefined,
+    options: Array<{ value: string | number; label: string }> | null | undefined,
     values: Array<string | number>,
     fallback: string
   ) => {
     if (!values.length) return fallback
     const titles = values
-      .map((value) => options?.find((item) => String(item.key) === String(value))?.title)
+      .map((value) => options?.find((item) => String(item.value) === String(value))?.label)
       .filter(Boolean)
     return titles.length ? titles.join('、') : fallback
   }
@@ -2658,7 +2654,7 @@ import { reportLoadError } from '@/utils/load-error'
     const environmentIndex = effectivenessChartIndex({ dataIndex: data?.environmentIndex })
     if (sceneIndex === null || environmentIndex === null) return
     const scene = overview.scene_matrix.scenes[sceneIndex], environment = overview.scene_matrix.environments[environmentIndex]
-    if (scene && environment) return openReportList({ execution_scene: scene.key, test_env: environment.key })
+    if (scene && environment) return openReportList({ execution_scene: scene.value, test_env: environment.value })
   }
   function taskHealthClass(item: EffectivenessTask) {
     if (item.consecutive_abnormal >= 2 || (item.final_pass_rate !== null && item.final_pass_rate < 70))

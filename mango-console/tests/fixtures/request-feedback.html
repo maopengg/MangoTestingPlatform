@@ -8,7 +8,7 @@ import ArcoVue from '@arco-design/web-vue'
 import '@arco-design/web-vue/dist/arco.css'
 import '../../src/styles/index.css'
 import MangoRequestFeedback from '../../src/components/feedback/MangoRequestFeedback.vue'
-import { reportLoadError, requestFailureMessage } from '../../src/utils/load-error'
+import { reportLoadError, requestFailureMessage } from '../../src/utils/request/load-error'
 const App = {
   setup() {
     const error = ref(''), attempts = ref(0)

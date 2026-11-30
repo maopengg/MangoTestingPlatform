@@ -19,7 +19,6 @@
                   multiple
                   allow-clear
                   :max-tag-count="1"
-                  :field-names="fieldNames"
                   :options="environmentOptions"
                   placeholder="请选择测试环境"
                 />
@@ -31,7 +30,6 @@
                   multiple
                   allow-clear
                   :max-tag-count="1"
-                  :field-names="fieldNames"
                   :options="caseTypeOptions"
                   placeholder="请选择用例类型"
                 />
@@ -43,7 +41,6 @@
                   multiple
                   allow-clear
                   :max-tag-count="1"
-                  :field-names="fieldNames"
                   :options="sceneOptions"
                   placeholder="请选择执行场景"
                 />
@@ -53,7 +50,6 @@
                 <a-select
                   v-model="statusFilter"
                   allow-clear
-                  :field-names="fieldNames"
                   :options="statusOptions"
                   placeholder="请选择开启状态"
                 />
@@ -63,7 +59,6 @@
                 <a-select
                   v-model="noticeFilter"
                   allow-clear
-                  :field-names="fieldNames"
                   :options="noticeStatusOptions"
                   placeholder="请选择通知状态"
                 />
@@ -73,7 +68,6 @@
                 <a-select
                   v-model="saveStateFilter"
                   allow-clear
-                  :field-names="fieldNames"
                   :options="saveStateOptions"
                   placeholder="请选择保存状态"
                 />
@@ -131,7 +125,6 @@
                     multiple
                     allow-search
                     :max-tag-count="1"
-                    :field-names="fieldNames"
                     :options="timingOptions"
                     :disabled="isReadOnlyRow(record)"
                     placeholder="请选择定时策略"
@@ -147,7 +140,6 @@
                     allow-clear
                     allow-search
                     :max-tag-count="1"
-                    :field-names="fieldNames"
                     :options="environmentOptions"
                     :disabled="isReadOnlyRow(record)"
                     @change="onEnvironmentChange(record)"
@@ -162,7 +154,6 @@
                     multiple
                     allow-clear
                     :max-tag-count="1"
-                    :field-names="fieldNames"
                     :options="caseTypeOptions"
                     :disabled="isReadOnlyRow(record)"
                     placeholder="留空表示全部类型"
@@ -177,7 +168,6 @@
                     multiple
                     allow-clear
                     :max-tag-count="1"
-                    :field-names="fieldNames"
                     :options="scenesForEnvironments(record.test_envs)"
                     :disabled="isReadOnlyRow(record)"
                     placeholder="请选择执行场景"
@@ -202,7 +192,6 @@
                   <a-select
                     v-model="record.case_people"
                     allow-search
-                    :field-names="fieldNames"
                     :options="userOptions"
                     :disabled="isReadOnlyRow(record)"
                     placeholder="请选择负责人"
@@ -319,7 +308,6 @@
           multiple
           allow-search
           :max-tag-count="1"
-          :field-names="fieldNames"
           :options="timingOptions"
           placeholder="请选择定时策略"
         />
@@ -329,7 +317,6 @@
           v-model="batchForm.test_envs"
           multiple
           :max-tag-count="1"
-          :field-names="fieldNames"
           :options="environmentOptions"
           placeholder="请选择测试环境"
           @change="clearInvalidBatchScenes"
@@ -341,7 +328,6 @@
           multiple
           allow-clear
           :max-tag-count="1"
-          :field-names="fieldNames"
           :options="caseTypeOptions"
           placeholder="留空表示全部类型"
         />
@@ -351,7 +337,6 @@
           v-model="batchForm.execution_scenes"
           multiple
           :max-tag-count="1"
-          :field-names="fieldNames"
           :options="scenesForEnvironments(batchForm.test_envs)"
           placeholder="请选择执行场景"
         />
@@ -360,7 +345,6 @@
         <a-select
           v-model="batchForm.case_people"
           allow-search
-          :field-names="fieldNames"
           :options="userOptions"
           placeholder="请选择负责人"
         />
@@ -400,22 +384,22 @@
 
 <script lang="ts" setup>
   import { computed, ref, watch } from 'vue'
-  import { usePagination } from '@/hooks/table'
+  import { usePagination } from '@/hooks/table/table'
   import { Message, Modal } from '@arco-design/web-vue'
-  import { fieldNames } from '@/setting'
   import { useEnum } from '@/store/modules/get-enum'
   import {
     deleteSystemTaskGroup,
     getSystemTaskModuleConfig,
     postSystemTaskGroups,
     putSystemTaskGroup,
-  } from '@/api/system/tasks'
-  import { getSystemTimingList } from '@/api/system/time'
-  import { getSystemNoticeName } from '@/api/system/notice_group'
+  } from '@/api/system/scheduling/tasks'
+  import type { ApiOption } from '@/api/option-response'
+  import { getSystemTimingList } from '@/api/system/operations/time'
+  import { getSystemNoticeName } from '@/api/system/resources/notice-group'
   import { getUserName } from '@/api/user/user'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import TableFooter from '@/components/table/TableFooter.vue'
-  import ProductModuleLevelSelect from '@/components/business/ProductModuleLevelSelect.vue'
+  import ProductModuleLevelSelect from '@/components/business/navigation/ProductModuleLevelSelect.vue'
 
   const props = defineProps<{
     visible: boolean
@@ -431,7 +415,7 @@
   const loading = ref(false)
   const rows = ref<any[]>([])
   const moduleOptions = ref<any[]>([])
-  const timingOptions = ref<any[]>([])
+  const timingOptions = ref<ApiOption[]>([])
   const userOptions = ref<any[]>([])
   const noticeOptions = ref<any[]>([])
   const moduleFilter = ref<number | undefined>()
@@ -457,30 +441,30 @@
     'production_regression',
   ]
   const statusOptions = [
-    { key: 1, title: '已开启' },
-    { key: 0, title: '已关闭' },
+    { value: 1, label: '已开启' },
+    { value: 0, label: '已关闭' },
   ]
   const noticeStatusOptions = [
-    { key: 1, title: '通知' },
-    { key: 0, title: '不通知' },
+    { value: 1, label: '通知' },
+    { value: 0, label: '不通知' },
   ]
   const saveStateOptions = [
-    { key: 'saved', title: '已保存' },
-    { key: 'unsaved', title: '未保存' },
-    { key: 'deleted', title: '已删除' },
-    { key: 'covered', title: '已覆盖' },
-    { key: 'unconfigured', title: '未配置' },
+    { value: 'saved', label: '已保存' },
+    { value: 'unsaved', label: '未保存' },
+    { value: 'deleted', label: '已删除' },
+    { value: 'covered', label: '已覆盖' },
+    { value: 'unconfigured', label: '未配置' },
   ]
   const sceneOptions = computed(() =>
     (enumStore.automation_execution_scene || []).filter(
-      (item: any) => !['unclassified', 'effectiveness_test'].includes(String(item.key))
+      (item: any) => !['unclassified', 'effectiveness_test'].includes(String(item.value))
     )
   )
   const environmentOptions = computed(() => enumStore.environment_type || [])
   const caseTypeOptions = computed(() =>
     (enumStore.test_case_type || []).map((item: any) => ({
       ...item,
-      disabled: [3, 4].includes(Number(item.key)),
+      disabled: [3, 4].includes(Number(item.value)),
     }))
   )
   const batchCoveredCount = computed(() => {
@@ -619,7 +603,7 @@
 
   function comparableValue(value: any) {
     if (value && typeof value === 'object') {
-      return value.id ?? value.value ?? value.key ?? ''
+      return value.id ?? value.value ?? ''
     }
     return value ?? ''
   }
@@ -809,14 +793,14 @@
     const hasNonProduction = values.some((value) => value !== 2)
     if (hasProduction && hasNonProduction) return sceneOptions.value
     return sceneOptions.value.filter((item: any) => {
-      const scene = String(item.key)
+      const scene = String(item.value)
       if (hasProduction) return productionScenes.includes(scene)
       return scene !== 'stability_monitoring'
     })
   }
   function clearInvalidScene(record: any) {
     const allowed = new Set(
-      scenesForEnvironments(record.test_envs).map((item: any) => String(item.key))
+      scenesForEnvironments(record.test_envs).map((item: any) => String(item.value))
     )
     record.execution_scenes = normalizeStringArray(record.execution_scenes).filter((scene) =>
       allowed.has(scene)
@@ -824,7 +808,7 @@
   }
   function clearInvalidBatchScenes() {
     const allowed = new Set(
-      scenesForEnvironments(batchForm.value.test_envs).map((item: any) => String(item.key))
+      scenesForEnvironments(batchForm.value.test_envs).map((item: any) => String(item.value))
     )
     batchForm.value.execution_scenes = batchForm.value.execution_scenes.filter((scene) =>
       allowed.has(scene)

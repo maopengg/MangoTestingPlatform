@@ -75,7 +75,7 @@ export function setupSuiteList(api = {}, overrides = {}) {
         '@/store/modules/get-enum': {
           useEnum: () => ({ getEnum: overrides.enums ?? (async () => {}) }),
         },
-        '@/hooks/table': {
+        '@/hooks/table/table': {
           usePagination: (callback) => {
             const pagination = vue.reactive({
               page: 1,
@@ -87,7 +87,7 @@ export function setupSuiteList(api = {}, overrides = {}) {
             return pagination
           },
         },
-        '@/hooks/use-latest-request': {
+        '@/hooks/request/use-latest-request': {
           useLatestRequest: () => {
             let sequence = 0
             return {

@@ -231,7 +231,10 @@ def register_functional_test_tools(mcp):
 
     @mcp.tool()
     def create_functional_test_case(fields: dict) -> dict:
-        """创建功能测试用例库资产。必须传 project_product、module、owner、case_no、title、test_point（测试场景）、test_types、priority、scenario_layer、scenario_type、scenario_tags；三级分类均可为空，不得传执行结果。"""
+        """创建功能测试用例库资产。必须传 project_product、module、owner、case_no、title、test_point（测试场景）、test_types、priority、scenario_layer、scenario_type、scenario_tags；三级分类均可为空，不得传执行结果。
+
+        scenario_tags：常规验证可多选并搭配生产巡检或生产回归，两种生产标签互斥；稳定性监测、临时验证、性能测试、效果评测须单独选择。
+        """
         result = FunctionalTestMutationService.create_case(
             dict(fields or {}),
             current_user().id,

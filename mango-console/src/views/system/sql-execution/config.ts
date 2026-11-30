@@ -1,8 +1,8 @@
 import { reactive, ref } from 'vue'
 import { FormItem } from '@/types/components'
-import { useTableIndexColumn, useTableColumn } from '@/hooks/table'
-import { createIdSearchValue } from '@/utils/id-search'
-import { enableMultiSelectSearch } from '@/utils/search-condition'
+import { useTableIndexColumn, useTableColumn } from '@/hooks/table/table'
+import { createIdSearchValue } from '@/components/table/config/id-search'
+import { enableMultiSelectSearch } from '@/utils/search/search-condition'
 
 export const tableScrollX = 2670
 export const SQL_EXECUTION_OPTION_KEYS = {

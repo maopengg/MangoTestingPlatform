@@ -24,7 +24,7 @@ function setup(api = {}, extraProps = {}) {
     base, props: { visible: false, scopes: scopes(), initialScopeKey: 'a', userOptions: [], currentUserId: 1, ...extraProps }, modules: {
       vue: { ...vue, onMounted: fn => life.mount.push(fn), onBeforeUnmount: fn => life.unmount.push(fn), onActivated: fn => life.activate.push(fn), onDeactivated: fn => life.deactivate.push(fn) },
       'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user },
-      '@/store/modules/get-enum': { useEnum: () => ({ pytest_asset_status: [0, 1, 2, 3, 4].map(key => ({ key, title: String(key) })) }) },
+      '@/store/modules/get-enum': { useEnum: () => ({ pytest_asset_status: [0, 1, 2, 3, 4].map(key => ({ value: key, label: String(key) })) }) },
       '@arco-design/web-vue': { Message: Object.fromEntries(['success', 'error', 'warning'].map(key => [key, value => messages.push([key, value])])), Modal: { confirm: options => {
         const modal = { options, closed: false, close() { modal.closed = true } }; confirmations.push(modal); return modal
       } } },
@@ -242,9 +242,9 @@ test('unmount during save suppresses late callbacks and preserves the original p
 
 test('asset status choices preserve publication business constraints and the actual SFC compiles', () => {
   const h = setup()
-  assert.deepEqual(h.assetStatusOptions({ publication_status: 'prepublished', asset_status: 0 }).map(option => option.key), [0])
-  assert.deepEqual(h.assetStatusOptions({ publication_status: 'published', asset_status: 1 }).map(option => option.key), [1])
-  assert.deepEqual(h.assetStatusOptions({ publication_status: 'unpublished', asset_status: 0 }).map(option => option.key), [0, 2, 3, 4])
+  assert.deepEqual(h.assetStatusOptions({ publication_status: 'prepublished', asset_status: 0 }).map(option => option.value), [0])
+  assert.deepEqual(h.assetStatusOptions({ publication_status: 'published', asset_status: 1 }).map(option => option.value), [1])
+  assert.deepEqual(h.assetStatusOptions({ publication_status: 'unpublished', asset_status: 0 }).map(option => option.value), [0, 2, 3, 4])
   h.close()
   const filename = path.join(base, 'components/PytestCaseBatchEditor.vue'), { descriptor } = parse(readFileSync(filename, 'utf8'), { filename })
   const script = compileScript(descriptor, { id: filename })

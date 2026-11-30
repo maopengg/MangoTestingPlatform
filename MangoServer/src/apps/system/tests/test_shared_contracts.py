@@ -31,6 +31,8 @@ from mangotools.contracts import (
     UiStepDataContract,
 )
 from mangotools.enums import TestCaseTypeEnum
+from mangotools.enums import NotificationLevelEnum
+from scripts.audits.export_notification_levels import render_notification_levels
 
 from src.apps.auto_api.schemas.recording import ApiRecordingSchema
 from src.apps.auto_ui.schemas.execution import UiPageStepExecutionSchema
@@ -67,6 +69,17 @@ CONTRACTS = (
 
 
 class SharedContractTests(SimpleTestCase):
+    def test_frontend_notification_enum_is_generated_from_the_shared_definition(self):
+        target = Path(__file__).resolve().parents[5] / 'mango-console/src/types/notification-level.generated.ts'
+        self.assertEqual(target.read_text(encoding='utf-8'), render_notification_levels())
+
+    def test_socket_level_is_additive_and_independent_of_code(self):
+        self.assertIsNone(SocketEnvelopeContract(code=200, msg='示例').level)
+        for level in NotificationLevelEnum:
+            for code in (200, 300):
+                packet = SocketEnvelopeContract(code=code, msg='示例', level=level)
+                self.assertEqual(SocketEnvelopeContract.model_validate_json(packet.model_dump_json()).level, level)
+
     def test_json_schema_snapshot(self):
         expected = json.loads(SNAPSHOT_PATH.read_text(encoding="utf-8"))
         actual = {contract.__name__: contract.model_json_schema() for contract in CONTRACTS}

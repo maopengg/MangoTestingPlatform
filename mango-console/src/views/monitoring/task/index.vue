@@ -248,15 +248,15 @@
 <script lang="ts" setup>
   import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
   import { Message, Modal } from '@arco-design/web-vue'
-  import { formatProjectProductPath } from '@/utils/business-format'
-  import { getStatusTagColor, MONITORING_TASK_STATUS_COLORS } from '@/utils/status-color'
+  import { formatProjectProductPath } from '@/utils/formatting/business-format'
+  import { getStatusTagColor, MONITORING_TASK_STATUS_COLORS } from '@/utils/formatting/status-color'
   import { useEnum } from '@/store/modules/get-enum'
-  import { scaleDensityPixels } from '@/hooks/useDisplayDensity'
+  import { scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
   import { deleteMonitoringTask } from '@/api/monitoring/task'
-  import type { NavigationCreateSource } from '@/utils/navigation-create-defaults'
+  import type { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
   import CodeEditor from '@/components/editors/CodeEditor.vue'
   import BaseSidePanel from '@/components/overlays/BaseSidePanel.vue'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
   import MonitoringTaskEditor from './components/MonitoringTaskEditor.vue'
   import MonitoringTaskDemo from './components/MonitoringTaskDemo.vue'
   import { createConditionItems } from './config'
@@ -315,7 +315,7 @@
     if (!task) return '-'
     if (task.status === 1 && !task.pid) return '等待执行服务'
     if (task.status !== 1 && task.status !== 5 && task.pid) return '停止中'
-    return enumStore.monitoring_task_status.find(item => Number(item.key) === task.status)?.title || task.status_display || '未知状态'
+    return enumStore.monitoring_task_status.find(item => Number(item.value) === task.status)?.label || task.status_display || '未知状态'
   }
   const workspaceStatusText = computed(() => monitoringTaskStatusText(workspaceTask.value))
   const operationBusy = computed(() => configSaving.value || fileSaving.value || workspaceActionLoading.value || deletingIds.size > 0)

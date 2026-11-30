@@ -1,5 +1,5 @@
-import { readElementEditor, type ElementEditorDraft } from '@/components/business/ui-element-editor'
-import { liveId, liveObject, readLiveResult, type LiveId } from '@/components/business/ui-live-workbench'
+import { readElementEditor, type ElementEditorDraft } from '@/components/business/uitest/elements/ui-element-editor'
+import { liveId, liveObject, readLiveResult, type LiveId } from '@/components/business/uitest/workbench/ui-live-workbench'
 
 export type ElementRow = Omit<ElementEditorDraft, 'id'> & { id: LiveId; ai_heal_status: number; update_user: { name: string; username: string } | null; update_time: string }
 export interface ElementPage { id: LiveId; name: string; url: string; project_product: { id: LiveId; ui_client_type: LiveId } | null }

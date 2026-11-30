@@ -21,8 +21,8 @@
     </template>
 
     <template #default>
-      
-      
+
+
       <div v-if="taskConfigLoading && !taskConfig" class="mango-section-card mango-timing-case-initial-loading">
         <a-spin :loading="true" tip="正在读取定时任务配置..." />
       </div>
@@ -48,8 +48,8 @@
             </a-button>
           </div>
 
-          
-          
+
+
           <MangoRequestFeedback v-if="bindingError" :message="(bindingError)" />
 
           <div class="mango-soft-panel mango-timing-case-filter">
@@ -57,11 +57,9 @@
               <a-form-item label="测试类型">
                 <a-select
                   v-model="addForm.type"
-                  :field-names="fieldNames"
                   :options="taskCaseTypeOptions"
                   :disabled="fixedTaskType !== null"
                   allow-search
-                  value-key="key"
                   @change="changeType"
                 />
               </a-form-item>
@@ -98,7 +96,6 @@
                   <div class="mango-timing-case-selector-tooltip">
                     <a-select
                       v-model="addForm.levels"
-                      :field-names="fieldNames"
                       :options="enumStore.case_level"
                       allow-clear
                       allow-search
@@ -107,7 +104,6 @@
                       :max-tag-count="1"
                       :trigger-props="candidateFilterTriggerProps"
                       placeholder="请选择优先级"
-                      value-key="key"
                       @change="loadCandidateCases" data-testid="qa-views-timing-tasks-case-select-请选择优先级"
                     />
                   </div>
@@ -118,7 +114,6 @@
                   <div class="mango-timing-case-selector-tooltip">
                     <a-select
                       v-model="addForm.scenarioLayers"
-                      :field-names="fieldNames"
                       :options="enumStore.api_case_scenario_layer"
                       allow-clear
                       allow-search
@@ -127,7 +122,6 @@
                       :max-tag-count="1"
                       :trigger-props="candidateFilterTriggerProps"
                       placeholder="请选择测试层级"
-                      value-key="key"
                       @change="loadCandidateCases" data-testid="qa-views-timing-tasks-case-select-请选择测试层级"
                     />
                   </div>
@@ -138,7 +132,6 @@
                   <div class="mango-timing-case-selector-tooltip">
                     <a-select
                       v-model="addForm.scenarioTypes"
-                      :field-names="fieldNames"
                       :options="enumStore.api_case_scenario_type"
                       allow-clear
                       allow-search
@@ -147,7 +140,6 @@
                       :max-tag-count="1"
                       :trigger-props="candidateFilterTriggerProps"
                       placeholder="请选择验证类型"
-                      value-key="key"
                       @change="loadCandidateCases" data-testid="qa-views-timing-tasks-case-select-请选择验证类型"
                     />
                   </div>
@@ -158,7 +150,6 @@
                   <div class="mango-timing-case-selector-tooltip">
                     <a-select
                       v-model="addForm.scenarioTags"
-                      :field-names="fieldNames"
                       :options="enumStore.api_case_scenario_tag"
                       allow-clear
                       allow-search
@@ -167,7 +158,6 @@
                       :max-tag-count="1"
                       :trigger-props="candidateFilterTriggerProps"
                       placeholder="请选择执行场景"
-                      value-key="key"
                       @change="loadCandidateCases" data-testid="qa-views-timing-tasks-case-select-请选择执行场景"
                     />
                   </div>
@@ -318,9 +308,9 @@
             </div>
           </div>
 
-          
-          
-          
+
+
+
           <MangoRequestFeedback v-if="deletionError" :message="(deletionError)" />
 
           <div class="mango-soft-panel mango-timing-case-bound-filter">
@@ -328,12 +318,10 @@
               <a-form-item label="测试类型">
                 <a-select
                   v-model="boundFilter.type"
-                  :field-names="fieldNames"
                   :options="taskCaseTypeOptions"
                   allow-clear
                   allow-search
                   placeholder="全部类型"
-                  value-key="key"
                   @change="onBoundTypeChange" data-testid="qa-views-timing-tasks-case-select-全部类型"
                 />
               </a-form-item>
@@ -358,26 +346,22 @@
                 <a-select
                   v-else
                   v-model="boundFilter.module"
-                  :field-names="fieldNames"
                   :options="boundModuleOptions"
                   :loading="boundModuleLoading"
                   allow-clear
                   allow-search
                   placeholder="全部模块名称"
-                  value-key="key"
                   @change="onBoundFilterChange" data-testid="qa-views-timing-tasks-case-select-全部模块名称"
                 />
               </a-form-item>
               <a-form-item label="负责人">
                 <a-select
                   v-model="boundFilter.casePeople"
-                  :field-names="fieldNames"
                   :options="ownerOptions"
                   :loading="ownerLoading"
                   allow-clear
                   allow-search
                   placeholder="全部负责人"
-                  value-key="key"
                   @change="onBoundFilterChange" data-testid="qa-views-timing-tasks-case-select-全部负责人"
                 />
               </a-form-item>
@@ -426,7 +410,7 @@
                   </template>
                   <template v-else-if="item.key === 'type'" #cell="{ record }">
                     <a-tag :color="enumStore.colors[record.type]" size="small">
-                      {{ enumStore.test_case_type[record.type]?.title || '-' }}
+                      {{ enumStore.test_case_type[record.type]?.label || '-' }}
                     </a-tag>
                   </template>
                   <template v-else-if="item.key === 'case_id'" #cell="{ record }">
@@ -541,7 +525,6 @@
             <a-form-item label="用例类型">
               <a-select
                 v-model="ruleFilter.caseTypes"
-                :field-names="fieldNames"
                 :options="taskCaseTypeOptions"
                 multiple
                 tag-nowrap
@@ -565,7 +548,6 @@
             <a-form-item label="执行场景">
               <a-select
                 v-model="ruleFilter.scenarioTags"
-                :field-names="fieldNames"
                 :options="enumStore.api_case_scenario_tag"
                 multiple
                 tag-nowrap
@@ -630,17 +612,16 @@
 </template>
 
 <script lang="ts" setup>
-  import { useDebouncedSearch } from '@/hooks/useDebouncedSearch'
+  import { useDebouncedSearch } from '@/hooks/table/useDebouncedSearch'
 
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
   import { Message, Modal } from '@arco-design/web-vue'
   import { useRoute } from 'vue-router'
   import useUserStore from '@/store/modules/user'
   import usePermissionStore from '@/store/modules/permission'
-  import { fieldNames } from '@/setting'
-  import { scaleDensityLength } from '@/hooks/useDisplayDensity'
-  import { usePagination, useRowKey, useRowSelection } from '@/hooks/table'
+  import { scaleDensityLength } from '@/hooks/app/useDisplayDensity'
+  import { usePagination, useRowKey, useRowSelection } from '@/hooks/table/table'
   import { candidateColumns, candidateExecutionVersionOptions, tableColumns } from './config'
   import type { CandidateExecutionVersion } from './config'
   import { parseTaskCaseConfig, type TaskCaseConfig, type TaskCaseId } from './task-config'
@@ -649,17 +630,17 @@
     getSystemTasksRunCase,
     getSystemTasksTypeCaseName,
     postSystemTasksRunCase,
-  } from '@/api/system/tasks_details'
+  } from '@/api/system/scheduling/tasks-details'
   import { useEnum } from '@/store/modules/get-enum'
   import { getPytestProductName } from '@/api/pytest/product'
   import { getUserName } from '@/api/user/user'
   import TableBody from '@/components/table/TableBody.vue'
   import TableFooter from '@/components/table/TableFooter.vue'
   import StickyHorizontalTable from '@/components/table/StickyHorizontalTable.vue'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
-  import ProductModuleSelect from '@/components/business/ProductModuleSelect.vue'
-  import { formatModulePath, formatProjectProductPath } from '@/utils/business-format'
-  import { getSystemTasks } from '@/api/system/tasks'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
+  import ProductModuleSelect from '@/components/business/navigation/ProductModuleSelect.vue'
+  import { formatModulePath, formatProjectProductPath } from '@/utils/formatting/business-format'
+  import { getSystemTasks } from '@/api/system/scheduling/tasks'
   import { parseBoundCases, parseBoundCaseKeys, parseCandidateCases, parseTaskCaseOptions, taskCaseLeaf, taskCaseSuccessMessage,
     type BoundCaseRecord, type CandidateCase, type TaskCaseOption } from './case-records'
   import { useRuleCaseSelection } from './composables/useRuleCaseSelection'
@@ -723,8 +704,8 @@
     (enumStore.test_case_type || []).map((item) => ({
       ...item,
       disabled:
-        [3, 4].includes(Number(item.key)) ||
-        (configuredCaseTypes.value.length > 0 && !configuredCaseTypes.value.includes(Number(item.key))),
+        [3, 4].includes(Number(item.value)) ||
+        (configuredCaseTypes.value.length > 0 && !configuredCaseTypes.value.includes(Number(item.value))),
     }))
   )
   const isManualScope = computed(() => taskConfig.value?.execution_scope === 'manual')
@@ -888,21 +869,21 @@
     return record.scenario_tags
   }
 
-  function getEnumTitle(options: Array<{ key: string | number; title: string }> | undefined, value: unknown) {
-    return options?.find(item => String(item.key) === String(value))?.title || '-'
+  function getEnumTitle(options: Array<{ value: string | number; label: string }> | undefined, value: unknown) {
+    return options?.find(item => String(item.value) === String(value))?.label || '-'
   }
 
-  function optionTitle(options: Array<{ key: string | number; title: string }> | undefined, value: unknown) {
+  function optionTitle(options: Array<{ value: string | number; label: string }> | undefined, value: unknown) {
     return getEnumTitle(options, value)
   }
 
   function selectedFilterText(
     values: Array<string | number>,
-    options: Array<{ key?: string | number; value?: string | number; title?: string; label?: string }> = []
+    options: Array<{ value: string | number; label: string }> = []
   ) {
     return values.map((value) => {
-      const option = options.find((item) => String(item.key ?? item.value) === String(value))
-      return option?.title ?? option?.label ?? String(value)
+      const option = options.find((item) => String(item.value) === String(value))
+      return option?.label ?? String(value)
     }).join('、')
   }
 

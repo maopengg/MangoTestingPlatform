@@ -32,7 +32,7 @@
             <a-select
               :model-value="getOverrideType(record)"
               :options="getOverrideTypeOptions(record)"
-              :field-names="{ value: 'key', label: 'title' }"
+
               :disabled="readonly"
               allow-clear
               placeholder="不覆盖"
@@ -126,12 +126,12 @@
     DataFactoryOutputConfig,
   } from '@/types/data-factory'
   import { computed } from 'vue'
-  import { scaleDensityLength } from '@/hooks/useDisplayDensity'
+  import { scaleDensityLength } from '@/hooks/app/useDisplayDensity'
   import { useEnum } from '@/store/modules/get-enum'
 
   interface EnumOption {
-    key: number | null
-    title: string
+    value: number | string | null
+    label: string
   }
 
   const props = withDefaults(
@@ -296,15 +296,15 @@
   const rows = computed(() => props.fields || [])
   const generatorOptions = computed(() =>
     (props.generatorOptions || [])
-      .filter((item) => !REMOVED_GENERATOR_TYPES.includes(Number(item.key)))
+      .filter((item) => !REMOVED_GENERATOR_TYPES.includes(Number(item.value)))
       .map((item) => ({
         ...item,
-        title: getGeneratorTypeTitle(item),
+        label: getGeneratorTypeTitle(item),
       }))
-      .sort((left, right) => getGeneratorTypeOrder(left.key) - getGeneratorTypeOrder(right.key))
+      .sort((left, right) => getGeneratorTypeOrder(left.value) - getGeneratorTypeOrder(right.value))
   )
   const overrideTypeOptions = computed(() => [
-    { key: null, title: '不覆盖' },
+    { value: null, label: '不覆盖' },
     ...generatorOptions.value,
   ])
 
@@ -313,14 +313,14 @@
       return overrideTypeOptions.value
     }
     return overrideTypeOptions.value.filter(
-      (item) => Number(item.key) !== GENERATOR_TYPE_DEPENDENCY_FIELD
+      (item) => Number(item.value) !== GENERATOR_TYPE_DEPENDENCY_FIELD
     )
   }
 
   function enumTitle(value: any) {
     const title = generatorOptions.value.find(
-      (it) => Number(it.key) === normalizeGeneratorType(value)
-    )?.title
+      (it) => Number(it.value) === normalizeGeneratorType(value)
+    )?.label
     return title || (value ?? '-')
   }
 
@@ -335,7 +335,7 @@
       [GENERATOR_TYPE_RANDOM_INTEGER]: '随机整数（1-100）',
       [GENERATOR_TYPE_RANDOM_DECIMAL]: '随机小数（1-100，2位）',
     }
-    return titleMap[Number(option.key)] || option.title
+    return titleMap[Number(option.value)] || option.label
   }
 
   function getOverrideRule(row: DataFactoryFieldRule): DataFactoryFieldOverrideRule | undefined {

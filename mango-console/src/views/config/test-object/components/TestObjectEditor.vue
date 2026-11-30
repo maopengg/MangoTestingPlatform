@@ -33,7 +33,7 @@
             <a-select
               v-model="draft.environment"
               :options="enumStore.environment_type"
-              :field-names="fieldNames"
+
               placeholder="请选择被测环境"
               allow-clear
               allow-search
@@ -43,7 +43,7 @@
             <a-select
               v-model="draft.auto_type"
               :options="enumStore.auto_type"
-              :field-names="fieldNames"
+
               placeholder="请选择产品的端类型"
               allow-clear
               allow-search
@@ -74,10 +74,9 @@
 <script setup lang="ts">
   import { reactive, ref } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import { postUserTestObject, putUserTestObject } from '@/api/system/test_object'
+  import { postUserTestObject, putUserTestObject } from '@/api/system/resources/test-object'
   import { useEnum } from '@/store/modules/get-enum'
-  import { fieldNames } from '@/setting'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
   import TestTargetEditor from './TestTargetEditor.vue'
   import {
     createTargetDraft,

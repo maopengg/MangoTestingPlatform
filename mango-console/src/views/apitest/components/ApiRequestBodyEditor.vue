@@ -419,9 +419,9 @@
 <script setup lang="ts">
   import { Message } from '@arco-design/web-vue'
   import { computed, nextTick, reactive, ref, watch, onBeforeUnmount, onDeactivated } from 'vue'
-  import { getUserFile } from '@/api/system/file_data'
+  import { getUserFile } from '@/api/system/resources/file-data'
   import { useProject } from '@/store/modules/get-project'
-  import { cloneLosslessJson, parseLosslessJson, stringifyLosslessJson } from '@/utils/lossless-json'
+  import { cloneLosslessJson, parseLosslessJson, stringifyLosslessJson } from '@/utils/serialization/lossless-json'
   import JsonDisplay from '@/components/display/JsonDisplay.vue'
   import MangoJsonEditDrawer from '@/components/editors/MangoJsonEditDrawer.vue'
 

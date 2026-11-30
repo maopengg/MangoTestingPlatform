@@ -14,7 +14,7 @@ const row = (values = {}) => ({ id: 0, user: { id: 0, name: 'Example', username:
   create_time: '2026-11-09 10:00:00', ip: null, url: '/example', method: 'GET', status_code: '0', request_data: '{ "value": 0 }', response_data: 'false', ...values })
 function actual(filename, dependencies) {
   const exports = {}, source = ts.transpileModule(readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
-  new Function('exports', 'require', source)(exports, name => { if (name in dependencies) return dependencies[name]; { if (['@/utils/load-error', '@/utils/api-response'].includes(name)) return loadFeedbackModule(name); throw Error('Unexpected dependency ' + name) } })
+  new Function('exports', 'require', source)(exports, name => { if (name in dependencies) return dependencies[name]; { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(name)) return loadFeedbackModule(name); throw Error('Unexpected dependency ' + name) } })
   return exports
 }
 function setup(overrides = {}) {
@@ -22,13 +22,13 @@ function setup(overrides = {}) {
   const callbacks = { mount: [], activate: [], deactivate: [], unmount: [] }, calls = []
   const route = vue.reactive({ path: '/system/user-logs/index', fullPath: '/system/user-logs/index' })
   const user = vue.reactive({ userId: 1, roleId: 2, token: 'example-session', selected_environment: 0 }), permission = vue.reactive({ permissionKeys: ['system.user_logs:read'] })
-  const enums = vue.reactive({ cline_type: [{ key: 0, title: 'Example source' }, { key: 1, title: 'Other' }], colors: ['blue', 'gold'], getEnum: () => { calls.push(['enum']); return overrides.enum?.() ?? Promise.resolve() } })
+  const enums = vue.reactive({ cline_type: [{ value: 0, label: 'Example source' }, { value: 1, label: 'Other' }], colors: ['blue', 'gold'], getEnum: () => { calls.push(['enum']); return overrides.enum?.() ?? Promise.resolve() } })
   const h = harness('index', 'rows,listLoading,listError,userOptions,sourceOptions,userOptionsLoading,sourceOptionsLoading,userOptionsError,sourceOptionsError,pagination,conditionItems,doRefresh,onSearch,onResetSearch,loadUserOptions,loadSourceOptions,buildQuery,sourceTypeText,sourceTypeColor,selectOptions', { base,
     api: { getUserLogs: query => { calls.push(['logs', structuredClone(query)]); return overrides.logs?.(query) ?? Promise.resolve(ok([row()])) },
-      getUserName: () => { calls.push(['users']); return overrides.users?.() ?? Promise.resolve(ok([{ key: 0, title: 'Example' }])) } },
+      getUserName: () => { calls.push(['users']); return overrides.users?.() ?? Promise.resolve(ok([{ value: 0, label: 'Example' }])) } },
     modules: { vue: { ...vue, onMounted: f => callbacks.mount.push(f), onActivated: f => callbacks.activate.push(f), onDeactivated: f => callbacks.deactivate.push(f), onBeforeUnmount: f => callbacks.unmount.push(f) },
       'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission },
-      '@/store/modules/get-enum': { useEnum: () => enums }, '@/hooks/table': actual('src/hooks/table.ts', { vue }), '@/hooks/use-latest-request': actual('src/hooks/use-latest-request.ts', {}) } })
+      '@/store/modules/get-enum': { useEnum: () => enums }, '@/hooks/table/table': actual('src/hooks/table/table.ts', { vue }), '@/hooks/request/use-latest-request': actual('src/hooks/request/use-latest-request.ts', {}) } })
   return { ...h, calls, route, user, permission, enums, callbacks,
     mount() { callbacks.mount.forEach(f => f()); callbacks.activate.forEach(f => f()) },
     visibility(value) { doc.visibilityState = value; doc.dispatchEvent(new Event('visibilitychange')) },
@@ -52,10 +52,10 @@ test('invalid and error responses remain failures rather than successful empty l
 })
 test('finite source/user options preserve zero, accept MCP source and reject malformed/duplicate keys', t => {
   const h = setup(); t.after(h.close); const m = h.load('log-records.ts')
-  assert.deepEqual(m.parseLogOptions([{ key: 0, title: 'Example', extra: 'omit' }, { key: 'MCP', title: 'MCP' }]), [{ key: 0, title: 'Example' }, { key: 'MCP', title: 'MCP' }])
-  assert.equal(m.parseUserLogOptions(ok([{ key: '90071992547409931234', title: 'Example' }]))[0].key, '90071992547409931234')
-  for (const options of [null, [{ key: false, title: 'Bad' }], [{ key: NaN, title: 'Bad' }], [{ key: 0, title: 'A' }, { key: '0', title: 'B' }], [{ key: 1, title: {} }]]) assert.throws(() => m.parseLogOptions(options))
-  assert.throws(() => m.parseUserLogOptions(ok([{ key: 'MCP', title: 'Bad user' }]))); assert.throws(() => m.parseUserLogOptions({ code: 403, data: [] }))
+  assert.deepEqual(m.parseLogOptions([{ value: 0, label: 'Example', extra: 'omit' }, { value: 'MCP', label: 'MCP' }]), [{ value: 0, label: 'Example' }, { value: 'MCP', label: 'MCP' }])
+  assert.equal(m.parseUserLogOptions(ok([{ value: '90071992547409931234', label: 'Example' }]))[0].value, '90071992547409931234')
+  for (const options of [null, [{ value: false, label: 'Bad' }], [{ value: NaN, label: 'Bad' }], [{ value: 0, label: 'A' }, { value: '0', label: 'B' }], [{ value: 1, label: {} }]]) assert.throws(() => m.parseLogOptions(options))
+  assert.throws(() => m.parseUserLogOptions(ok([{ value: 'MCP', label: 'Bad user' }]))); assert.throws(() => m.parseUserLogOptions({ code: 403, data: [] }))
 })
 test('search instances are independent, all collection filters use __in and reset to arrays', t => {
   const h = setup(); t.after(h.close); const a = h.load('config.ts').createConditionItems(), b = h.load('config.ts').createConditionItems()
@@ -79,7 +79,7 @@ test('list, users and source reads start independently and coalesce duplicate mo
   assert.equal(h.doRefresh(), first); assert.equal(h.loadUserOptions(), users); assert.equal(h.loadSourceOptions(), sources); await flush()
   assert.deepEqual(h.calls.map(([name]) => name), ['logs', 'users', 'enum'])
   a.resolve(ok([row()])); await first; assert.equal(h.listLoading.value, false); assert.equal(h.userOptionsLoading.value, true); assert.equal(h.sourceOptionsLoading.value, true)
-  b.resolve(ok([{ key: 0, title: 'Example' }])); await users; assert.equal(h.userOptionsLoading.value, false); assert.equal(h.sourceOptionsLoading.value, true)
+  b.resolve(ok([{ value: 0, label: 'Example' }])); await users; assert.equal(h.userOptionsLoading.value, false); assert.equal(h.sourceOptionsLoading.value, true)
   c.resolve(); await sources; assert.equal(h.sourceOptionsLoading.value, false)
 })
 test('enum failure cannot block list or user options and failed source read retries separately', async t => {
@@ -89,7 +89,7 @@ test('enum failure cannot block list or user options and failed source read retr
   assert.equal(h.calls.filter(([name]) => name === 'logs').length, 1)
 })
 test('user option failure keeps same-context options, releases local loading and retries without reloading logs', async t => {
-  let n = 0; const h = setup({ users: async () => ++n === 2 ? { code: 403 } : ok([{ key: 0, title: 'Example' }]) }); t.after(h.close)
+  let n = 0; const h = setup({ users: async () => ++n === 2 ? { code: 403 } : ok([{ value: 0, label: 'Example' }]) }); t.after(h.close)
   h.mount(); await flush(); await h.loadUserOptions(); assert.equal(h.userOptions.value.length, 1); assert.match(h.userOptionsError.value, /重试/); assert.equal(h.userOptionsLoading.value, false)
   await h.loadUserOptions(); assert.equal(h.userOptionsError.value, ''); assert.equal(h.calls.filter(([name]) => name === 'logs').length, 1)
 })
@@ -132,16 +132,16 @@ test('all identity and permission dimensions invalidate old reads and clear old 
 })
 test('late old list and user option results cannot populate a different identity', async t => {
   const list = deferred(), users = deferred(); let n = 0, u = 0
-  const h = setup({ logs: () => ++n === 1 ? list.promise : Promise.resolve(ok([row({ id: 2 })])), users: () => ++u === 1 ? users.promise : Promise.resolve(ok([{ key: 2, title: 'New' }])) }); t.after(h.close)
-  h.mount(); await flush(); h.user.userId = 2; await flush(); list.resolve(ok([row({ id: 1 })])); users.resolve(ok([{ key: 1, title: 'Old' }])); await flush()
-  assert.equal(h.rows.value[0].id, 2); assert.equal(h.userOptions.value[0].key, 2)
+  const h = setup({ logs: () => ++n === 1 ? list.promise : Promise.resolve(ok([row({ id: 2 })])), users: () => ++u === 1 ? users.promise : Promise.resolve(ok([{ value: 2, label: 'New' }])) }); t.after(h.close)
+  h.mount(); await flush(); h.user.userId = 2; await flush(); list.resolve(ok([row({ id: 1 })])); users.resolve(ok([{ value: 1, label: 'Old' }])); await flush()
+  assert.equal(h.rows.value[0].id, 2); assert.equal(h.userOptions.value[0].value, 2)
 })
 test('background invalidates all three readers; visible return resumes and old loading cannot overwrite new data', async t => {
   const list = deferred(), users = deferred(), sources = deferred(); let n = 0, u = 0, e = 0
-  const h = setup({ logs: () => ++n === 1 ? list.promise : Promise.resolve(ok([row({ id: 2 })])), users: () => ++u === 1 ? users.promise : Promise.resolve(ok([{ key: 2, title: 'New' }])), enum: () => ++e === 1 ? sources.promise : Promise.resolve() }); t.after(h.close)
+  const h = setup({ logs: () => ++n === 1 ? list.promise : Promise.resolve(ok([row({ id: 2 })])), users: () => ++u === 1 ? users.promise : Promise.resolve(ok([{ value: 2, label: 'New' }])), enum: () => ++e === 1 ? sources.promise : Promise.resolve() }); t.after(h.close)
   h.mount(); await flush(); h.visibility('hidden'); assert.equal(h.listLoading.value, false); assert.equal(h.userOptionsLoading.value, false); assert.equal(h.sourceOptionsLoading.value, false)
-  h.visibility('visible'); await flush(); list.resolve(ok([row({ id: 1 })])); users.resolve(ok([{ key: 1, title: 'Old' }])); sources.resolve(); await flush()
-  assert.equal(h.rows.value[0].id, 2); assert.equal(h.userOptions.value[0].key, 2); assert.equal(h.listLoading.value, false)
+  h.visibility('visible'); await flush(); list.resolve(ok([row({ id: 1 })])); users.resolve(ok([{ value: 1, label: 'Old' }])); sources.resolve(); await flush()
+  assert.equal(h.rows.value[0].id, 2); assert.equal(h.userOptions.value[0].value, 2); assert.equal(h.listLoading.value, false)
 })
 test('KeepAlive pause keeps visible data, does not fetch while inactive, then resumes needed reads on activation', async t => {
   const h = setup(); t.after(h.close); h.mount(); await flush(); const before = h.calls.length

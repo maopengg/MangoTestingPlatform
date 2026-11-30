@@ -17,7 +17,7 @@
         <a-select
           v-model="form.policy"
           :options="enumStore.module_coverage_policy"
-          :field-names="{ value: 'key', label: 'title' }"
+
           :disabled="saving"
         />
       </a-form-item>

@@ -1,4 +1,5 @@
 import { deleted, get, post, put } from '@/api/http'
+import { readApiOptionResponse, type ApiOption } from '@/api/option-response'
 
 export function postPytestProductImport(data: Record<string, unknown>): Promise<unknown> {
   return post({
@@ -55,11 +56,11 @@ export function getPytestProductTestDirectories(
   })
 }
 
-export function getPytestProductName(projectProductId: any) {
-  return get({
+export function getPytestProductName(projectProductId: number | string) {
+  return get<ApiOption[]>({
     url: 'pytest/product/name',
     data: () => {
       return { project_product_id: projectProductId }
     },
-  })
+  }).then(readApiOptionResponse)
 }

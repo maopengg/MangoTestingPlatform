@@ -70,7 +70,7 @@
   </a-modal>
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, reactive, ref, onBeforeUnmount, onDeactivated } from 'vue'
   import { Message } from '@arco-design/web-vue'
@@ -80,9 +80,9 @@ import { reportLoadError } from '@/utils/load-error'
     postGrpcMethodSync,
     postGrpcMethodImportApiInfo,
   } from '@/api/apitest/info'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
-  import ProductModuleSelect from '@/components/business/ProductModuleSelect.vue'
-  import { getOptionId } from '@/utils/business-format'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
+  import ProductModuleSelect from '@/components/business/navigation/ProductModuleSelect.vue'
+  import { getOptionId } from '@/utils/formatting/business-format'
   import { grpcStreamingLabel } from '../form'
   import type { ApiEntityId, GrpcService, GrpcMethod } from '../types'
   const emit = defineEmits<{ (event: 'saved'): void }>()

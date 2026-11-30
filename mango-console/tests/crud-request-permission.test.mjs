@@ -20,8 +20,8 @@ function harness(response = { status: 200, data: { code: 200, data: true } }) {
     constructor(message, code) { super(message); this.code = code }
   }
   const exports = {}
-  const feedback = loadModule('src/utils/load-error.ts', { '@arco-design/web-vue': { Message: { error: message => messages.push(message) } } })
-  const normalize = loadModule('src/utils/api-response.ts')
+  const feedback = loadModule('src/utils/request/load-error.ts', { '@arco-design/web-vue': { Message: { error: message => messages.push(message) } } })
+  const normalize = loadModule('src/utils/request/api-response.ts')
   new Function('exports', 'Message', 'ApiBusinessError', 'containsLosslessJsonNumber',
     'request', 'isAuthExpiredResponse', 'handleAuthExpired', ...Object.keys(feedback), 'normalizeEmptyListTotal', js)(exports,
     { error: (message) => messages.push(message) }, ApiBusinessError, () => false,
@@ -34,14 +34,11 @@ test('所有 CRUD 请求均发送，由后端判断权限，不读取前端角�
   assert.doesNotMatch(source, /usePermissionStore|requestPermission|hasPermission|httpPermissions/)
   assert.doesNotMatch(read('store/modules/permission.ts'), /httpPermissions/)
   const { http, calls, messages } = harness()
-  let beforeCount = 0
   for (const method of ['GET', 'POST', 'PUT', 'DELETE']) {
-    const result = await http({ method, url: '/example/resource', data: { id: 7 },
-      beforeRequest: () => { beforeCount++ } })
+    const result = await http({ method, url: '/example/resource', data: { id: 7 } })
     assert.equal(result.code, 200)
   }
   assert.deepEqual(calls.map((call) => call.method), ['get', 'post', 'put', 'delete'])
-  assert.equal(beforeCount, 4)
   assert.deepEqual(messages, [])
 })
 

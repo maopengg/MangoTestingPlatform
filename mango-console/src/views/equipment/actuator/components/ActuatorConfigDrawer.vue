@@ -237,7 +237,7 @@
   </BaseSidePanel>
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { ref, reactive, computed } from 'vue'
   import { Message } from '@arco-design/web-vue'
@@ -247,7 +247,7 @@ import { reportLoadError } from '@/utils/load-error'
     getSystemSocketActuatorConfigResult,
     putSystemSocketActuatorConfig,
     getSystemSocketActuatorConfigSaveResult,
-  } from '@/api/system/socket_api'
+  } from '@/api/system/execution/socket-api'
   import { normalizeConfig } from '../form'
   import { browserOptions, h5Options, configDrawerWidth } from '../config'
   import { useActuatorScope } from '../composables/useActuatorScope'

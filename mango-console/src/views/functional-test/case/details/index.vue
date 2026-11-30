@@ -115,9 +115,9 @@
 </template>
 
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
-  import { scaleDensityPixels } from '@/hooks/useDisplayDensity'
+  import { scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
   import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { useEnum } from '@/store/modules/get-enum'
@@ -127,7 +127,7 @@ import { reportLoadError } from '@/utils/load-error'
     MANUAL_TEST_CHANGE_STATUS_COLORS,
     MANUAL_TEST_IMPACT_STATUS_COLORS,
     MANUAL_TEST_OPTIMIZE_STATUS_COLORS,
-  } from '@/utils/status-color'
+  } from '@/utils/formatting/status-color'
   import { getManualCaseDetail } from '@/api/functional-test'
   import type { ManualCaseDetail } from '@/api/functional-test/types'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'

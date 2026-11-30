@@ -1,10 +1,10 @@
-import { normalizeEmptyListTotal } from '@/utils/api-response'
-import type { SqlExecutionQuery } from '@/api/system/sql_execution'
-import { normalizeIdSearchParams } from '@/utils/id-search'
+import { normalizeEmptyListTotal } from '@/utils/request/api-response'
+import type { SqlExecutionQuery } from '@/api/system/resources/sql-execution'
+import { normalizeIdSearchParams } from '@/utils/search/id-search'
 
 export type AuditId = string | number
 export type AuditJson = null | string | number | boolean | AuditJson[] | { [key: string]: AuditJson }
-export interface AuditOption { key: string | number | boolean; title: string }
+export interface AuditOption { value: string | number | boolean; label: string }
 export interface AuditOptions {
   datasource_type_options: AuditOption[]
   project_product_options: AuditOption[]
@@ -103,11 +103,11 @@ export function parseAuditOptions(value: unknown): AuditOptions {
     const seen = new Set<string>()
     result[key] = values.map(value => {
       const option = record(value)
-      if (!['string', 'number', 'boolean'].includes(typeof option.key) ||
-        (typeof option.key === 'number' && !Number.isFinite(option.key)) ||
-        typeof option.title !== 'string' || seen.has(String(option.key))) throw new Error('Invalid execution option')
-      seen.add(String(option.key))
-      return { key: option.key as AuditOption['key'], title: option.title }
+      if (!['string', 'number', 'boolean'].includes(typeof option.value) ||
+        (typeof option.value === 'number' && !Number.isFinite(option.value)) ||
+        typeof option.label !== 'string' || seen.has(String(option.value))) throw new Error('Invalid execution option')
+      seen.add(String(option.value))
+      return { value: option.value as AuditOption['value'], label: option.label }
     })
   }
   return result

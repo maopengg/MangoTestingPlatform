@@ -1,6 +1,6 @@
 export const itemPriorityOptions = ['P0', 'P1', 'P2', 'P3'].map((value) => ({
-  key: value,
-  title: value,
+  value,
+  label: value,
 }))
 export const itemEditorSections = [
   { key: 'input_text', title: '输入内容', schema: 'input_schema' },

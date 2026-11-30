@@ -6,7 +6,7 @@ import * as vue from 'vue'
 import { compileScript, compileTemplate, parse } from '@vue/compiler-sfc'
 import { deferred, flush, harness } from './helpers/case-details-harness.mjs'
 
-const base = path.resolve('src/components/business')
+const base = path.resolve('src/components/business/execution')
 const row = (id = 1, target_id = 10, target_type = 'pytest_case') => ({ id, target_id, target_type, status: 0, is_latest: false, label: `记录 ${id}`, source_type: 'page' })
 const response = data => ({ code: 200, data })
 const detail = (id = 1, target_id = 10, result_data = []) => response({ ...row(id, target_id), result_data, trace_id: 'trace-example' })

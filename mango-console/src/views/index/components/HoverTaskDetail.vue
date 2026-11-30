@@ -25,7 +25,7 @@
 
 <script lang="ts" setup>
   import { onActivated, onBeforeUnmount, onDeactivated, ref } from 'vue'
-  import { scaleDensityPixels } from '@/hooks/useDisplayDensity'
+  import { scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
   const popupVisible = ref(false)
   const active = ref(true)
   function setPopupVisible(value: boolean) { popupVisible.value = active.value && value }

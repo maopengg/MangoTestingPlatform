@@ -15,8 +15,8 @@ from rest_framework.viewsets import ViewSet
 from src.apps.system.enums import ClientTypeEnum
 from src.apps.system.enums import ServerUiCommandEnum, ServerToolsCommandEnum
 from src.apps.system.services.actuator.actuator_config_runtime import ActuatorConfigRuntimeService
-from src.apps.system.services.socket_link.connection_service import SocketConnectionService
-from src.apps.system.services.socket_link.message_service import SocketMessageService
+from src.apps.system.services.websocket.connection_service import SocketConnectionService
+from src.apps.system.services.websocket.message_service import SocketMessageService
 from src.apps.test_center.enums.environment import AutoTypeEnum
 from src.apps.test_center.models import TestObject, ProjectProduct
 from src.apps.user.models import User

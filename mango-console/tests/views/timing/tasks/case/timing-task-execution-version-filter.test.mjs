@@ -12,11 +12,11 @@ const source = fs.readFileSync(filename, 'utf8')
 const { descriptor } = parse(source, { filename: filename.pathname })
 function actual(file, dependencies = {}) {
   const exports = {}, source = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
-  new Function('exports', 'require', source)(exports, name => { if (name in dependencies) return dependencies[name]; { if (['@/utils/load-error', '@/utils/api-response'].includes(name)) return loadFeedbackModule(name); throw Error('Unexpected dependency ' + name) } })
+  new Function('exports', 'require', source)(exports, name => { if (name in dependencies) return dependencies[name]; { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(name)) return loadFeedbackModule(name); throw Error('Unexpected dependency ' + name) } })
   return exports
 }
 const records = actual(new URL('../../../../../src/views/timing/tasks/case/case-records.ts', import.meta.url), {
-  '@/utils/business-format': actual(new URL('../../../../../src/utils/business-format.ts', import.meta.url)),
+  '@/utils/formatting/business-format': actual(new URL('../../../../../src/utils/formatting/business-format.ts', import.meta.url)),
 })
 const script = ts.createSourceFile(
   filename.pathname,
@@ -188,11 +188,11 @@ test('older responses cannot override the latest filter result or end its loadin
   const older = filter.loadCandidateCases()
   filter.addForm.scenarioTags = ['temporary_validation']
   const latest = filter.loadCandidateCases()
-  filter.requests[0].resolve({ code: 200, data: [{ key: 11, title: 'Example 11' }] })
+  filter.requests[0].resolve({ code: 200, data: [{ value: 11, label: 'Example 11' }] })
   await older
   assert.deepEqual(ids(filter.candidateCases.value), [])
   assert.equal(filter.candidateLoading.value, true)
-  filter.requests[1].resolve({ code: 200, data: [{ key: 12, title: 'Example 12' }] })
+  filter.requests[1].resolve({ code: 200, data: [{ value: 12, label: 'Example 12' }] })
   await latest
   assert.deepEqual(ids(filter.candidateCases.value), [12])
   assert.equal(filter.candidateLoading.value, false)
@@ -202,9 +202,9 @@ test('an older request arriving after the latest result cannot overwrite it', as
   const filter = createFilter()
   const older = filter.loadCandidateCases()
   const latest = filter.loadCandidateCases()
-  filter.requests[1].resolve({ code: 200, data: [{ key: 12, title: 'Example 12' }] })
+  filter.requests[1].resolve({ code: 200, data: [{ value: 12, label: 'Example 12' }] })
   await latest
-  filter.requests[0].resolve({ code: 200, data: [{ key: 11, title: 'Example 11' }] })
+  filter.requests[0].resolve({ code: 200, data: [{ value: 11, label: 'Example 11' }] })
   await older
   assert.deepEqual(ids(filter.candidateCases.value), [12])
 })
@@ -212,9 +212,9 @@ test('an older request arriving after the latest result cannot overwrite it', as
 test('hover text includes all selected labels for enums and execution versions', () => {
   const { selectedFilterText } = createFilter()
   assert.equal(selectedFilterText([1, 2, 3], [
-    { key: 1, title: '正常场景' },
-    { key: 2, title: '异常场景' },
-    { key: 3, title: '边界场景' },
+    { value: 1, label: '正常场景' },
+    { value: 2, label: '异常场景' },
+    { value: 3, label: '边界场景' },
   ]), '正常场景、异常场景、边界场景')
   assert.equal(selectedFilterText(['unpublished'], [
     { value: 'unpublished', label: '暂无已发布版本' },

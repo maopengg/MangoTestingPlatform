@@ -1,4 +1,4 @@
-import { uiCaseAssetObject, uiCaseAssetResponse } from '@/components/business/ui-case-step-create'
+import { uiCaseAssetObject, uiCaseAssetResponse } from '@/components/business/uitest/steps/ui-case-step-create'
 
 export interface CaseLiveActuator {
   username: string; name: string; owner: boolean; full: boolean; activeUsers: number; maxUsers: number; users: string[]

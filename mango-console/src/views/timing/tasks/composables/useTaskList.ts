@@ -1,7 +1,7 @@
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 import { ref } from 'vue'
-import { getSystemTasks, getSystemTaskRecentResults } from '@/api/system/tasks'
+import { getSystemTasks, getSystemTaskRecentResults } from '@/api/system/scheduling/tasks'
 import { readTaskList, readTaskRecentResults, type TaskListQuery, type TaskListRecord, type TaskListRecentResult } from '../task-list-records'
 
 interface Pagination { page: number; pageSize: number; setTotalSize: (total: number) => void }

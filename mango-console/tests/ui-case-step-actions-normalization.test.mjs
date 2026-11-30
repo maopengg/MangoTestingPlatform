@@ -3,8 +3,8 @@ import test from 'node:test'
 import * as vue from 'vue'
 import { loadModule } from './helpers/auth-config-harness.mjs'
 import { deferred, flush } from './helpers/case-details-harness.mjs'
-const assets = loadModule('src/components/business/ui-case-step-create.ts')
-const steps = loadModule('src/views/uitest/case/details/step-list.ts', { '@/components/business/ui-case-step-create': assets })
+const assets = loadModule('src/components/business/uitest/steps/ui-case-step-create.ts')
+const steps = loadModule('src/views/uitest/case/details/step-list.ts', { '@/components/business/uitest/steps/ui-case-step-create': assets })
 const long = '90071992547409930000'
 const pageStep = (changes = {}) => ({ id: long, name: 'Example step', page: { id: 0, name: 'Example page' }, project_product: { id: 0, name: 'Example product', project: null, ui_client_type: 0 }, module: null, ...changes })
 const row = (changes = {}) => ({ id: 0, name: 'Example', page_step: pageStep(), case_data: [], status: 2, error_message: null, error_retry: null, switch_step_open_url: 0, ...changes })
@@ -17,7 +17,7 @@ function setup(kind, overrides = {}) {
     vue: { ...vue, onMounted: fn => callbacks.mount.push(fn), onActivated: fn => callbacks.activate.push(fn), onDeactivated: fn => callbacks.deactivate.push(fn), onBeforeUnmount: fn => callbacks.unmount.push(fn) },
     'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission },
     '@arco-design/web-vue': { Message: Object.fromEntries(['error', 'loading'].map(kind => [kind, value => messages.push([kind, value])])) },
-    '@/components/business/ui-case-step-create': assets, '../step-list': steps,
+    '@/components/business/uitest/steps/ui-case-step-create': assets, '../step-list': steps,
     '@/api/uitest/page-steps': {
       getUiStepsTest: (...args) => { writes.push(args); return overrides.run ? overrides.run(...args) : Promise.resolve({ code: 200, msg: 'submitted' }) },
       getUiSteps: (...args) => { reads.push(args); return overrides.read ? overrides.read(...args) : Promise.resolve({ code: 200, data: [pageStep()] }) },

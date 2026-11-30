@@ -20,8 +20,8 @@
   import JsonDisplay from '@/components/display/JsonDisplay.vue'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
   import MangoRequestFeedback from '@/components/feedback/MangoRequestFeedback.vue'
-  import { getExecutionResultDetailResolved } from '@/api/system/execution_result'
-  import { reportLoadError } from '@/utils/load-error'
+  import { getExecutionResultDetailResolved } from '@/api/system/reports/execution-result'
+  import { reportLoadError } from '@/utils/request/load-error'
   import { parseExecutionResultJson } from '../execution-admin'
   import type { ExecutionAdminId, ExecutionResultJson } from '../execution-admin'
 

@@ -10,7 +10,7 @@ import { renderToString } from '@vue/server-renderer'
 
 const root = new URL('../', import.meta.url)
 const read = (path) => fs.readFileSync(new URL(path, root), 'utf8')
-const source = read('src/components/business/CasePublicationReviewModal.vue')
+const source = read('src/components/business/publication/CasePublicationReviewModal.vue')
 const { descriptor } = parse(source)
 const configurationTags = parse(read('src/components/display/CaseExecutionConfigurationTags.vue')).descriptor
 const CaseExecutionConfigurationTags = Vue.defineComponent({
@@ -36,7 +36,7 @@ test('shared execution configuration renders named tags and consistent empty sta
 const file = ts.createSourceFile('review.ts', descriptor.scriptSetup.content, ts.ScriptTarget.Latest, true)
 const functions = file.statements.filter(ts.isFunctionDeclaration)
   .map((node) => ts.transpileModule(node.getText(file), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText).join('\n')
-const rulesScript = ts.transpileModule(read('src/utils/case-publication-review.ts'), {
+const rulesScript = ts.transpileModule(read('src/components/business/publication/case-publication-review.ts'), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText
 const rules = {}
@@ -47,7 +47,7 @@ const summary = id => ({ code: 200, data: { id, name: `Case ${id}`, status: 1, s
 function setup() {
   const calls = [], emitted = []
   const state = {
-    ...loadFeedbackModule('@/utils/load-error'),
+    ...loadFeedbackModule('@/utils/request/load-error'),
     loading: { value: false }, publishing: { value: false }, acknowledged: { value: false },
     canPublish: { value: true }, domain: { value: 'api' }, ids: { value: [1, 2, 3] },
     visible: { value: true }, rows: { value: [{ id: 1, reviewConfirmed: true }, { id: 2, reviewConfirmed: true }, { id: 3, reviewConfirmed: true }] },
@@ -426,7 +426,7 @@ test('fresh review responses reject cases whose publication status changed', asy
 })
 
 test('API case publication labels never combine published and prepublished states', () => {
-  const code = ts.transpileModule(read('src/utils/api-case-version.ts'), {
+  const code = ts.transpileModule(read('src/views/apitest/case/utils/api-case-version.ts'), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText
   const exports = {}
@@ -434,7 +434,7 @@ test('API case publication labels never combine published and prepublished state
   assert.equal(exports.getApiCasePublicationMeta('prepublished', 'V3', true, 4).label, '预发布 r4')
   assert.equal(exports.getApiCasePublicationMeta('published', 'V3', true).label, '已发布 V3')
   assert.equal(exports.getApiCasePublicationMeta('unpublished', null, false).label, '未发布')
-  assert.doesNotMatch(read('src/types/api-test/case-version.ts'), /draft_changed/)
+  assert.doesNotMatch(read('src/types/apitest/case-version.ts'), /draft_changed/)
 })
 
 test('review summary boundary validates status/counts/IDs and omits non-display fields', () => {
@@ -459,7 +459,7 @@ test('review summary boundary validates status/counts/IDs and omits non-display 
     { code: 200, data: { ...summary(1).data, configuration_details: [{}] } },
   ]) assert.throws(() => readPublicationReview(invalid, 1))
   assert.equal(readPublicationReview(summary(1), 1).configuration_details, undefined)
-  assert.equal(rules.publicationReviewEnumTitle([{ key: 0, title: '失败' }], 0), '失败')
+  assert.equal(rules.publicationReviewEnumTitle([{ value: 0, label: '失败' }], 0), '失败')
   assert.equal(rules.publicationReviewEnumTitle({}, {}), '-')
 })
 

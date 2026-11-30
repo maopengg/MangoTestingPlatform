@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
-import { getUserProjectProductName } from '@/api/system/project'
-import { getUserModuleTree } from '@/api/system/module'
+import { getUserProjectProductName } from '@/api/system/projects/project'
+import { getUserModuleTree } from '@/api/system/projects/module'
 
 export interface RelationListOption {
   label: string
@@ -20,9 +20,9 @@ function nodes(value: unknown): RelationNode[] {
     if (!item || typeof item !== 'object' || Array.isArray(item))
       throw Error('关系选项节点格式错误')
     const node = item as Record<string, unknown>
-    const id = node.key ?? node.value
+    const id = node.value
     if (typeof id !== 'number' && typeof id !== 'string') throw Error('关系选项缺少 ID')
-    const label = node.title ?? node.label ?? String(id)
+    const label = node.label
     if (typeof label !== 'string') throw Error('关系选项名称格式错误')
     return {
       value: id,

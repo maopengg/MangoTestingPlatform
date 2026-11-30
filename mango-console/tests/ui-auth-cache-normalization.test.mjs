@@ -9,7 +9,7 @@ import { harness, deferred, flush, method } from './helpers/case-details-harness
 
 const base = path.resolve('src/views/uitest/auth-config')
 const latest = {}
-new Function('exports', ts.transpileModule(readFileSync('src/hooks/use-latest-request.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(latest)
+new Function('exports', ts.transpileModule(readFileSync('src/hooks/request/use-latest-request.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(latest)
 const response = (id, name = 'Example auth') => ({ code: 200, data: { id, name, cache_data: {}, expires_at: null, remaining_minutes: null, last_refresh_error: '', refreshing: false } })
 function setup(fetch = async id => response(id)) {
   const previous = globalThis.document, document = Object.assign(new EventTarget(), { visibilityState: 'visible' })
@@ -21,7 +21,7 @@ function setup(fetch = async id => response(id)) {
   const h = harness('UiAuthCacheDialog', 'visible,recordId,text,loading,error,open,closeCache:close,loadCache', {
     base, api: { getUiAuthConfigCache: id => { reads.push(id); return fetch(id) } }, modules: {
       vue: { ...vue, onMounted: fn => callbacks.mount.push(fn), onActivated: fn => callbacks.activate.push(fn), onDeactivated: fn => callbacks.deactivate.push(fn), onBeforeUnmount: fn => callbacks.unmount.push(fn) },
-      '@/hooks/use-latest-request': latest, 'vue-router': { useRoute: () => route },
+      '@/hooks/request/use-latest-request': latest, 'vue-router': { useRoute: () => route },
       '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission },
       '@arco-design/web-vue': { Message: { error: value => messages.push(value) } },
     },

@@ -6,7 +6,7 @@ import { parse, compileScript, compileTemplate, compileStyleAsync } from '@vue/c
 import { harness } from './helpers/case-details-harness.mjs'
 
 const base = path.resolve('src/views/report/details')
-const statusOptions = [{ key: 3, title: '进行中' }, { key: 0, title: '失败' }, { key: 1, title: '通过' }]
+const statusOptions = [{ value: 3, label: '进行中' }, { value: 0, label: '失败' }, { value: 1, label: '通过' }]
 function table(name, cases = []) {
   return harness(name, 'flatRows,statusText,statusColor,spanMethod,retry', {
     base, filename: path.join(base, name + '.vue'),
@@ -39,7 +39,7 @@ for (const name of ['ApiCaseTable', 'UiCaseTable', 'PytestCaseTable']) {
       assert.equal(h.statusText(value), '未知'); assert.equal(h.statusColor(value), 'gray')
     }
     assert.equal(h.statusText(4), '警告'); assert.equal(h.statusColor(0), 'red')
-    h.props.statusOptions = [{ key: 0, title: 'Failed' }]; assert.equal(h.statusText(0), 'Failed')
+    h.props.statusOptions = [{ value: 0, label: 'Failed' }]; assert.equal(h.statusText(0), 'Failed')
     h.props.cases = [{ id: 0, name: 'new', status: 0 }]
     assert.equal(h.flatRows.value[0].name, 'new'); assert.equal(h.flatRows.value[0].status, 0)
   })

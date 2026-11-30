@@ -36,7 +36,7 @@
         </a-space>
       </div>
 
-      
+
 
       <a-table
         class="mango-native-scroll-table mango-pytest-batch-editor__table"
@@ -79,7 +79,7 @@
                 :disabled="saving || aiInferring || loading"
                 size="small"
                 :options="assetStatusOptions(record)"
-                :field-names="fieldNames"
+
               />
             </template>
           </a-table-column>
@@ -90,7 +90,7 @@
                 :disabled="saving || aiInferring || loading"
                 size="small"
                 :options="enumStore.case_level"
-                :field-names="fieldNames"
+
               />
             </template>
           </a-table-column>
@@ -101,7 +101,7 @@
                 :disabled="saving || aiInferring || loading"
                 size="small"
                 :options="enumStore.api_case_scenario_layer"
-                :field-names="fieldNames"
+
               />
             </template>
           </a-table-column>
@@ -112,13 +112,13 @@
                 :disabled="saving || aiInferring || loading"
                 size="small"
                 :options="enumStore.api_case_scenario_type"
-                :field-names="fieldNames"
+
               />
             </template>
           </a-table-column>
           <a-table-column title="执行场景" :width="230">
             <template #cell="{ record }">
-              <a-select
+              <ExecutionSceneSelect
                 v-model="record.scenario_tags"
                 :disabled="saving || aiInferring || loading"
                 size="small"
@@ -126,7 +126,7 @@
                 allow-search
                 :max-tag-count="1"
                 :options="enumStore.api_case_scenario_tag"
-                :field-names="fieldNames"
+
                 placeholder="请选择执行场景"
               />
             </template>
@@ -150,14 +150,14 @@
                 size="small"
                 allow-search
                 :options="userOptions"
-                :field-names="fieldNames"
+
                 placeholder="请选择负责人"
               />
             </template>
           </a-table-column>
         </template>
         <template #empty>
-          
+
         </template>
       </a-table>
     </div>
@@ -172,17 +172,17 @@
 </template>
 
 <script lang="ts" setup>
-import { reportLoadError } from '@/utils/load-error'
+import ExecutionSceneSelect from '@/components/business/execution/ExecutionSceneSelect.vue'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
   import { Message, Modal } from '@arco-design/web-vue'
   import BaseSidePanel from '@/components/overlays/BaseSidePanel.vue'
-  import ProductModuleSelect from '@/components/business/ProductModuleSelect.vue'
+  import ProductModuleSelect from '@/components/business/navigation/ProductModuleSelect.vue'
   import { getPytestCase, postPytestCaseAiInfer, putPytestCaseBatchUpdate } from '@/api/pytest/case'
   import { useEnum } from '@/store/modules/get-enum'
   import useUserStore from '@/store/modules/user'
-  import { fieldNames } from '@/setting'
   import { batchChanges, batchId, batchScopeIds, batchValues, readBatchPredictions, readBatchRows, readBatchSaveCount, validateBatchRows } from '../batch-editor'
   import type { BatchRow, BatchScope, BatchUserOption, BatchValues } from '../batch-editor'
 
@@ -211,8 +211,8 @@ import { reportLoadError } from '@/utils/load-error'
   const changedCount = computed(() => rows.value.filter(row => Object.keys(changedFields(row)).length).length)
   function assetStatusOptions(row: BatchRow) {
     return (enumStore.pytest_asset_status || []).filter(option => row.publication_status === 'prepublished'
-      ? Number(option.key) === Number(row.asset_status)
-      : (Number(option.key) === 1) === (row.publication_status === 'published'))
+      ? Number(option.value) === Number(row.asset_status)
+      : (Number(option.value) === 1) === (row.publication_status === 'published'))
   }
   function closeScopeConfirmation(): void { confirmationVersion++; scopeConfirmation?.close(); scopeConfirmation = null }
   function invalidate(): void {

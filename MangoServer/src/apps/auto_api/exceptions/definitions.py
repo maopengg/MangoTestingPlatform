@@ -489,3 +489,4 @@ MODULE_COVERAGE_CASE_TARGET_MISMATCH = ErrorDefinition(code=31231, message='API 
 API_RESOURCE_CONFIG_INVALID = ErrorDefinition(code=31232, message='API执行资源清理配置无效：{}')
 API_RESOURCE_CLEANUP_FAILED = ErrorDefinition(code=31233, message='API执行资源清理未完成：{}。请按资源台账核查并重试清理，不要重跑创建请求')
 API_CALLBACK_DELETE_IN_PROGRESS = ErrorDefinition(code=31238, message='{}仍有关联的回调验证尚未结束，暂不能删除。请等待验证结束，或先停止对应执行后重试。')
+CASE_EXECUTION_SCENE_COMBINATION_INVALID = ErrorDefinition(code=31239, message='用例执行场景组合无效：{}')

@@ -162,21 +162,21 @@
 </template>
 
 <script setup lang="ts">
-  import { useDebouncedSearch } from '@/hooks/useDebouncedSearch'
+  import { useDebouncedSearch } from '@/hooks/table/useDebouncedSearch'
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import dayjs from 'dayjs'
-import { getExecutionEfficiency, type EfficiencyQuery, type EfficiencySection } from '@/api/system/execution_efficiency'
-import type { ExecutionResultQuery } from '@/api/system/execution_result'
-import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
-import ExecutionResultHistoryDrawer from '@/components/business/ExecutionResultHistoryDrawer.vue'
+import { getExecutionEfficiency, type EfficiencyQuery, type EfficiencySection } from '@/api/system/reports/execution-efficiency'
+import type { ExecutionResultQuery } from '@/api/system/reports/execution-result'
+import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
+import ExecutionResultHistoryDrawer from '@/components/business/execution/ExecutionResultHistoryDrawer.vue'
 import MangoTableActions from '@/components/table/MangoTableActions.vue'
 import EffectivenessChart from '../effectiveness/components/EffectivenessChart.vue'
 import { useEnum } from '@/store/modules/get-enum'
-import { formatModulePath, formatProjectProductPath } from '@/utils/business-format'
+import { formatModulePath, formatProjectProductPath } from '@/utils/formatting/business-format'
 import useUserStore from '@/store/modules/user'
 import usePermissionStore from '@/store/modules/permission'
 import { createConditions, sectionOptions, rankingOptions, queueColumns, anomalyColumns, slowCaseColumns, slowReportColumns, efficiencyScrollWidths, duration, compactTableHeight, diagnosisTone } from './config'

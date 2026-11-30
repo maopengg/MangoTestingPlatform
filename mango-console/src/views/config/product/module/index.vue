@@ -69,14 +69,14 @@
   <ModuleEditor ref="moduleEditorRef" :product-id="projectProductId" @saved="onSaved" />
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, reactive, ref, onMounted, watch } from 'vue'
   import { Message, Modal } from '@arco-design/web-vue'
   import { useRoute } from 'vue-router'
   import { useProject } from '@/store/modules/get-project'
-  import { formatModulePath } from '@/utils/business-format'
-  import { getUserModule, deleteUserModule } from '@/api/system/module'
+  import { formatModulePath } from '@/utils/formatting/business-format'
+  import { getUserModule, deleteUserModule } from '@/api/system/projects/module'
   import ModuleTree from './components/ModuleTree.vue'
   import ModuleEditor from './components/ModuleEditor.vue'
   import { moduleLevelLabels } from './config'

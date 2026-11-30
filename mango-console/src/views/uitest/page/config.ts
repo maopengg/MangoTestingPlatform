@@ -1,10 +1,10 @@
 import { reactive } from 'vue'
 import type { FormItem } from '@/types/components'
 import type { TableColumnData } from '@arco-design/web-vue'
-import { enableMultiSelectSearch } from '@/utils/search-condition'
-import { createIdSearchValue } from '@/utils/id-search'
-import { useTableIndexColumn } from '@/hooks/table'
-import { createUpdateUserCondition, updateTimeColumn, updateUserColumn } from '@/utils/update-user'
+import { enableMultiSelectSearch } from '@/utils/search/search-condition'
+import { createIdSearchValue } from '@/components/table/config/id-search'
+import { useTableIndexColumn } from '@/hooks/table/table'
+import { createUpdateUserCondition, updateTimeColumn, updateUserColumn } from '@/components/table/config/update-user'
 
 export function createConditionItems() {
   const items: Omit<FormItem, 'disabled'>[] = [

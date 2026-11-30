@@ -1,6 +1,6 @@
-import { normalizeEmptyListTotal } from '@/utils/api-response'
+import { normalizeEmptyListTotal } from '@/utils/request/api-response'
 export type LogId = number | string
-export interface LogOption { key: number | string; title: string }
+export interface LogOption { value: number | string; label: string }
 export interface UserLogRecord {
   id: LogId
   user: { id: LogId; name: string; username: string } | null
@@ -66,15 +66,15 @@ export function parseLogOptions(value: unknown): LogOption[] {
   if (!Array.isArray(value)) throw Error('Invalid operation log options')
   const options = value.map(value => {
     const item = object(value)
-    if ((typeof item.key !== 'string' || !item.key) && (typeof item.key !== 'number' || !Number.isSafeInteger(item.key))) throw Error('Invalid operation log option key')
-    if (typeof item.title !== 'string') throw Error('Invalid operation log option title')
-    return { key: item.key as LogOption['key'], title: item.title }
+    if ((typeof item.value !== 'string' || !item.value) && (typeof item.value !== 'number' || !Number.isSafeInteger(item.value))) throw Error('Invalid operation log option key')
+    if (typeof item.label !== 'string') throw Error('Invalid operation log option title')
+    return { value: item.value as LogOption['value'], label: item.label }
   })
-  if (new Set(options.map(item => String(item.key))).size !== options.length) throw Error('Duplicate operation log option')
+  if (new Set(options.map(item => String(item.value))).size !== options.length) throw Error('Duplicate operation log option')
   return options
 }
 export function parseUserLogOptions(value: unknown): LogOption[] {
-  return parseLogOptions(response(value).data).map(item => ({ key: id(item.key), title: item.title }))
+  return parseLogOptions(response(value).data).map(item => ({ value: id(item.value), label: item.label }))
 }
 export function userLogQuery(value: Record<string, unknown>): UserLogQuery {
   const result: UserLogQuery = {}

@@ -27,7 +27,7 @@
 
 <script setup lang="ts">
   import { computed } from 'vue'
-  import { formatModulePath } from '@/utils/business-format'
+  import { formatModulePath } from '@/utils/formatting/business-format'
   import { formatEvaluationDate, formatVersion } from './presentation'
   import { useEvaluationEnums } from './useEvaluationEnums'
   import type { EvaluationCaseRecord } from '../types'

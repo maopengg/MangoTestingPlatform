@@ -19,7 +19,6 @@
         <a-select
           v-model="draft.environment"
           :options="enumStore.environment_type"
-          :field-names="enumFieldNames"
           allow-search
           placeholder="请选择测试环境"
         />
@@ -27,8 +26,7 @@
       <a-form-item class="mango-simple-form-item" label="数据库配置" required>
         <a-select
           v-model="draft.data_source"
-          :options="dataSourceOptions"
-          :field-names="{ value: 'id', label: 'display_name' }"
+          :options="dataSourceOptions.map(item => ({ ...item, value: item.id, label: item.display_name }))"
           :loading="optionsLoading"
           placeholder="请选择全局数据库配置"
           allow-search
@@ -59,7 +57,7 @@
   </a-modal>
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { reactive, ref } from 'vue'
   import { Message } from '@arco-design/web-vue'
@@ -67,10 +65,10 @@ import { reportLoadError } from '@/utils/load-error'
     postDataFactoryDatasourceBinding,
     putDataFactoryDatasourceBinding,
   } from '@/api/data-factory'
-  import { getSystemDataSource } from '@/api/system/data_source'
+  import { getSystemDataSource } from '@/api/system/resources/data-source'
   import { useEnum } from '@/store/modules/get-enum'
   import DataSourceTargetFields from '@/components/forms/DataSourceTargetFields.vue'
-  import { enumFieldNames } from '../config'
+
   import { createBindingDraft, bindingPayload, isProduction } from '../form'
   import { useDatasourceScope } from '../composables/useDatasourceScope'
   import type { LogicalSource, LogicalBinding, SourceConnection } from '../types'

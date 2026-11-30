@@ -109,9 +109,9 @@
 <script lang="ts" setup>
   import { ref } from 'vue'
   import { Message, Modal, Notification } from '@arco-design/web-vue'
-  import { postDataSourceExecution, type DataSourceOperationPayload } from '@/api/data-source-execution'
-  import { useLiveWorkbenchScope } from '@/hooks/use-live-workbench-scope'
-  import { cloneLosslessJson } from '@/utils/lossless-json'
+  import { postDataSourceExecution, type DataSourceOperationPayload } from '@/api/data-factory/data-source-execution'
+  import { useLiveWorkbenchScope } from '@/hooks/uitest/use-live-workbench-scope'
+  import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
 
   const ELASTICSEARCH_TYPE = 20
   const RESULT_PREVIEW_LENGTH = 1200

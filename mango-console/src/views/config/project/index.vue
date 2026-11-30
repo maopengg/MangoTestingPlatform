@@ -18,13 +18,11 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="fieldNames"
                   :options="userOptions"
                   :loading="usersLoading"
                   :placeholder="item.placeholder"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onSearch"
                 />
               </template>
@@ -35,7 +33,7 @@
     </template>
 
     <template #default>
-      
+
       <TableTabs>
         <template #extra>
           <a-space>
@@ -139,7 +137,7 @@
   </a-modal>
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import {
     computed,
@@ -153,19 +151,18 @@ import { reportLoadError } from '@/utils/load-error'
   } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { Message, Modal } from '@arco-design/web-vue'
-  import { usePagination } from '@/hooks/table'
-  import { getFormItems } from '@/utils/datacleaning'
+  import { usePagination } from '@/hooks/table/table'
+  import { getFormItems } from '@/utils/forms/values'
   import { useProject } from '@/store/modules/get-project'
   import useUserStore from '@/store/modules/user'
-  import { usePageData } from '@/store/page-data'
-  import { fieldNames } from '@/setting'
+  import { usePageData } from '@/store/modules/page-data'
   import { getUserName } from '@/api/user/user'
   import {
     deleteUserDepartmentList,
     getUserDepartmentList,
     postUserDepartmentList,
     putUserDepartmentList,
-  } from '@/api/system/project'
+  } from '@/api/system/projects/project'
   import TableTabs from '@/components/table/TableTabs.vue'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import {

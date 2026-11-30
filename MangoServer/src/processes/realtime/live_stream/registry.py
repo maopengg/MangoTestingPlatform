@@ -18,7 +18,7 @@ from src.apps.auto_ui.services.live_stream.constants import REALTIME_COMMAND_TTL
 from src.apps.auto_ui.services.live_stream.session_store import LiveStreamSessionStore
 from src.apps.auto_ui.services.live_stream.token_service import LiveStreamTokenService
 from src.apps.system.enums import ClientTypeEnum
-from src.apps.system.services.socket_link.message_service import SocketMessageService
+from src.apps.system.services.websocket.message_service import SocketMessageService
 from src.common.logging import log
 from src.processes.realtime.live_stream.protocol import LiveStreamControlEventValidator
 

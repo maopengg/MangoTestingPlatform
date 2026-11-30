@@ -14,6 +14,14 @@ from src.apps.data_factory.models import (
 
 class DataFactoryQuerySelector:
     @staticmethod
+    def redis_cleanup_owner_items(execution_id, alias, product_id, environment):
+        from src.apps.data_factory.enums import DataFactoryExecutionStatusEnum
+        return list(DataFactoryExecutionItem.objects.select_related('execution', 'datasource_binding').filter(
+            execution_id=execution_id, alias=alias, execution__project_product_id=product_id,
+            execution__status=DataFactoryExecutionStatusEnum.SUCCESS.value,
+            datasource_binding__environment=environment).order_by('id')[:2])
+
+    @staticmethod
     def cleanup_observation_items(execution_id):
         return DataFactoryExecutionItem.objects.select_related(
             'execution', 'template__entity', 'database', 'datasource_binding',

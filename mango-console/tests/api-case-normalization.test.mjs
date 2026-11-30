@@ -44,7 +44,7 @@ test('product selection defaults to the case, restores existing bindings and dis
   assert.equal(h.draft.module,null)
   assert.equal(h.draft.api_info,'')
   assert.equal(h.draft.pinned_api_info_revision,'')
-  request.resolve({data:[{key:20,title:'old'}]});await flush()
+  request.resolve({data:[{value:20,label:'old'}]});await flush()
   assert.equal(h.apiOptions.value.length,0)
   h.exposed.open({...step,api_info:{...step.api_info,project_product:3}})
   assert.equal(h.selectedProductId.value,3)
@@ -58,9 +58,9 @@ test('step selection ignores old module responses and retains failed form withou
     api:{getApiInfoName:()=>{const d=deferred();pending.push(d);return d.promise},postApiCaseDetailed:p=>{writes.push(p);return save.promise}},
   })
   h.exposed.open();h.getModuleApi(1);h.getModuleApi(2)
-  pending[1].resolve({data:[{key:20,title:'new',published_revision_id:30}]});await flush()
-  pending[0].resolve({data:[{key:9,title:'old'}]});await flush()
-  assert.equal(h.apiOptions.value[0].key,20)
+  pending[1].resolve({data:[{value:20,label:'new',published_revision_id:30}]});await flush()
+  pending[0].resolve({data:[{value:9,label:'old'}]});await flush()
+  assert.equal(h.apiOptions.value[0].value,20)
   Object.assign(h.draft,{module:2,api_info:20});h.loadApiInfoRevisions(20)
   const first=h.save();assert.equal(await h.save(),false);assert.equal(writes.length,1)
   save.reject(Error('offline'));assert.equal(await first,false)
@@ -71,15 +71,15 @@ test('module is optional; opening and clearing the filter loads product interfac
   const calls=[],writes=[]
   const h=harness('ApiCaseStepEditor','draft,apiOptions,getModuleApi,loadApiInfoRevisions,save,formItems',{
     api:{getApiInfoOptions:async product=>{calls.push(product);return [{id:40,name:'Product API',published_revision_id:50,published_version_label:'V2'}]},
-      getApiInfoName:async()=>({data:[{key:20,title:'Module API',published_revision_id:30}]}),
+      getApiInfoName:async()=>({data:[{value:20,label:'Module API',published_revision_id:30}]}),
       postApiCaseDetailed:async p=>{writes.push(p);return {msg:'ok'}}},
   })
   h.exposed.open();await flush()
   assert.deepEqual(calls,[2]);assert.equal(h.formItems.find(item=>item.key==='module').required,false)
-  assert.equal(h.apiOptions.value[0].title,'Product API（已发布 V2）')
-  h.getModuleApi(8);await flush();assert.equal(h.apiOptions.value[0].key,20)
+  assert.equal(h.apiOptions.value[0].label,'Product API（已发布 V2）')
+  h.getModuleApi(8);await flush();assert.equal(h.apiOptions.value[0].value,20)
   h.draft.module=null;h.getModuleApi(null);await flush()
-  assert.deepEqual(calls,[2,2]);assert.equal(h.apiOptions.value[0].key,40)
+  assert.deepEqual(calls,[2,2]);assert.equal(h.apiOptions.value[0].value,40)
   h.draft.api_info=40;h.loadApiInfoRevisions(40)
   assert.equal(await h.save(),true);assert.equal(writes[0].api_info,40)
   assert.equal(writes[0].pinned_api_info_revision,50);h.close()
@@ -93,7 +93,7 @@ test('editing without a module retains the exact bound revision even when produc
   h.exposed.open({...step,pinned_api_info_revision:30});await flush()
   assert.equal(h.draft.module,null);assert.equal(h.draft.api_info,20)
   assert.equal(h.draft.pinned_api_info_revision,30)
-  assert.deepEqual(h.apiOptions.value.map(item=>item.key),[40,20])
+  assert.deepEqual(h.apiOptions.value.map(item=>item.value),[40,20])
   assert.equal(await h.save(),true);assert.equal(writes[0].pinned_api_info_revision,30);h.close()
 })
 test('switching products loads its unfiltered interfaces and ignores late product responses',async()=>{
@@ -106,7 +106,7 @@ test('switching products loads its unfiltered interfaces and ignores late produc
   assert.equal(h.draft.module,null);assert.equal(h.draft.api_info,'')
   requests[1].resolve([{id:40,name:'New product',published_revision_id:50}]);await flush()
   requests[0].resolve([{id:20,name:'Old product',published_revision_id:30}]);await flush()
-  assert.deepEqual(h.apiOptions.value.map(item=>item.key),[40]);assert.equal(h.optionsLoading.value,false);h.close()
+  assert.deepEqual(h.apiOptions.value.map(item=>item.value),[40]);assert.equal(h.optionsLoading.value,false);h.close()
 })
 test('new steps persist normal or recovery timing and reopening resets the timing draft',async()=>{
   const writes=[]
@@ -212,7 +212,7 @@ test('recovery preserves existing execution keys and sends the captured case whi
 test('editing restores module and interface selectors and saves a changed published binding',async()=>{
   const writes=[]
   const h=harness('ApiCaseStepEditor','draft,apiOptions,getModuleApi,loadApiInfoRevisions,save',{
-    api:{getApiInfoName:async moduleId=>({data:moduleId===2?[{key:20,title:'Existing',published_revision_id:31}]:[{key:40,title:'Changed',published_revision_id:50}]}),
+    api:{getApiInfoName:async moduleId=>({data:moduleId===2?[{value:20,label:'Existing',published_revision_id:31}]:[{value:40,label:'Changed',published_revision_id:50}]}),
       putApiCaseDetailed:async(p,id)=>{writes.push([p,id]);return {msg:'ok'}}},
   })
   h.exposed.open({...step,api_info:{...step.api_info,module:2},pinned_api_info_revision:30})

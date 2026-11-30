@@ -49,14 +49,15 @@ class ApiResourceCleanupIO:
         raise AutoApiError(API_RESOURCE_CLEANUP_FAILED, value=(reason,))
 
     @classmethod
-    def binding(cls, alias_id, product_id, env, *, sql=False, frozen=None):
+    def binding(cls, alias_id, product_id, env, *, sql=False, redis=False, frozen=None):
         if env not in (EnvironmentEnum.TEST.value, EnvironmentEnum.DEV.value):
             cls.fail('仅允许测试和开发环境清理')
         binding = DataFactoryDatasourceResolver.resolve_binding_by_env(alias_id, product_id, env)
         DataFactoryDatasourceResolver.require_binding_permission(binding, write=True)
-        expected_type = DataSourceTypeEnum.MYSQL.value if sql else DataSourceTypeEnum.ELASTICSEARCH.value
+        expected_type = (DataSourceTypeEnum.REDIS.value if redis else
+                         DataSourceTypeEnum.MYSQL.value if sql else DataSourceTypeEnum.ELASTICSEARCH.value)
         if binding.database.db_type != expected_type:
-            cls.fail('SQL规则必须选择MySQL，ES规则必须选择Elasticsearch')
+            cls.fail('SQL、ES和Redis规则必须使用各自类型的数据源')
         target = DatasourceTargetService.resolve(binding)
         snapshot = ApiResourceTargetSnapshot(
             binding_id=binding.id, database_id=binding.database_id,

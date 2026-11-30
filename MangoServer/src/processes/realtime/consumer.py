@@ -6,14 +6,16 @@ from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from django.conf import settings
 from mangotools.contracts import SocketEnvelopeContract
-from mangotools.enums import ActuatorPytestEventEnum
+from mangotools.enums import ActuatorPytestEventEnum, ActuatorToolsEventEnum, NotificationLevelEnum
 from uvicorn.protocols.utils import ClientDisconnected
 
 from src.apps.system.enums import ClientNameEnum, ClientTypeEnum, SocketEnum
 from src.apps.system.enums import RuntimeServiceName
 from src.apps.system.services.runtime_center.system_error_event import SystemErrorEventSource
-from src.apps.system.services.socket_link.connection_service import SocketConnectionService
-from src.apps.system.services.socket_link.consumer import ServerInterfaceReflection
+from src.apps.system.services.websocket.connection_service import SocketConnectionService
+from src.apps.system.services.websocket.consumer import ServerInterfaceReflection
+from src.apps.system.services.websocket.web_feedback import WebFeedbackService
+from src.apps.system.services.websocket.subscriptions import WebNotificationSubscriptions
 from src.apps.user.selectors.querysets import UserQuerySelector
 from src.common.decorators.system_error import areport_system_error, system_error_guard
 from src.common.logging import log
@@ -23,6 +25,9 @@ from src.processes.realtime.registry import LocalConnection, LocalConnectionRegi
 
 class RealtimeConsumer(AsyncJsonWebsocketConsumer):
     SERVER_CALLBACK_NOTICE_FUNCTIONS = {
+        ActuatorToolsEventEnum.SET_OPERATION_OPTIONS.value,
+        ActuatorToolsEventEnum.SET_ACTUATOR_CONFIG_SNAPSHOT.value,
+        ActuatorToolsEventEnum.SET_ACTUATOR_CONFIG_SAVE_RESULT.value,
         "u_live_workspace_status",
         "u_page_steps",
         "u_test_case",
@@ -91,6 +96,7 @@ class RealtimeConsumer(AsyncJsonWebsocketConsumer):
                     "protocol_version": 1,
                     "connection_id": self.connection_id,
                     "code": 200,
+                    "level": NotificationLevelEnum.INFO.value,
                     "msg": self._connected_message(),
                     "user": self.username,
                     "is_notice": None,
@@ -206,6 +212,10 @@ class RealtimeConsumer(AsyncJsonWebsocketConsumer):
     async def socket_notification(self, event: dict) -> None:
         payload = event.get("payload")
         if isinstance(payload, dict):
+            if self.client_type == ClientTypeEnum.WEB.value:
+                payload = WebFeedbackService.decorate(payload, self.user_id,
+                                                       subscription_key=event.get('subscription_key'))
+                payload = await WebNotificationSubscriptions.resolve(payload, self.user_id)
             await self.send_json(payload)
 
     @system_error_guard(
@@ -222,10 +232,10 @@ class RealtimeConsumer(AsyncJsonWebsocketConsumer):
             socket_data = SocketEnvelopeContract(**content)
         except Exception as error:
             log.system.warning(f"实时消息格式错误：user={self.username}, error={error}")
-            await self.send_json({"code": 400, "msg": "消息格式错误", "data": None})
+            await self.send_json({"code": 400, "level": NotificationLevelEnum.ERROR.value, "msg": "消息格式错误", "data": None})
             return
         if self.client_type != ClientTypeEnum.ACTUATOR.value and (socket_data.data or socket_data.is_notice is not None):
-            await self.send_json({'code': 403, 'msg': RESPONSE_MSG_0210[1], 'data': None})
+            await self.send_json({'code': 403, 'level': NotificationLevelEnum.ERROR.value, 'msg': RESPONSE_MSG_0210[1], 'data': None})
             return
         if socket_data.is_notice is not None:
             if (
@@ -247,7 +257,9 @@ class RealtimeConsumer(AsyncJsonWebsocketConsumer):
             target_user = await self._resolve_user_id(socket_data.user or self.username)
             if target_user is not None:
                 for connection in await self.registry.get_web_connections(target_user):
-                    await connection.consumer.send_json(socket_data.model_dump(mode="json"))
+                    await connection.consumer.send_json(WebFeedbackService.decorate(
+                        socket_data.model_dump(mode="json"), target_user, actuator_origin=True,
+                    ))
         elif socket_data.is_notice == ClientTypeEnum.ACTUATOR.value:
             target_user = await self._resolve_user_id(socket_data.user or self.username)
             if target_user is not None:
@@ -264,7 +276,10 @@ class RealtimeConsumer(AsyncJsonWebsocketConsumer):
             data=None,
         )
         for connection in await self.registry.get_web_connections(self.user_id):
-            await connection.consumer.send_json(payload.model_dump(mode="json"))
+            await connection.consumer.send_json(WebFeedbackService.decorate(
+                payload.model_dump(mode="json"), self.user_id,
+                connection_state='online' if self.connection_id else 'offline',
+            ))
 
     @database_sync_to_async
     def _resolve_user_id(self, username: str) -> int | None:

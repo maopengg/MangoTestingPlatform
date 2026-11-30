@@ -1,9 +1,9 @@
-import { formatModulePath, formatProjectProductPath } from '@/utils/business-format'
+import { formatModulePath, formatProjectProductPath } from '@/utils/formatting/business-format'
 import { readListPage } from './list-page'
 
 export interface CaseExportOption {
-  key: string | number
-  title: string
+  value: string | number
+  label: string
 }
 export interface CaseExportEnums {
   testTypes: CaseExportOption[]
@@ -29,7 +29,7 @@ function positiveId(value: unknown): number | null {
 }
 function enumTitle(options: CaseExportOption[], value: unknown): ExportCell {
   return (
-    options.find((item) => item.key === value)?.title ??
+    options.find((item) => item.value === value)?.label ??
     (typeof value === 'string' || typeof value === 'number' ? value : '-')
   )
 }

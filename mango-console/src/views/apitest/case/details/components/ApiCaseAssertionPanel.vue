@@ -145,7 +145,6 @@
                     :options="textMethods"
                     :disabled="editLocked"
                     expand-trigger="hover"
-                    value-key="key"
                     placeholder="请选择断言方法"
                     @change="updateJsonpathMethod($event, draft.ass_jsonpath, record.index)"
                   />
@@ -297,13 +296,13 @@
   import { Message } from '@arco-design/web-vue'
   import JsonDisplay from '@/components/display/JsonDisplay.vue'
   import MangoJsonEditDrawer from '@/components/editors/MangoJsonEditDrawer.vue'
-  import { parseLosslessJson, stringifyLosslessJson } from '@/utils/lossless-json'
+  import { parseLosslessJson, stringifyLosslessJson } from '@/utils/serialization/lossless-json'
   import KeyValueList from '@/components/forms/KeyValueList.vue'
   import GeneralAssertionEditor from '@/components/forms/GeneralAssertionEditor.vue'
   import TipMessage from '@/components/feedback/TipMessage.vue'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import ApiCaseProtocolAssertions from './ApiCaseProtocolAssertions.vue'
-  import type { ApiProtocolExpectation } from '@/types/api-test/case-parameter'
+  import type { ApiProtocolExpectation } from '@/types/apitest/case-parameter'
 
   type AssertionField =
     | 'ass_json_all'
@@ -538,7 +537,7 @@
   function assertionRowClass(record: any) {
     return record.colorIndex < 0 ? '' : `mango-assertion-config-row--group-${record.colorIndex}`
   }
-  function newJsonpathAssertion(): import('@/types/api-test/case-parameter').ApiJsonPathAssertionItem {
+  function newJsonpathAssertion(): import('@/types/apitest/case-parameter').ApiJsonPathAssertionItem {
     const defaultGroup = draft.value.ass_jsonpath.find(
       (assertion: any) => !String(assertion.group_name || '').trim()
     )

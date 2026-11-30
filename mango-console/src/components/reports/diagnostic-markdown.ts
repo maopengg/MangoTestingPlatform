@@ -1,4 +1,4 @@
-import type { DiagnosticMarkdownResult } from '@/api/system/tasks'
+import type { DiagnosticMarkdownResult } from '@/api/system/scheduling/tasks'
 
 export type DiagnosticTargetType = DiagnosticMarkdownResult['target_type']
 export type DiagnosticDocument = Omit<DiagnosticMarkdownResult, 'target_id'> & { target_id: string }

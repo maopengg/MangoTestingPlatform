@@ -41,6 +41,10 @@ def register_case_execution_tools(mcp):
         name_source_key仅复用同执行前序资源的名称；同名意外创建的新记录单独登记，原资源不被接管。
         version_updates登记同执行后续写步骤：请求必须引用原业务ID，响应必须返回相同ID及新版本，
         SQL回读须一致，才能为清理采用该版本；不自动采用数据库当前版本。
+        Redis规则resource_type=redis，配置redis_datasource_alias_id、精确key_template及可选hash_field_template；
+        目标必须含{id}，占位符只允许{tenant}/{id}/{request_id}。引用本轮owner_execution_cache_key+owner_item_alias，
+        或同执行前序owner_resource_key；校验request_identity_path与request_tenant_path，不接管存量缓存。
+        只持久化值指纹，使用原子条件删除并完整观察；不开放Redis写命令、脚本或通配扫描清理。
         """
         from src.apps.auto_api.schemas.resource_cleanup import ApiResourceCleanupRules
         return ok(ApiResourceCleanupRules.model_json_schema())

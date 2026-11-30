@@ -79,7 +79,6 @@
               v-model="record.generator_type"
               :disabled="busy"
               :options="dataFactoryGeneratorOptions"
-              :field-names="enumFieldNames"
               @change="() => changeGeneratorType(record)"
             />
           </template>
@@ -152,7 +151,7 @@
   <EntityEnumEditor ref="enumRef" @apply="applyEnum" />
 </template>
 <script setup lang="ts">
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import { computed, ref, watch } from 'vue'
   import type { Ref } from 'vue'
   import { Message } from '@arco-design/web-vue'
@@ -164,10 +163,10 @@
   } from '@/api/data-factory'
   import { useEnum } from '@/store/modules/get-enum'
   import useUserStore from '@/store/modules/user'
-  import VariableReferencePanel from '@/components/business/VariableReferencePanel.vue'
+  import VariableReferencePanel from '@/components/business/variables/VariableReferencePanel.vue'
   import DataFactoryFieldTag from '@/components/display/DataFactoryFieldTag.vue'
   import EntityEnumEditor from './EntityEnumEditor.vue'
-  import { fieldRuleColumns, enumFieldNames } from '../config'
+  import { fieldRuleColumns } from '../config'
   import { optionId } from '../form'
   import * as generators from '../generators'
   import {
@@ -222,10 +221,10 @@
   )
   const dataFactoryGeneratorOptions = computed(() =>
     (enumStore.data_factory_generator_type || [])
-      .filter((item) => !generators.REMOVED_GENERATOR_TYPES.includes(Number(item.key)))
-      .map((item) => ({ ...item, title: generators.getGeneratorTypeTitle(item) }))
+      .filter((item) => !generators.REMOVED_GENERATOR_TYPES.includes(Number(item.value)))
+      .map((item) => ({ ...item, label: generators.getGeneratorTypeTitle(item) }))
       .sort(
-        (a, b) => generators.getGeneratorTypeOrder(a.key) - generators.getGeneratorTypeOrder(b.key)
+        (a, b) => generators.getGeneratorTypeOrder(a.value) - generators.getGeneratorTypeOrder(b.value)
       )
   )
   let session = 0,

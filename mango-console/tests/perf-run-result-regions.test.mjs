@@ -23,8 +23,8 @@ function setup(overrides = {}) {
       'vue-router': { useRoute: () => ({ path: '/perf/run/details', fullPath: '/perf/run/details?id=1', query: { id: '1' } }), useRouter: () => ({}) },
       '@/store/modules/user': { default: () => ({ userId: 1, roleId: 1, token: 'fixture', selected_environment: 0 }) },
       '@/api/perf': { ...api, unsubscribePerfRun: async () => ok({}) },
-      echarts: {}, '@/utils/chartDensity': {},
-      '@/hooks/use-page-polling': { usePagePolling: refresh => { polling.refresh = refresh; return { start() {}, stop() { polling.stops++ }, pause() {}, resume() {}, isAvailable: () => true } } },
+      echarts: {}, '@/utils/chart/chart-density': {},
+      '@/hooks/request/use-page-polling': { usePagePolling: refresh => { polling.refresh = refresh; return { start() {}, stop() { polling.stops++ }, pause() {}, resume() {}, isAvailable: () => true } } },
     },
   })
   return { ...h, calls, polling, poll: () => polling.refresh({ isCurrent: () => true }), count: name => calls.filter(call => call.name === name).length }

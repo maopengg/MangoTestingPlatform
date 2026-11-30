@@ -151,7 +151,7 @@ test('公共API渲染换结果重置tab，SSE/WebSocket和快照状态继续保�
 })
 
 test('抽屉及历史、API/UI/Pytest渲染调用链SFC脚本/模板/样式编译', async () => {
-  for (const relative of ['TestReportResultDrawer.vue', '../business/ExecutionHistoryList.vue', '../business/ExecutionResultHistoryDrawer.vue', 'ElementTestReport.vue', 'ApiTestReport.vue', 'PytestTestReport.vue']) {
+  for (const relative of ['TestReportResultDrawer.vue', '../business/execution/ExecutionHistoryList.vue', '../business/execution/ExecutionResultHistoryDrawer.vue', 'ElementTestReport.vue', 'ApiTestReport.vue', 'PytestTestReport.vue']) {
     const filename = path.join(base, relative), { descriptor, errors } = parse(readFileSync(filename, 'utf8'), { filename })
     assert.deepEqual(errors, []); const script = compileScript(descriptor, { id: relative })
     assert.deepEqual(compileTemplate({ source: descriptor.template.content, filename, id: relative, compilerOptions: { bindingMetadata: script.bindings } }).errors, [])

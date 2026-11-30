@@ -1,5 +1,5 @@
-import { normalizeEmptyListTotal } from '@/utils/api-response'
-import { cloneLosslessJson } from '@/utils/lossless-json'
+import { normalizeEmptyListTotal } from '@/utils/request/api-response'
+import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
 import { readUiAuthDraft, requiredUiAuthId, uiAuthId, uiAuthObject, uiAuthResponse, type UiAuthDraft, type UiAuthId } from './auth-editor-records'
 
 interface AuthRelation { id: UiAuthId; name: string }

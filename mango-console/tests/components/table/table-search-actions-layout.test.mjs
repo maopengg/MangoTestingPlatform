@@ -13,11 +13,11 @@ const casePageSource = read('src/views/apitest/case/index.vue')
 const tableTabsSource = read('src/components/table/TableTabs.vue')
 const searchPanelSource = read('src/components/table/TableSearchPanel.vue')
 const navigationWorkbenchSource = read(
-  'src/components/business/ProjectProductNavigationWorkbench.vue'
+  'src/components/business/navigation/ProjectProductNavigationWorkbench.vue'
 )
-const navigationSidebarSource = read('src/components/business/ProjectProductNavigationSidebar.vue')
+const navigationSidebarSource = read('src/components/business/navigation/ProjectProductNavigationSidebar.vue')
 const infoFiltersSource = read('src/views/apitest/info/components/ApiInfoSearchFilters.vue')
-const resourceFiltersSource = read('src/components/business/ApiResourceSearchFilters.vue')
+const resourceFiltersSource = read('src/components/business/apitest/ApiResourceSearchFilters.vue')
 const functionalTestSource = read('src/views/functional-test/suite/index.vue')
 
 const collectVueFiles = (directory) =>

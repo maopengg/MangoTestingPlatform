@@ -21,7 +21,7 @@
 </template>
 
 <script setup lang="ts">
-import { requestFailureMessage } from '@/utils/load-error'
+import { requestFailureMessage } from '@/utils/request/load-error'
 
   import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
@@ -32,7 +32,7 @@ import { requestFailureMessage } from '@/utils/load-error'
   import { useReportDispositionWrite } from './composables/useReportDispositionWrite'
   import { dispositionDraft, dispositionPayload, emptyDispositionDraft, reportDispositionRecord, type ReportDispositionDraft, type ReportDispositionRecord } from './report-disposition'
 
-  import { updateReportDisposition } from '@/api/system/test_sute_details'
+  import { updateReportDisposition } from '@/api/system/reports/test-suite-details'
 
   const props = defineProps<{ record: unknown; editable?: boolean }>()
   const emit = defineEmits<{ (event: 'saved'): void }>()
@@ -49,7 +49,7 @@ import { requestFailureMessage } from '@/utils/load-error'
     record.value.status === 0 || record.value.fail > 0 || record.value.is_excluded || record.value.failure_reason || record.value.failure_description
   )))
   const form: ReportDispositionDraft = reactive(emptyDispositionDraft())
-  const reasonOptions = computed(() => enumStore.report_failure_reason.map(item => ({ value: item.key, label: item.title })))
+  const reasonOptions = computed(() => enumStore.report_failure_reason.map(item => ({ value: item.value, label: item.label })))
   let version = 0, active = true, disposed = false
   const available = () => !disposed && active && document.visibilityState === 'visible'
 

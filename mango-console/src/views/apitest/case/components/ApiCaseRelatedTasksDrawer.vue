@@ -69,8 +69,7 @@
                 size="small"
               >
                 {{
-                  enumStore.environment_type.find((item) => String(item.key) === String(testEnv))
-                    ?.title || '-'
+                  enumStore.environment_type.find((item) => String(item.value) === String(testEnv))?.label || '-'
                 }}
               </a-tag>
             </a-space>
@@ -139,7 +138,7 @@
   import { computed, reactive, ref, onBeforeUnmount, onDeactivated } from 'vue'
   import { Message, Modal } from '@arco-design/web-vue'
   import { getApiCaseRelatedTasks } from '@/api/apitest/case'
-  import { deleteSystemTasksRunCase } from '@/api/system/tasks_details'
+  import { deleteSystemTasksRunCase } from '@/api/system/scheduling/tasks-details'
   import { useEnum } from '@/store/modules/get-enum'
   import BaseSidePanel from '@/components/overlays/BaseSidePanel.vue'
   import ExecutionSceneTagGrid from '@/components/display/ExecutionSceneTagGrid.vue'

@@ -1,5 +1,5 @@
 
-import { reportLoadError, runLoadRequest } from '@/utils/load-error'
+import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import { downloadMonitoringTaskLog, getMonitoringTaskLogs } from '@/api/monitoring/task'

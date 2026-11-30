@@ -10,9 +10,9 @@
     @cancel="reset"
   >
     <MangoRequestFeedback v-if="saveError" :message="&quot;保存失败，草稿已保留，请重试。&quot;" />
-    
-    
-    
+
+
+
     <a-form class="mango-simple-form" :model="form" layout="horizontal" auto-label-width :disabled="saving">
       <a-grid class="mango-simple-form-fields" :cols="2" :col-gap="scaleDensityPixels(16)">
         <a-grid-item class="mango-simple-form-fields" :span="2"
@@ -28,7 +28,7 @@
             ><a-select
               v-model="form.scope_type"
               :options="scopeOptions"
-              :field-names="fieldNames"
+
               :loading="enumsLoading"
               @change="onScopeTypeChange" /></a-form-item
         ></a-grid-item>
@@ -60,7 +60,7 @@
             ><a-select
               v-model="form.owner"
               :options="ownerOptions"
-              :field-names="fieldNames"
+
               :loading="usersLoading"
               allow-search /></a-form-item
         ></a-grid-item>
@@ -97,7 +97,7 @@
   </a-modal>
 </template>
 <script setup lang="ts">
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import {
     computed,
     onActivated,
@@ -109,8 +109,8 @@
     watch,
   } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
-  import { scaleDensityPixels } from '@/hooks/useDisplayDensity'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
+  import { scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
   import {
     getFunctionalRequirements,
     getFunctionalIterations,
@@ -123,8 +123,8 @@
 
   const props = defineProps<{
     contextKey: string
-    users: Array<{ key: number | string; title: string }>
-    scopeOptions: Array<{ key: number | string; title: string }>
+    users: Array<{ value: number | string; label: string }>
+    scopeOptions: Array<{ value: number | string; label: string }>
     busyIds?: number[]
     usersLoading?: boolean
     usersError?: boolean
@@ -136,7 +136,6 @@
     (event: 'retry-users'): void
     (event: 'retry-enums'): void
   }>()
-  const fieldNames = { value: 'key', label: 'title' }
   const visible = ref(false),
     saving = ref(false),
     saveError = ref(false)
@@ -146,12 +145,12 @@
   type Choice = { value: number; label: string }
   const requirements = reactive({ options: [] as Choice[], loading: false, error: false })
   const iterations = reactive({ options: [] as Choice[], loading: false, error: false })
-  const originalOwner = shallowRef<{ key: number; title: string } | null>(null)
+  const originalOwner = shallowRef<{ value: number; label: string } | null>(null)
   const originalRequirement = shallowRef<Choice | null>(null),
     originalIteration = shallowRef<Choice | null>(null)
   const ownerOptions = computed(() =>
     originalOwner.value &&
-    !props.users.some((item) => String(item.key) === String(originalOwner.value?.key))
+    !props.users.some((item) => String(item.value) === String(originalOwner.value?.value))
       ? [...props.users, originalOwner.value]
       : props.users
   )
@@ -191,7 +190,7 @@
     reset()
     recordId.value = record?.id ?? null
     Object.assign(form, createPlanEditorForm(record, defaults))
-    originalOwner.value = record?.owner ? { key: record.owner.id, title: record.owner.name } : null
+    originalOwner.value = record?.owner ? { value: record.owner.id, label: record.owner.name } : null
     const version = record?.requirement_version,
       iteration = record?.iteration
     originalRequirement.value = version

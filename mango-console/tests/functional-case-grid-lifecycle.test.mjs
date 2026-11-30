@@ -10,7 +10,7 @@ async function settle() { await flush(); await new Promise(setImmediate); await 
 
 const base = path.resolve('src/components/table')
 const products = [{ value: 1, label: 'Project', children: [{ value: 2, label: 'Product' }] }]
-const modules = [{ key: 1, title: 'Parent', level: 1, children: [{ key: 2, title: 'Child', level: 2, children: [{ key: 3, title: 'Leaf', level: 3 }] }] }]
+const modules = [{ value: 1, label: 'Parent', level: 1, children: [{ value: 2, label: 'Child', level: 2, children: [{ value: 3, label: 'Leaf', level: 3 }] }] }]
 function fixture(options = {}) {
   const originals = { window: globalThis.window, getComputedStyle: globalThis.getComputedStyle, document: globalThis.document }
   const hooks = { mount: [], stop: [], activate: [], unmount: [] }, timers = new Map(), frames = new Map(), listeners = new Map()
@@ -73,7 +73,7 @@ function fixture(options = {}) {
     modules: {
       vue: { ...vue, onMounted: fn => hooks.mount.push(fn), onActivated: fn => hooks.activate.push(fn), onDeactivated: fn => hooks.stop.push(fn), onBeforeUnmount: fn => hooks.unmount.push(fn) },
       '@/plugins/univer-sheets': { createFunctionalSheet: createSheet },
-      '@/hooks/useDisplayDensity': { scaleDensityPixels: value => Number((value * density.value).toFixed(4)) },
+      '@/hooks/app/useDisplayDensity': { scaleDensityPixels: value => Number((value * density.value).toFixed(4)) },
       '@arco-design/web-vue': { Message: Object.fromEntries(['info', 'warning'].map(type => [type, message => messages.push([type, message])])) },
       vuedraggable: {},
     },
@@ -128,7 +128,7 @@ test('an accepting owner updates its record and the grid redraws the accepted va
 
 test('product selection is only a preview until a third-level module emits one atomic patch', async () => {
   const f = fixture({ products: async () => ({ data: [{ value: 1, label: 'Project', children: [{ value: 2, label: 'Product' }, { value: 4, label: 'New Product' }] }] }),
-    modules: async id => ({ data: String(id) === '4' ? [{ key: 8, title: 'New Parent', level: 1, children: [{ key: 9, title: 'New Child', level: 2, children: [{ key: 5, title: 'New Leaf', level: 3 }] }] }] : modules }),
+    modules: async id => ({ data: String(id) === '4' ? [{ value: 8, label: 'New Parent', level: 1, children: [{ value: 9, label: 'New Child', level: 2, children: [{ value: 5, label: 'New Leaf', level: 3 }] }] }] : modules }),
     props: { rows: [{ id: 1, project_product_id: 2, project_product_path: 'Project/Product', module_id: 3, module_path: 'Parent/Child/Leaf' }],
       columns: [{ field: 'project_product_id', title: 'Product', editor: 'project-product', displayField: 'project_product_path' }, { field: 'module_id', title: 'Module', editor: 'module-cascader', displayField: 'module_path' }] } })
   try {
@@ -291,8 +291,8 @@ test('late cache failure after reset neither marks a new scope failed nor releas
 })
 
 test('module choices include only third-level paths and preserve zero-valued relation IDs', async () => {
-  const tree = [...modules, { key: 9, title: 'Empty parent', level: 1 }, { key: 10, title: 'Too deep', level: 4 }]
-  const f = fixture({ products: async () => ({ data: [{ key: 0, title: 'Zero' }] }), modules: async () => ({ data: tree }) })
+  const tree = [...modules, { value: 9, label: 'Empty parent', level: 1 }, { value: 10, label: 'Too deep', level: 4 }]
+  const f = fixture({ products: async () => ({ data: [{ value: 0, label: 'Zero' }] }), modules: async () => ({ data: tree }) })
   const cache = f.load('composables/useFunctionalGridOptions.ts').useFunctionalGridOptions({ current: () => true })
   try {
     await cache.prepare([0]); assert.equal(cache.productOptions.value[0].value, 0)

@@ -3,11 +3,11 @@ import test from 'node:test'
 import * as vue from 'vue'
 import { loadModule } from './helpers/auth-config-harness.mjs'
 import { deferred, flush, method } from './helpers/case-details-harness.mjs'
-import * as observations from '../src/utils/executor-task-observer.mjs'
+import * as observations from '../src/hooks/uitest/support/executor-task-observer.ts'
 
-const assets = loadModule('src/components/business/ui-case-step-create.ts')
-const dto = loadModule('src/views/uitest/case/details/case-execution.ts', { '@/components/business/ui-case-step-create': assets })
-const runtime = loadModule('src/views/uitest/case/details/runtime-results.ts', { '@/components/business/ui-case-step-create': assets })
+const assets = loadModule('src/components/business/uitest/steps/ui-case-step-create.ts')
+const dto = loadModule('src/views/uitest/case/details/case-execution.ts', { '@/components/business/uitest/steps/ui-case-step-create': assets })
+const runtime = loadModule('src/views/uitest/case/details/runtime-results.ts', { '@/components/business/uitest/steps/ui-case-step-create': assets })
 const long = '90071992547409930000', scopeOwner = JSON.stringify([1, 2, 0]), scope = dto.caseExecutionScope(scopeOwner)
 const submission = (changes = {}) => ({ code: 200, msg: 'submitted', data: { id: 0, test_env: 0, execution_id: 'example-run', task_id: long, ...changes } })
 const task = (changes = {}) => { const value = { task_id: long, task_type: 'ui_case', business_type: 'u_case', business_id: 0, status: 'running', result: null, error_message: null, ...changes }; return { code: 200, data: { ...value, terminal: ['success', 'failed', 'interrupted', 'cancelled', 'timeout'].includes(value.status) } } }
@@ -25,10 +25,10 @@ function setup(overrides = {}) {
   const module = loadModule('src/views/uitest/case/details/composables/useCaseExecution.ts', {
     vue: { ...vue, onMounted: fn => callbacks.mount.push(fn), onActivated: fn => callbacks.activate.push(fn), onDeactivated: fn => callbacks.deactivate.push(fn), onBeforeUnmount: fn => callbacks.unmount.push(fn) },
     'vue-router': { useRoute: () => route }, '@arco-design/web-vue': { Message: { loading: value => messages.push(value) }, Notification: Object.fromEntries(['success', 'warning', 'error'].map(kind => [kind, value => notifications.push([kind, value])])) },
-    '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission }, '@/components/business/ui-case-step-create': assets,
-    '../case-execution': dto, '../runtime-results': runtime, '@/utils/executor-task-observer.mjs': observations, '@/utils/executor-task-notification': loadModule('src/utils/executor-task-notification.ts'),
+    '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission }, '@/components/business/uitest/steps/ui-case-step-create': assets,
+    '../case-execution': dto, '../runtime-results': runtime, '@/hooks/uitest/support/executor-task-observer': observations, '@/hooks/uitest/support/executor-task-notification': loadModule('src/hooks/uitest/support/executor-task-notification.ts'),
     '@/api/uitest/case': { getUiCaseRun: (...args) => { writes.push(args); return overrides.run ? overrides.run(...args) : Promise.resolve(submission({ id: args[0], test_env: args[1] })) } },
-    '@/api/system/executor-task': {
+    '@/api/system/execution/executor-task': {
       getActiveExecutorTasks: (query, silent) => { reads.push(['active', query, silent]); return overrides.active ? overrides.active(query) : Promise.resolve(active()) },
       getExecutorTask: (...args) => { reads.push(['task', ...args]); return overrides.task ? overrides.task(...args) : Promise.resolve(task()) },
     },
@@ -132,7 +132,7 @@ test('active task discovery failure retries silently and suspends while hidden',
   let fail = true; const h = setup({ active: async () => { if (fail) throw Error('network'); return active() } }); t.after(h.close); h.mount(); await h.recover(); assert.equal(h.active.value, true); assert.match(h.error.value, /恢复失败/); h.visibility('hidden'); assert.equal(h.timers.size, 0); fail = false; h.visibility('visible'); await flush(); assert.equal(h.active.value, false); assert.equal(h.writes.length, 0); assert.ok(h.reads.filter(value => value[0] === 'active').every(value => value[2] === true))
 })
 test('executor API keeps exact query keys while supporting silent automatic discovery', () => {
-  const calls = [], api = loadModule('src/api/system/executor-task.ts', { '@/api/http': { get: value => calls.push(value), post: () => {} } })
+  const calls = [], api = loadModule('src/api/system/execution/executor-task.ts', { '@/api/http': { get: value => calls.push(value), post: () => {} } })
   api.getActiveExecutorTasks({ business_type: 'u_case', business_id: 0 }, true); api.getExecutorTask(long, true)
   assert.equal(calls[0].url, '/system/executor/task/active'); assert.deepEqual(calls[0].data(), { business_type: 'u_case', business_id: 0 }); assert.equal(calls[0].silentError, true); assert.deepEqual(calls[1].data(), { task_id: long }); assert.equal(calls[1].silentError, true)
   api.getActiveExecutorTasks({ business_type: 'u_page_step', business_id: 0 }); assert.equal(calls[2].silentError, false)

@@ -117,7 +117,7 @@ function harness() {
       get: (options) =>
         new Promise((resolve, reject) => requests.push({ options, resolve, reject })),
     },
-    '@/utils/load-error': { reportLoadError: (...args) => errors.push(args) },
+    '@/utils/request/load-error': { reportLoadError: (...args) => errors.push(args) },
     './site-search': exports,
   }
   const compiled = {}

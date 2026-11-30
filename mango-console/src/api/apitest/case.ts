@@ -1,6 +1,7 @@
+import type { ApiOption } from '@/api/option-response'
 import { deleted, get, post, put } from '@/api/http'
 import request from '@/api/axios.config'
-import type { ApiCaseDataFactoryPayload, ApiCasePayload, ApiCaseQuery } from '@/types/api-test/case'
+import type { ApiCaseDataFactoryPayload, ApiCasePayload, ApiCaseQuery } from '@/types/apitest/case'
 
 export function postApiImportUrl(data: Record<string, unknown>) {
   return post({
@@ -186,7 +187,7 @@ export function postApiCaseCody(caseId: number) {
 }
 
 export function getApiCaseName(moduleId: number | string) {
-  return get({
+  return get<ApiOption[]>({
     url: '/api/case/name',
     data: () => {
       return {

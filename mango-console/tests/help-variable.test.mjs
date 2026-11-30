@@ -9,7 +9,7 @@ import { parse, compileScript, compileTemplate, compileStyle } from '@vue/compil
 import { harness, deferred, flush } from './helpers/case-details-harness.mjs'
 
 const base = path.resolve('src/views/help/variable'), lossless = {}
-new Function('exports', 'require', ts.transpileModule(readFileSync('src/utils/lossless-json.ts', 'utf8'), {
+new Function('exports', 'require', ts.transpileModule(readFileSync('src/utils/serialization/lossless-json.ts', 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText)(lossless, createRequire(import.meta.url))
 const method = (value = 'example', parameter = null) => ({ value, label: value, parameter })
@@ -32,7 +32,7 @@ function page(api = {}, mount = true) {
       vue: { ...vue, onMounted: fn => hooks.mounted.push(fn), onActivated: fn => hooks.activated.push(fn), onDeactivated: fn => hooks.deactivated.push(fn), onBeforeUnmount: fn => hooks.unmount.push(fn) },
       'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user },
       '@arco-design/web-vue': { Message: { warning: value => warnings.push(value) }, Notification: { success: value => notifications.push(value) } },
-      '@/utils/lossless-json': lossless,
+      '@/utils/serialization/lossless-json': lossless,
     },
   })
   if (mount) hooks.mounted.forEach(fn => fn())
@@ -149,7 +149,7 @@ test('真实目录解析和示例转换保留零/false、无损数字及旧对�
 
 test('方法表格 cache/json 保持只读，加载/试验禁用时不发送事件，类型变化更新列宽', () => {
   const group = { menuKey: 'data:g', typeValue: 'data', typeLabel: 'Data', value: 'g', label: 'G', children: [{ value: 'example', label: 'Example', parameter: [] }] }
-  const p = harness('MethodClassCard', 'select,columns,scrollX', { base, props: { group, disabled: true, loading: false }, modules: { '@/utils/lossless-json': lossless } })
+  const p = harness('MethodClassCard', 'select,columns,scrollX', { base, props: { group, disabled: true, loading: false }, modules: { '@/utils/serialization/lossless-json': lossless } })
   p.select(p.props.group.children[0]); assert.equal(p.events.length, 0)
   p.props.disabled = false; p.props.loading = true; p.select(p.props.group.children[0]); assert.equal(p.events.length, 0)
   p.props.loading = false; p.select(p.props.group.children[0]); assert.deepEqual(p.events[0], ['test', 'example()'])
@@ -159,7 +159,7 @@ test('方法表格 cache/json 保持只读，加载/试验禁用时不发送事�
 })
 
 test('主页面、方法表格及嵌入外壳 SFC 脚本/模板/LESS 编译通过', () => {
-  for (const filename of [path.join(base, 'index.vue'), path.join(base, 'components/MethodClassCard.vue'), path.resolve('src/components/business/VariableReferencePanel.vue')]) {
+  for (const filename of [path.join(base, 'index.vue'), path.join(base, 'components/MethodClassCard.vue'), path.resolve('src/components/business/variables/VariableReferencePanel.vue')]) {
     const { descriptor, errors } = parse(readFileSync(filename, 'utf8'), { filename })
     assert.deepEqual(errors, [], filename)
     const script = compileScript(descriptor, { id: filename })

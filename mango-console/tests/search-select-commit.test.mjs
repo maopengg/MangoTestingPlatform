@@ -12,7 +12,7 @@ function setup(t) {
   globalThis.Element = Target
   const attrs = reactive({ modelValue: [] })
   const state = harness('MangoSearchSelect', 'popupChanged,changed,leave,blurred,pointerMoved,search', {
-    filename: path.resolve('src/components/business/MangoSearchSelect.vue'),
+    filename: path.resolve('src/components/forms/MangoSearchSelect.vue'),
     modules: { vue: { ...vue, onMounted() {}, onActivated() {}, onBeforeUnmount() {}, onDeactivated() {}, useAttrs: () => attrs, getCurrentInstance: () => ({ uid: 1 }) } },
   })
   t.after(() => { state.close(); Object.assign(globalThis, previous) })

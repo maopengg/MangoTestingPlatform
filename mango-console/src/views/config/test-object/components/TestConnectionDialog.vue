@@ -62,10 +62,10 @@
 </template>
 
 <script setup lang="ts">
-import { requestFailureMessage } from '@/utils/load-error'
+import { requestFailureMessage } from '@/utils/request/load-error'
 
   import { ref } from 'vue'
-  import { testObjectConnection, type TestObjectProbeResult } from '@/api/system/test_object'
+  import { testObjectConnection, type TestObjectProbeResult } from '@/api/system/resources/test-object'
   import { useTestObjectScope } from '../composables/useTestObjectScope'
   import type { ProbeAddress, TestObjectRecord } from '../types'
   const emit = defineEmits<{ (event: 'testing-change', id: number, pending: boolean): void }>()

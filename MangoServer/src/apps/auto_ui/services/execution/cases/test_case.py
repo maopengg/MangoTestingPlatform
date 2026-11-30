@@ -74,8 +74,8 @@ from src.apps.data_factory.services.execution.runtime_cache import DataFactoryRu
 from src.apps.system.enums import ClientTypeEnum, ClientNameEnum
 from src.apps.system.enums import ExecutorModeEnum, ExecutorTaskStatusEnum
 from src.apps.system.enums import ServerUiCommandEnum
-from src.apps.system.services.socket_link.connection_service import SocketConnectionService
-from src.apps.system.services.socket_link.message_service import SocketMessageService
+from src.apps.system.services.websocket.connection_service import SocketConnectionService
+from src.apps.system.services.websocket.message_service import SocketMessageService
 from src.apps.test_center.enums.environment import AutoTypeEnum
 from src.apps.test_center.exceptions import (
     TEST_CASE_POST_SQL_EMPTY,

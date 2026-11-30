@@ -23,7 +23,6 @@
           v-model="draft.source_category"
           :options="enumStore.data_source_category"
           :loading="optionsLoading"
-          :field-names="enumFieldNames"
           @change="onCategoryChange"
         />
       </a-form-item>
@@ -32,7 +31,6 @@
           v-model="draft.db_type"
           :options="sourceTypeOptions"
           :loading="optionsLoading"
-          :field-names="enumFieldNames"
         />
       </a-form-item>
       <a-form-item class="mango-simple-form-item" label="描述"
@@ -46,8 +44,8 @@
   import { Message } from '@arco-design/web-vue'
   import { postDataFactoryDatasourceAlias, putDataFactoryDatasourceAlias } from '@/api/data-factory'
   import { useEnum } from '@/store/modules/get-enum'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
-  import { enumFieldNames } from '../config'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
+
   import { createAliasDraft, aliasPayload, productId } from '../form'
   import { useDatasourceScope } from '../composables/useDatasourceScope'
   import type { LogicalSource, EntityId } from '../types'
@@ -64,7 +62,7 @@
   const sourceTypeOptions = computed(() =>
     (enumStore.data_source_type || []).filter(
       (item) =>
-        Number(enumStore.data_source_type_category[item.key]) === Number(draft.source_category)
+        Number(enumStore.data_source_type_category[item.value]) === Number(draft.source_category)
     )
   )
   let session = 0
@@ -84,7 +82,7 @@
   }
   function onCategoryChange() {
     if (!saving.value)
-      draft.db_type = sourceTypeOptions.value.length ? Number(sourceTypeOptions.value[0].key) : null
+      draft.db_type = sourceTypeOptions.value.length ? Number(sourceTypeOptions.value[0].value) : null
   }
   async function save(): Promise<boolean> {
     if (!visible.value || saving.value || props.optionsLoading || !scope.isActive()) return false

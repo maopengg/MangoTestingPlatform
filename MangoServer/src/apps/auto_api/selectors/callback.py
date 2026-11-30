@@ -1,4 +1,5 @@
 import base64
+from collections import defaultdict
 from datetime import timezone as datetime_timezone
 from django.utils import timezone
 from django.db.models import F, Q, Count
@@ -62,26 +63,34 @@ class ApiCallbackSelector:
             queryset = queryset.filter(rule__trigger_step_key=trigger_step_key)
         count = queryset.count()
         start = (page - 1) * page_size
-        from django.db.models import Count, Min, Prefetch
+        runs = list(queryset.only(
+            'id', 'rule', 'status', 'mock_config__name', 'error_message',
+            'started_at', 'deadline', 'finished_at',
+        ).order_by('-id')[start:start + page_size])
+        event_ids, delivery_counts, first_received = defaultdict(set), defaultdict(int), {}
+        if runs:
+            # 仅扫描本页投递的必要字段，禁用日志默认排序，并保留事件 ID 的大小写语义。
+            rows = ApiMockRequestLog.objects.filter(callback_run_id__in=[run.id for run in runs]).order_by(
+            ).values_list('callback_run_id', 'callback_evidence__event_id', 'create_time')
+            for callback_run_id, event_id, received_at in rows.iterator():
+                event_ids[callback_run_id].add(event_id)
+                delivery_counts[callback_run_id] += 1
+                first_received[callback_run_id] = min(first_received.get(callback_run_id, received_at), received_at)
         items = []
-        for run in queryset.annotate(delivery_count=Count('deliveries'),
-                                    first_received=Min('deliveries__create_time')).prefetch_related(Prefetch(
-                                        'deliveries', queryset=ApiMockRequestLog.objects.annotate(
-                                            event_id=F('callback_evidence__event_id'),
-                                        ).only('id', 'callback_run_id'),
-                                    )).order_by('-id')[start:start + page_size]:
+        for run in runs:
+            received_at = first_received.get(run.id)
             items.append({'id': run.id, 'name': run.rule['name'], 'status': run.status,
                           'check_definitions': [
                               {key: check.get(key, '') for key in ('key', 'type', 'source', 'field')}
                               for check in run.rule.get('checks', [])
                           ],
                           'mock_name': run.mock_config.name, 'error_message': run.error_message,
-                          'events': len({item.event_id for item in run.deliveries.all()}),
-                          'deliveries': run.delivery_count,
+                          'events': len(event_ids[run.id]),
+                          'deliveries': delivery_counts[run.id],
                           'started_at': cls.timestamp(run.started_at), 'deadline': cls.timestamp(run.deadline),
                           'finished_at': cls.timestamp(run.finished_at),
-                          'wait_ms': max(0, round((run.first_received - run.started_at).total_seconds() * 1000))
-                          if run.first_received else None})
+                          'wait_ms': max(0, round((received_at - run.started_at).total_seconds() * 1000))
+                          if received_at else None})
         return {'items': items, 'count': count, 'page': page, 'page_size': page_size}
 
     @classmethod

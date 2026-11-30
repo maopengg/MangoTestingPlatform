@@ -37,11 +37,11 @@
   </a-modal>
 </template>
 <script setup lang="ts">
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
-  import { downloadOfflineReport, generateOfflineReport, getOfflineReportOptions, offlineReportId, parseOfflineReportLinks, parseOfflineReportOptions } from '@/api/system/offline_report'
-  import type { OfflineReportLinks, OfflineReportOption, ReportSource } from '@/api/system/offline_report'
+  import { downloadOfflineReport, generateOfflineReport, getOfflineReportOptions, offlineReportId, parseOfflineReportLinks, parseOfflineReportOptions } from '@/api/system/reports/offline-report'
+  import type { OfflineReportLinks, OfflineReportOption, ReportSource } from '@/api/system/reports/offline-report'
   import { isApiBusinessError } from '@/api/errors'
   import { useEnum } from '@/store/modules/get-enum'
   import useUserStore from '@/store/modules/user'
@@ -67,8 +67,8 @@
     if (!Array.isArray(value)) return key === null ? '-' : String(key)
     for (const entry of value) {
       if (!entry || typeof entry !== 'object') continue
-      const option = entry as { key?: unknown; title?: unknown }
-      if (String(option.key) === String(key) && typeof option.title === 'string') return option.title
+      const option = entry as { value?: unknown; label?: unknown }
+      if (String(option.value) === String(key) && typeof option.label === 'string') return option.label
     }
     return key === null ? '-' : String(key)
   }

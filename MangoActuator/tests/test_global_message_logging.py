@@ -1,6 +1,6 @@
 from unittest.mock import patch
 
-from src.enums.gui_enum import TipsTypeEnum
+from mangotools.enums import NotificationLevelEnum
 from src.enums.tools_enum import MessageEnum
 from src.tools.send_global_msg import global_msg_queue, send_global_msg
 
@@ -24,7 +24,7 @@ def test_realtime_message_defaults_to_debug_and_is_enqueued():
 def test_realtime_business_error_uses_warning_log():
     _drain_queue()
     with patch('src.tools.send_global_msg.log.warning') as log_warning:
-        send_global_msg('元素执行失败', level=TipsTypeEnum.ERROR)
+        send_global_msg('元素执行失败', level=NotificationLevelEnum.ERROR)
 
     log_warning.assert_called_once_with('元素执行失败')
     _drain_queue()

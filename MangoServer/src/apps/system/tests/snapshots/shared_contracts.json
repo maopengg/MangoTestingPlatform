@@ -1161,6 +1161,16 @@
         "title": "ClientTypeEnum",
         "type": "integer"
       },
+      "NotificationLevelEnum": {
+        "enum": [
+          "info",
+          "success",
+          "warning",
+          "error"
+        ],
+        "title": "NotificationLevelEnum",
+        "type": "string"
+      },
       "SocketCommandContract": {
         "properties": {
           "dispatch_id": {
@@ -1267,6 +1277,17 @@
         ],
         "default": null,
         "title": "Is Notice"
+      },
+      "level": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/NotificationLevelEnum"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
       },
       "message_id": {
         "title": "Message Id",

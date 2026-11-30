@@ -105,7 +105,7 @@ class SystemJobService:
         SystemJobDefinition(
             key='clean_sql_execution_records',
             name='SQL执行记录清理',
-            description='每天 00:45 删除创建时间早于两个月的 SQL 执行记录。',
+            description='每天 00:45 按配置清理过期数据源执行记录，默认保留15天；保留运行中、结果未知及恢复对账所需证据。',
             cron='45 0 * * *',
             source_type=ScheduleFireSourceTypeEnum.DATA_CLEANUP.value,
             handler=SchedulerSystemJobService.clean_sql_execution_records,
@@ -145,8 +145,8 @@ class SystemJobService:
         SystemJobDefinition(
             key='clean_api_case_execution_traces',
             name='API 用例执行链路清理',
-            description='每小时 15 分有界分批清理超过保留期的已结束 trace/step；待核查及资源台账引用保留，未清完下轮续跑。',
-            cron='15 * * * *',
+            description='每天凌晨02:15分批清完符合条件的 trace/step；成功及跳过默认保留15天，失败默认30天；待复核及未闭环证据继续保护。',
+            cron='15 2 * * *',
             source_type=ScheduleFireSourceTypeEnum.DATA_CLEANUP.value,
             handler=SchedulerSystemJobService.clean_api_case_execution_traces,
         ),
@@ -291,7 +291,7 @@ class SystemJobService:
             }
             if isinstance(result, dict):
                 extra_data.update(result)
-            ScheduleFireService.mark_success(fire.id, node_name, extra_data=extra_data)
+            ScheduleFireService.record_system_job_result(fire.id, node_name, extra_data)
         except MangoServerError as error:
             ScheduleFireService.mark_skipped(fire.id, str(error), node_name)
         except Exception as error:

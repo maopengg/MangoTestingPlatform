@@ -8,8 +8,8 @@ T = TypeVar('T')
 
 class ProductModuleCacheService:
     CACHE_TIMEOUT = 60 * 5
-    TREE_KEY_PREFIX = 'system:product-module:tree:v1'
-    NAME_KEY_PREFIX = 'system:product-module:name:v1'
+    TREE_KEY_PREFIX = 'system:product-module:tree:v2'
+    NAME_KEY_PREFIX = 'system:product-module:name:v2'
 
     @classmethod
     def tree_key(cls, project_product_id: int) -> str:

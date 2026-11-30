@@ -1,8 +1,8 @@
-import { normalizeEmptyListTotal } from '@/utils/api-response'
-import { normalizeIdSearchParams } from '@/utils/id-search'
+import { normalizeEmptyListTotal } from '@/utils/request/api-response'
+import { normalizeIdSearchParams } from '@/utils/search/id-search'
 
 export type UserId = string | number
-export interface UserOption { key: UserId; title: string }
+export interface UserOption { value: UserId; label: string }
 export interface UserRelation { id: UserId; name: string }
 export interface UserRecord {
   id: UserId
@@ -102,9 +102,9 @@ export function parseUserOptions(value: unknown): UserOption[] {
   if (!Array.isArray(result.data)) throw Error('Invalid user options')
   const options = result.data.map(value => {
     const item = object(value)
-    return { key: userId(item.key), title: text(item.title) }
+    return { value: userId(item.value), label: text(item.label) }
   })
-  if (new Set(options.map(item => String(item.key))).size !== options.length) throw Error('Duplicate user option')
+  if (new Set(options.map(item => String(item.value))).size !== options.length) throw Error('Duplicate user option')
   return options
 }
 export function createUserDraft(row: UserRecord | null = null): UserDraft {
@@ -127,7 +127,7 @@ export function userRegistrationPayload(draft: UserDraft): UserRegistration {
 }
 export function mergeUserOptions(options: UserOption[], selected: UserRelation[]): UserOption[] {
   const result = options.map(item => ({ ...item }))
-  for (const item of selected) if (!result.some(option => String(option.key) === String(item.id))) result.push({ key: item.id, title: item.name })
+  for (const item of selected) if (!result.some(option => String(option.value) === String(item.id))) result.push({ value: item.id, label: item.name })
   return result
 }
 export function userSearchQuery(value: Record<string, unknown>): Record<string, unknown> {

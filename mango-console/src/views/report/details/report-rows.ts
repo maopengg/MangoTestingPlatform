@@ -1,6 +1,6 @@
 import { reportIdentifier, reportObject } from './report-overview'
 
-export interface ReportStatusOption { key: number | string; title: string }
+export interface ReportStatusOption { value: number | string; label: string }
 type Evidence = Record<string, unknown>
 type Scalar = string | number | null
 export interface ReportCaseRow {
@@ -126,7 +126,7 @@ export function reportStatusText(value: unknown, options: readonly ReportStatusO
   const status = numeric(value)
   if (status === null) return fallback
   if (status === 4) return '警告'
-  return options.find(item => String(item.key) === String(status))?.title || fallback
+  return options.find(item => String(item.value) === String(status))?.label || fallback
 }
 export function reportStatusColor(value: unknown, colors: Readonly<Record<string, string>> = {}): string {
   const status = numeric(value)

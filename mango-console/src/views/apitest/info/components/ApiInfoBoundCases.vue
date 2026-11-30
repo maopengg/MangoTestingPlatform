@@ -65,9 +65,9 @@
   </BaseSidePanel>
 </template>
 <script setup lang="ts">
-  import { reportLoadError } from '@/utils/load-error'
+  import { reportLoadError } from '@/utils/request/load-error'
   import { computed, reactive, ref, onBeforeUnmount, onDeactivated, defineAsyncComponent, h, watch } from 'vue'
-  import { usePagination } from '@/hooks/table'
+  import { usePagination } from '@/hooks/table/table'
   import useUserStore from '@/store/modules/user'
   import { useEnum } from '@/store/modules/get-enum'
   import { getApiInfoBoundCases } from '@/api/apitest/info'

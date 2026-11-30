@@ -19,7 +19,7 @@ from src.apps.system.enums import (
 )
 from src.apps.system.enums import ServerToolsCommandEnum, ServerUiCommandEnum
 from src.apps.system.exceptions import SystemError
-from src.apps.system.services.socket_link.message_service import SocketMessageService
+from src.apps.system.services.websocket.message_service import SocketMessageService
 from src.apps.system.services.configuration.system_config import SYSTEM_CONFIG_REGISTRY, SystemConfigService
 from src.apps.task_center.api.views.executor_task import ExecutorTaskViews
 from src.apps.task_center.models import SocketConnection
@@ -169,7 +169,7 @@ class ExecutorTaskNotificationTest(SimpleTestCase):
             '2026-08-13 22:30:15',
         )
 
-    @patch("src.apps.system.services.socket_link.message_service.get_channel_layer")
+    @patch("src.apps.system.services.websocket.message_service.get_channel_layer")
     def test_task_available_is_only_a_transient_notification(self, get_channel_layer):
         channel_layer = get_channel_layer.return_value
         channel_layer.group_send = AsyncMock()
@@ -219,7 +219,7 @@ class ExecutorTaskNotificationTest(SimpleTestCase):
 
         save_cache.assert_called_once_with(3, cache)
 
-    @patch("src.apps.system.services.socket_link.consumer.ui.UIConsumer.save_page_steps_result")
+    @patch("src.apps.system.services.websocket.consumer.ui.UIConsumer.save_page_steps_result")
     def test_page_step_task_result_projects_execution_result(self, save_page_step):
         task = type("Task", (), {
             "task_type": ExecutorTaskTypeEnum.PAGE_STEP_DEBUG.value,
@@ -230,7 +230,7 @@ class ExecutorTaskNotificationTest(SimpleTestCase):
 
         save_page_step.assert_called_once_with(result)
 
-    @patch("src.apps.system.services.socket_link.consumer.ui.UIConsumer.save_test_case_result")
+    @patch("src.apps.system.services.websocket.consumer.ui.UIConsumer.save_test_case_result")
     def test_case_task_result_projects_execution_result(self, save_case):
         task = type("Task", (), {
             "task_type": ExecutorTaskTypeEnum.UI_CASE.value,
@@ -242,7 +242,7 @@ class ExecutorTaskNotificationTest(SimpleTestCase):
         save_case.assert_called_once_with(result)
 
     @patch(
-        "src.apps.system.services.socket_link.consumer.system."
+        "src.apps.system.services.websocket.consumer.system."
         "SystemConsumer.save_actuator_config_snapshot"
     )
     def test_config_command_result_projects_snapshot_for_polling_api(self, save_snapshot):
@@ -269,7 +269,7 @@ class ExecutorTaskNotificationTest(SimpleTestCase):
         })
 
     @patch(
-        "src.apps.system.services.socket_link.consumer.system."
+        "src.apps.system.services.websocket.consumer.system."
         "SystemConsumer.save_actuator_config_save_result"
     )
     def test_config_command_result_projects_save_failure_for_polling_api(self, save_result):
@@ -327,7 +327,9 @@ class RealtimeCompletionDispatcherTest(SimpleTestCase):
             finished_at=finished_at,
         )
 
-        asyncio.run(dispatcher._deliver(task))
+        with patch('src.apps.system.services.websocket.subscriptions.UserQuerySelector.user') as users:
+            users.return_value.only.return_value.filter.return_value.first.return_value = SimpleNamespace(config=[])
+            asyncio.run(dispatcher._deliver(task))
 
         registry.get_web_connections.assert_awaited_once_with(7)
         payload = consumer.send_json.await_args.args[0]
@@ -336,6 +338,8 @@ class RealtimeCompletionDispatcherTest(SimpleTestCase):
         self.assertEqual(payload['user'], 'task-owner')
         self.assertIn('创建订单', payload['msg'])
         self.assertIn('执行通过', payload['msg'])
+        self.assertEqual(payload['feedback']['subscription_key'], 'task_result')
+        self.assertTrue(payload['feedback']['notification_enabled'])
 
 
 class ExecutorTaskServiceTest(TestCase):

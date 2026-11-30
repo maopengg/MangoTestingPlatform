@@ -332,13 +332,13 @@
 </template>
 
 <script lang="ts" setup>
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, onActivated, onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { Message } from '@arco-design/web-vue'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
-  import VariableReferencePanel from '@/components/business/VariableReferencePanel.vue'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
+  import VariableReferencePanel from '@/components/business/variables/VariableReferencePanel.vue'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
   import MockCallLogsPanel from '../components/MockCallLogsPanel.vue'
   import {
@@ -547,7 +547,7 @@ import { reportLoadError } from '@/utils/load-error'
     const url = getMockEndpointUrl(mockRequestPath(record)).replace(/'/g, `'"'"'`)
     copying.value = true
     try {
-      await navigator.clipboard.writeText(`curl -X ${method} '${url}'`)
+      await navigator.clipboard.writeText(`curl --compressed -X ${method} '${url}'`)
       if (isCurrent(session)) Message.success('cURL 已复制')
     } catch {
       if (isCurrent(session)) Message.error('复制失败，请检查剪贴板权限')

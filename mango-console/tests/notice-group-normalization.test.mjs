@@ -38,8 +38,8 @@ function setupNotice(name, bindings, api = {}, props = {}) {
       },
       'vue-router': { useRoute: () => route },
       '@/store/modules/user': { default: () => user },
-      '@/store/page-data': { usePageData: () => pageData },
-      '@/hooks/table': {
+      '@/store/modules/page-data': { usePageData: () => pageData },
+      '@/hooks/table/table': {
         useTableIndexColumn: () => ({ key: 'index' }),
         useTableColumn: (columns) => columns,
         usePagination: (callback, loading) =>
@@ -692,7 +692,7 @@ test('navigation away and login change discard pending list and test success', a
 test('notice test API wrapper preserves GET endpoint/id and delegates guarded error feedback to caller', async () => {
   const exports = {},
     calls = []
-  const code = ts.transpileModule(readFileSync('src/api/system/notice_group.ts', 'utf8'), {
+  const code = ts.transpileModule(readFileSync('src/api/system/resources/notice-group.ts', 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS },
   }).outputText
   new Function('exports', 'require', code)(exports, () => ({

@@ -6,11 +6,11 @@
 
 from pydantic import BaseModel
 
-from src.enums.gui_enum import TipsTypeEnum
+from mangotools.enums import NotificationLevelEnum
 from src.enums.tools_enum import MessageEnum
 
 
 class MessageModel(BaseModel):
     type: MessageEnum
     msg: str | int | dict
-    level: TipsTypeEnum | None = None
+    level: NotificationLevelEnum = NotificationLevelEnum.INFO

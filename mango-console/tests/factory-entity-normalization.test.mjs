@@ -675,7 +675,7 @@ test('dependency options use product-scoped modules, preload saved entity/field 
           : [field('other')],
     }),
     getUserModuleName: async () => ({
-      data: [{ key: 20, name: 'Module', full_path: 'Root/Module' }],
+      data: [{ value: 20, label: 'Module', full_path: 'Root/Module' }],
     }),
     getDataFactoryEntity: async (p) => ({ data: p.id ? [entity(2)] : [entity(1), entity(2)] }),
   })
@@ -828,7 +828,7 @@ test('field preview errors restore controls and retry installs values only for u
 test('dependency discovery failure preserves field draft and lazy errors always finish callback for retry', async () => {
   const s = fields({
     getDataFactoryField: async () => ({ data: [field()] }),
-    getUserModuleName: async () => ({ data: [{ key: 20, name: 'Module' }] }),
+    getUserModuleName: async () => ({ data: [{ value: 20, label: 'Module' }] }),
     getDataFactoryEntity: async () => {
       throw Error('fixture')
     },

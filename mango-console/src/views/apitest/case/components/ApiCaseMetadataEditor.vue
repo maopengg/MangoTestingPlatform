@@ -40,13 +40,11 @@
             v-model="item.value"
             :multiple="item.multiple"
             :max-tag-count="item.multiple ? 1 : undefined"
-            :field-names="fieldNames"
             :options="userOptions"
             :loading="usersLoading"
             :placeholder="item.placeholder"
             allow-clear
             allow-search
-            value-key="key"
           />
         </template>
         <template v-else-if="item.type === 'select' && item.key === 'level'">
@@ -54,12 +52,10 @@
             v-model="item.value"
             :multiple="item.multiple"
             :max-tag-count="item.multiple ? 1 : undefined"
-            :field-names="fieldNames"
             :options="enumStore.case_level"
             :placeholder="item.placeholder"
             allow-clear
             allow-search
-            value-key="key"
           />
         </template>
         <template v-else-if="item.type === 'select' && item.key === 'scenario_layer'">
@@ -67,12 +63,10 @@
             v-model="item.value"
             :multiple="item.multiple"
             :max-tag-count="item.multiple ? 1 : undefined"
-            :field-names="fieldNames"
             :options="enumStore.api_case_scenario_layer"
             :placeholder="item.placeholder"
             allow-clear
             allow-search
-            value-key="key"
           />
         </template>
         <template v-else-if="item.type === 'select' && item.key === 'scenario_type'">
@@ -80,24 +74,21 @@
             v-model="item.value"
             :multiple="item.multiple"
             :max-tag-count="item.multiple ? 1 : undefined"
-            :field-names="fieldNames"
             :options="enumStore.api_case_scenario_type"
             :placeholder="item.placeholder"
             allow-clear
             allow-search
-            value-key="key"
           />
         </template>
         <template v-else-if="item.type === 'select' && item.key === 'scenario_tags'">
-          <a-select
+          <ExecutionSceneSelect
             v-model="item.value"
-            :field-names="fieldNames"
+
             :options="enumStore.api_case_scenario_tag"
             :placeholder="item.placeholder"
             allow-clear
             allow-search
             multiple
-            value-key="key"
           />
         </template>
         <template v-else-if="item.type === 'textarea'">
@@ -112,13 +103,13 @@
   </a-modal>
 </template>
 <script setup lang="ts">
+import ExecutionSceneSelect from '@/components/business/execution/ExecutionSceneSelect.vue'
   import { reactive, ref, onBeforeUnmount, onDeactivated } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import { fieldNames } from '@/setting'
   import { useEnum } from '@/store/modules/get-enum'
   import { postApiCase, putApiCase } from '@/api/apitest/case'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
-  import ProductModuleSelect from '@/components/business/ProductModuleSelect.vue'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
+  import ProductModuleSelect from '@/components/business/navigation/ProductModuleSelect.vue'
   import { createMetadataFormItems } from '../config'
   import { createMetadataDraft, metadataPayload } from '../metadata'
   import type { CaseListRow, CaseMetadataDraft, UserOption } from '../types'

@@ -286,9 +286,12 @@ class ApiAuthManager:
             return cache_data
         finally:
             self.test_setup = caller
-            setup.close_mcp_sessions()
-            setup.close_grpc_channels()
-            setup.close_db_connections()
+            try:
+                setup.close_downloads()
+            finally:
+                setup.close_mcp_sessions()
+                setup.close_grpc_channels()
+                setup.close_db_connections()
 
     def _target_scope(self, config):
         from src.apps.test_center.services.datasource.factory import func_test_object_value

@@ -121,7 +121,7 @@ test('an old terminal result never clears a newer persisted observation', async 
   await h.start(target(), 'start'); h.store(0, 'start', 92); pending.resolve(taskResponse(91, 0, 'start', 'success')); await flush(); assert.equal(h.observation().taskId, '92')
 })
 test('shared task API keeps default error behavior and supports silent local observation without changing its protocol', () => {
-  const calls = [], api = loadModule('src/api/system/executor-task.ts', { '@/api/http': { get: value => calls.push(value), post() {} } })
+  const calls = [], api = loadModule('src/api/system/execution/executor-task.ts', { '@/api/http': { get: value => calls.push(value), post() {} } })
   api.getExecutorTask(91); api.getExecutorTask('90071992547409930000', true)
   assert.equal(calls[0].silentError, false); assert.equal(calls[1].silentError, true); assert.equal(calls[1].url, '/system/executor/task'); assert.deepEqual(calls[1].data(), { task_id: '90071992547409930000' })
 })

@@ -10,9 +10,9 @@ import { parse, compileScript, compileTemplate } from '@vue/compiler-sfc'
 import { loadModule } from './helpers/auth-config-harness.mjs'
 import { deferred, flush, method } from './helpers/case-details-harness.mjs'
 
-const base = 'src/views/uitest/case/details', assets = loadModule('src/components/business/ui-case-step-create.ts')
-const lossless = loadModule('src/utils/lossless-json.ts', { 'jsonc-parser': jsonc })
-const configuration = loadModule(`${base}/case-configuration.ts`, { '@/components/business/ui-case-step-create': assets, '@/utils/lossless-json': lossless })
+const base = 'src/views/uitest/case/details', assets = loadModule('src/components/business/uitest/steps/ui-case-step-create.ts')
+const lossless = loadModule('src/utils/serialization/lossless-json.ts', { 'jsonc-parser': jsonc })
+const configuration = loadModule(`${base}/case-configuration.ts`, { '@/components/business/uitest/steps/ui-case-step-create': assets, '@/utils/serialization/lossless-json': lossless })
 const long = '90071992547409930000'
 const row = (values = {}) => ({ id: 0, name: 'Example case', project_product: { id: 0, name: 'Example product' }, front_custom: [{ key: 'example', value: null, test_envs: [0] }], front_sql: [{ sql: { index: 'example', query: { match_all: {} } }, key_list: ['data'], datasource_alias: long, test_envs: [] }], posterior_sql: [], front_public: [0], front_auth_config: [], update_user: { id: 9 }, ...values })
 const response = (values = {}) => ({ code: 200, data: [row(values)] })
@@ -24,7 +24,7 @@ function setup(overrides = {}) {
   const module = loadModule(`${base}/composables/useUiCaseConfiguration.ts`, {
     vue: { ...vue, onMounted: fn => callbacks.mount.push(fn), onActivated: fn => callbacks.activate.push(fn), onDeactivated: fn => callbacks.deactivate.push(fn), onBeforeUnmount: fn => callbacks.unmount.push(fn) },
     'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission },
-    '@/components/business/ui-case-step-create': assets, '@/utils/lossless-json': lossless, '../case-configuration': configuration,
+    '@/components/business/uitest/steps/ui-case-step-create': assets, '@/utils/serialization/lossless-json': lossless, '../case-configuration': configuration,
     '@/api/uitest/case': { getUiCase: (...args) => { reads.push(args); return overrides.read ? overrides.read(...args) : Promise.resolve(response({ id: args[0].id })) }, putUiCase: (...args) => { writes.push(args); return overrides.write ? overrides.write(...args) : Promise.resolve({ code: 200 }) } },
     '@arco-design/web-vue': { Message: { success: message => messages.push(message) } },
   })
@@ -156,7 +156,7 @@ test('finite SQL item types satisfy the actual shared database editor prop contr
   const tree = ts.createSourceFile('component.ts', source, ts.ScriptTarget.Latest, true), declaration = tree.statements.find(node => ts.isInterfaceDeclaration(node) && node.name.text === 'DataSourceOperationItem')
   const directory = mkdtempSync(path.join(tmpdir(), 'ui-case-sql-prop-')), filename = path.join(directory, 'contract.ts')
   try {
-    writeFileSync(filename, `import type { UiCaseFrontSqlItem, UiCasePosteriorSqlItem } from ${JSON.stringify(path.resolve('src/types/ui-test/case'))}\n${declaration.getText(tree)}\ndeclare const frontRows: UiCaseFrontSqlItem[]\ndeclare const posteriorRows: UiCasePosteriorSqlItem[]\nconst front: DataSourceOperationItem[] = frontRows\nconst posterior: DataSourceOperationItem[] = posteriorRows\n`)
+    writeFileSync(filename, `import type { UiCaseFrontSqlItem, UiCasePosteriorSqlItem } from ${JSON.stringify(path.resolve('src/types/uitest/case'))}\n${declaration.getText(tree)}\ndeclare const frontRows: UiCaseFrontSqlItem[]\ndeclare const posteriorRows: UiCasePosteriorSqlItem[]\nconst front: DataSourceOperationItem[] = frontRows\nconst posterior: DataSourceOperationItem[] = posteriorRows\n`)
     const program = ts.createProgram([filename], { noEmit: true, skipLibCheck: true, strictNullChecks: true, moduleResolution: ts.ModuleResolutionKind.NodeJs, target: ts.ScriptTarget.ES2022, baseUrl: process.cwd(), paths: { '@/*': ['src/*'] } })
     const diagnostics = ts.getPreEmitDiagnostics(program).filter(value => value.file?.fileName === filename)
     assert.equal(diagnostics.length, 0, ts.formatDiagnosticsWithColorAndContext(diagnostics, { getCurrentDirectory: () => process.cwd(), getCanonicalFileName: value => value, getNewLine: () => '\n' }))

@@ -12,7 +12,7 @@ const ok = data => ({ code: 200, data })
 function moduleAt(filename, modules = {}) {
   const exports = {}
   const source = ts.transpileModule(readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
-  new Function('exports', 'require', source)(exports, id => { if (!(id in modules)) { if (['@/utils/load-error', '@/utils/api-response'].includes(id)) return loadFeedbackModule(id); throw Error(`Unmocked ${id}`); } return modules[id] })
+  new Function('exports', 'require', source)(exports, id => { if (!(id in modules)) { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(id)) return loadFeedbackModule(id); throw Error(`Unmocked ${id}`); } return modules[id] })
   return exports
 }
 async function settle() { for (let i = 0; i < 60; i++) await Promise.resolve(); await vue.nextTick() }
@@ -46,8 +46,8 @@ function setup(options = {}) {
   const user = vue.reactive({ userId: 1, roleId: 1, token: 'fixture-A', selected_environment: 0 })
   const calls = [], dialogs = [], messages = [], charts = []
   const vueHooks = { ...vue, ...Object.fromEntries(Object.entries({ onMounted: 'mounted', onActivated: 'activated', onDeactivated: 'deactivated', onBeforeUnmount: 'unmounted' }).map(([name, key]) => [name, fn => hooks[key].push(fn)])) }
-  const pollingUtil = moduleAt(path.resolve('src/utils/page-polling.ts'))
-  const pollingHook = moduleAt(path.resolve('src/hooks/use-page-polling.ts'), { vue: vueHooks, 'vue-router': { useRoute: () => route }, '@/utils/page-polling': pollingUtil })
+  const pollingUtil = moduleAt(path.resolve('src/utils/request/page-polling.ts'))
+  const pollingHook = moduleAt(path.resolve('src/hooks/request/use-page-polling.ts'), { vue: vueHooks, 'vue-router': { useRoute: () => route }, '@/utils/request/page-polling': pollingUtil })
   const defaults = {
     getPerfRunOverview: id => ok({ id: Number(id), name: `Run ${id}`, status: 'running', verdict: 'not_evaluated', engine: 'k6', scenario_id: 10, summary: {}, test_env: 0 }),
     getPerfRunMetrics: id => ok({ run_id: Number(id), cursor: `cursor-${id}`, has_more: false, run_status: 'running', verdict: 'not_evaluated', points: [] }),
@@ -62,8 +62,8 @@ function setup(options = {}) {
   }]))
   const h = harness('index', 'id,runContext,overviewRecord,overviewRegion,requestRegion,requests,kpis,clientMetricGroups,overviewLoading,requestsLoading,overviewError,metricsError,subscriptionError,metricStream,refreshAll,refreshFinal,loadMetrics,handleWebsocket,renderChart,chartRef,loadChartRef,resourceChartRef,stop,stopping,baseline,baselineSaving,exportReport,exporting,downloadCapture,captureDownloadingNodeId,rerun', { base, modules: {
     vue: vueHooks, 'vue-router': { useRoute: () => route, useRouter: () => ({ push() {}, back() {} }) },
-    '@/store/modules/user': { default: () => user }, '@/hooks/use-page-polling': pollingHook, '@/api/perf': api,
-    '@/utils/chartDensity': { makeChartDensityAware: value => value },
+    '@/store/modules/user': { default: () => user }, '@/hooks/request/use-page-polling': pollingHook, '@/api/perf': api,
+    '@/utils/chart/chart-density': { makeChartDensityAware: value => value },
     echarts: { init() { const chart = { updates: 0, disposed: false, option: null, setOption(option) { chart.updates++; chart.option = option }, resize() {}, dispose() { chart.disposed = true } }; charts.push(chart); return chart } },
     '@arco-design/web-vue': { Message: Object.fromEntries(['success', 'error', 'warning'].map(type => [type, text => messages.push({ type, text })])), Modal: { confirm(config) { const dialog = { config, closed: false, close() { dialog.closed = true; config.onClose?.() } }; dialogs.push(dialog); return dialog } } },
   } })

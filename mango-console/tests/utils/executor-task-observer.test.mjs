@@ -10,7 +10,7 @@ class MemoryStorage {
 
 global.window = { sessionStorage: new MemoryStorage() }
 
-const observer = await import('../../src/utils/executor-task-observer.mjs')
+const observer = await import('../../src/hooks/uitest/support/executor-task-observer.ts')
 
 test('stores and restores a task observation after page refresh', () => {
   assert.equal(observer.saveExecutorTaskObservation('element-check', 12, {

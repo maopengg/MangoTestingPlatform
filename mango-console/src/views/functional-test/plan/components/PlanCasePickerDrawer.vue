@@ -47,7 +47,7 @@
       >
         <template #priority="{ record }"
           ><a-tag :color="priorityColors?.[record.priority]">{{
-            priorityOptions.find((item) => Number(item.key) === record.priority)?.title || '-'
+            priorityOptions.find((item) => Number(item.value) === record.priority)?.label || '-'
           }}</a-tag></template
         >
       </a-table>
@@ -69,9 +69,9 @@
   </a-drawer>
 </template>
 <script setup lang="ts">
-  import { useDebouncedSearch } from '@/hooks/useDebouncedSearch'
+  import { useDebouncedSearch } from '@/hooks/table/useDebouncedSearch'
 
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import {
     onActivated,
     onBeforeUnmount,
@@ -83,7 +83,7 @@
   } from 'vue'
   import { Message } from '@arco-design/web-vue'
   import { addFunctionalPlanCases, getManualCase } from '@/api/functional-test'
-  import ProductModuleSelect from '@/components/business/ProductModuleSelect.vue'
+  import ProductModuleSelect from '@/components/business/navigation/ProductModuleSelect.vue'
   import TableSearchPanel from '@/components/table/TableSearchPanel.vue'
   import { planLibraryColumns } from '../case-picker-config'
   import type { PlanLibraryCase } from '../types'
@@ -93,7 +93,7 @@
     planId: number
     productId: number | null
     editable: boolean
-    priorityOptions: Array<{ key: number | string; title: string }>
+    priorityOptions: Array<{ value: number | string; label: string }>
     priorityColors?: Record<number, string>
   }>()
   const emit = defineEmits<{ (event: 'changed', planId: number): void }>()

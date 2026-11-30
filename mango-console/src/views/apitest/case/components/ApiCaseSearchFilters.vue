@@ -1,5 +1,5 @@
 <template>
-  <a-form :model="{}" layout="inline" @keyup.enter="emit('search')">
+  <a-form :model="{}" layout="inline" data-onboarding="case-search" @keyup.enter="emit('search')">
     <a-form-item v-for="item of items" :key="item.key" :label="item.label">
       <a-input
         v-if="item.type === 'input'"
@@ -12,7 +12,6 @@
       <MangoSearchSelect
         v-else-if="item.type === 'select'"
         v-model="item.value"
-        :field-names="fieldNames"
         :options="optionsFor(item)"
         :loading="
           (item.key === 'execution_configuration' && configurationOptionsLoading) ||
@@ -23,7 +22,6 @@
         :max-tag-count="item.multiple || item.key === 'scenario_tags' ? 1 : undefined"
         allow-clear
         allow-search
-        value-key="key"
         @popup-visible-change="
           item.key === 'execution_configuration' && loadConfigurationSearchOptions($event)
         "
@@ -34,7 +32,7 @@
 </template>
 
 <script lang="ts" setup>
-  import MangoSearchSelect from '@/components/business/MangoSearchSelect.vue'
+  import MangoSearchSelect from '@/components/forms/MangoSearchSelect.vue'
   import { ref } from 'vue'
   import { Message } from '@arco-design/web-vue'
   import { resolveApiCaseSearchOptions } from '../api-case-search-filter-options'
@@ -47,7 +45,6 @@
     userList: UserOption[]
     usersLoading?: boolean
     enumStore: ReturnType<typeof useEnum>
-    fieldNames: Record<string, string>
   }>()
   const emit = defineEmits(['search', 'reset'])
   const configurationOptionsLoading = ref(false)

@@ -1,4 +1,4 @@
-import { normalizeEmptyListTotal } from '@/utils/api-response'
+import { normalizeEmptyListTotal } from '@/utils/request/api-response'
 export type PublicId = string | number
 export interface PublicRelation {
   id: PublicId
@@ -34,8 +34,8 @@ export interface PublicDraft {
   datasource_alias: PublicId | null
 }
 export interface PublicOption {
-  key: PublicId
-  title: string
+  value: PublicId
+  label: string
 }
 export interface PublicQuery {
   page: number
@@ -154,7 +154,7 @@ export function readPublicOptions(value: unknown): PublicOption[] {
   if (!Array.isArray(value)) throw Error('选项列表格式不正确')
   return value.map((item) => {
     const row = publicObject(item)
-    return { key: requiredId(row.key), title: text(row.title) }
+    return { value: requiredId(row.value), label: text(row.label) }
   })
 }
 export function readPublicAliases(value: unknown): PublicAlias[] {

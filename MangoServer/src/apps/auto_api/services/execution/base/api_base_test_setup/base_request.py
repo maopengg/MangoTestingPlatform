@@ -33,6 +33,19 @@ class BaseRequest:
         self.timeout = CacheDataValue.get_cache_value(CacheDataKeyEnum.API_TIMEOUT.name)
         self.test_data = test_data
         self.grpc_channel_manager = None
+        self.download_scope = None
+
+    def downloads(self):
+        from src.apps.auto_api.services.protocols.downloads import ApiDownloadScope
+        if getattr(self, 'download_scope', None) is None:
+            self.download_scope = ApiDownloadScope()
+        return self.download_scope
+
+    def close_downloads(self):
+        scope = getattr(self, 'download_scope', None)
+        if scope is not None:
+            scope.close()
+            self.download_scope = None
 
     def http(self, request_data: ApiExecutionRequest, project_product_id: int | None = None) -> ApiExecutionResponse:
         request_data.serialize()
@@ -101,6 +114,7 @@ class BaseRequest:
             response = HttpSseProtocolClient(
                 test_data=self.test_data,
                 timeout=self.timeout,
+                download_scope=self.downloads() if request_data.posterior_file else None,
             ).request(request_data, prepared_body, start_time)
         return response
 

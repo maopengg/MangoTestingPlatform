@@ -72,7 +72,7 @@
   </a-drawer>
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { ref } from 'vue'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
@@ -98,10 +98,10 @@ import { reportLoadError } from '@/utils/load-error'
   const label = (value?: string) => (value ? labels[value] || value : '-')
   const shortCommit = (value?: string) => (value ? value.slice(0, 12) : '-')
   const pretty = (value: unknown) => JSON.stringify(value ?? [], null, 2)
-  const enumTitle = (options: Array<{ key: string | number; title: string }>, value: unknown) =>
-    options.find((item) => String(item.key) === String(value))?.title || '-'
+  const enumTitle = (options: Array<{ value: string | number; label: string }>, value: unknown) =>
+    options.find((item) => String(item.value) === String(value))?.label || '-'
   const enumTitles = (
-    options: Array<{ key: string | number; title: string }>,
+    options: Array<{ value: string | number; label: string }>,
     values?: Array<string | number>
   ) => values?.map((value) => enumTitle(options, value)).join('、') || '-'
   async function load() {

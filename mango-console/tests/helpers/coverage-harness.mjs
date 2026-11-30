@@ -32,7 +32,7 @@ export function coveragePage(api = {}) {
           return handle
         },
       },
-      modules: { '@/hooks/table': { usePagination: () => paging } },
+      modules: { '@/hooks/table/table': { usePagination: () => paging } },
     }
   )
   return { ...state, confirmations }

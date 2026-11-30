@@ -31,8 +31,8 @@ from src.apps.auto_pytest.services.repository.repository_lock import GitReposito
 from src.apps.auto_pytest.services.repository.repository_service import RepositoryGitService
 from src.apps.system.enums import ClientNameEnum, ClientTypeEnum
 from src.apps.system.enums import ServerPytestCommandEnum
-from src.apps.system.services.socket_link.connection_service import SocketConnectionService
-from src.apps.system.services.socket_link.message_service import SocketMessageService
+from src.apps.system.services.websocket.connection_service import SocketConnectionService
+from src.apps.system.services.websocket.message_service import SocketMessageService
 from src.apps.test_center.exceptions import (
     TEST_CASE_DELETED_PENDING_FAILED,
 )

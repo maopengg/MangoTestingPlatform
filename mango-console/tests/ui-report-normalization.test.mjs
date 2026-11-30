@@ -11,7 +11,7 @@ function setup(name, bindings, props = {}) {
   const user = vue.reactive({ userId: null, roleId: null, token: '', selected_environment: 0 })
   const route = vue.reactive({ fullPath: '/report/details?id=0' })
   const lifecycle = { mount: [], unmount: [], deactivate: [] }
-  const enums = vue.reactive({ element_exp: [{ key: 0, title: 'CSS' }], element_ope: [{ key: 7, title: '点击' }] })
+  const enums = vue.reactive({ element_exp: [{ value: 0, label: 'CSS' }], element_ope: [{ value: 7, label: '点击' }] })
   const previous = globalThis.document
   const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' })
   globalThis.document = doc
@@ -21,7 +21,7 @@ function setup(name, bindings, props = {}) {
       vue: { ...vue, onMounted: fn => lifecycle.mount.push(fn), onBeforeUnmount: fn => lifecycle.unmount.push(fn), onDeactivated: fn => lifecycle.deactivate.push(fn) },
       'vue-router': { useRoute: () => route }, '@/store/modules/user': { useUserStoreContext: () => user },
       '@/store/modules/get-enum': { useEnum: () => enums },
-      '@/hooks/use-artifact-url': { useArtifactUrl: value => vue.computed(() => value.value ? `https://example.com/${value.value}` : '') },
+      '@/hooks/execution/use-artifact-url': { useArtifactUrl: value => vue.computed(() => value.value ? `https://example.com/${value.value}` : '') },
       '@/store/modules/get-ope-value': { useSelectValueStore: () => ({ getSelectLabel: key => key === 'click' ? '点击操作' : undefined, findItemByValue: () => undefined }) },
     },
   })

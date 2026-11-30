@@ -56,12 +56,10 @@
                 v-model="item.value"
                 :multiple="item.multiple"
                 :max-tag-count="item.multiple ? 1 : undefined"
-                :field-names="fieldNames"
                 :options="enumStore.environment_type"
                 :placeholder="item.placeholder"
                 allow-clear
                 allow-search
-                value-key="key"
                 @change="onAuthVariableContextChange"
               />
             </template>
@@ -111,11 +109,9 @@
                 v-model="item.value"
                 :multiple="item.multiple"
                 :max-tag-count="item.multiple ? 1 : undefined"
-                :field-names="fieldNames"
                 :options="enumStore.api_auth_type"
                 :placeholder="item.placeholder"
                 allow-clear
-                value-key="key"
               />
             </template>
             <template v-else-if="item.type === 'select' && item.key === 'api_info'">
@@ -135,11 +131,9 @@
                 v-model="item.value"
                 :multiple="item.multiple"
                 :max-tag-count="item.multiple ? 1 : undefined"
-                :field-names="fieldNames"
                 :options="enumStore.api_auth_refresh_mode"
                 :placeholder="item.placeholder"
                 allow-clear
-                value-key="key"
               />
             </template>
             <template v-else-if="item.type === 'select' && item.key === 'time_task'">
@@ -164,7 +158,6 @@
                 :placeholder="item.placeholder"
                 allow-clear
                 allow-search
-                value-key="key"
               />
             </template>
             <template v-else-if="item.type === 'code'">
@@ -184,15 +177,15 @@
 <script setup lang="ts">
   import { computed, onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import { fieldNames } from '@/setting'
   import { useEnum } from '@/store/modules/get-enum'
   import useUserStore from '@/store/modules/user'
   import CodeEditor from '@/components/editors/CodeEditor.vue'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
-  import { getOptionId } from '@/utils/business-format'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
+  import { getOptionId } from '@/utils/formatting/business-format'
   import { getApiInfoOptions } from '@/api/apitest/info'
-  import { getSystemTimingList } from '@/api/system/time'
-  import { getSystemNoticeName } from '@/api/system/notice_group'
+  import type { ApiOption } from '@/api/option-response'
+  import { getSystemTimingList } from '@/api/system/operations/time'
+  import { getSystemNoticeName } from '@/api/system/resources/notice-group'
   import {
     getApiAuthTargets,
     getApiAuthPublicVariables,
@@ -212,8 +205,8 @@
   const formModel = reactive<AuthDraft>(createAuthDraft())
   const formItems = createFormItems(formModel)
   const apiInfoOptions = ref<SelectOption[]>([])
-  const timingOptions = ref<SelectOption[]>([])
-  const noticeOptions = ref<Array<{ key: number; title: string }>>([])
+  const timingOptions = ref<ApiOption[]>([])
+  const noticeOptions = ref<ApiOption[]>([])
   const timingLoading = ref(false)
   const noticeLoading = ref(false)
   let session = 0
@@ -442,10 +435,7 @@
     try {
       const response = await getSystemTimingList()
       if (request === timingRequest)
-        timingOptions.value = (response.data || []).map((item: { key: number; title: string }) => ({
-          label: item.title,
-          value: item.key,
-        }))
+        timingOptions.value = response.data
     } catch {
       if (request === timingRequest) timingOptions.value = []
     } finally {

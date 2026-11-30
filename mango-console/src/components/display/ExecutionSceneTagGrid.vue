@@ -24,10 +24,10 @@
 
 <script setup lang="ts">
   import { computed } from 'vue'
-  import { getEnumTagColor } from '@/utils/business-format'
+  import { getEnumTagColor } from '@/utils/formatting/business-format'
 
   type SceneValue = string | number
-  type EnumOption = { key: SceneValue; title: string }
+  type EnumOption = { value: SceneValue; label: string }
 
   const props = withDefaults(
     defineProps<{
@@ -60,7 +60,7 @@
 
   function tagTitle(value: SceneValue) {
     return (
-      (props.options || []).find((item) => String(item.key) === String(value))?.title ||
+      (props.options || []).find((item) => String(item.value) === String(value))?.label ||
       String(value)
     )
   }

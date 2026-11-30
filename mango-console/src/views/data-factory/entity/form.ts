@@ -1,4 +1,4 @@
-import { getOptionId } from '@/utils/business-format'
+import { getOptionId } from '@/utils/formatting/business-format'
 import type {
   EntityRecord,
   EntityDraft,

@@ -11,9 +11,9 @@ export const canCleanup = (record: ExecutionRecord) =>
   CLEANABLE_STATUSES.has(Number(record.cleanup_status)) &&
   !ACTIVE_EXECUTION_STATUSES.has(Number(record.status))
 export const enumTitle = (
-  options: Array<{ key: string | number; title: string }> = [],
+  options: Array<{ value: string | number; label: string }> = [],
   value: unknown
-) => options.find((item) => String(item.key) === String(value))?.title || String(value ?? '-')
+) => options.find((item) => String(item.value) === String(value))?.label || String(value ?? '-')
 export function stringifyCellValue(value: JsonValue | undefined) {
   if (typeof value === 'string') return value
   if (value == null) return '-'
@@ -82,7 +82,7 @@ export const sqlExecutionStatusName = (status: string) =>
   '-')
 export function formatStage(
   stage: string,
-  options: Array<{ key: string | number; title: string }> = []
+  options: Array<{ value: string | number; label: string }> = []
 ) {
   return (
     {

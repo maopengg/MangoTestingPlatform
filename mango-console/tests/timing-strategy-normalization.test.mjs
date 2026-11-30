@@ -14,7 +14,7 @@ const row = (values = {}) => ({ id: 0, name: 'Example strategy', cron: '*/5 * * 
 const ok = (data = [], totalSize = 1) => ({ code: 200, msg: 'ok', data, totalSize })
 function actual(filename, dependencies) {
   const exports = {}, source = ts.transpileModule(readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
-  new Function('exports', 'require', source)(exports, name => { if (name in dependencies) return dependencies[name]; { if (['@/utils/load-error', '@/utils/api-response'].includes(name)) return loadFeedbackModule(name); throw Error('Unexpected dependency ' + name) } })
+  new Function('exports', 'require', source)(exports, name => { if (name in dependencies) return dependencies[name]; { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(name)) return loadFeedbackModule(name); throw Error('Unexpected dependency ' + name) } })
   return exports
 }
 function setup(overrides = {}) {
@@ -23,12 +23,12 @@ function setup(overrides = {}) {
   const user = vue.reactive({ userId: 1, roleId: 2, token: 'example-session', selected_environment: 0 }), permission = vue.reactive({ permissionKeys: ['timing.strategy:read'] })
   const route = vue.reactive({ path: '/timing/strategy/index', fullPath: '/timing/strategy/index' })
   const api = Object.fromEntries(['getSystemTime', 'getUserName', 'postSystemTime', 'putSystemTime', 'deleteSystemTime'].map(name => [name, (...args) => {
-    calls.push([name, ...args]); return overrides[name]?.(...args) ?? Promise.resolve(name === 'getSystemTime' ? ok([row()]) : name === 'getUserName' ? ok([{ key: 0, title: 'Example' }]) : ok())
+    calls.push([name, ...args]); return overrides[name]?.(...args) ?? Promise.resolve(name === 'getSystemTime' ? ok([row()]) : name === 'getUserName' ? ok([{ value: 0, label: 'Example' }]) : ok())
   }]))
   const h = harness('index', 'rows,listLoading,listError,conditionItems,pagination,updaterOptions,updaterLoading,updaterError,modalDialogRef,form,editorId,editorVisible,saving,saveError,deletingId,writeBusy,actionTitle,buildQuery,doRefresh,onSearch,onResetSearch,loadUpdaters,onAdd,onUpdate,closeEditor,onDataForm,onDelete', { base, api,
     modules: { vue: { ...vue, onMounted: f => callbacks.mount.push(f), onActivated: f => callbacks.activate.push(f), onDeactivated: f => callbacks.deactivate.push(f), onBeforeUnmount: f => callbacks.unmount.push(f) },
       'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission },
-      '@/hooks/table': actual('src/hooks/table.ts', { vue }), '@/hooks/use-latest-request': actual('src/hooks/use-latest-request.ts', {}),
+      '@/hooks/table/table': actual('src/hooks/table/table.ts', { vue }), '@/hooks/request/use-latest-request': actual('src/hooks/request/use-latest-request.ts', {}),
       '@arco-design/web-vue': { Message: Object.fromEntries(['success', 'warning', 'error'].map(name => [name, value => messages.push([name, value])])),
         Modal: { confirm(options) { const handle = { options, closed: false, close() { this.closed = true } }; confirms.push(handle); return handle } } } } })
   const shell = { visible: false, loading: false, closed: 0, show() { this.visible = true; return Promise.resolve(true) }, close() { this.visible = false; this.closed++; this.loading = false; return Promise.resolve(false) }, setConfirmLoading(value) { this.loading = value } }
@@ -49,8 +49,8 @@ test('invalid lists and option responses remain errors instead of successful emp
   const h = setup(); t.after(h.close); const m = h.load('strategy-records.ts')
   for (const value of [{ code: 403, data: [] }, ok({}), ok([row()], '1'), ok([row(), row()], 2), ok([row({ id: Number.MAX_SAFE_INTEGER + 1 })]), ok([row({ cron: {} })]), ok([row()], -1)]) assert.throws(() => m.parseStrategies(value))
   assert.deepEqual(m.parseStrategies(ok([], 0)), { rows: [], total: 0 })
-  assert.throws(() => m.parseStrategyUsers(ok([{ key: 0, title: 'A' }, { key: '0', title: 'B' }]))); assert.throws(() => m.parseStrategyUsers({ code: 403, data: [] }))
-  assert.deepEqual(m.parseStrategyUsers(ok([{ key: 0, title: 'Example', extra: 1 }])), [{ key: 0, title: 'Example' }])
+  assert.throws(() => m.parseStrategyUsers(ok([{ value: 0, label: 'A' }, { value: '0', label: 'B' }]))); assert.throws(() => m.parseStrategyUsers({ code: 403, data: [] }))
+  assert.deepEqual(m.parseStrategyUsers(ok([{ value: 0, label: 'Example', extra: 1 }])), [{ value: 0, label: 'Example' }])
 })
 test('draft mapping and save payload preserve original cron/text and fixed trigger contract, excluding audit fields', t => {
   const h = setup(); t.after(h.close); const m = h.load('strategy-records.ts'), record = m.copyStrategyRecord(row()), draft = m.createStrategyDraft(record)
@@ -76,10 +76,10 @@ test('list and updater reads start independently and duplicate calls coalesce', 
   h.mount(); const first = h.doRefresh(), options = h.loadUpdaters(); assert.equal(h.doRefresh(), first); assert.equal(h.loadUpdaters(), options); await flush()
   assert.deepEqual(h.calls.map(([name]) => name), ['getSystemTime', 'getUserName'])
   list.resolve(ok([row()])); await first; assert.equal(h.listLoading.value, false); assert.equal(h.updaterLoading.value, true)
-  users.resolve(ok([{ key: 0, title: 'Example' }])); await options; assert.equal(h.updaterLoading.value, false)
+  users.resolve(ok([{ value: 0, label: 'Example' }])); await options; assert.equal(h.updaterLoading.value, false)
 })
 test('list failure retains same-context data and retries without stuck loading; options fail independently', async t => {
-  let count = 0, userCount = 0; const h = setup({ getSystemTime: async () => ++count === 2 ? { code: 403 } : ok([row()]), getUserName: async () => { if (++userCount === 1) throw Error('offline'); return ok([{ key: 0, title: 'Example' }]) } }); t.after(h.close)
+  let count = 0, userCount = 0; const h = setup({ getSystemTime: async () => ++count === 2 ? { code: 403 } : ok([row()]), getUserName: async () => { if (++userCount === 1) throw Error('offline'); return ok([{ value: 0, label: 'Example' }]) } }); t.after(h.close)
   h.mount(); await flush(); assert.equal(h.rows.value.length, 1); assert.match(h.updaterError.value, /重试/); assert.equal(h.updaterLoading.value, false)
   await h.doRefresh(); assert.match(h.listError.value, /重试/); assert.equal(h.rows.value.length, 1); assert.equal(h.listLoading.value, false)
   await h.doRefresh(); await h.loadUpdaters(); assert.equal(h.listError.value, ''); assert.equal(h.updaterError.value, '')
@@ -161,9 +161,9 @@ test('all identity dimensions clear old filters/results/editor and late reads ca
 })
 test('late list/updater results cannot replace a new identity', async t => {
   const list = deferred(), users = deferred(); let n = 0, u = 0
-  const h = setup({ getSystemTime: () => ++n === 1 ? list.promise : Promise.resolve(ok([row({ id: 2 })])), getUserName: () => ++u === 1 ? users.promise : Promise.resolve(ok([{ key: 2, title: 'New' }])) }); t.after(h.close)
-  h.mount(); await flush(); h.user.token = 'other'; await flush(); list.resolve(ok([row({ id: 1 })])); users.resolve(ok([{ key: 1, title: 'Old' }])); await flush()
-  assert.equal(h.rows.value[0].id, 2); assert.equal(h.updaterOptions.value[0].key, 2)
+  const h = setup({ getSystemTime: () => ++n === 1 ? list.promise : Promise.resolve(ok([row({ id: 2 })])), getUserName: () => ++u === 1 ? users.promise : Promise.resolve(ok([{ value: 2, label: 'New' }])) }); t.after(h.close)
+  h.mount(); await flush(); h.user.token = 'other'; await flush(); list.resolve(ok([row({ id: 1 })])); users.resolve(ok([{ value: 1, label: 'Old' }])); await flush()
+  assert.equal(h.rows.value[0].id, 2); assert.equal(h.updaterOptions.value[0].value, 2)
 })
 test('background save completion is silent and foreground waits for physical write before reloading', async t => {
   const write = deferred(), h = setup({ putSystemTime: () => write.promise }); t.after(h.close); h.mount(); await flush(); h.onUpdate(row()); const task = h.onDataForm()

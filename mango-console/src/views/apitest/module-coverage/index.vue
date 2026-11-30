@@ -59,7 +59,7 @@
                 allow-clear
                 placeholder="全部策略"
                 :options="enumStore.module_coverage_policy"
-                :field-names="{ value: 'key', label: 'title' }"
+
               />
             </a-form-item>
             <template v-if="activeTab === 'interfaces'">
@@ -130,7 +130,7 @@
                 allow-clear
                 placeholder="测试层级"
                 :options="enumStore.api_case_scenario_layer"
-                :field-names="{ value: 'key', label: 'title' }"
+
               />
             </a-form-item>
             <a-form-item v-if="activeTab === 'cases'" label="验证类型">
@@ -140,7 +140,7 @@
                 allow-clear
                 placeholder="验证类型"
                 :options="enumStore.api_case_scenario_type"
-                :field-names="{ value: 'key', label: 'title' }"
+
               />
             </a-form-item>
             <a-form-item v-if="activeTab === 'cases'" label="执行场景">
@@ -150,7 +150,7 @@
                 allow-clear
                 placeholder="执行场景"
                 :options="enumStore.api_case_scenario_tag"
-                :field-names="{ value: 'key', label: 'title' }"
+
               />
             </a-form-item>
           </a-form>
@@ -335,8 +335,8 @@
               <template #coverage_policy="{ record }">
                 <a-tag size="small" :color="tagColor(record.coverage_policy)">{{
                   enumStore.module_coverage_policy.find(
-                    (option) => option.key === record.coverage_policy
-                  )?.title || record.coverage_policy
+                    (option) => option.value === record.coverage_policy
+                  )?.label || record.coverage_policy
                 }}</a-tag>
               </template>
               <template #resolution_status="{ record }">
@@ -463,9 +463,9 @@
 </template>
 
 <script lang="ts" setup>
-  import { useDebouncedSearch } from '@/hooks/useDebouncedSearch'
+  import { useDebouncedSearch } from '@/hooks/table/useDebouncedSearch'
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import {
     computed,
@@ -486,9 +486,9 @@ import { reportLoadError } from '@/utils/load-error'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import StickyHorizontalTable from '@/components/table/StickyHorizontalTable.vue'
   import ExecutionSceneTagGrid from '@/components/display/ExecutionSceneTagGrid.vue'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
-  import { usePagination } from '@/hooks/table'
-  import { formatModulePath, formatProjectProductPath } from '@/utils/business-format'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
+  import { usePagination } from '@/hooks/table/table'
+  import { formatModulePath, formatProjectProductPath } from '@/utils/formatting/business-format'
   import {
     archiveCoverageCases,
     getCoverageCases,
@@ -586,13 +586,13 @@ import { reportLoadError } from '@/utils/load-error'
   const tableScrollX = computed(() => tableScrollXByTab[activeTab.value] || tableScrollXByTab.scans)
   const label = (value?: string) => (value ? labels[value] || value : '-')
   const shortCommit = (value?: string) => (value ? value.slice(0, 12) : '-')
-  const enumTitle = (options: Array<{ key: string | number; title: string }>, value: unknown) =>
-    options.find((item) => String(item.key) === String(value))?.title || '-'
-  const enumTagColor = (options: Array<{ key: string | number; title: string }>, value: unknown) =>
+  const enumTitle = (options: Array<{ value: string | number; label: string }>, value: unknown) =>
+    options.find((item) => String(item.value) === String(value))?.label || '-'
+  const enumTagColor = (options: Array<{ value: string | number; label: string }>, value: unknown) =>
     enumStore.colors[
       Math.max(
         0,
-        options.findIndex((item) => String(item.key) === String(value))
+        options.findIndex((item) => String(item.value) === String(value))
       )
     ]
   function query(tab = activeTab.value) {

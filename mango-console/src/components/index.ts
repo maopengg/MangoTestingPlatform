@@ -1,5 +1,5 @@
 import { App } from 'vue'
-import { toHump } from '../utils'
+import { toHump } from '@/utils/string'
 
 export default {
   install(app: App, options: any) {

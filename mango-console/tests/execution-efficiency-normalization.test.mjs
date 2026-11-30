@@ -30,7 +30,7 @@ function setup(settings = {}) {
       vue: { ...vue, onMounted: fn => life.mount.push(fn), onBeforeUnmount: fn => life.unmount.push(fn), onActivated: fn => life.activate.push(fn), onDeactivated: fn => life.deactivate.push(fn) },
       dayjs: { default: dayjs }, 'vue-router': { useRoute: () => route, useRouter: () => ({ push: value => navigations.push(value) }) },
       '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission },
-      '@/store/modules/get-enum': { useEnum: () => ({ environment_type: [{ key: 0, title: 'Zero' }], getEnum: () => settings.enums ? settings.enums() : Promise.resolve() }) },
+      '@/store/modules/get-enum': { useEnum: () => ({ environment_type: [{ value: 0, label: 'Zero' }], getEnum: () => settings.enums ? settings.enums() : Promise.resolve() }) },
     },
   })
   return { ...h, user, permission, route, life, calls, navigations, timers, listeners, doc,
@@ -173,7 +173,7 @@ test('报告和历史操作保护缺失ID且保留ID0，不打开无范围历史
 })
 
 test('页面及共享导航、图表和历史窗口SFC脚本/模板/样式编译', async () => {
-  for (const filename of [path.join(base, 'index.vue'), 'src/components/business/ProjectProductNavigationWorkbench.vue', 'src/components/business/ExecutionResultHistoryDrawer.vue', 'src/views/report/effectiveness/components/EffectivenessChart.vue']) {
+  for (const filename of [path.join(base, 'index.vue'), 'src/components/business/navigation/ProjectProductNavigationWorkbench.vue', 'src/components/business/execution/ExecutionResultHistoryDrawer.vue', 'src/views/report/effectiveness/components/EffectivenessChart.vue']) {
     const { descriptor, errors } = parse(readFileSync(filename, 'utf8'), { filename }); assert.deepEqual(errors, [])
     const script = compileScript(descriptor, { id: filename }); assert.deepEqual(compileTemplate({ source: descriptor.template.content, filename, id: filename, compilerOptions: { bindingMetadata: script.bindings } }).errors, [])
     for (const style of descriptor.styles) assert.deepEqual((await compileStyleAsync({ id: filename, filename, source: style.content, scoped: style.scoped, preprocessLang: style.lang })).errors, [])

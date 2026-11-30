@@ -7,11 +7,11 @@ export function caseDetailId(value: unknown): number | null {
 }
 
 export function enumTitle(
-  options: ReadonlyArray<{ key: number | string; title: string }> = [],
+  options: ReadonlyArray<{ value: number | string; label: string }> = [],
   value: number | string | null | undefined
 ): string {
   if (value === null || value === undefined || value === '') return '-'
-  return options.find((item) => String(item.key) === String(value))?.title ?? String(value)
+  return options.find((item) => String(item.value) === String(value))?.label ?? String(value)
 }
 
 export function bindingCaseId(binding: ManualCaseBinding): number {

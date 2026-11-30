@@ -1,7 +1,7 @@
 import type { ReportSearchItem } from './types'
-import { enableMultiSelectSearch } from '@/utils/search-condition'
+import { enableMultiSelectSearch } from '@/utils/search/search-condition'
 import { reactive } from 'vue'
-import { useTableIndexColumn, useTableColumn } from '@/hooks/table'
+import { useTableIndexColumn, useTableColumn } from '@/hooks/table/table'
 
 export const reportTableScrollX = 1250
 

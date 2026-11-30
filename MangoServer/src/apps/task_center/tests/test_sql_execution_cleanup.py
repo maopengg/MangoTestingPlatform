@@ -5,6 +5,7 @@ from django.test import SimpleTestCase
 from django.utils import timezone
 
 from src.apps.task_center.services.scheduling.system_job import SystemJobService
+from src.apps.system.services.configuration.system_config import get_config_definition_map
 from src.processes.scheduler.system_jobs import SchedulerSystemJobService, subtract_calendar_months
 
 
@@ -22,6 +23,11 @@ class SqlExecutionCleanupTests(SimpleTestCase):
         self.assertIsNotNone(job)
         self.assertEqual(job.cron, '45 0 * * *')
         self.assertEqual(job.handler, SchedulerSystemJobService.clean_sql_execution_records)
+
+    def test_datasource_audit_default_retention_is_15_days(self):
+        definition = get_config_definition_map()['SQL_EXECUTION_RETENTION_DAYS']
+        self.assertEqual(int(definition.default_value), 15)
+        self.assertIn('15天', SystemJobService.get_job('clean_sql_execution_records').description)
 
     @patch.object(SchedulerSystemJobService, 'retention_days', return_value=45)
     @patch('src.apps.data_factory.services.sql.sql_execution_audit.SqlExecutionAuditService.cleanup_expired', return_value=7)

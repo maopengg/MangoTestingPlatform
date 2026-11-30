@@ -1,5 +1,5 @@
 <template>
-  <div class="resource-grid">
+  <div class="resource-grid" data-onboarding="home-resources">
     <button class="resource-card mango-soft-panel" type="button" @click="handleDownloadExecutor">
       <icon-download class="resource-icon" />
       <span class="resource-title">执行器下载</span>

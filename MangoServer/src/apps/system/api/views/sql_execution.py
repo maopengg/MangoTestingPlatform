@@ -221,28 +221,28 @@ class SqlExecutionRecordViews(ViewSet):
             for row in queryset.exclude(project_product_id__isnull=True).values('project_product_id', 'project_product__name').distinct()
         }
         return ResponseData.success(RESPONSE_MSG_0001, {
-            'datasource_type_options': [*({'key': key, 'title': title} for key, title in DataSourceTypeEnum.obj().items()),
-                                        {'key': 'unrecorded', 'title': '历史未记录'}],
-            'source_type_options': [{'key': value, 'title': DatasourceAuditSourceEnum.obj().get(value, value)} for value in source_types],
-            'source_stage_options': [{'key': value, 'title': DatasourceAuditStageEnum.obj().get(value, value)} for value in source_stages],
+            'datasource_type_options': [*({'value': key, 'label': title} for key, title in DataSourceTypeEnum.obj().items()),
+                                        {'value': 'unrecorded', 'label': '历史未记录'}],
+            'source_type_options': [{'value': value, 'label': DatasourceAuditSourceEnum.obj().get(value, value)} for value in source_types],
+            'source_stage_options': [{'value': value, 'label': DatasourceAuditStageEnum.obj().get(value, value)} for value in source_stages],
             'status_options': [
-                {'key': 'running', 'title': '执行中'},
-                {'key': 'success', 'title': '成功'},
-                {'key': 'fail', 'title': '失败'},
-                {'key': 'timeout', 'title': '超时'},
-                {'key': 'rolled_back', 'title': '已回滚'},
+                {'value': 'running', 'label': '执行中'},
+                {'value': 'success', 'label': '成功'},
+                {'value': 'fail', 'label': '失败'},
+                {'value': 'timeout', 'label': '超时'},
+                {'value': 'rolled_back', 'label': '已回滚'},
             ],
             'slow_options': [
-                {'key': True, 'title': '慢执行'},
-                {'key': False, 'title': '正常'},
+                {'value': True, 'label': '慢执行'},
+                {'value': False, 'label': '正常'},
             ],
             'environment_options': [
-                {'key': key, 'title': title} for key, title in EnvironmentEnum.obj().items()
+                {'value': key, 'label': title} for key, title in EnvironmentEnum.obj().items()
             ],
             'datasource_alias_options': [
-                {'key': key, 'title': title} for key, title in sorted(aliases.items())
+                {'value': key, 'label': title} for key, title in sorted(aliases.items())
             ],
             'project_product_options': [
-                {'key': key, 'title': title} for key, title in sorted(products.items())
+                {'value': key, 'label': title} for key, title in sorted(products.items())
             ],
         })

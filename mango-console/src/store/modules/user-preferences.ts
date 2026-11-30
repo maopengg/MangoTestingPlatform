@@ -7,8 +7,8 @@ import {
   normalizeInterfacePreferences,
   readUserInterfacePreferences,
   readUserSelectedEnvironment,
-} from '@/utils/interface-preferences'
-import { reportLoadError } from '@/utils/load-error'
+} from '@/utils/preferences/interface-preferences'
+import { reportLoadError } from '@/utils/request/load-error'
 
 export default defineStore('user-preferences', () => {
   const user = useUserStore()
@@ -17,6 +17,7 @@ export default defineStore('user-preferences', () => {
   const saving = ref(false)
   const ready = ref(false)
   const failed = ref(false)
+  const configSnapshot = ref<unknown>()
   const snapshot = computed(() => JSON.stringify(normalizeInterfacePreferences(app.$state)))
   let version = 0
   const saved = ref('')
@@ -37,6 +38,7 @@ export default defineStore('user-preferences', () => {
     const current = ++version
     clearTimeout(timer)
     ready.value = false
+    configSnapshot.value = undefined
     saving.value = false
     failed.value = false
     if (!user.token || !user.userId) {
@@ -49,6 +51,7 @@ export default defineStore('user-preferences', () => {
     try {
       const response = await getUserConfig()
       if (current !== version) return
+      configSnapshot.value = response
       app.applyInterfacePreferences(readUserInterfacePreferences(response))
       if (user.selected_environment === environment)
         user.selected_environment = readUserSelectedEnvironment(response)
@@ -133,5 +136,5 @@ export default defineStore('user-preferences', () => {
   function retry() {
     return ready.value ? flush() : reload()
   }
-  return { loading, saving, ready, failed, dirty, reload, flush, retry, start }
+  return { loading, saving, ready, failed, dirty, configSnapshot, reload, flush, retry, start }
 })

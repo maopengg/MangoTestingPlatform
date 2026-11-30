@@ -4,14 +4,14 @@
   </ParametrizeDrawer>
 </template>
 <script setup lang="ts">
-import { requestFailureMessage } from '@/utils/load-error'
+import { requestFailureMessage } from '@/utils/request/load-error'
 
   import { ref } from 'vue'
   import { Message } from '@arco-design/web-vue'
   import ParametrizeDrawer from '@/components/forms/ParametrizeDrawer.vue'
   import { putUiCase } from '@/api/uitest/case'
-  import { uiCaseAssetResponse } from '@/components/business/ui-case-step-create'
-  import { cloneLosslessJson } from '@/utils/lossless-json'
+  import { uiCaseAssetResponse } from '@/components/business/uitest/steps/ui-case-step-create'
+  import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
   import { useCaseListScope } from '../composables/useCaseListScope'
   import { readCaseSuites, type CaseSuite, type UiCaseRow, type CaseId } from '../case-list-records'
   const emit = defineEmits<{ (event: 'saved'): void }>()

@@ -18,8 +18,8 @@ function setup(t, chart) {
       },
       modules:{
         'echarts/core':{use(){},dispose(){}},'echarts/components':{TitleComponent:{}},
-        '@/hooks/useEcharts':{default(){return chart}},
-        '@/hooks/table':{usePagination:callback=>reactive({page:1,pageSize:20,pageCount:0,
+        '@/hooks/chart/useEcharts':{default(){return chart}},
+        '@/hooks/table/table':{usePagination:callback=>reactive({page:1,pageSize:20,pageCount:0,
           onChange:callback,setTotalSize(value){this.pageCount=value}})},
       },
     })

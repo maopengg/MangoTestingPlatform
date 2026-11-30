@@ -96,21 +96,21 @@
 </template>
 
 <script lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { defineComponent, onMounted, onBeforeUnmount, onActivated, onDeactivated, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import { usePagination, useRowKey } from '@/hooks/table'
-  import { useLatestRequest } from '@/hooks/use-latest-request'
+  import { usePagination, useRowKey } from '@/hooks/table/table'
+  import { useLatestRequest } from '@/hooks/request/use-latest-request'
   import { useRoute, useRouter } from 'vue-router'
   import useUserStore from '@/store/modules/user'
   import usePermissionStore from '@/store/modules/permission'
-  import { getSystemTaskFireRecord } from '@/api/system/tasks'
+  import { getSystemTaskFireRecord } from '@/api/system/scheduling/tasks'
   import { createConditionItems, fireSourceTypeOptions, tableColumns, tableScrollX } from './config'
   import { buildFireRecordQuery, resetFireRecordConditions, parseFireRecords, fireReportId } from './fire-record'
   import type { FireRecordId, FireRecordRow } from './fire-record'
   import { useEnum } from '@/store/modules/get-enum'
-  import { getEnumTagColor } from '@/utils/business-format'
+  import { getEnumTagColor } from '@/utils/formatting/business-format'
 
   export default defineComponent({
     name: 'TimingFireRecord',
@@ -166,7 +166,7 @@ import { reportLoadError } from '@/utils/load-error'
         return 'orange'
       }
       function sourceTypeColor(sourceType: number | null) {
-        return getEnumTagColor(fireSourceTypeOptions.map(item => ({ key: item.value, title: item.label })), sourceType, enumStore.colors)
+        return getEnumTagColor(fireSourceTypeOptions, sourceType, enumStore.colors)
       }
       async function openReport(record: FireRecordRow) {
         if (!available() || reportOpening.value) return

@@ -117,7 +117,7 @@
 </template>
 
 <script lang="ts" setup>
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, ref } from 'vue'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'

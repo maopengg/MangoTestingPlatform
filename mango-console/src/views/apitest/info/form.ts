@@ -1,5 +1,5 @@
-import { getOptionId } from '@/utils/business-format'
-import { cloneLosslessJson } from '@/utils/lossless-json'
+import { getOptionId } from '@/utils/formatting/business-format'
+import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
 import type {
   ApiInfoDraft,
   ApiInfoMetadataRecord,

@@ -2,7 +2,7 @@
   <TableBody plain class="mango-detail-workbench-page" :sticky-horizontal-scroll="false">
     <template #header>
       <TableHeader :title="pageTitle" />
-      
+
     </template>
     <template #default>
       <ProjectProductNavigationWorkbench
@@ -39,12 +39,10 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="fieldNames"
                   :options="enumStore.manual_test_sync_status"
                   :placeholder="item.placeholder"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="searchSuites"
                 />
               </template>
@@ -53,13 +51,11 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="fieldNames"
                   :options="userOptions"
                   :loading="usersLoading"
                   :placeholder="item.placeholder"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="searchSuites"
                 />
               </template>
@@ -105,19 +101,16 @@
             <a-form-item label="测试类型">
               <a-select
                 v-model="caseFilter.test_type"
-                :field-names="fieldNames"
                 :options="enumStore.manual_test_type"
                 allow-clear
                 allow-search
                 placeholder="请选择测试类型"
-                value-key="key"
                 @change="onCaseTestTypeChange"
               />
             </a-form-item>
             <a-form-item label="测试层级">
               <a-select
                 v-model="caseFilter.scenario_layer"
-                :field-names="fieldNames"
                 :options="enumStore.api_case_scenario_layer"
                 allow-clear
                 placeholder="请选择测试层级"
@@ -127,7 +120,6 @@
             <a-form-item label="验证类型">
               <a-select
                 v-model="caseFilter.scenario_type"
-                :field-names="fieldNames"
                 :options="enumStore.api_case_scenario_type"
                 allow-clear
                 placeholder="请选择验证类型"
@@ -137,7 +129,6 @@
             <a-form-item label="执行场景">
               <a-select
                 v-model="caseFilter.scenario_tag"
-                :field-names="fieldNames"
                 :options="enumStore.api_case_scenario_tag"
                 allow-clear
                 placeholder="请选择执行场景"
@@ -147,7 +138,6 @@
             <a-form-item label="变更">
               <a-select
                 v-model="caseFilter.change_status"
-                :field-names="fieldNames"
                 :options="enumStore.manual_test_change_status"
                 allow-clear
                 placeholder="请选择变更状态"
@@ -157,7 +147,6 @@
             <a-form-item label="自动化影响">
               <a-select
                 v-model="caseFilter.automation_impact_status"
-                :field-names="fieldNames"
                 :options="enumStore.manual_test_automation_impact_status"
                 allow-clear
                 placeholder="请选择自动化影响"
@@ -191,7 +180,7 @@
         </template>
         <div v-if="activeView === 'suite'" class="mango-functional-case-list-workbench">
           <section class="mango-functional-case-list-main">
-            
+
             <div ref="suiteTableShellRef" class="mango-functional-suite-table">
               <a-table
                 class="mango-native-scroll-table"
@@ -343,12 +332,10 @@
                 <a-form-item label="测试类型">
                   <a-select
                     v-model="caseFilter.test_type"
-                    :field-names="fieldNames"
                     :options="enumStore.manual_test_type"
                     allow-clear
                     allow-search
                     placeholder="请选择测试类型"
-                    value-key="key"
                     @change="onCaseTestTypeChange"
                     data-testid="qa-views-functional-test-suite-select-请选择测试类型"
                   />
@@ -356,7 +343,6 @@
                 <a-form-item label="测试层级">
                   <a-select
                     v-model="caseFilter.scenario_layer"
-                    :field-names="fieldNames"
                     :options="enumStore.api_case_scenario_layer"
                     allow-clear
                     placeholder="请选择测试层级"
@@ -367,7 +353,6 @@
                 <a-form-item label="验证类型">
                   <a-select
                     v-model="caseFilter.scenario_type"
-                    :field-names="fieldNames"
                     :options="enumStore.api_case_scenario_type"
                     allow-clear
                     placeholder="请选择验证类型"
@@ -378,7 +363,6 @@
                 <a-form-item label="执行场景">
                   <a-select
                     v-model="caseFilter.scenario_tag"
-                    :field-names="fieldNames"
                     :options="enumStore.api_case_scenario_tag"
                     allow-clear
                     placeholder="请选择执行场景"
@@ -389,7 +373,6 @@
                 <a-form-item label="变更">
                   <a-select
                     v-model="caseFilter.change_status"
-                    :field-names="fieldNames"
                     :options="enumStore.manual_test_change_status"
                     allow-clear
                     placeholder="请选择变更状态"
@@ -400,7 +383,6 @@
                 <a-form-item label="自动化影响">
                   <a-select
                     v-model="caseFilter.automation_impact_status"
-                    :field-names="fieldNames"
                     :options="enumStore.manual_test_automation_impact_status"
                     allow-clear
                     placeholder="请选择自动化影响"
@@ -435,7 +417,7 @@
               </a-form>
             </div>
             <div ref="caseTableShellRef" class="mango-functional-case-table-shell">
-              
+
               <a-table
                 class="mango-functional-case-list-table mango-native-scroll-table"
                 :bordered="false"
@@ -610,7 +592,7 @@
 </template>
 
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { Message } from '@arco-design/web-vue'
   import {
@@ -624,9 +606,9 @@ import { reportLoadError } from '@/utils/load-error'
     watch,
   } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
   import RequirementOverviewDrawer from '@/views/functional-test/iteration/components/RequirementOverviewDrawer.vue'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
   import { useEnum } from '@/store/modules/get-enum'
   import useUserStore from '@/store/modules/user'
   import SuiteEditorDialog from './components/SuiteEditorDialog.vue'
@@ -646,25 +628,24 @@ import { reportLoadError } from '@/utils/load-error'
     suiteScrollWidth,
     caseScrollWidth,
   } from './config'
-  import { usePagination } from '@/hooks/table'
-  import { useLatestRequest } from '@/hooks/use-latest-request'
+  import { usePagination } from '@/hooks/table/table'
+  import { useLatestRequest } from '@/hooks/request/use-latest-request'
   import { getUserName } from '@/api/user/user'
-  import { formatProjectProductPath, formatModulePath } from '@/utils/business-format'
+  import { formatProjectProductPath, formatModulePath } from '@/utils/formatting/business-format'
   import {
     getStatusTagColor,
     MANUAL_TEST_CHANGE_STATUS_COLORS,
     MANUAL_TEST_IMPACT_STATUS_COLORS,
     MANUAL_TEST_SYNC_STATUS_COLORS,
-  } from '@/utils/status-color'
+  } from '@/utils/formatting/status-color'
   import { getManualCase, getManualSuite } from '@/api/functional-test'
-  import { NavigationCreateSource } from '@/utils/navigation-create-defaults'
+  import { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
 
   const navigationCreateRef = ref<NavigationCreateSource | null>(null)
 
   const router = useRouter()
   const route = useRoute()
   const enumStore = useEnum()
-  const fieldNames = { value: 'key', label: 'title' }
   const activeView = ref<'suite' | 'case'>(getViewFromRoute())
   const suites = ref<SuiteListRow[]>([])
   const cases = ref<CaseListRow[]>([])
@@ -735,7 +716,7 @@ import { reportLoadError } from '@/utils/load-error'
 
   function enumTitle(options: CaseExportOption[] = [], value: unknown) {
     return (
-      options.find((item) => item.key === value)?.title ??
+      options.find((item) => item.value === value)?.label ??
       (typeof value === 'string' || typeof value === 'number' ? value : '-')
     )
   }

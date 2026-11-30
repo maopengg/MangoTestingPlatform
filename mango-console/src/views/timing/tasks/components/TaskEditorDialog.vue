@@ -1,7 +1,7 @@
 <template>
   <ModalDialog ref="dialog" :title="recordId === null ? '新增' : '编辑'" width="min(760px, calc(100vw - 32px))" @confirm="save" @cancel="close">
     <template #content>
-      
+
       <MangoRequestFeedback v-if="saveError" :message="(saveError)" />
       <a-form :model="form" layout="horizontal" class="mango-task-form" :disabled="saving">
         <section class="mango-task-form-group">
@@ -20,21 +20,21 @@
         <section class="mango-task-form-group">
           <header class="mango-task-form-group__header"><strong>执行规则</strong><span>设置触发策略、运行环境、执行场景与用例匹配范围</span></header>
           <div class="mango-task-form-group__fields">
-            <a-form-item label="定时策略" required class="mango-form-item__require"><a-select v-model="form.timing_strategies" multiple :max-tag-count="1" :field-names="fieldNames" :options="availableTimings" :loading="timingsLoading" placeholder="请选择定时器策略" allow-clear allow-search /></a-form-item>
-            <a-form-item label="测试环境" required class="mango-form-item__require"><a-select v-model="form.test_envs" multiple :max-tag-count="1" :field-names="fieldNames" :options="environmentOptions" :loading="enumsLoading" placeholder="请选择执行环境" allow-clear allow-search /></a-form-item>
-            <a-form-item label="执行场景" required class="mango-form-item__require"><a-select v-model="form.execution_scenes" multiple :max-tag-count="1" :field-names="fieldNames" :options="sceneOptions" :loading="enumsLoading" placeholder="请选择执行场景" allow-clear /></a-form-item>
-            <a-form-item label="执行范围" required class="mango-form-item__require"><a-select v-model="form.execution_scope" :field-names="fieldNames" :options="scopeOptions" :loading="enumsLoading" placeholder="请选择执行范围" /></a-form-item>
-            <a-form-item label="用例类型"><a-select v-model="form.case_types" multiple :max-tag-count="1" :field-names="fieldNames" :options="caseTypeOptions" :loading="enumsLoading" placeholder="留空表示全部类型" allow-clear /></a-form-item>
+            <a-form-item label="定时策略" required class="mango-form-item__require"><a-select v-model="form.timing_strategies" multiple :max-tag-count="1" :options="availableTimings" :loading="timingsLoading" placeholder="请选择定时器策略" allow-clear allow-search /></a-form-item>
+            <a-form-item label="测试环境" required class="mango-form-item__require"><a-select v-model="form.test_envs" multiple :max-tag-count="1" :options="environmentOptions" :loading="enumsLoading" placeholder="请选择执行环境" allow-clear allow-search /></a-form-item>
+            <a-form-item label="执行场景" required class="mango-form-item__require"><a-select v-model="form.execution_scenes" multiple :max-tag-count="1" :options="sceneOptions" :loading="enumsLoading" placeholder="请选择执行场景" allow-clear /></a-form-item>
+            <a-form-item label="执行范围" required class="mango-form-item__require"><a-select v-model="form.execution_scope" :options="scopeOptions" :loading="enumsLoading" placeholder="请选择执行范围" /></a-form-item>
+            <a-form-item label="用例类型"><a-select v-model="form.case_types" multiple :max-tag-count="1" :options="caseTypeOptions" :loading="enumsLoading" placeholder="留空表示全部类型" allow-clear /></a-form-item>
             <a-form-item v-if="supportsApi" label="API 并发"><a-input-number v-model="form.api_concurrency_limit" :min="1" :max="platformLimit ?? 1" :precision="0" :step="1" :disabled="saving || capacityLoading || platformLimit === null" allow-clear class="full-width" placeholder="留空则使用平台最大执行容量" /></a-form-item>
-            <a-form-item label="报告保留策略" required class="mango-form-item__require"><a-select v-model="form.report_retention_policy" :field-names="fieldNames" :options="retentionOptions" :loading="enumsLoading" /></a-form-item>
+            <a-form-item label="报告保留策略" required class="mango-form-item__require"><a-select v-model="form.report_retention_policy" :options="retentionOptions" :loading="enumsLoading" /></a-form-item>
           </div>
           <div class="mango-task-classification-summary"><span>当前规则</span><strong>{{ classificationSummary }}</strong></div>
         </section>
         <section class="mango-task-form-group">
           <header class="mango-task-form-group__header"><strong>责任与通知</strong><span>设置任务负责人和结果通知对象</span></header>
           <div class="mango-task-form-group__fields">
-            <a-form-item label="负责人" required class="mango-form-item__require"><a-select v-model="form.case_people" :field-names="fieldNames" :options="availableUsers" :loading="usersLoading" placeholder="请选择定时任务负责人" allow-clear allow-search /></a-form-item>
-            <a-form-item label="通知组"><a-select v-model="form.notice_group" :field-names="fieldNames" :options="availableNotices" :loading="noticesLoading" placeholder="请选择通知组" allow-clear allow-search /></a-form-item>
+            <a-form-item label="负责人" required class="mango-form-item__require"><a-select v-model="form.case_people" :options="availableUsers" :loading="usersLoading" placeholder="请选择定时任务负责人" allow-clear allow-search /></a-form-item>
+            <a-form-item label="通知组"><a-select v-model="form.notice_group" :options="availableNotices" :loading="noticesLoading" placeholder="请选择通知组" allow-clear allow-search /></a-form-item>
           </div>
         </section>
       </a-form>
@@ -43,7 +43,7 @@
 </template>
 
 <script setup lang="ts">
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import { useRoute } from 'vue-router'
@@ -51,21 +51,20 @@ import useUserStore from '@/store/modules/user'
 import usePermissionStore from '@/store/modules/permission'
 import { useEnum } from '@/store/modules/get-enum'
 import type { ModalDialogType } from '@/types/components'
-import type { NavigationCreateSelection } from '@/utils/navigation-create-defaults'
+import type { NavigationCreateSelection } from '@/components/business/navigation/navigation-create-defaults'
 import ModalDialog from '@/components/overlays/ModalDialog.vue'
-import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
-import ProductModuleLevelSelect from '@/components/business/ProductModuleLevelSelect.vue'
-import { getSystemTaskExecutionOptions, postSystemTasks, putSystemTasks } from '@/api/system/tasks'
-import { getSystemTimingList } from '@/api/system/time'
+import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
+import ProductModuleLevelSelect from '@/components/business/navigation/ProductModuleLevelSelect.vue'
+import { getSystemTaskExecutionOptions, postSystemTasks, putSystemTasks } from '@/api/system/scheduling/tasks'
+import { getSystemTimingList } from '@/api/system/operations/time'
 import { getUserName } from '@/api/user/user'
-import { getSystemNoticeName } from '@/api/system/notice_group'
+import { getSystemNoticeName } from '@/api/system/resources/notice-group'
 import { useTaskEditorResource } from '../composables/useTaskEditorResource'
 import { createTaskEditorDraft, readTaskEditorDraft, readTaskEditorOptions, readTaskEditorCapacity, taskEditorId,
   taskEditorPayload, taskEditorResponse, taskEditorRecordOptions, taskEditorSelectedOptions, taskEditorScenes, taskEditorScopes,
   validateTaskEditor, type TaskEditorId, type TaskEditorOption } from '../task-editor-records'
 
 const emit = defineEmits<{ (event: 'saved'): void }>()
-const fieldNames = { value: 'key', label: 'title' }
 const dialog = ref<Pick<ModalDialogType, 'show' | 'close' | 'setConfirmLoading'> | null>(null)
 const recordId = ref<TaskEditorId | null>(null), opened = ref(false), saving = ref(false), saveError = ref('')
 const form = reactive(createTaskEditorDraft())
@@ -103,12 +102,12 @@ const availableNotices = computed(() => {
 })
 const enumOptions = (value: unknown) => readTaskEditorOptions(value ?? [])
 const environmentOptions = computed(() => enumOptions(enumStore.environment_type))
-const caseTypeOptions = computed(() => enumOptions(enumStore.test_case_type).map(option => ({ ...option, disabled: [3, 4].includes(Number(option.key)) })))
+const caseTypeOptions = computed(() => enumOptions(enumStore.test_case_type).map(option => ({ ...option, disabled: [3, 4].includes(Number(option.value)) })))
 const sceneOptions = computed(() => taskEditorScenes(enumOptions(enumStore.automation_execution_scene), form))
 const scopeOptions = computed(() => taskEditorScopes(enumOptions(enumStore.automation_execution_scope), form))
 const retentionOptions = computed(() => enumOptions(enumStore.report_retention_policy))
 const supportsApi = computed(() => !form.case_types.length || form.case_types.includes(1))
-const title = (options: TaskEditorOption[], key: TaskEditorId) => options.find(option => String(option.key) === String(key))?.title || '未分类'
+const title = (options: TaskEditorOption[], key: TaskEditorId) => options.find(option => String(option.value) === String(key))?.label || '未分类'
 const classificationSummary = computed(() => {
   const types = form.case_types.length ? form.case_types.map(key => title(caseTypeOptions.value, key)).join('、') : '全部类型'
   const scenes = form.execution_scenes.length ? form.execution_scenes.map(key => title(enumOptions(enumStore.api_case_scenario_tag), key)).join('、') : '待选择执行场景'
@@ -183,7 +182,7 @@ watch(() => [form.execution_scope, ...form.test_envs], () => {
   if (hydrating || !opened.value) return
   if (form.execution_scope === 'full_product') form.module = null
   if (!enumsReady.value) return
-  const allowed = new Set(sceneOptions.value.map(option => String(option.key)))
+  const allowed = new Set(sceneOptions.value.map(option => String(option.value)))
   form.execution_scenes = form.execution_scenes.filter(scene => allowed.has(scene))
 })
 watch(supportsApi, value => { if (!hydrating && opened.value && !value) form.api_concurrency_limit = null })

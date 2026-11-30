@@ -20,7 +20,7 @@ from src.enums.tools_enum import CacheKeyEnum, MessageEnum
 from mangotools.contracts import SocketCommandContract, SocketEnvelopeContract
 from mangotools.contracts import ActuatorPresenceUpdate
 from src.services.ui.live_stream.environment import is_web_live_stream_supported
-from mangotools.enums import ActuatorToolsEventEnum
+from mangotools.enums import ActuatorToolsEventEnum, NotificationLevelEnum
 from src.settings import settings
 from src.storage.sqlite import WebSocketReliableQueue
 from src.tools import project_dir
@@ -71,7 +71,7 @@ class WebSocketClient:
                 return False
             cls._connection_state = ConnectionState.DISCONNECTED
 
-        send_global_msg(0, MessageEnum.WS_LINK)
+        send_global_msg(0, MessageEnum.WS_LINK, level=NotificationLevelEnum.WARNING)
         log.warning(f"服务端执行器登记已失效，正在重新注册：{reason}")
         websocket = cls.websocket
         if websocket and not websocket.closed:
@@ -164,7 +164,7 @@ class WebSocketClient:
 
                     # 执行握手，等待服务器确认
                     if await cls.client_hands():
-                        send_global_msg(1, MessageEnum.WS_LINK)
+                        send_global_msg(1, MessageEnum.WS_LINK, level=NotificationLevelEnum.SUCCESS)
                         log.info("握手成功，连接已就绪")
 
                         async with cls._state_lock:
@@ -183,7 +183,7 @@ class WebSocketClient:
                 async with cls._state_lock:
                     cls._connection_state = ConnectionState.DISCONNECTED
 
-                send_global_msg(0, MessageEnum.WS_LINK)
+                send_global_msg(0, MessageEnum.WS_LINK, level=NotificationLevelEnum.WARNING)
 
                 error_message = str(e).strip() or type(e).__name__
                 log.error(f"连接异常: {error_message}")
@@ -276,7 +276,7 @@ class WebSocketClient:
                 log.error(f"握手失败：服务器返回 code={res.code if res else 'None'}")
                 return False
 
-            send_global_msg(res.msg, MessageEnum.BOTTOM)
+            send_global_msg(res.msg, MessageEnum.BOTTOM, level=res.level or NotificationLevelEnum.INFO)
             log.info(f"收到服务器握手响应: {res.msg}")
 
             # 第二步：发送用户信息
@@ -344,10 +344,11 @@ class WebSocketClient:
                           user: str | None = None,
                           message_id: str | None = None,
                           log_success: bool = True,
+                          level: NotificationLevelEnum = NotificationLevelEnum.INFO,
                           ):
         """直接发送消息，用于握手等关键流程，不经过队列"""
         try:
-            data_json = cls._build_socket_json(msg, code, func_name, func_args, is_notice, user, message_id)
+            data_json = cls._build_socket_json(msg, code, func_name, func_args, is_notice, user, message_id, level)
         except Exception as e:
             await ActuatorSystemErrorReporter.report(e, 'network/web_socket/websocket_client:_send_direct')
             log.error(f"序列化失败: {e}, traceback: {traceback.format_exc()}")
@@ -363,10 +364,12 @@ class WebSocketClient:
                            func_args: Optional[Union[list[T], T]] | None = None,
                            is_notice: ClientTypeEnum | None = None,
                            user: str | None = None,
-                           message_id: str | None = None) -> str:
+                           message_id: str | None = None,
+                           level: NotificationLevelEnum = NotificationLevelEnum.INFO) -> str:
         socket_data = SocketEnvelopeContract(
             **({'message_id': message_id} if message_id else {}),
             code=code,
+            level=level,
             msg=msg,
             user=user if user else SqlCache(project_dir.cache_file()).get_sql_cache(CacheKeyEnum.USERNAME.value),
             is_notice=is_notice,
@@ -511,6 +514,7 @@ class WebSocketClient:
                          user: str | None = None,
                          reliable: bool = False,
                          message_id: str | None = None,
+                         level: NotificationLevelEnum = NotificationLevelEnum.INFO,
                          ):
         """
         改进的发送方法：
@@ -524,6 +528,7 @@ class WebSocketClient:
         message_data = {
             'msg': msg,
             'code': code,
+            'level': level,
             'func_name': func_name,
             'func_args': func_args,
             'is_notice': is_notice,
@@ -549,6 +554,7 @@ class WebSocketClient:
                 try:
                     data_json = SocketEnvelopeContract(
                         code=code,
+                        level=level,
                         msg=msg,
                         user=user if user else SqlCache(project_dir.cache_file()).get_sql_cache(CacheKeyEnum.USERNAME.value),
                         is_notice=is_notice,

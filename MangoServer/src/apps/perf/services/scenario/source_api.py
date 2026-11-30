@@ -61,12 +61,12 @@ class PerfSourceCaseService:
         preview = cls._preview_payload(release.revision.payload or {})
         module = release.api_case.module
         return {
-            "key": release.id, "release_id": release.id, "case_id": release.api_case_id,
+            "value": release.id, "release_id": release.id, "case_id": release.api_case_id,
             "revision_id": release.revision_id, "revision_no": release.revision.revision_no,
             "revision_checksum": release.revision.checksum, "version_label": release.version_label,
             "name": release.api_case.name, "module_id": release.api_case.module_id,
             "module_full_path": module.get_full_path(),
-            "title": f"{release.api_case.name} · {module.get_full_path()}（{release.version_label}）",
+            "label": f"{release.api_case.name} · {module.get_full_path()}（{release.version_label}）",
             "disabled": not preview["compatible"], **preview,
         }
 

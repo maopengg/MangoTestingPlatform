@@ -88,7 +88,7 @@
   import { computed, ref, watch } from 'vue'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
-  import { formatModulePath } from '@/utils/business-format'
+  import { formatModulePath } from '@/utils/formatting/business-format'
   import {
     buildModuleTree,
     filterModuleTree,

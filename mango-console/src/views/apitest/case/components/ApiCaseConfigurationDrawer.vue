@@ -67,21 +67,21 @@
 </template>
 
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, defineAsyncComponent, h, ref, onBeforeUnmount, onDeactivated } from 'vue'
   import BaseSidePanel from '@/components/overlays/BaseSidePanel.vue'
   import TableHeader from '@/components/table/TableHeader.vue'
   import TableFooter from '@/components/table/TableFooter.vue'
   import JsonDisplay from '@/components/display/JsonDisplay.vue'
-  import { usePagination } from '@/hooks/table'
-  import { useLatestRequest } from '@/hooks/use-latest-request'
+  import { usePagination } from '@/hooks/table/table'
+  import { useLatestRequest } from '@/hooks/request/use-latest-request'
   import { configurationColumns as columns } from '../config'
-  import { cloneLosslessJson } from '@/utils/lossless-json'
+  import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
   import { getApiCaseConfigurationDetails } from '@/api/apitest/case'
 
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
-  import type { ApiCaseConfigurationDetails, ApiCaseConfigurationItem } from '@/types/api-test/case'
+  import type { ApiCaseConfigurationDetails, ApiCaseConfigurationItem } from '@/types/apitest/case'
 
   const DataFactoryCaseConfigPanel = defineAsyncComponent({
     loader: () => import('@/components/DataFactory/CaseConfigPanel.vue'),

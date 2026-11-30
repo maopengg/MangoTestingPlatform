@@ -30,7 +30,7 @@ function setup(api = {}) {
   const user = vue.reactive({ userId: 7, roleId: 10, token: 'fixture' })
   const poll = { start() {}, stop() {} }, warnings = []
   const h = harness('ExecutionContentSearchDrawer', 'draft,visible,task,starting,reading,cancelling,page,open,start,cancel,refresh,disabledDate,close', {
-    base: path.resolve('src/utils'),
+    base: path.resolve('src/components/reports'),
     filename: path.resolve('src/components/reports/ExecutionContentSearchDrawer.vue'),
     props: { kind: 'automation', onOpen: async () => {} },
     api: { startContentSearch: async () => ({ data: fixture() }), getContentSearch: async () => ({ data: fixture() }), cancelContentSearch: async () => ({ data: fixture() }), ...api },
@@ -39,7 +39,7 @@ function setup(api = {}) {
       '@/store/modules/user': { default: () => user },
       '@/store/modules/permission': { default: () => ({ permissionKeys: [] }) },
       '@/store/modules/get-enum': { useEnum: () => ({ environment_type: [], getEnum: async () => {} }) },
-      '@/hooks/use-page-polling': { usePagePolling: () => poll },
+      '@/hooks/request/use-page-polling': { usePagePolling: () => poll },
       '@arco-design/web-vue': { Message: { warning: message => warnings.push(message), error() {} } },
     },
   })

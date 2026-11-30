@@ -32,8 +32,7 @@
                   :max-tag-count="item.multiple ? 1 : undefined"
                   :placeholder="item.placeholder"
                   :options="enumStore.environment_type"
-                  :field-names="fieldNames"
-                  value-key="key"
+
                   allow-clear
                   allow-search
                   @change="onSearch"
@@ -46,8 +45,7 @@
                   :max-tag-count="item.multiple ? 1 : undefined"
                   :placeholder="item.placeholder"
                   :options="enumStore.auto_type"
-                  :field-names="fieldNames"
-                  value-key="key"
+
                   allow-clear
                   allow-search
                   @change="onSearch"
@@ -58,13 +56,11 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="fieldNames"
                   :options="item.optionItems"
                   :loading="usersLoading"
                   :placeholder="item.placeholder"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onSearch"
                 />
               </template>
@@ -83,8 +79,8 @@
             >
           </a-space>
         </template>
-        
-        
+
+
         <a-table
           class="mango-native-scroll-table"
           :scroll="{ x: tableScrollX, y: '100%' }"
@@ -114,8 +110,8 @@
                 <a-tag :color="enumStore.colors[record.auto_type]" size="small"
                   >{{
                     enumStore.auto_type.find(
-                      (item) => String(item.key) === String(record.auto_type)
-                    )?.title || '-'
+                      (item) => String(item.value) === String(record.auto_type)
+                    )?.label || '-'
                   }}
                 </a-tag>
               </template>
@@ -132,8 +128,8 @@
                 <a-tag :color="enumStore.colors[record.environment]" size="small">
                   {{
                     enumStore.environment_type.find(
-                      (item) => String(item.key) === String(record.environment)
-                    )?.title || '-'
+                      (item) => String(item.value) === String(record.environment)
+                    )?.label || '-'
                   }}
                 </a-tag>
               </template>
@@ -175,19 +171,18 @@
   <TestConnectionDialog ref="connectionDialog" @testing-change="onTestingChange" />
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, onMounted, reactive, ref } from 'vue'
-  import { usePagination } from '@/hooks/table'
+  import { usePagination } from '@/hooks/table/table'
   import { Message, Modal } from '@arco-design/web-vue'
-  import { deleteUserTestObject, getUserTestObject } from '@/api/system/test_object'
+  import { deleteUserTestObject, getUserTestObject } from '@/api/system/resources/test-object'
   import { getUserName } from '@/api/user/user'
-  import { fieldNames } from '@/setting'
-  import { getFormItems } from '@/utils/datacleaning'
-  import { setUpdateUserOptions } from '@/utils/update-user'
-  import { formatProjectProductPath } from '@/utils/business-format'
-  import type { NavigationCreateSource } from '@/utils/navigation-create-defaults'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
+  import { getFormItems } from '@/utils/forms/values'
+  import { setUpdateUserOptions } from '@/components/table/config/update-user'
+  import { formatProjectProductPath } from '@/utils/formatting/business-format'
+  import type { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import { useEnum } from '@/store/modules/get-enum'
   import TestObjectEditor from './components/TestObjectEditor.vue'

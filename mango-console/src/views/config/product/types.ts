@@ -1,7 +1,7 @@
 export type ProductId = string | number
 export interface ProductOption {
-  key: ProductId
-  title: string
+  value: ProductId
+  label: string
 }
 export interface ProductRecord {
   id: ProductId

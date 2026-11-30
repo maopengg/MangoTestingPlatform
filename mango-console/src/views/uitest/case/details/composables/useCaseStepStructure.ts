@@ -4,7 +4,7 @@ import { Message, Modal } from '@arco-design/web-vue'
 import useUserStore from '@/store/modules/user'
 import usePermissionStore from '@/store/modules/permission'
 import { deleteUiCaseStepsDetailed, getUiCaseStepsRefreshCacheData, putUiCasePutCaseSort } from '@/api/uitest/case-steps-detailed'
-import { requiredUiCaseAssetId, uiCaseAssetResponse, type UiCaseAssetId } from '@/components/business/ui-case-step-create'
+import { requiredUiCaseAssetId, uiCaseAssetResponse, type UiCaseAssetId } from '@/components/business/uitest/steps/ui-case-step-create'
 import { caseStepIds, caseStepSyncMessage, moveCaseStep, type CaseStepStructureChange } from '../step-structure'
 
 export function useCaseStepStructure(options: {

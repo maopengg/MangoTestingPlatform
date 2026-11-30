@@ -1,12 +1,11 @@
-import { useTableIndexColumn, useTableColumn } from '@/hooks/table'
+import { useTableIndexColumn, useTableColumn } from '@/hooks/table/table'
 import { FormItem } from '@/types/components'
 import { reactive, ref } from 'vue'
-import { createUpdateUserCondition, updateTimeColumn, updateUserColumn } from '@/utils/update-user'
-import { enableMultiSelectSearch } from '@/utils/search-condition'
+import { createUpdateUserCondition, updateTimeColumn, updateUserColumn } from '@/components/table/config/update-user'
+import { enableMultiSelectSearch } from '@/utils/search/search-condition'
 
 export const aliasScrollX = 1260
 export const bindingScrollX = 1460
-export const enumFieldNames = { value: 'key', label: 'title' }
 
 export function createConditionItems() {
   const fields: Array<Omit<FormItem, 'disabled'>> = [

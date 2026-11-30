@@ -1,11 +1,11 @@
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import useUserStore from '@/store/modules/user'
 import usePermissionStore from '@/store/modules/permission'
-import { getExecutionResultLatestResolved } from '@/api/system/execution_result'
-import { uiCaseAssetId, uiCaseAssetObject, type UiCaseAssetId } from '@/components/business/ui-case-step-create'
+import { getExecutionResultLatestResolved } from '@/api/system/reports/execution-result'
+import { uiCaseAssetId, uiCaseAssetObject, type UiCaseAssetId } from '@/components/business/uitest/steps/ui-case-step-create'
 import { UI_CASE_RESULT_SOCKET_EVENTS } from '../config'
 import { mergeCaseNodeProgress, mergeCaseRuntimeStep, readCaseNodeProgress, readCaseRuntimeResult, readCaseRuntimeStep, readLatestCaseRuntime, type CaseRuntimeResult } from '../runtime-results'
 

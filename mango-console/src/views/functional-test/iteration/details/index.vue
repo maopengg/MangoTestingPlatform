@@ -364,11 +364,11 @@
       iterationList((await getUserName()).data).map((value) => {
         const row = iterationObject(value)
         if (
-          (typeof row.key !== 'number' && typeof row.key !== 'string') ||
-          typeof row.title !== 'string'
+          (typeof row.value !== 'number' && typeof row.value !== 'string') ||
+          typeof row.label !== 'string'
         )
           throw Error('用户选项格式错误')
-        return { key: row.key, title: row.title }
+        return { value: row.value, label: row.label }
       })
   )
   const enumsRegion = region(
@@ -443,7 +443,7 @@
     () => `迭代详情 / ${iterationId.value ?? '-'} / ${iteration.value?.name || '-'}`
   )
   const enumTitle = (options: IterationUserOption[], value: unknown) =>
-    options.find((item) => item.key === value)?.title || '-'
+    options.find((item) => item.value === value)?.label || '-'
   const formatRate = (value: unknown) =>
     `${(typeof value === 'number' && Number.isFinite(value) ? value : 0)
       .toFixed(2)
@@ -460,9 +460,9 @@
         width: 100,
         editable: false,
         options: (enumStore.functional_test_result ?? []).map((item) => ({
-          label: item.title,
-          value: item.key,
-          colorToken: item.key === 1 ? '--m-success' : item.key === 2 ? '--m-danger' : '--m-muted',
+          label: item.label,
+          value: item.value,
+          colorToken: item.value === 1 ? '--m-success' : item.value === 2 ? '--m-danger' : '--m-muted',
         })),
       },
       { field: 'iteration_open_defect_count', title: '未关闭缺陷', width: 100, editable: false },

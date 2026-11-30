@@ -4,7 +4,7 @@ import { Message } from '@arco-design/web-vue'
 import useUserStore from '@/store/modules/user'
 import usePermissionStore from '@/store/modules/permission'
 import { putUiCaseStepsDetailed } from '@/api/uitest/case-steps-detailed'
-import { uiCaseAssetId, uiCaseAssetResponse, type UiCaseAssetId } from '@/components/business/ui-case-step-create'
+import { uiCaseAssetId, uiCaseAssetResponse, type UiCaseAssetId } from '@/components/business/uitest/steps/ui-case-step-create'
 import { buildCaseNodeInputs, type CaseNodeInputContext } from '../case-node-inputs'
 
 // 相同步骤在切换节点、卸载及重新打开期间仍共用实际请求锁；结束即移除。

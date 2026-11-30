@@ -47,8 +47,7 @@
             <a-form-item label="逻辑数据库" required>
               <a-select
                 v-model="entityForm.datasource_alias"
-                :field-names="{ value: 'id', label: 'name' }"
-                :options="datasourceAliasOptions"
+                :options="datasourceAliasOptions.map(item => ({ ...item, value: item.id, label: item.name }))"
                 :loading="aliasLoading"
                 allow-clear
                 allow-search
@@ -113,7 +112,6 @@
             <a-form-item label="创建方式">
               <a-select
                 v-model="entityForm.create_type"
-                :field-names="enumFieldNames"
                 :options="sqlOperationOptions"
                 disabled
               />
@@ -123,7 +121,6 @@
             <a-form-item label="删除方式">
               <a-select
                 v-model="entityForm.delete_type"
-                :field-names="enumFieldNames"
                 :options="sqlOperationOptions"
                 disabled
               />
@@ -155,7 +152,7 @@
   </a-modal>
 </template>
 <script setup lang="ts">
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import { reactive, ref, shallowRef } from 'vue'
   import { Message } from '@arco-design/web-vue'
   import {
@@ -166,9 +163,9 @@
     postDataFactoryFieldBatchSave,
   } from '@/api/data-factory'
   import useUserStore from '@/store/modules/user'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
-  import ProductModuleSelect from '@/components/business/ProductModuleSelect.vue'
-  import { enumFieldNames, sqlOperationOptions } from '../config'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
+  import ProductModuleSelect from '@/components/business/navigation/ProductModuleSelect.vue'
+  import { sqlOperationOptions } from '../config'
   import {
     createEntityDraft,
     entityPayload,

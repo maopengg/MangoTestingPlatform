@@ -7,7 +7,7 @@
 <script lang="ts" setup>
   import { computed } from 'vue'
   import { useRoute } from 'vue-router'
-  import UiLiveWorkbenchPanel from '@/components/business/UiLiveWorkbenchPanel.vue'
+  import UiLiveWorkbenchPanel from '@/components/business/uitest/workbench/UiLiveWorkbenchPanel.vue'
   import { liveWorkbenchRoute } from './config'
 
   const route = useRoute()

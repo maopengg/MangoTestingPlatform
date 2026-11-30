@@ -1,9 +1,9 @@
-import { useTableIndexColumn, useTableColumn } from '@/hooks/table'
+import { useTableIndexColumn, useTableColumn } from '@/hooks/table/table'
 import { FormItem } from '@/types/components'
-import { createIdSearchValue } from '@/utils/id-search'
+import { createIdSearchValue } from '@/components/table/config/id-search'
 import { reactive, ref } from 'vue'
-import { enableMultiSelectSearch } from '@/utils/search-condition'
-import { createUpdateUserCondition, updateUserColumn } from '@/utils/update-user'
+import { enableMultiSelectSearch } from '@/utils/search/search-condition'
+import { createUpdateUserCondition, updateUserColumn } from '@/components/table/config/update-user'
 
 export const tableScrollX = 1370
 

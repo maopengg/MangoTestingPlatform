@@ -7,6 +7,8 @@ from tkinter import messagebox
 
 from src import process
 from src.enums.tools_enum import MessageEnum
+from mangotools.enums import NotificationLevelEnum
+from src.services.notifications.policy import normalize_notification_level
 from src.services.capabilities import CapabilityRegistry
 from src.services.perf.k6_runtime import ensure_k6_available
 from src.services.runtime import RuntimeInstanceLock
@@ -107,7 +109,8 @@ class TkActuatorApplication:
         self.page_container.columnconfigure(0, weight=1)
         statusbar = Frame(shell, variant="statusbar", padding=(14, 6))
         statusbar.grid(row=1, column=1, sticky="ew")
-        ColorLabel(statusbar, text="●", background_tone="surface", foreground_tone="success", font=("Arial", 8)).pack(side="left", padx=(0, 7))
+        self.status_dot = ColorLabel(statusbar, text="●", background_tone="surface", foreground_tone="primary", font=("Arial", 8))
+        self.status_dot.pack(side="left", padx=(0, 7))
         Label(statusbar, textvariable=self.status_var, variant="statusbar").pack(side="left")
         Label(statusbar, text="后台任务持续运行", variant="statusbar").pack(side="right")
 
@@ -176,8 +179,12 @@ class TkActuatorApplication:
     def enqueue_ui(self, callback, *args) -> None:
         self.bridge.callbacks.put((callback, args))
 
-    def set_status(self, text: str) -> None:
+    def set_status(self, text: str, level=NotificationLevelEnum.INFO) -> None:
         self.status_var.set(str(text))
+        if hasattr(self, 'status_dot'):
+            tone = {NotificationLevelEnum.INFO: 'primary', NotificationLevelEnum.SUCCESS: 'success',
+                    NotificationLevelEnum.WARNING: 'warning', NotificationLevelEnum.ERROR: 'danger'}[normalize_notification_level(level)]
+            self.status_dot.configure(foreground=COLORS[tone])
 
     def _poll_events(self) -> None:
         if self._closing:
@@ -207,7 +214,7 @@ class TkActuatorApplication:
             return
         home: HomePage = self.pages["home"]  # type: ignore[assignment]
         if message.type == MessageEnum.BOTTOM:
-            self.set_status(str(message.msg))
+            self.set_status(str(message.msg), message.level)
         elif message.type == MessageEnum.REAL_TIME:
             logs: LogsPage = self.pages["logs"]  # type: ignore[assignment]
             logs.append_log(str(message.msg), message.level)
@@ -218,7 +225,7 @@ class TkActuatorApplication:
         elif message.type == MessageEnum.EXECUTION_STATE and isinstance(message.msg, dict):
             home.set_execution_state(message.msg)
         elif message.type == MessageEnum.NOTIFICATION:
-            self.set_status(str(message.msg))
+            self.set_status(str(message.msg), message.level)
 
     def on_window_close(self) -> None:
         if self.tray and self.tray.available:

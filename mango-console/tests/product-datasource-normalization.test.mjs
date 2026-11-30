@@ -569,6 +569,35 @@ test('table discovery includes product, alias, environment zero and paginates fi
     s.dispose()
   }
 })
+test('table pagination preserves cross-page selections and resets on binding switch', async () => {
+  const s = tables({ postDataFactoryDiscoverTables: async () => ({
+    data: Array.from({ length: 65 }, (_, i) => ({ name: `table-${i}` })),
+  }) }, { bindings: [binding(1), binding(2)] })
+  try {
+    await flush()
+    const first = s.tables.value[0].key
+    s.selectedKeys.value = [first]
+    s.pagination.page = 3
+    const second = s.pagedTables.value[0].key
+    s.selectedKeys.value = [first, second]
+    s.pagination.pageSize = 50
+    s.pagination.page = 1
+    assert.equal(s.pagedTables.value.length, 50)
+    assert.deepEqual(s.selectedKeys.value, [first, second])
+    s.keyword.value = 'table-64'
+    await flush()
+    assert.equal(s.pagination.pageCount, 1)
+    assert.equal(s.pagination.page, 1)
+    assert.deepEqual(s.selectedKeys.value, [first, second])
+    s.bindingId.value = 2
+    await flush()
+    assert.equal(s.pagination.page, 1)
+    assert.equal(s.pagination.pageCount, 65)
+    assert.deepEqual(s.selectedKeys.value, [])
+  } finally {
+    s.dispose()
+  }
+})
 test('table discovery ignores old responses after binding changes and cache suspension', async () => {
   const a = deferred(),
     b = deferred()

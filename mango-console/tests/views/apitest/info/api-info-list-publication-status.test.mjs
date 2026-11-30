@@ -8,7 +8,7 @@ function read(relativePath) {
 
 const configSource = read('../../../../src/views/apitest/info/config.ts')
 const pageSource = read('../../../../src/views/apitest/info/index.vue')
-const policySource = read('../../../../src/utils/api-info-revision.ts')
+const policySource = read('../../../../src/views/apitest/info/utils/api-info-revision.ts')
 
 for (const contract of ["title: '发布状态'", "key: 'publication_status'"]) {
   assert.ok(configSource.includes(contract), `interface table config must include ${contract}`)

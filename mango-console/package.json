@@ -2,6 +2,7 @@
   "name": "mango-console",
   "version": "7.2.6",
   "scripts": {
+    "structure:audit": "node scripts/source-structure-audit.mjs",
     "dev": "vite --mode dev --host",
     "test": "vite --mode test --host",
     "master": "vite --mode master --host",
@@ -14,7 +15,7 @@
     "testid:write": "node scripts/testid-generator.mjs --write",
     "testid:check": "node scripts/testid-generator.mjs --check",
     "test:testid-generator": "node --test tests/scripts/testid-generator.test.mjs",
-    "test:ui-element-check-session": "node --test tests/utils/ui-element-check-session.test.mjs",
+    "test:ui-element-check-session": "node --test tests/hooks/uitest/support/ui-element-check-session.test.mjs",
     "theme:audit": "node scripts/theme-audit.mjs",
     "table:audit": "node scripts/table-scroll-audit.mjs",
     "modal:audit": "node scripts/simple-modal-layout-audit.mjs",

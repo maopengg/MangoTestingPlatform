@@ -1,12 +1,13 @@
+import { type ApiOption, readApiOptionResponse } from '@/api/option-response'
 import { deleted, get, post, put } from '@/api/http'
 
 export function getUserAllRole() {
-  return get({
+  return get<ApiOption[]>({
     url: '/user/role/all',
     data: () => {
       return {}
     },
-  })
+  }).then(readApiOptionResponse)
 }
 
 export function getUserRoleList(data: object) {

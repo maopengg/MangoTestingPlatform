@@ -10,6 +10,7 @@ from src.apps.system.api.views.ai import AiViews
 from src.apps.system.api.views.email_test import EmailTestViews
 from src.apps.system.api.views.permission import SystemPermissionViews
 from src.apps.system.api.views.runtime_center import RuntimeCenterViews
+from src.apps.system.api.views.web_feedback import WebFeedbackViews
 from src.apps.system.api.views.skill import SkillResourceViews
 from src.apps.system.api.views.sql_execution import SqlExecutionRecordViews
 from .views.cache_data import CacheDataCRUD, CacheDataViews
@@ -17,6 +18,7 @@ from .views.socket_api import SocketApiViews
 from .views.system_api import SystemViews, SystemShareViews
 
 urlpatterns = [
+    path('feedback/active', WebFeedbackViews.as_view({'get': 'active'})),
     path('', include('src.apps.test_center.api.urls')),
     path('', include('src.apps.task_center.api.urls')),
     path('sql-execution', SqlExecutionRecordViews.as_view({'get': 'list_items'})),
@@ -29,7 +31,7 @@ urlpatterns = [
     path("assertion/test", SystemViews.as_view({'post': 'assertion_test'})),
     path("method/cache/refresh", SystemViews.as_view({'post': 'method_cache_refresh'})),
     path("enum", SystemViews.as_view({'get': 'enum_api'})),
-    path("enum/share", cache_page(60 * 5)(SystemShareViews.as_view({'get': 'enum_api'}))),
+    path("enum/share", cache_page(60 * 5, key_prefix="enum-options-v2")(SystemShareViews.as_view({'get': 'enum_api'}))),
     path("set/debug/log", SystemViews.as_view({'post': 'set_debug_log'})),
     path("ai/test", AiViews.as_view({'post': 'test'})),
     path("email/test", EmailTestViews.as_view({'post': 'test'})),

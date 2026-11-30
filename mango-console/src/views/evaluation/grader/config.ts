@@ -23,8 +23,4 @@ export const categoryOptions = [
   { label: '专业算法', value: 'algorithm' },
   { label: 'LLM 裁判', value: 'model' },
 ]
-export const categoryEnumOptions = categoryOptions.map(({ value, label }) => ({
-  key: value,
-  title: label,
-}))
 export const GRADER_SCROLL_X = 960

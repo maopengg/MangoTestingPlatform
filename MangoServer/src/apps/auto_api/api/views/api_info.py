@@ -427,8 +427,8 @@ class ApiInfoViews(ViewSet):
             is_published = bool(item.published_release_id)
             publish_text = f"已发布 {item.published_version_label}" if item.published_version_label else '已发布'
             data.append({
-                'key': item.id,
-                'title': f"{item.name}（{publish_text if is_published else '未发布'}）",
+                'value': item.id,
+                'label': f"{item.name}（{publish_text if is_published else '未发布'}）",
                 'name': item.name,
                 'publication_status': 'published' if is_published else 'unpublished',
                 'published_release_id': item.published_release_id,

@@ -3,8 +3,8 @@ import {
   buildPublishedBatchItems,
   getApiCasePublicationMeta,
   toApiCaseBatchRunItems,
-} from '../../../../src/utils/api-case-version'
-import type { ApiCaseVersionListRow } from '../../../../src/types/api-test/case-version'
+} from '../../../../src/views/apitest/case/utils/api-case-version'
+import type { ApiCaseVersionListRow } from '../../../../src/types/apitest/case-version'
 
 function assertEqual(actual: unknown, expected: unknown, message: string) {
   const actualJson = JSON.stringify(actual)

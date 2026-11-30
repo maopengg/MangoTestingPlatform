@@ -23,7 +23,7 @@ test('default header copy covers interface debugging and case fallback without c
   assert.match(template,/:before-change="\(newValue\) => onModifyStatus\(newValue, record.id\)"/)
 })
 function editor(api={}) {
-  return harness('HeaderEditor','open,save,visible,saving,editingId,draft,formItems',{base,api,modules:{'@/hooks/table':columns}})
+  return harness('HeaderEditor','open,save,visible,saving,editingId,draft,formItems',{base,api,modules:{'@/hooks/table/table':columns}})
 }
 function loadPure(file) {
   const result={}
@@ -38,16 +38,16 @@ function page(api={},options={}) {
   const state=harness('index','doRefresh,onSearchRefresh,onResetSearch,onDelete,onModifyStatus,loadUsers,deactivate,conditionItems,projectProductCondition,sidebarResetKey,statusUpdatingIds,deletingIds,userOptions,userOptionsLoading,pageActive,navigationCreateRef,editorRef,onAdd',{base,api,
     Modal:{confirm:config=>{const handle={config,closed:false,close(){handle.closed=true;config.onClose?.()}};confirmations.push(handle);return handle}},
     modules:{
-      '@/hooks/table':{...columns,useTable:()=>table,usePagination:()=>pagination,useRowKey:()=> 'id'},
-      '@/hooks/use-latest-request':loadPure('src/hooks/use-latest-request.ts'),
-      '@/hooks/use-project-locked-row-selection':{useProjectLockedRowSelection:()=>({selectedRowKeys:selection,showCheckedAll:ref(true),selectableDataList:computed(()=>table.dataList),onSelectionChange:()=>{},validateSingleProject:()=> options.validProduct !== false})},
+      '@/hooks/table/table':{...columns,useTable:()=>table,usePagination:()=>pagination,useRowKey:()=> 'id'},
+      '@/hooks/request/use-latest-request':loadPure('src/hooks/request/use-latest-request.ts'),
+      '@/hooks/apitest/use-project-locked-row-selection':{useProjectLockedRowSelection:()=>({selectedRowKeys:selection,showCheckedAll:ref(true),selectableDataList:computed(()=>table.dataList),onSelectionChange:()=>{},validateSingleProject:()=> options.validProduct !== false})},
     },
   })
   return {...state,selection,table,pagination,confirmations}
 }
 
 test('headers entry, editor and shared search component compile',()=>{
-  for (const file of [path.join(base,'index.vue'),path.join(base,'components/HeaderEditor.vue'),path.resolve('src/components/business/ApiResourceSearchFilters.vue')]) {
+  for (const file of [path.join(base,'index.vue'),path.join(base,'components/HeaderEditor.vue'),path.resolve('src/components/business/apitest/ApiResourceSearchFilters.vue')]) {
     const {descriptor,errors}=parse(readFileSync(file,'utf8'))
     assert.deepEqual(errors,[])
     const script=compileScript(descriptor,{id:file})
@@ -63,7 +63,7 @@ test('search factories isolate client and updater collections including enum zer
     assert.equal(item.multiple,true)
     item.value=[0,1]
     assert.deepEqual(second.find(i=>i.key===key).value,[])
-    const {getFormItems}=state.load('../../../utils/datacleaning.ts')
+    const {getFormItems}=state.load('../../../utils/forms/values.ts')
     assert.equal(getFormItems(first)[key+'__in'],'0,1')
     item.reset();assert.deepEqual(item.value,[])
   }

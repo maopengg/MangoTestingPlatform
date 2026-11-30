@@ -5,11 +5,12 @@
         v-if="item.path && index < breadcrumbs.length - 1"
         class="mango-breadcrumb-link"
         type="button"
+        :title="item.label"
         @click="handleSelect(item.path)"
       >
         {{ item.label }}
       </button>
-      <span v-else class="mango-breadcrumb-text">{{ item.label }}</span>
+      <span v-else class="mango-breadcrumb-text" :title="item.label">{{ item.label }}</span>
     </a-breadcrumb-item>
   </a-breadcrumb>
 </template>
@@ -103,7 +104,24 @@
   .mango-breadcrumb {
     display: flex;
     align-items: center;
+    flex-wrap: nowrap;
+    min-width: 0;
+    overflow: hidden;
     font-size: 14px;
+  }
+
+  .mango-breadcrumb :deep(.arco-breadcrumb-item) {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .mango-breadcrumb-link,
+  .mango-breadcrumb-text {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
   .mango-breadcrumb-link {

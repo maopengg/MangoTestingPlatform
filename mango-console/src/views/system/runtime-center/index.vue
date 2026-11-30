@@ -131,15 +131,15 @@
 </template>
 
 <script lang="ts" setup>
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, onMounted, onActivated, onDeactivated, onBeforeUnmount, reactive, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
   import { Message } from '@arco-design/web-vue'
   import useUserStore from '@/store/modules/user'
   import usePermissionStore from '@/store/modules/permission'
-  import { useLatestRequest } from '@/hooks/use-latest-request'
-  import { getRuntimeOverview } from '@/api/system/runtime-center'
+  import { useLatestRequest } from '@/hooks/request/use-latest-request'
+  import { getRuntimeOverview } from '@/api/system/operations/runtime-center'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import { serviceColumns, serviceOnlineDiagnosticKeys, tableScrollX } from './config'
   import { runtimeOverviewData, parseRuntimeSummary, parseRuntimeServices, parseRuntimeDiagnostics, serviceMetadata, serviceInstanceSummary, serviceInstanceNames, runtimeLogUrl } from './runtime-overview'

@@ -1,7 +1,7 @@
-import { useTable, useTableColumn } from '@/hooks/table'
+import { useTable, useTableColumn } from '@/hooks/table/table'
 import type { FormItem } from '@/types/components'
-import { enableMultiSelectSearch } from '@/utils/search-condition'
-import { createIdSearchValue } from '@/utils/id-search'
+import { enableMultiSelectSearch } from '@/utils/search/search-condition'
+import { createIdSearchValue } from '@/components/table/config/id-search'
 import { reactive } from 'vue'
 
 const table = useTable()

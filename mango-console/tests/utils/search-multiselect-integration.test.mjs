@@ -13,8 +13,8 @@ function loadUtils(filename) {
   }).outputText)(exports)
   return exports
 }
-const { enableMultiSelectSearch, normalizeMultiSelectSearchParams } = loadUtils('src/utils/search-condition.ts')
-const { getFormItems } = loadUtils('src/utils/datacleaning.ts')
+const { enableMultiSelectSearch, normalizeMultiSelectSearchParams } = loadUtils('src/utils/search/search-condition.ts')
+const { getFormItems } = loadUtils('src/utils/forms/values.ts')
 
 test('actual API Case search component honors all six screenshot fields', () => {
   const config = readFileSync('src/views/apitest/case/config.ts', 'utf8')
@@ -62,7 +62,7 @@ test('API public default-enabled filter supports both states, zero and reset', (
   new Function('exports', ts.transpileModule(config.slice(config.indexOf('export const enabledSearchOptions'), config.indexOf('export function createConditionItems')), {
     compilerOptions: { module: ts.ModuleKind.CommonJS },
   }).outputText)(options)
-  assert.deepEqual(options.enabledSearchOptions, [{ key: 1, title: '开启' }, { key: 0, title: '关闭' }])
+  assert.deepEqual(options.enabledSearchOptions, [{ value: 1, label: '开启' }, { value: 0, label: '关闭' }])
   assert.match(readFileSync('src/views/apitest/public/index.vue', 'utf8'), /:option-overrides="\{ status: enabledSearchOptions \}"/)
   for (const values of [[1], [0], [0, 1]]) {
     item.value = values
@@ -71,7 +71,7 @@ test('API public default-enabled filter supports both states, zero and reset', (
   item.reset()
   assert.deepEqual(item.value, [])
   assert.equal(getFormItems(items).status__in, null)
-  const component = readFileSync('src/components/business/ApiResourceSearchFilters.vue', 'utf8')
+  const component = readFileSync('src/components/business/apitest/ApiResourceSearchFilters.vue', 'utf8')
   assert.match(component, /return props.optionOverrides\?\.\[item.key\] \?\? options\[item.key\] \?\? item.optionItems/)
 })
 
@@ -107,7 +107,7 @@ test('audit ignores disabled search markup and detects a broken live child compo
 
 test('changed search components and pages compile', () => {
   for (const filename of [
-    'src/components/business/ApiResourceSearchFilters.vue', 'src/views/apitest/public/index.vue',
+    'src/components/business/apitest/ApiResourceSearchFilters.vue', 'src/views/apitest/public/index.vue',
     'src/views/apitest/case/components/ApiCaseSearchFilters.vue', 'src/views/apitest/case/index.vue',
     'src/views/uitest/public/index.vue', 'src/views/system/user/index.vue',
     'src/views/gray/repository/index.vue', 'src/views/gray/execution-log/index.vue', 'src/views/perf/run/index.vue',

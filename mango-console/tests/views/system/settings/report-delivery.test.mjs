@@ -43,7 +43,7 @@ test('report export generates links with download fallback and cancels requests 
   assert.match(source, /generateOfflineReport/)
   assert.match(source, /downloadOfflineReport/)
   assert.doesNotMatch(source, /setTimeout|poll\(|artifact|队列/)
-  const api = read('src/api/system/offline_report.ts')
+  const api = read('src/api/system/reports/offline-report.ts')
   assert.match(api, /responseType: 'blob'/)
   assert.match(api, /request.post\('\/system\/test\/suite\/offline'/)
   assert.match(api, /URL.revokeObjectURL/)

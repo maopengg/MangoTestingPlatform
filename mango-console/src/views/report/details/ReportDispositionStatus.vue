@@ -19,7 +19,7 @@
   const enumStore = useEnum()
   const record = computed(() => reportDispositionRecord(props.record))
   const description = computed(() => {
-    const reason = enumStore.report_failure_reason.find(item => item.key === record.value?.failure_reason)?.title
+    const reason = enumStore.report_failure_reason.find(item => item.value === record.value?.failure_reason)?.label
     return `原因：${reason || '未填写'}；说明：${record.value?.failure_description || '未填写'}`
   })
 </script>

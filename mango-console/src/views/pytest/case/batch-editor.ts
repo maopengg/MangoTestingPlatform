@@ -1,9 +1,9 @@
-import { formatProjectProductPath } from '@/utils/business-format'
+import { formatProjectProductPath } from '@/utils/formatting/business-format'
 
 export type BatchOptionId = string | number
 export type BatchPublication = 'unpublished' | 'prepublished' | 'published'
 export interface BatchScope { key: string; label: string; caseIds: number[]; disabled?: boolean }
-export interface BatchUserOption { key: BatchOptionId; title: string }
+export interface BatchUserOption { value: BatchOptionId; label: string }
 export interface BatchValues {
   name: string
   module: BatchOptionId | null

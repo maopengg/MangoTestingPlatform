@@ -1,5 +1,6 @@
 <template>
   <TableBody
+    data-onboarding="case-list"
     ref="tableBody"
     plain
     class="mango-api-case-page mango-detail-workbench-page"
@@ -27,7 +28,7 @@
             :user-list="userOptions"
             :users-loading="userOptionsLoading"
             :enum-store="enumStore"
-            :field-names="fieldNames"
+
             @search="onSearchRefresh"
           />
         </template>
@@ -181,7 +182,7 @@
                 <template v-else-if="item.key === 'level'" #cell="{ record }">
                   <a-tag :color="enumStore.colors[record.level]" size="small">
                     {{
-                      record.level !== null ? enumStore.case_level[record.level]?.title || '-' : '-'
+                      record.level !== null ? enumStore.case_level[record.level]?.label || '-' : '-'
                     }}
                   </a-tag>
                 </template>
@@ -193,14 +194,14 @@
                       @click="showExecutionTrace({ trace_id: record.list_result.trace_id })">
                       <a-tag :color="enumStore.status_colors[record.list_result.status ?? 2]" size="small">
                         {{ record.list_result.status === 3 && record.list_result.phase === 'automatic_recovery'
-                          ? enumStore.report_execution_phase[record.list_result.phase]?.title || '自动恢复中'
+                          ? enumStore.report_execution_phase?.find(option => option.value === record.list_result.phase)?.label || '自动恢复中'
                           : record.list_result.status === 2 ? '待测试'
-                          : enumStore.task_status[record.list_result.status ?? 2]?.title || '-' }}
+                          : enumStore.task_status[record.list_result.status ?? 2]?.label || '-' }}
                       </a-tag>
                     </a-button>
                     <a-tag v-else-if="record.list_result?.status != null"
                       :color="enumStore.status_colors[record.list_result.status]" size="small">
-                      {{ record.list_result.status === 2 ? '待测试' : enumStore.task_status[record.list_result.status]?.title || '-' }}
+                      {{ record.list_result.status === 2 ? '待测试' : enumStore.task_status[record.list_result.status]?.label || '-' }}
                     </a-tag>
                     <a-tag v-else :color="enumStore.status_colors[2]" size="small">待测试</a-tag>
                   </CaseVersionResultPopover>
@@ -353,8 +354,8 @@
 </template>
 
 <script lang="ts" setup>
-  import { usePagePolling } from '@/hooks/use-page-polling'
-  import CasePublicationReviewModal from '@/components/business/CasePublicationReviewModal.vue'
+  import { usePagePolling } from '@/hooks/request/use-page-polling'
+  import CasePublicationReviewModal from '@/components/business/publication/CasePublicationReviewModal.vue'
   import ApiCaseConfigurationDrawer from './components/ApiCaseConfigurationDrawer.vue'
   import CaseExecutionConfigurationTags from '@/components/display/CaseExecutionConfigurationTags.vue'
   import CaseExecutionConfigurationTitle from '@/components/display/CaseExecutionConfigurationTitle.vue'
@@ -363,9 +364,9 @@
   import { formatCaseResultTime } from './result-presentation'
   import { useCaseConfigurationSummary } from './composables/useCaseConfigurationSummary'
 
-  import { usePagination, useRowKey, useTable } from '@/hooks/table'
-  import { useLatestRequest } from '@/hooks/use-latest-request'
-  import { useProjectLockedRowSelection } from '@/hooks/use-project-locked-row-selection'
+  import { usePagination, useRowKey, useTable } from '@/hooks/table/table'
+  import { useLatestRequest } from '@/hooks/request/use-latest-request'
+  import { useProjectLockedRowSelection } from '@/hooks/apitest/use-project-locked-row-selection'
   import { Message, Modal } from '@arco-design/web-vue'
   import {
     computed,
@@ -377,13 +378,12 @@
     onDeactivated,
     watch,
   } from 'vue'
-  import { getFormItems } from '@/utils/datacleaning'
-  import { fieldNames } from '@/setting'
+  import { getFormItems } from '@/utils/forms/values'
   import { useRoute, useRouter } from 'vue-router'
   import ExecutionSceneTagGrid from '@/components/display/ExecutionSceneTagGrid.vue'
-  import ExecutionResultHistoryDrawer from '@/components/business/ExecutionResultHistoryDrawer.vue'
-  import { formatProjectProductPath, formatModulePath, getOptionId } from '@/utils/business-format'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
+  import ExecutionResultHistoryDrawer from '@/components/business/execution/ExecutionResultHistoryDrawer.vue'
+  import { formatProjectProductPath, formatModulePath, getOptionId } from '@/utils/formatting/business-format'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
   import StickyHorizontalTable from '@/components/table/StickyHorizontalTable.vue'
   import ApiCaseSearchFilters from './components/ApiCaseSearchFilters.vue'
   import TestExecutionModal from '@/components/overlays/TestExecutionModal.vue'
@@ -407,19 +407,19 @@
     getApiCaseExecutionOptions,
     postApiCaseBatchRun,
   } from '@/api/apitest/case'
-  import type { ApiCaseVersionListRow } from '@/types/api-test/case-version'
+  import type { ApiCaseVersionListRow } from '@/types/apitest/case-version'
   import {
     buildPublishedBatchItems,
     getApiCasePublicationMeta,
     toApiCaseBatchRunItems,
-  } from '@/utils/api-case-version'
+  } from '@/views/apitest/case/utils/api-case-version'
   import {
     createApiCaseRevision,
     revertApiCasePrepublication,
     submitApiCasePrepublication,
     unpublishApiCaseRelease,
   } from '@/api/apitest/case-version'
-  import { NavigationCreateSource } from '@/utils/navigation-create-defaults'
+  import { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
 
   const navigationCreateRef = ref<NavigationCreateSource | null>(null)
 
@@ -627,8 +627,8 @@
     doRefresh(null, false, true)
   }
 
-  function getEnumTitle(options: any[] | null, value: any) {
-    return options?.find((item: any) => Number(item.key) === Number(value))?.title || '-'
+  function getEnumTitle(options: ReadonlyArray<{ value: string | number; label: string }> | null, value: unknown) {
+    return options?.find((item) => String(item.value) === String(value))?.label || '-'
   }
 
   function onAssetsChanged() {

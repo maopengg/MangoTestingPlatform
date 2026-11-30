@@ -1,7 +1,7 @@
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 import { ref } from 'vue'
-import { getScheduledTaskGroups } from '@/api/system/tasks'
+import { getScheduledTaskGroups } from '@/api/system/scheduling/tasks'
 import { readTaskGroupList, type TaskGroupListRecord, type TaskGroupQuery } from '../task-group-list-records'
 
 interface Pagination { page: number; pageSize: number; setTotalSize: (total: number) => void }

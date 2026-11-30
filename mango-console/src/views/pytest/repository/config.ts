@@ -1,4 +1,4 @@
-import { useTableColumn } from '@/hooks/table'
+import { useTableColumn } from '@/hooks/table/table'
 
 export const providerOptions = [
   { label: 'GitLab', value: 'gitlab' },

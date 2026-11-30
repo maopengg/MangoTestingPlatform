@@ -34,7 +34,7 @@ test('list, users and client options resolve independently and failures support 
   const h = pageHarness({ api: { getUserName: () => pending.promise, getUiPage: async () => { if (fail) throw Error('Example unavailable'); return pageList() } } }); t.after(h.cleanup)
   h.initialize(); await flush(); assert.equal(h.listLoading.value, false); assert.equal(h.usersLoading.value, true); assert.equal(h.enumsLoading.value, false); assert.ok(h.listError.value)
   fail = false; assert.equal(await h.doRefresh(), true); assert.equal(h.listError.value, ''); assert.equal(h.rows.value[0].id, 0)
-  pending.resolve({ code: 200, data: [{ key: 0, title: 'Example' }] }); await flush(); assert.equal(h.userOptions.value[0].key, 0)
+  pending.resolve({ code: 200, data: [{ value: 0, label: 'Example' }] }); await flush(); assert.equal(h.userOptions.value[0].value, 0)
 })
 test('new search resets pagination and rejects an older list response', async t => {
   const pending = deferred(); let count = 0
@@ -50,7 +50,7 @@ test('page requests preserve descendant selection as the original exact-module p
 test('user options and enum failures are independent and explicitly retryable', async t => {
   let fail = true; const h = pageHarness({ api: { getUserName: async () => { if (fail) throw Error(); return { code: 200, data: [] } } }, enums: { getEnum: async () => { if (fail) throw Error() } } }); t.after(h.cleanup)
   await Promise.all([h.loadUsers(), h.loadEnums()]); assert.ok(h.usersError.value); assert.ok(h.enumsError.value); assert.equal(h.usersLoading.value, false)
-  fail = false; await Promise.all([h.loadUsers(), h.loadEnums()]); assert.equal(h.usersError.value, ''); assert.equal(h.enumsError.value, ''); assert.equal(h.clientOptions.value[0].key, 0)
+  fail = false; await Promise.all([h.loadUsers(), h.loadEnums()]); assert.equal(h.usersError.value, ''); assert.equal(h.enumsError.value, ''); assert.equal(h.clientOptions.value[0].value, 0)
 })
 test('role/token/permission/environment and route A-B-A reject old reads', async () => {
   for (const change of [h => h.user.roleId++, h => h.user.token = 'example-next', h => h.permission.permissionKeys.push('ui.page:change'), h => h.user.selected_environment++, h => { const path = h.route.fullPath; h.route.fullPath = '/example'; h.route.fullPath = path }]) {
@@ -136,9 +136,9 @@ test('old options cannot populate a replacement identity or end a newer loading 
   const oldUsers = deferred(), currentUsers = deferred(), oldEnums = deferred(), currentEnums = deferred(); let users = 0, enums = 0
   const h = pageHarness({ api: { getUserName: () => ++users === 1 ? oldUsers.promise : currentUsers.promise }, enums: { getEnum: () => ++enums === 1 ? oldEnums.promise : currentEnums.promise } }); t.after(h.cleanup)
   const firstUsers = h.loadUsers(), firstEnums = h.loadEnums(); h.user.roleId++; const nextUsers = h.loadUsers(), nextEnums = h.loadEnums()
-  oldUsers.resolve({ code: 200, data: [{ key: 2, title: 'Old' }] }); oldEnums.resolve(); await Promise.all([firstUsers, firstEnums])
+  oldUsers.resolve({ code: 200, data: [{ value: 2, label: 'Old' }] }); oldEnums.resolve(); await Promise.all([firstUsers, firstEnums])
   assert.deepEqual(h.userOptions.value, []); assert.deepEqual(h.clientOptions.value, []); assert.equal(h.usersLoading.value, true); assert.equal(h.enumsLoading.value, true)
-  currentUsers.resolve({ code: 200, data: [{ key: 0, title: 'Current' }] }); currentEnums.resolve(); await Promise.all([nextUsers, nextEnums]); assert.equal(h.userOptions.value[0].title, 'Current'); assert.equal(h.usersLoading.value, false)
+  currentUsers.resolve({ code: 200, data: [{ value: 0, label: 'Current' }] }); currentEnums.resolve(); await Promise.all([nextUsers, nextEnums]); assert.equal(h.userOptions.value[0].label, 'Current'); assert.equal(h.usersLoading.value, false)
 })
 test('failed lazy route navigation reports a local error only to its current context', async () => {
   for (const stale of [false, true]) {

@@ -17,6 +17,9 @@ test('global registration tolerates the uninitialized TreeSelect export and stil
   const wrapper = { render: () => null }
   const dependencies = {
     setupArcoTableDefaults() {},
+    registerDensityComponents(app) {
+      for (const name of ['a-table', 'a-table-column', 'a-modal', 'a-drawer', 'a-avatar']) app.component(name, wrapper)
+    },
     ArcoVue: { ...arco.default, TreeSelect: undefined, install() { throw Error('unsafe bulk installer invoked') } },
     ArcoVueIcon: { install() {} }, ArcoTreeSelect: arco.TreeSelect,
     DensityTable: wrapper, DensityTableColumn: wrapper, DensityModal: wrapper,

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { FormItem } from '@/types/components'
-import { getFormItems } from '../../src/utils/datacleaning.ts'
-import { enableMultiSelectSearch } from '../../src/utils/search-condition.ts'
+import { getFormItems } from '../../src/utils/forms/values.ts'
+import { enableMultiSelectSearch } from '../../src/utils/search/search-condition.ts'
 
 test('普通枚举字段升级为多选，依赖型字段保持单选', () => {
   const items = [

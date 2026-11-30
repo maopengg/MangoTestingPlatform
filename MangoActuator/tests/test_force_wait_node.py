@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, patch
 from mangoautomation.enums import ElementOperationEnum
 from mangotools.models import MethodModel
 
-from src.enums.tools_enum import StatusEnum
+from mangotools.enums import StatusEnum
 from src.services.ui.page_steps import PageSteps
 
 

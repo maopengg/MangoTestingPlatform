@@ -1,10 +1,10 @@
 import type { FormItem } from '@/types/components'
 import type { ProjectDraft, ProjectRecord } from './types'
-import { createIdSearchValue } from '@/utils/id-search'
-import { enableMultiSelectSearch } from '@/utils/search-condition'
+import { createIdSearchValue } from '@/components/table/config/id-search'
+import { enableMultiSelectSearch } from '@/utils/search/search-condition'
 import { reactive, ref } from 'vue'
-import { useTableIndexColumn, useTableColumn } from '@/hooks/table'
-import { createUpdateUserCondition, updateUserColumn } from '@/utils/update-user'
+import { useTableIndexColumn, useTableColumn } from '@/hooks/table/table'
+import { createUpdateUserCondition, updateUserColumn } from '@/components/table/config/update-user'
 export const projectNameField = { label: '项目名称', placeholder: '请输入项目名称' }
 export function createProjectDraft(record?: ProjectRecord): ProjectDraft {
   return { name: record?.name ?? '' }

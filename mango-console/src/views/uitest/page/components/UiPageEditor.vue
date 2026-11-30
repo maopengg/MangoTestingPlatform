@@ -38,14 +38,14 @@
   </a-modal>
 </template>
 <script setup lang="ts">
-import { requestFailureMessage } from '@/utils/load-error'
+import { requestFailureMessage } from '@/utils/request/load-error'
 
   import { reactive, ref } from 'vue'
   import { Message } from '@arco-design/web-vue'
   import { postUiPage, putUiPage } from '@/api/uitest/page'
-  import { useLiveWorkbenchScope } from '@/hooks/use-live-workbench-scope'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
-  import ProductModuleSelect from '@/components/business/ProductModuleSelect.vue'
+  import { useLiveWorkbenchScope } from '@/hooks/uitest/use-live-workbench-scope'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
+  import ProductModuleSelect from '@/components/business/navigation/ProductModuleSelect.vue'
   import {
     createPageDraft,
     pagePayload,

@@ -41,8 +41,8 @@
   import { computed, reactive, ref } from 'vue'
   import { Message } from '@arco-design/web-vue'
   import type { FileItem } from '@arco-design/web-vue/es/upload/interfaces'
-  import { postUserFile } from '@/api/system/file_data'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
+  import { postUserFile } from '@/api/system/resources/file-data'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
   import { createFileDraft, createUploadPayload, productId } from '../file'
   import { useTestFileScope } from '../composables/useTestFileScope'
   const emit = defineEmits<{

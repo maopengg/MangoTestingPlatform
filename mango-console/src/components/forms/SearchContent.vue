@@ -35,7 +35,7 @@
   import usePermissionStore from '@/store/modules/permission'
   import useUserStore from '@/store/modules/user'
   import { get } from '@/api/http'
-  import { reportLoadError } from '@/utils/load-error'
+  import { reportLoadError } from '@/utils/request/load-error'
   import { buildSearchQueries, collectSearchMenus, searchSources, toSearchRow } from './site-search'
   import type { SearchSource, SearchRow } from './site-search'
 

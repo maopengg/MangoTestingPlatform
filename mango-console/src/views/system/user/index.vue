@@ -59,13 +59,13 @@
 </template>
 
 <script setup lang="ts">
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { Message, Modal } from '@arco-design/web-vue'
-  import { usePagination, useRowKey, useRowSelection } from '@/hooks/table'
-  import { useLatestRequest } from '@/hooks/use-latest-request'
-  import { getFormItems } from '@/utils/datacleaning'
+  import { usePagination, useRowKey, useRowSelection } from '@/hooks/table/table'
+  import { useLatestRequest } from '@/hooks/request/use-latest-request'
+  import { getFormItems } from '@/utils/forms/values'
   import type { ModalDialogType } from '@/types/components'
   import { deleteUserInfo, getUserInfo, putUserInfo, resetUserApiKey, resetUserPassword } from '@/api/user/user'
   import useUserStore from '@/store/modules/user'

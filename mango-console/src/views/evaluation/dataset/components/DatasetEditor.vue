@@ -41,7 +41,7 @@
 </template>
 
 <script setup lang="ts">
-import { requestFailureMessage } from '@/utils/load-error'
+import { requestFailureMessage } from '@/utils/request/load-error'
 
   import { computed, onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue'
   import { createEvaluationDataset, updateEvaluationDataset } from '@/api/evaluation'

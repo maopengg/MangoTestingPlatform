@@ -1,5 +1,5 @@
-import { useTable, useTableColumn } from '@/hooks/table'
-import { updateUserColumn } from '@/utils/update-user'
+import { useTable, useTableColumn } from '@/hooks/table/table'
+import { updateUserColumn } from '@/components/table/config/update-user'
 
 const table = useTable()
 export const tableScrollX = 1280

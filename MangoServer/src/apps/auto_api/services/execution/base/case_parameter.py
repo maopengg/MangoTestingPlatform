@@ -11,7 +11,6 @@ from types import SimpleNamespace
 
 import jsonschema
 import requests
-from django.conf import settings
 from jsonschema import validate
 from mangotools.enums import StatusEnum
 from mangotools.exceptions import MangoToolsError
@@ -366,13 +365,12 @@ class CaseParameter:
                 continue
             try:
                 filename = os.path.basename(url_path.split("?")[0])
-                local_file_path = os.path.join(settings.DOWNLOAD_DIR, filename)
                 response = requests.get(url_path, stream=True, timeout=30, proxies={'http': None, 'https': None})
-                response.raise_for_status()
-                with open(local_file_path, 'wb') as f:
-                    for chunk in response.iter_content(chunk_size=8192):
-                        if chunk:
-                            f.write(chunk)
+                try:
+                    response.raise_for_status()
+                    local_file_path = self.test_setup.downloads().save(response.iter_content(chunk_size=8192), filename)
+                finally:
+                    response.close()
                 self.test_setup.test_data.set_cache(i.get('key'), local_file_path)
             except Exception as e:
                 log.api.error(f'下载文件异常：{traceback.format_exc()}')

@@ -14,7 +14,7 @@
   import '../../src/styles/index.css'
   import MangoTableActions from '../../src/components/table/MangoTableActions.vue'
   import source from '../../src/views/apitest/case/index.vue?raw'
-  import { applyDisplayDensity } from '../../src/hooks/useDisplayDensity'
+  import { applyDisplayDensity } from '../../src/hooks/app/useDisplayDensity'
   applyDisplayDensity('auto')
   const status = source.match(/<template v-else-if="item.key === 'status'" #cell="\{ record \}">([\s\S]*?)<\/template>/)[1]
   const rows = [

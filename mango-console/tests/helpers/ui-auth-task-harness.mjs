@@ -2,7 +2,7 @@ import path from 'node:path'
 import * as vue from 'vue'
 import { loadModule } from './auth-config-harness.mjs'
 import { flush } from './case-details-harness.mjs'
-import * as storageObserver from '../../src/utils/executor-task-observer.mjs'
+import * as storageObserver from '../../src/hooks/uitest/support/executor-task-observer.ts'
 
 export const taskResponse = (taskId = 91, id = 0, action = 'start', status = 'running', patch = {}) => ({ code: 200, data: { task_id: taskId, business_id: id, business_type: action === 'start' ? 'u_auth_auto' : 'u_auth_auto_capture', task_type: action === 'start' ? 'auth_start' : 'auth_capture', status, terminal: ['success', 'failed', 'interrupted', 'cancelled', 'timeout'].includes(status), ...patch } })
 export function setupUiAuthTasks(overrides = {}) {
@@ -18,8 +18,8 @@ export function setupUiAuthTasks(overrides = {}) {
     postUiAuthConfigAutoCapture: (...args) => { writes.push(['capture', ...args]); return (overrides.capture || (async () => ({ code: 200, data: { task_id: 92 } })))(...args) },
   }
   const modules = { vue, '@arco-design/web-vue': { Message: { success: message => messages.push(message), error: message => errors.push(message) } },
-    '@/api/system/executor-task': api, '@/api/uitest/auth-config': api, '@/utils/executor-task-observer.mjs': storageObserver,
-    '@/utils/lossless-json': { cloneLosslessJson: value => JSON.parse(JSON.stringify(value)) },
+    '@/api/system/execution/executor-task': api, '@/api/uitest/auth-config': api, '@/hooks/uitest/support/executor-task-observer': storageObserver,
+    '@/utils/serialization/lossless-json': { cloneLosslessJson: value => JSON.parse(JSON.stringify(value)) },
   }
   function load(file) {
     if (cache.has(file)) return cache.get(file)

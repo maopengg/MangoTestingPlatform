@@ -14,14 +14,14 @@ class ApiDefaultAssertionCheck(str, Enum):
     @classmethod
     def get_option(cls):
         return [
-            {'key': cls.HTTP_STATUS.value, 'title': 'HTTP / SSE 等 · 状态码为 2xx'},
-            {'key': cls.GRAPHQL_ERRORS.value, 'title': 'GraphQL · errors 为空'},
-            {'key': cls.JSON_RPC_ERROR.value, 'title': 'JSON-RPC · error 为空'},
-            {'key': cls.XML_FAULT.value, 'title': 'SOAP / XML-RPC · 不含 Fault'},
-            {'key': cls.MCP_RESULT.value, 'title': 'MCP · isError 不为 true'},
-            {'key': cls.GRPC_STATUS.value, 'title': 'gRPC · 状态为 OK'},
-            {'key': cls.WEBSOCKET_CLOSE.value, 'title': 'WebSocket · 正常关闭（1000 / 1001）'},
-            {'key': cls.WEBSOCKET_HANDSHAKE.value, 'title': 'WebSocket · 握手及协议状态正常'},
+            {'value': cls.HTTP_STATUS.value, 'label': 'HTTP / SSE 等 · 状态码为 2xx'},
+            {'value': cls.GRAPHQL_ERRORS.value, 'label': 'GraphQL · errors 为空'},
+            {'value': cls.JSON_RPC_ERROR.value, 'label': 'JSON-RPC · error 为空'},
+            {'value': cls.XML_FAULT.value, 'label': 'SOAP / XML-RPC · 不含 Fault'},
+            {'value': cls.MCP_RESULT.value, 'label': 'MCP · isError 不为 true'},
+            {'value': cls.GRPC_STATUS.value, 'label': 'gRPC · 状态为 OK'},
+            {'value': cls.WEBSOCKET_CLOSE.value, 'label': 'WebSocket · 正常关闭（1000 / 1001）'},
+            {'value': cls.WEBSOCKET_HANDSHAKE.value, 'label': 'WebSocket · 握手及协议状态正常'},
         ]
 
     @classmethod

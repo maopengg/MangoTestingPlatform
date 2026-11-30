@@ -139,12 +139,12 @@
               ]"
             >
               <div v-if="!resourceSuiteId" class="mango-empty-state">需求版本 ID 无效</div>
-              
-              
-              
-              
-              
-              
+
+
+
+
+
+
               <mango-panel-spin v-if="hasActiveContextField" :loading="resourceLoading">
                 <div class="mango-functional-resource-pane">
                   <div v-if="!activeResources.length" class="mango-empty-state">暂无上下文资料</div>
@@ -258,7 +258,7 @@
                       ><a-select
                         v-model="caseFilters.test_type"
                         :options="enumStore.manual_test_type"
-                        :field-names="fieldNames"
+
                         allow-clear
                         placeholder="测试类型"
                         @change="searchCases"
@@ -267,7 +267,7 @@
                       ><a-select
                         v-model="caseFilters.scenario_layer"
                         :options="enumStore.api_case_scenario_layer"
-                        :field-names="fieldNames"
+
                         allow-clear
                         placeholder="测试层级"
                         @change="searchCases"
@@ -276,7 +276,7 @@
                       ><a-select
                         v-model="caseFilters.scenario_type"
                         :options="enumStore.api_case_scenario_type"
-                        :field-names="fieldNames"
+
                         allow-clear
                         placeholder="验证类型"
                         @change="searchCases"
@@ -285,7 +285,7 @@
                       ><a-select
                         v-model="caseFilters.scenario_tag"
                         :options="enumStore.api_case_scenario_tag"
-                        :field-names="fieldNames"
+
                         allow-clear
                         placeholder="执行场景"
                         @change="searchCases"
@@ -294,7 +294,7 @@
                       ><a-select
                         v-model="caseFilters.change_status"
                         :options="enumStore.manual_test_change_status"
-                        :field-names="fieldNames"
+
                         allow-clear
                         placeholder="变更"
                         @change="searchCases"
@@ -303,7 +303,7 @@
                       ><a-select
                         v-model="caseFilters.automation_impact_status"
                         :options="enumStore.manual_test_automation_impact_status"
-                        :field-names="fieldNames"
+
                         allow-clear
                         placeholder="自动化影响"
                         @change="searchCases"
@@ -637,7 +637,7 @@
     @cancel="closeApiDetails"
   >
     <MangoPanelSpin :loading="apiDetailsLoading" class="mango-functional-api-case-panel">
-      
+
       <component
         :is="ApiCaseDetails"
         v-if="available && apiCaseDetailVisible && apiCaseDetailId && ApiCaseDetails"
@@ -652,7 +652,7 @@
 </template>
 
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import {
     computed,
@@ -670,7 +670,7 @@ import { reportLoadError } from '@/utils/load-error'
   import { useRoute, useRouter } from 'vue-router'
   import useUserStore from '@/store/modules/user'
   import { useEnum } from '@/store/modules/get-enum'
-  import { usePagination } from '@/hooks/table'
+  import { usePagination } from '@/hooks/table/table'
   import BaseSidePanel from '@/components/overlays/BaseSidePanel.vue'
   import SuiteResourceEditor from './components/SuiteResourceEditor.vue'
   import SuiteCaseEditor from './components/SuiteCaseEditor.vue'
@@ -714,19 +714,18 @@ import { reportLoadError } from '@/utils/load-error'
     getManualCase,
     getManualSuite,
   } from '@/api/functional-test'
-  import { formatModulePath, formatProjectProductPath } from '@/utils/business-format'
+  import { formatModulePath, formatProjectProductPath } from '@/utils/formatting/business-format'
   import {
     getStatusTagColor,
     MANUAL_TEST_CHANGE_STATUS_COLORS,
     MANUAL_TEST_IMPACT_STATUS_COLORS,
-  } from '@/utils/status-color'
+  } from '@/utils/formatting/status-color'
 
   const route = useRoute(),
     router = useRouter(),
     enumStore = useEnum(),
     resourceUser = useUserStore()
   const ownerPath = route.path
-  const fieldNames = { value: 'key', label: 'title' }
   const resourceSuiteId = computed(() => resourceId(route.query.id))
   const resourceContextKey = computed(() =>
     JSON.stringify([
@@ -850,9 +849,9 @@ import { reportLoadError } from '@/utils/load-error'
   const navigationLoading = ref(false)
   let apiSequence = 0
 
-  function enumTitle(options: Array<{ key: string | number; title: string }> = [], value: unknown) {
+  function enumTitle(options: Array<{ value: string | number; label: string }> = [], value: unknown) {
     return (
-      options.find((item) => String(item.key) === String(value))?.title ??
+      options.find((item) => String(item.value) === String(value))?.label ??
       (value === null || value === undefined || value === '' ? '-' : String(value))
     )
   }

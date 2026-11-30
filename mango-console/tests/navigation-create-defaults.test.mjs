@@ -7,7 +7,7 @@ import { parse, compileScript, compileTemplate } from '@vue/compiler-sfc'
 function harness() {
   const ticks = []
   const exports = {}
-  const source = readFileSync('src/utils/navigation-create-defaults.ts', 'utf8')
+  const source = readFileSync('src/components/business/navigation/navigation-create-defaults.ts', 'utf8')
   const compiled = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
   }).outputText

@@ -33,7 +33,7 @@
   import { getApiCaseVersionResults, type ApiCaseVersionResult } from '@/api/apitest/case'
   import { useEnum } from '@/store/modules/get-enum'
   import useUserStore from '@/store/modules/user'
-  import { reportLoadError } from '@/utils/load-error'
+  import { reportLoadError } from '@/utils/request/load-error'
   import { formatCaseResultTime } from '../result-presentation'
 
   const props = defineProps<{ caseId: number; versionToken?: string }>()
@@ -79,13 +79,13 @@
   function resultLabel(item: ApiCaseVersionResult) {
     if (item.status == null || item.status === 2) return '待测试'
     if (item.status === 3 && item.phase === 'automatic_recovery')
-      return enumStore.report_execution_phase[item.phase]?.title || '自动恢复中'
-    return enumStore.task_status[item.status]?.title || '—'
+      return enumStore.report_execution_phase?.find(option => option.value === item.phase)?.label || '自动恢复中'
+    return enumStore.task_status[item.status]?.label || '—'
   }
   function environmentLabel(item: ApiCaseVersionResult) {
     if (item.status == null) return '—'
     if (item.test_env == null) return '环境未记录'
-    return enumStore.environment_type.find(option => String(option.key) === String(item.test_env))?.title
+    return enumStore.environment_type.find(option => String(option.value) === String(item.test_env))?.label
       || `环境 #${item.test_env}`
   }
   watch(() => [props.caseId, props.versionToken, userStore.userId,

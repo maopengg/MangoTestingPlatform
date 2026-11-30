@@ -19,11 +19,11 @@ export function resolveApiCaseSearchOptions(
     'update_user',
   ])
   if (item.key === 'status') return options.map((option: any) =>
-    String(option.key) === '2' ? { ...option, title: '待测试' } : option)
+    String(option.value) === '2' ? { ...option, label: '待测试' } : option)
   if (item.key !== 'execution_configuration') return options
   const selected = new Set(Array.isArray(item.value) ? item.value.map(String) : [])
   return options.map((option: any) => {
-    const key = String(option.key)
+    const key = String(option.value)
     const opposite = key.startsWith('has_') ? key.replace(/^has_/, 'no_') : key.replace(/^no_/, 'has_')
     return { ...option, disabled: selected.has(opposite) }
   })

@@ -26,7 +26,7 @@ test('remaining version snapshot component compiles without a gray editing tab',
 })
 
 test('version parser no longer synthesizes retired runtime fields or mutates history', () => {
-  const source = readFileSync('src/types/api-test/case-revision-payload.ts', 'utf8')
+  const source = readFileSync('src/types/apitest/case-revision-payload.ts', 'utf8')
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
   const module = { exports: {} }
   new Function('exports', 'module', output)(module.exports, module)

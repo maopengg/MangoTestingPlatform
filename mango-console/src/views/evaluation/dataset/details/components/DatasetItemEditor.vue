@@ -87,7 +87,7 @@
               ><a-select
                 v-model="itemForm.priority"
                 :options="
-                  itemPriorityOptions.map(({ key, title }) => ({ label: title, value: key }))
+                  itemPriorityOptions
                 "
             /></a-form-item>
             <a-form-item label="启用"
@@ -110,13 +110,13 @@
   </BaseSidePanel>
 </template>
 <script setup lang="ts">
-import { requestFailureMessage } from '@/utils/load-error'
+import { requestFailureMessage } from '@/utils/request/load-error'
 
   import { onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue'
   import BaseSidePanel from '@/components/overlays/BaseSidePanel.vue'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
   import { createEvaluationDatasetItem, updateEvaluationDatasetItem } from '@/api/evaluation'
-  import { cloneLosslessJson } from '@/utils/lossless-json'
+  import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
   import DataFieldsEditor from '../../../components/DataFieldsEditor.vue'
   import GraderEditor from '../../../components/GraderEditor.vue'
   import ScenarioEditor from '../../../components/ScenarioEditor.vue'

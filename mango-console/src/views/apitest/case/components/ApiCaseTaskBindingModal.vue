@@ -34,13 +34,12 @@
         <a-select
           v-model="draft.task"
           :disabled="!getOptionId(draft.projectProduct)"
-          :field-names="fieldNames"
+
           :loading="optionsLoading"
           :options="taskOptions"
           allow-clear
           allow-search
           placeholder="请选择手动指定任务进行绑定"
-          value-key="key"
           data-testid="qa-views-apitest-case-select-请选择手动指定任务进行绑定"
         />
       </a-form-item>
@@ -48,20 +47,20 @@
   </a-modal>
 </template>
 <script setup lang="ts">
+  import type { ApiOption } from '@/api/option-response'
   import { reactive, ref, onBeforeUnmount, onDeactivated } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
-  import ProductModuleSelect from '@/components/business/ProductModuleSelect.vue'
-  import { getOptionId } from '@/utils/business-format'
-  import { fieldNames } from '@/setting'
-  import { getSystemTasksName } from '@/api/system/tasks'
-  import { postSystemTasksBatchSetCaseVersions } from '@/api/system/tasks_details'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
+  import ProductModuleSelect from '@/components/business/navigation/ProductModuleSelect.vue'
+  import { getOptionId } from '@/utils/formatting/business-format'
+  import { getSystemTasksName } from '@/api/system/scheduling/tasks'
+  import { postSystemTasksBatchSetCaseVersions } from '@/api/system/scheduling/tasks-details'
   import type { TaskBindingItem, CaseEntityId } from '../types'
   const emit = defineEmits<{ (event: 'saved'): void }>()
   const visible = ref(false),
     saving = ref(false),
     optionsLoading = ref(false)
-  const taskOptions = ref<Array<{ key: number; title: string }>>([])
+  const taskOptions = ref<ApiOption[]>([])
   const draft = reactive<{
     projectProduct: CaseEntityId | CaseEntityId[] | null
     module: CaseEntityId | null

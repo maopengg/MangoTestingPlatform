@@ -23,7 +23,7 @@ function latestRequest() {
   const exports = {}
   new Function(
     'exports',
-    ts.transpileModule(readFileSync('src/hooks/use-latest-request.ts', 'utf8'), {
+    ts.transpileModule(readFileSync('src/hooks/request/use-latest-request.ts', 'utf8'), {
       compilerOptions: { module: ts.ModuleKind.CommonJS },
     }).outputText
   )(exports)
@@ -90,8 +90,8 @@ function page(api = {}, lifecycle = null) {
             }
           : {}),
         'vue-router': { useRouter: () => ({ push: (target) => routes.push(target) }) },
-        '@/hooks/use-latest-request': latestRequest(),
-        '@/hooks/table': {
+        '@/hooks/request/use-latest-request': latestRequest(),
+        '@/hooks/table/table': {
           useTable: () => table,
           usePagination: () => pagination,
           useTableIndexColumn: () => ({ key: 'index', width: 100 }),

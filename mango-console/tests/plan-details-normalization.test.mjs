@@ -15,7 +15,7 @@ function setup(overrides = {}) {
   const user = vue.reactive({ userId: 1, roleId: 1, token: 'example-test-token', selected_environment: 1 })
   const hooks = { mount: [], stop: [], activate: [], unmount: [] }, calls = [], dialogs = [], notifications = [], navigation = []
   const api = {
-    getFunctionalPlanDetail: async id => ({ data: plan(id) }), getUserName: async () => ({ data: [{ key: 4, title: 'Example owner' }] }),
+    getFunctionalPlanDetail: async id => ({ data: plan(id) }), getUserName: async () => ({ data: [{ value: 4, label: 'Example owner' }] }),
     startFunctionalPlan: async id => ({ data: { id, status: 2 } }), finishFunctionalPlan: async id => ({ data: { id, status: 3 } }),
     removeFunctionalPlanCases: async () => ({ data: { count: 1 } }),
     batchFunctionalPlanResult: async body => ({ data: body.plan_case_ids.map(id => caseRow({ id, plan: body.plan_id, result: body.result })) }),
@@ -29,7 +29,7 @@ function setup(overrides = {}) {
       'vue-router': { useRoute: () => route, useRouter: () => ({ push: async target => { navigation.push(target); return overrides.push?.(target) }, back: async () => { navigation.push('back'); return overrides.back?.() } }) },
       '@/store/modules/user': { default: () => user },
       '@/components/table/functional-case-grid': { readGridRecord: row => row },
-      '@/store/modules/get-enum': { useEnum: () => ({ colors: {}, getEnum: overrides.getEnum || (async () => {}), functional_test_result: [{ key: 0, title: 'Unexecuted' }, { key: 1, title: 'Passed' }] }) },
+      '@/store/modules/get-enum': { useEnum: () => ({ colors: {}, getEnum: overrides.getEnum || (async () => {}), functional_test_result: [{ value: 0, label: 'Unexecuted' }, { value: 1, label: 'Passed' }] }) },
       '@arco-design/web-vue': { Message: Object.fromEntries(['success', 'error', 'warning'].map(kind => [kind, message => notifications.push([kind, message])])), Modal: { warning(config) { const handle = { closed: false, close() { handle.closed = true } }; dialogs.push({ config, handle }); return handle } } },
     },
   })
@@ -41,8 +41,8 @@ test('detail is independent of slow users and failing enums, with separate local
     const load = f.loadAll(); await settle()
     assert.equal(f.plan.value.id, 1); assert.equal(f.loading.value, false); assert.equal(f.usersLoading.value, true); assert.equal(f.enumsError.value, true)
     assert.equal(f.columns.value.find(item => item.field === 'result').editable, false)
-    pending.resolve({ data: [{ key: 4, title: 'Owner' }] }); await load
-    assert.equal(f.users.value[0].title, 'Owner'); assert.equal(f.usersLoading.value, false)
+    pending.resolve({ data: [{ value: 4, label: 'Owner' }] }); await load
+    assert.equal(f.users.value[0].label, 'Owner'); assert.equal(f.usersLoading.value, false)
   } finally { f.cleanup() }
 })
 test('failed details retain current data, end loading and allow retry; wrong scopes are rejected', async () => {

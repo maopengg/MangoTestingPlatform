@@ -649,6 +649,45 @@ class CallbackPersistenceTests(unittest.TestCase):
         ApiCaseCallbackRun.objects.filter(pk__in=ids).delete()
         self.assertEqual(ApiMockRequestLog.objects.count(), 0)
 
+    def test_results_read_only_current_page_deliveries_without_sorting(self):
+        from django.test.utils import CaptureQueriesContext
+        from src.apps.auto_api.selectors.callback import ApiCallbackSelector
+
+        older_id = self.register('older')[0]
+        newer_id = self.register('newer')[0]
+        started_at = ApiCaseCallbackRun.objects.get(pk=older_id).started_at
+        for run_id, event_id, delay in (
+            (older_id, 'Event-1', 5), (older_id, 'event-1', 2),
+            (older_id, 'Event-1', 4), (older_id, None, 3),
+        ):
+            delivery = ApiMockRequestLog.objects.create(
+                mock_config=self.mock, callback_run_id=run_id, method=1, request_path='/',
+                trace_id=f'test-delivery-{delay}',
+                callback_evidence={'event_id': event_id} if event_id is not None else {},
+                request_data={'body': 'evidence not needed in summary'},
+            )
+            ApiMockRequestLog.objects.filter(pk=delivery.pk).update(
+                create_time=started_at + timedelta(seconds=delay))
+        with patch('src.apps.auto_api.selectors.callback.PermissionMenuService.is_effective_super_admin',
+                   return_value=True):
+            user = SimpleNamespace(id=1)
+            with CaptureQueriesContext(self.db) as queries:
+                result = ApiCallbackSelector.results(user=user, case_id=1, page=2, page_size=1)
+            newest = ApiCallbackSelector.results(user=user, case_id=1, page_size=1)['items'][0]
+
+        self.assertEqual(result['count'], 2)
+        self.assertEqual([item['id'] for item in result['items']], [older_id])
+        item = result['items'][0]
+        self.assertEqual((item['events'], item['deliveries'], item['wait_ms']), (3, 4, 2000))
+        self.assertEqual((newest['id'], newest['events'], newest['deliveries'], newest['wait_ms']),
+                         (newer_id, 0, 0, None))
+        self.assertEqual(len(queries), 3)
+        delivery_sql = queries[-1]['sql'].lower()
+        self.assertIn(f'callback_run_id" in ({older_id})', delivery_sql)
+        self.assertNotIn('order by', delivery_sql)
+        self.assertNotIn('request_data', delivery_sql)
+        self.assertNotIn('response_data', delivery_sql)
+
     def test_result_step_filter_applies_before_pagination(self):
         from src.apps.auto_api.selectors.callback import ApiCallbackSelector
         first = self.register()[0]

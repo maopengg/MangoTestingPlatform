@@ -1,4 +1,4 @@
-import { getOptionId } from '@/utils/business-format'
+import { getOptionId } from '@/utils/formatting/business-format'
 import type { TemplateRecord, TemplateDraft, NavigationDefaults, Reference } from './types'
 export function optionId(value: unknown): string | number | null {
   const id: unknown = getOptionId(value)
@@ -69,8 +69,8 @@ export function filterEntityOption(input: string, option: unknown): boolean {
   )
 }
 export function enumTitle(
-  options: Array<{ key: string | number; title: string }> = [],
+  options: Array<{ value: string | number; label: string }> = [],
   value: number | string
 ) {
-  return options.find((item) => String(item.key) === String(value))?.title ?? String(value)
+  return options.find((item) => String(item.value) === String(value))?.label ?? String(value)
 }

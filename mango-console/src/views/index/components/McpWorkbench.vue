@@ -1,5 +1,5 @@
 <template>
-  <div class="mango-mcp-workbench" :class="{ 'is-compact': compact }">
+  <div class="mango-mcp-workbench" :class="{ 'is-compact': compact }" data-onboarding="mcp-workbench">
     <div v-if="!compact" class="mango-mcp-head">
       <div>
         <div class="mango-mcp-title-row">
@@ -15,7 +15,7 @@
 
     <div class="mango-mcp-scroll-area mango-custom-scrollbar">
 
-      <div class="mango-mcp-prompt-panel">
+      <div class="mango-mcp-prompt-panel" data-onboarding="mcp-prompt">
         <div class="mango-mcp-prompt-head">
           <span>推荐指令</span>
           <a-button size="mini" type="text" @click="nextPrompt">
@@ -33,7 +33,7 @@
         </button>
       </div>
 
-      <div class="mango-mcp-endpoint-box">
+      <div class="mango-mcp-endpoint-box" data-onboarding="mcp-endpoint">
         <div class="mango-mcp-endpoint-main">
           <span>MCP 地址</span>
           <a-typography-paragraph class="mango-mcp-endpoint-text" :ellipsis="{ rows: 1 }">
@@ -86,6 +86,7 @@
       <div
         ref="capabilityGridRef"
         class="mango-mcp-capability-grid mango-custom-scrollbar"
+        data-onboarding="mcp-capabilities"
         :class="{ 'mango-mcp-capability-grid--single': capabilityColumns === 1 }"
       >
         <a-popover v-for="item in capabilities" :key="item.key" :title="item.title" position="left" :trigger="['hover', 'focus']">
@@ -98,7 +99,7 @@
       </div>
     </div>
 
-    <div class="mango-mcp-action-row">
+    <div class="mango-mcp-action-row" data-onboarding="mcp-actions">
       <a-button
         size="small"
         type="primary"
@@ -180,7 +181,7 @@
 </template>
 
 <script lang="ts" setup>
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, markRaw, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
@@ -202,7 +203,7 @@ import { reportLoadError } from '@/utils/load-error'
   import { useHomeMenuIcon } from '@/views/index/composables/use-home-menu-icon'
   import { getCurrentUserApiKey, putUserApiKey } from '@/api/user/user'
   import { baseURL } from '@/api/axios.config'
-  import { displayDensityScale, scaleDensityPixels } from '@/hooks/useDisplayDensity'
+  import { displayDensityScale, scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
 
   withDefaults(defineProps<{ compact?: boolean }>(), {
     compact: false,

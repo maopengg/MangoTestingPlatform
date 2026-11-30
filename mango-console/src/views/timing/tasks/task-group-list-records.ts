@@ -1,4 +1,4 @@
-import type { ExecutionQualityResult } from '@/api/system/tasks'
+import type { ExecutionQualityResult } from '@/api/system/scheduling/tasks'
 import { readTaskGroupDraft } from './task-group-editor-records'
 import { taskEditorResponse, type TaskEditorId } from './task-editor-records'
 import { taskListId, taskListObject } from './task-list-records'

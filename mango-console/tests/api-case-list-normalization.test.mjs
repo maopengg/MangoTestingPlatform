@@ -9,7 +9,7 @@ import { harness, deferred, flush, method } from './helpers/case-details-harness
 const base = path.resolve('src/views/apitest/case')
 const tableModule = { useTableIndexColumn: () => ({ key: 'index' }), useTableColumn: items => items }
 function panel(name, bindings, overrides = {}) {
-  return harness(name, bindings, { base, ...overrides, modules: { '@/hooks/table': tableModule, ...overrides.modules } })
+  return harness(name, bindings, { base, ...overrides, modules: { '@/hooks/table/table': tableModule, ...overrides.modules } })
 }
 const row = (id = 1) => ({ id, name: 'Example case', project_product: {id: 2}, module: {id: 3},
   case_people: {id: 4}, level: 0, scenario_layer: 0, scenario_type: 0, scenario_tags: ['regression'],
@@ -111,12 +111,12 @@ test('task options accept only the latest product response and clearing cancels 
   state.open([{case_id:1,case_release_id:10}])
   state.draft.projectProduct=2;const old=state.loadTasks()
   state.draft.projectProduct=3;const current=state.loadTasks()
-  requests[1].resolve({data:[{key:30,title:'Current'}]});await current
-  requests[0].resolve({data:[{key:20,title:'Old'}]});await old
-  assert.equal(state.taskOptions.value[0].key,30)
+  requests[1].resolve({data:[{value:30,label:'Current'}]});await current
+  requests[0].resolve({data:[{value:20,label:'Old'}]});await old
+  assert.equal(state.taskOptions.value[0].value,30)
   state.draft.projectProduct=4;const late=state.loadTasks()
   state.draft.projectProduct=null;await state.loadTasks()
-  requests[2].resolve({data:[{key:40}]});await late
+  requests[2].resolve({data:[{value:40}]});await late
   assert.deepEqual(state.taskOptions.value,[])
   assert.equal(state.optionsLoading.value,false)
   state.close()
@@ -220,7 +220,7 @@ test('single execution notice cannot unlock another write while the original req
 
 test('actual search fields keep zero in collection queries and preserve dedicated scene arrays', () => {
   const state=panel('ApiCaseMetadataEditor','draft',{props:{userOptions:[]}})
-  const {createConditionItems}=state.load('config.ts'), {getFormItems}=state.load('../../../utils/datacleaning.ts')
+  const {createConditionItems}=state.load('config.ts'), {getFormItems}=state.load('../../../utils/forms/values.ts')
   const items=createConditionItems()
   items.find(i=>i.key==='status').value=[0,1]
   items.find(i=>i.key==='scenario_tags').value=['regression','data']

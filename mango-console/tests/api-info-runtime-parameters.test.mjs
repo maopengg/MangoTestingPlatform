@@ -5,7 +5,7 @@ import ts from 'typescript'
 import { ref } from 'vue'
 import { parse } from '@vue/compiler-sfc'
 
-const source = readFileSync(new URL('../src/components/business/ApiInfoRuntimeParametersModal.vue', import.meta.url), 'utf8')
+const source = readFileSync(new URL('../src/components/business/apitest/ApiInfoRuntimeParametersModal.vue', import.meta.url), 'utf8')
 const ast = ts.createSourceFile('modal.ts', parse(source).descriptor.scriptSetup.content, ts.ScriptTarget.Latest, true)
 const methods = ast.statements.filter(ts.isFunctionDeclaration).map(node => ts.transpileModule(node.getText(ast), {
   compilerOptions: { target: ts.ScriptTarget.ES2022 },

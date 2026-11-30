@@ -66,14 +66,14 @@ class ProjectProductViews(ViewSet):
             )
             options = ProjectProductCacheService.get_options(int(project_id))
             data = [
-                {'key': option['value'], 'title': option['label']}
+                {'value': option['value'], 'label': option['label']}
                 for option in options
                 if option['value'] in allowed_ids
             ]
         else:
             queryset = self.model.objects.all()
             res = self.filter_by_user_scope(request, queryset).values_list('id', 'name')
-            data = [{'key': _id, 'title': name} for _id, name in res]
+            data = [{'value': _id, 'label': name} for _id, name in res]
         return ResponseData.success(RESPONSE_MSG_0118, data)
 
     @action(methods=['GET'], detail=False)

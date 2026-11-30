@@ -1,6 +1,6 @@
-import { normalizeEmptyListTotal } from '@/utils/api-response'
-import { cloneLosslessJson } from '@/utils/lossless-json'
-import { uiCaseAssetId, requiredUiCaseAssetId, uiCaseAssetObject, uiCaseAssetResponse, type UiCaseAssetId } from '@/components/business/ui-case-step-create'
+import { normalizeEmptyListTotal } from '@/utils/request/api-response'
+import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
+import { uiCaseAssetId, requiredUiCaseAssetId, uiCaseAssetObject, uiCaseAssetResponse, type UiCaseAssetId } from '@/components/business/uitest/steps/ui-case-step-create'
 
 export type CaseId = UiCaseAssetId
 export type PublicationStatus = 'unpublished' | 'prepublished' | 'published'
@@ -17,7 +17,7 @@ export interface UiCaseMetadataDraft {
   project_product: CaseId | CaseId[] | null; module: CaseId | null; name: string; level: number | null
   scenario_layer: number; scenario_type: number; scenario_tags: string[]; scenario_description: string; case_people: CaseId | null
 }
-export interface CaseUserOption { key: CaseId; title: string }
+export interface CaseUserOption { value: CaseId; label: string }
 export interface CaseListQuery {
   page: number; pageSize: number; id?: string | number; name?: string; project_product?: CaseId; module?: CaseId; module__in?: string
   level__in?: string; scenario_layer__in?: string; scenario_type__in?: string; scenario_tags?: string[]
@@ -65,7 +65,7 @@ export function readUiCaseList(value: unknown) {
   return { rows, total }
 }
 export function readCaseUsers(value: unknown): CaseUserOption[] {
-  return array(uiCaseAssetResponse(value)).map(value => { const row = object(value); return { key: requiredUiCaseAssetId(row.key), title: text(row.title) } })
+  return array(uiCaseAssetResponse(value)).map(value => { const row = object(value); return { value: requiredUiCaseAssetId(row.value), label: text(row.label) } })
 }
 export function createMetadataDraft(row: UiCaseRow | null = null, defaults: { projectProduct?: CaseId | null; module?: CaseId | null } = {}): UiCaseMetadataDraft {
   return { project_product: row?.project_product?.id ?? defaults.projectProduct ?? null, module: row?.module?.id ?? defaults.module ?? null, name: row?.name ?? '', level: row?.level ?? null,

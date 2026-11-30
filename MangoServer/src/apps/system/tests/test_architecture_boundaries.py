@@ -34,7 +34,7 @@ SERVICE_CAPABILITY_GROUPS = {
     'functional_test': 'cases execution integration requirements suites',
     'monitoring': 'diagnostics execution logging tasks',
     'perf': 'capacity compilation execution reporting scenario security',
-    'system': 'actuator ai catalog configuration coordination initialization notice runtime_center runtime_kv socket_link',
+    'system': 'actuator ai catalog configuration coordination initialization notice runtime_center runtime_kv websocket',
     'task_center': 'execution scheduling selection workbench',
     'test_center': 'datasource diagnostics environment project reporting results storage',
     'user': 'account authentication authorization preferences audit',
@@ -95,6 +95,39 @@ def _enum_members(node: ast.ClassDef) -> dict[str, str]:
 
 
 class ArchitectureBoundaryTests(SimpleTestCase):
+    def test_notification_level_enum_has_one_shared_definition(self):
+        from mangotools.enums import NotificationLevelEnum
+        from src.apps.system.schemas.web_feedback import WebFeedbackEvent
+
+        self.assertIs(WebFeedbackEvent.model_fields['level'].annotation, NotificationLevelEnum)
+        retired_or_shared_names = {'NotificationLevelEnum', 'WebFeedbackLevel', 'TipsTypeEnum'}
+        duplicates = []
+        for root in (SRC_ROOT, ACTUATOR_SRC_ROOT):
+            for source in _python_files(root):
+                for node in ast.walk(ast.parse(source.read_text(encoding='utf-8'))):
+                    if isinstance(node, ast.ClassDef) and node.name in retired_or_shared_names:
+                        duplicates.append(f'{source}: {node.name}')
+        self.assertEqual([], duplicates)
+
+    def test_websocket_services_are_separate_from_external_notice_delivery(self):
+        services = APPS_ROOT / 'system' / 'services'
+        websocket = services / 'websocket'
+        for name in ('connection_service.py', 'message_service.py', 'web_feedback.py', 'feedback_policy.py'):
+            self.assertTrue((websocket / name).is_file(), name)
+        self.assertFalse(_contains_python_sources(services / 'socket_link'))
+        for name in ('web_feedback.py', 'feedback_policy.py'):
+            self.assertFalse((services / 'notice' / name).exists(), name)
+        retired = ('src.apps.system.services.socket_link',
+                   'src.apps.system.services.notice.web_feedback',
+                   'src.apps.system.services.notice.feedback_policy')
+        for source in _python_files(SRC_ROOT):
+            for module in _imports(source):
+                self.assertFalse(any(module == old or module.startswith(old + '.') for old in retired),
+                                 f'{source}: {module}')
+        for source in _python_files(websocket):
+            self.assertFalse(any(module.startswith('src.apps.system.services.notice') for module in _imports(source)),
+                             str(source))
+
     def test_service_implementations_live_in_registered_capability_groups(self):
         violations = []
         service_apps = {app.name for app in APPS_ROOT.iterdir()

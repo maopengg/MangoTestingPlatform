@@ -10,8 +10,8 @@
     @cancel="reset"
   >
     <a-alert class="mango-iteration-schedule__notice">{{ subjectLabel }}</a-alert>
-    
-    
+
+
     <MangoRequestFeedback v-if="saveError" :message="&quot;排期保存失败，输入已保留，请重试。&quot;" />
     <a-form class="mango-simple-form" :model="form" layout="horizontal" :disabled="saving" auto-label-width>
       <a-grid class="mango-simple-form-fields" :cols="2" :col-gap="16">
@@ -21,7 +21,7 @@
               v-model="form.development_owner"
               :options="ownerOptions"
               :loading="usersLoading"
-              :field-names="fieldNames"
+
               allow-search
               allow-clear /></a-form-item
         ></a-grid-item>
@@ -31,7 +31,7 @@
               v-model="form.priority"
               :options="priorityOptions"
               :loading="enumsLoading"
-              :field-names="fieldNames" /></a-form-item
+ /></a-form-item
         ></a-grid-item>
         <a-grid-item class="mango-simple-form-fields"
           ><a-form-item class="mango-simple-form-item" label="计划开始"
@@ -51,7 +51,7 @@
               v-model="form.status"
               :options="statusOptions"
               :loading="enumsLoading"
-              :field-names="fieldNames" /></a-form-item
+ /></a-form-item
         ></a-grid-item>
       </a-grid>
     </a-form>
@@ -59,7 +59,7 @@
 </template>
 
 <script setup lang="ts">
-import { requestFailureMessage } from '@/utils/load-error'
+import { requestFailureMessage } from '@/utils/request/load-error'
 
   import { computed, onActivated, onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
@@ -87,7 +87,6 @@ import { requestFailureMessage } from '@/utils/load-error'
     (event: 'retry-users'): void
     (event: 'retry-enums'): void
   }>()
-  const fieldNames = { value: 'key', label: 'title' }
   const visible = ref(false),
     saving = ref(false),
     saveError = ref(false)
@@ -105,10 +104,10 @@ import { requestFailureMessage } from '@/utils/load-error'
       !selected ||
       selected.ownerId === null ||
       !selected.ownerName ||
-      props.users.some((item) => Number(item.key) === selected.ownerId)
+      props.users.some((item) => Number(item.value) === selected.ownerId)
     )
       return props.users
-    return [...props.users, { key: selected.ownerId, title: selected.ownerName }]
+    return [...props.users, { value: selected.ownerId, label: selected.ownerName }]
   })
   let active = true,
     generation = 0

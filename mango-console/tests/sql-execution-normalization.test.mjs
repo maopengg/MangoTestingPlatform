@@ -14,15 +14,15 @@ const record = (values = {}) => ({ id: 0, request_id: 'example-request', datasou
   source_type: 'data_factory', source_id: 0, source_stage: 'execute', source_detail: { values: [false, 0] }, status: 'success', duration_ms: '0.00',
   is_slow: false, row_count: 0, affected_rows: -1, sql_text: 'SELECT 1', sql_parameters: [0, false], result_preview: '0', result_truncated: false, error_message: null, ...values })
 const ok = (data, totalSize = 1) => ({ code: 200, data, totalSize })
-function options() { return { datasource_type_options: [{ key: 'unrecorded', title: '历史未记录' }], project_product_options: [],
-  source_type_options: [{ key: 'data_factory', title: '数据工厂' }], source_stage_options: [], environment_options: [{ key: 0, title: 'Example environment' }],
-  datasource_alias_options: [], status_options: [], slow_options: [{ key: false, title: '正常' }, { key: true, title: '慢执行' }] } }
+function options() { return { datasource_type_options: [{ value: 'unrecorded', label: '历史未记录' }], project_product_options: [],
+  source_type_options: [{ value: 'data_factory', label: '数据工厂' }], source_stage_options: [], environment_options: [{ value: 0, label: 'Example environment' }],
+  datasource_alias_options: [], status_options: [], slow_options: [{ value: false, label: '正常' }, { value: true, label: '慢执行' }] } }
 function actualModule(filename, dependencies) {
   const exports = {}
   const source = ts.transpileModule(readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   new Function('exports', 'require', source)(exports, name => {
     if (name in dependencies) return dependencies[name]
-    { if (['@/utils/load-error', '@/utils/api-response'].includes(name)) return loadFeedbackModule(name); throw Error('Unexpected dependency: ' + name) }
+    { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(name)) return loadFeedbackModule(name); throw Error('Unexpected dependency: ' + name) }
   })
   return exports
 }
@@ -37,7 +37,7 @@ function setup(overrides = {}) {
       getSqlExecutionOptions: () => overrides.options?.() ?? Promise.resolve(ok(options())) }, modules: {
       vue: { ...vue, onMounted: f => callbacks.mount.push(f), onActivated: f => callbacks.activate.push(f), onDeactivated: f => callbacks.deactivate.push(f), onBeforeUnmount: f => callbacks.unmount.push(f) },
       'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission },
-      '@/hooks/table': actualModule('src/hooks/table.ts', { vue }), '@/hooks/use-latest-request': actualModule('src/hooks/use-latest-request.ts', {}),
+      '@/hooks/table/table': actualModule('src/hooks/table/table.ts', { vue }), '@/hooks/request/use-latest-request': actualModule('src/hooks/request/use-latest-request.ts', {}),
       '@/store/modules/get-enum': { useEnum: () => ({ colors: ['blue'], getEnum: overrides.enums || (async () => {}) }) },
       '@arco-design/web-vue': { Message: Object.fromEntries(['success', 'warning', 'error'].map(key => [key, value => messages.push([key, value])])) },
     },
@@ -83,9 +83,9 @@ test('malformed lists and flags are rejected rather than displayed as successful
 test('finite options preserve false and zero, omit unrelated fields and reject malformed groups', t => {
   const h = setup(); t.after(h.close); const m = h.load('execution-records.ts'), raw = options()
   const copied = m.parseAuditOptions(ok({ ...raw, unrelated: [] }))
-  assert.equal(copied.slow_options[0].key, false); assert.equal(copied.environment_options[0].key, 0); assert.equal('unrelated' in copied, false)
-  copied.environment_options[0].title = 'new'; assert.notEqual(raw.environment_options[0].title, 'new')
-  assert.throws(() => m.parseAuditOptions(ok({}))); assert.throws(() => m.parseAuditOptions(ok({ ...raw, slow_options: [{ key: {}, title: 'bad' }] })))
+  assert.equal(copied.slow_options[0].value, false); assert.equal(copied.environment_options[0].value, 0); assert.equal('unrelated' in copied, false)
+  copied.environment_options[0].label = 'new'; assert.notEqual(raw.environment_options[0].label, 'new')
+  assert.throws(() => m.parseAuditOptions(ok({}))); assert.throws(() => m.parseAuditOptions(ok({ ...raw, slow_options: [{ value: {}, label: 'bad' }] })))
 })
 
 test('search factories are independent and all supported select fields retain multi-select protocol', t => {
@@ -156,7 +156,7 @@ test('read-only details are independent snapshots, close cleanly and reopen from
 test('options and enum failures do not discard records or valid options and permit retry', async t => {
   let n = 0; const h = setup({ options: async () => { if (++n === 1) throw Error('offline'); return ok(options()) }, enums: async () => { if (n === 2) throw Error('offline') } }); t.after(h.close)
   h.mount(); await flush(); assert.equal(h.rows.value.length, 1); assert.match(h.optionsError.value, /重试/)
-  await h.loadOptions(); assert.match(h.optionsError.value, /枚举/); assert.equal(h.options.value.slow_options[0].key, false)
+  await h.loadOptions(); assert.match(h.optionsError.value, /枚举/); assert.equal(h.options.value.slow_options[0].value, false)
   await h.loadOptions(); assert.equal(h.optionsError.value, ''); assert.equal(h.optionTitle('test_env', 0), 'Example environment')
 })
 
@@ -204,9 +204,9 @@ test('user, token, environment, permission and query changes invalidate prior li
 
 test('late option responses cannot replace a new role scope', async t => {
   const pending = deferred(); let n = 0
-  const h = setup({ options: () => ++n === 1 ? pending.promise : Promise.resolve(ok({ ...options(), environment_options: [{ key: 0, title: 'New scope' }] })) }); t.after(h.close)
+  const h = setup({ options: () => ++n === 1 ? pending.promise : Promise.resolve(ok({ ...options(), environment_options: [{ value: 0, label: 'New scope' }] })) }); t.after(h.close)
   h.mount(); await flush(); h.user.roleId++; await flush()
-  pending.resolve(ok({ ...options(), environment_options: [{ key: 0, title: 'Old scope' }] })); await flush()
+  pending.resolve(ok({ ...options(), environment_options: [{ value: 0, label: 'Old scope' }] })); await flush()
   assert.equal(h.optionTitle('test_env', 0), 'New scope'); assert.equal(h.optionsLoading.value, false)
 })
 

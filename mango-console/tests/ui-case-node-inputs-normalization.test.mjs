@@ -4,9 +4,9 @@ import * as vue from 'vue'
 import * as jsonc from 'jsonc-parser'
 import { loadModule } from './helpers/auth-config-harness.mjs'
 import { deferred, flush } from './helpers/case-details-harness.mjs'
-const assets = loadModule('src/components/business/ui-case-step-create.ts')
-const lossless = loadModule('src/utils/lossless-json.ts', { 'jsonc-parser': jsonc })
-const dto = loadModule('src/views/uitest/case/details/case-node-inputs.ts', { '@/components/business/ui-case-step-create': assets, '@/utils/lossless-json': lossless })
+const assets = loadModule('src/components/business/uitest/steps/ui-case-step-create.ts')
+const lossless = loadModule('src/utils/serialization/lossless-json.ts', { 'jsonc-parser': jsonc })
+const dto = loadModule('src/views/uitest/case/details/case-node-inputs.ts', { '@/components/business/uitest/steps/ui-case-step-create': assets, '@/utils/serialization/lossless-json': lossless })
 const long = '90071992547409930000'
 const node = (type = 0) => ({ page_step_details_id: 0, type, page_step_details_data: [{ f: 'example', v: 'before' }, { f: 'locating', v: 'inherited' }], extra_metadata: { preserve: true } })
 function setup(write = async () => ({ code: 200 })) {
@@ -15,7 +15,7 @@ function setup(write = async () => ({ code: 200 })) {
   const state = vue.reactive({ enabled: true, caseId: long, caseStepId: 0, pageStepId: 0, nodeId: 0, selection: 'canvas-0', data: [node()] }), user = vue.reactive({ userId: 1, roleId: 2, token: 'example-session', selected_environment: 0 }), permission = vue.reactive({ permissionKeys: ['ui.case:read'] }), route = vue.reactive({ path: '/uitest/case/details', fullPath: '/uitest/case/details?id=0' })
   const module = loadModule('src/views/uitest/case/details/composables/useCaseNodeInputs.ts', {
     vue: { ...vue, onMounted: fn => callbacks.mount.push(fn), onActivated: fn => callbacks.activate.push(fn), onDeactivated: fn => callbacks.deactivate.push(fn), onBeforeUnmount: fn => callbacks.unmount.push(fn) },
-    'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission }, '@/components/business/ui-case-step-create': assets, '../case-node-inputs': dto,
+    'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission }, '@/components/business/uitest/steps/ui-case-step-create': assets, '../case-node-inputs': dto,
     '@arco-design/web-vue': { Message: { success: value => messages.push(value) } }, '@/api/uitest/case-steps-detailed': { putUiCaseStepsDetailed: (...args) => { writes.push(args); return write(...args) } },
   })
   const scopes = []

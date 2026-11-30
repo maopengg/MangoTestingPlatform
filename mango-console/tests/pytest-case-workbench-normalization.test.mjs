@@ -27,8 +27,8 @@ function setup(api = {}, extraProps = {}) {
     vue: { ...vue, onMounted: fn => life.mount.push(fn), onBeforeUnmount: fn => life.unmount.push(fn), onActivated: fn => life.activate.push(fn), onDeactivated: fn => life.deactivate.push(fn) },
     'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/store/modules/get-project': { useProject: () => project },
     '@/store/modules/get-enum': { useEnum: () => ({}) },
-    '@/components/business/project-product-filter': { flattenProjectProducts: options => options.flatMap(project => project.children.map(product => ({ projectProductId: product.value, title: project.label + '/' + product.label }))) },
-    '@/hooks/use-page-polling': { usePagePolling: callback => { polling.callback = callback; return { start: () => polling.start(), stop: () => polling.stop(), pause: () => polling.pause() } }, isPendingExecution: row => row && [2, 3].includes(Number(row.status)) },
+    '@/components/business/navigation/project-product-filter': { flattenProjectProducts: options => options.flatMap(project => project.children.map(product => ({ projectProductId: product.value, title: project.label + '/' + product.label }))) },
+    '@/hooks/request/use-page-polling': { usePagePolling: callback => { polling.callback = callback; return { start: () => polling.start(), stop: () => polling.stop(), pause: () => polling.pause() } }, isPendingExecution: row => row && [2, 3].includes(Number(row.status)) },
     '@arco-design/web-vue': { Message: Object.fromEntries(['success', 'error', 'warning'].map(key => [key, value => messages.push([key, value])])), Modal: { confirm: options => {
       const modal = { options, closed: false, close() { modal.closed = true; options.onClose?.() } }; confirmations.push(modal); return modal
     } } },

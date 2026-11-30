@@ -362,7 +362,7 @@ class PageElementService:
         from src.apps.system.enums import ServerUiCommandEnum
         from src.apps.system.enums import ClientTypeEnum
         from mangotools.contracts import SocketCommandContract, SocketEnvelopeContract
-        from src.apps.system.services.socket_link.message_service import SocketMessageService
+        from src.apps.system.services.websocket.message_service import SocketMessageService
 
         if not Page.objects.filter(id=page_id).exists():
             raise AutoUiError(UI_ELEMENT_PAGE_DELETE_NOT_FOUND)

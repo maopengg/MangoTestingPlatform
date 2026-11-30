@@ -53,50 +53,39 @@
         <a-list-item
           v-for="(item, index) of filteredMessages"
           :key="index"
-          :class="{
+          :class="[feedbackToneClass(messageLevel(item)), {
             'is-unread': item.read === false,
-            'is-unread-success': item.read === false && item.status === 1,
-          }"
+          }]"
         >
           <a-list-item-meta>
             <template #avatar>
-              <template v-if="item.status === 1">
-                <a-avatar
-                  class="mango-message-content-avatar mango-message-content-avatar--success"
-                >
-                  <icon-check />
-                </a-avatar>
-              </template>
-              <template v-else>
-                <a-avatar class="mango-message-content-avatar mango-message-content-avatar--danger">
-                  <icon-close />
-                </a-avatar>
-              </template>
+              <a-avatar class="mango-message-content-avatar mango-message-content-avatar--level" :aria-label="feedbackLevelPresentation[messageLevel(item)].label">
+                <icon-check v-if="messageLevel(item) === 'success'" />
+                <icon-exclamation-circle v-else-if="messageLevel(item) === 'warning'" />
+                <icon-close v-else-if="messageLevel(item) === 'error'" />
+                <icon-info-circle v-else />
+              </a-avatar>
             </template>
             <template #title>
               <div v-if="item.kind === 'task_result'" class="mango-message-result__title">
                 <span>{{ item.resultName || '测试任务' }}</span>
                 <span
                   class="mango-message-result__status"
-                  :class="
-                    item.status === 1
-                      ? 'mango-message-result__status--success'
-                      : 'mango-message-result__status--danger'
-                  "
                 >
-                  {{ item.statusText || (item.status === 1 ? '执行通过' : '执行失败') }}
+                  {{ item.statusText || feedbackLevelPresentation[messageLevel(item)].label }}
                 </span>
               </div>
-              <span v-else>{{ item.title }}</span>
+              <span v-else>{{ item.resultName || item.title }}</span>
             </template>
             <template #description>
               <div v-if="item.kind === 'task_result'" class="mango-message-result">
-                <div data-feedback-kind="execution-result" v-if="item.status !== 1" class="mango-message-result__reason">
+                <div data-feedback-kind="execution-result" v-if="messageLevel(item) === 'error'" class="mango-message-result__reason">
                   失败原因：{{ item.errorMessage || '未返回具体原因，请进入结果详情查看' }}
                 </div>
-                <div v-else class="mango-message-result__summary">
+                <div v-else-if="messageLevel(item) === 'success'" class="mango-message-result__summary">
                   测试执行完成，结果符合预期。
                 </div>
+                <div v-else class="mango-message-result__summary">{{ item.description }}</div>
                 <div class="mango-message-result__meta">
                   <span>{{ item.title }}</span>
                   <span v-if="item.durationSeconds !== null && item.durationSeconds !== undefined">
@@ -129,6 +118,7 @@
 <script lang="ts" setup>
   import { computed, ref } from 'vue'
   import { useRouter } from 'vue-router'
+  import { feedbackLevelPresentation, feedbackToneClass, messageLevel } from '@/utils/notifications/levels'
   import {
     type NotificationMessageItem,
     useNotificationMessage,
@@ -142,14 +132,14 @@
     () => notificationMessage.messageContentList.filter((item) => item.status === 1).length
   )
   const failedCount = computed(
-    () => notificationMessage.messageContentList.filter((item) => item.status !== 1).length
+    () => notificationMessage.messageContentList.filter((item) => item.status === 0).length
   )
   const filteredMessages = computed(() => {
     if (activeFilter.value === 'success') {
       return notificationMessage.messageContentList.filter((item) => item.status === 1)
     }
     if (activeFilter.value === 'failed') {
-      return notificationMessage.messageContentList.filter((item) => item.status !== 1)
+      return notificationMessage.messageContentList.filter((item) => item.status === 0)
     }
     return notificationMessage.messageContentList
   })
@@ -244,11 +234,7 @@
   }
 
   :deep(.arco-list-item.is-unread) {
-    box-shadow: inset 2px 0 0 var(--m-danger);
-  }
-
-  :deep(.arco-list-item.is-unread-success) {
-    box-shadow: inset 2px 0 0 var(--m-success);
+    box-shadow: inset 1px 0 0 var(--m-feedback-accent);
   }
 
   :deep(.arco-list-item-meta-title) {
@@ -263,12 +249,9 @@
     color: var(--m-on-primary);
   }
 
-  .mango-message-content-avatar--success {
-    background: var(--m-success);
-  }
-
-  .mango-message-content-avatar--danger {
-    background: var(--m-danger);
+  .mango-message-content-avatar--level {
+    color: var(--m-feedback-ink);
+    background: var(--m-feedback-bg);
   }
 
   .mango-message-result__title {
@@ -289,13 +272,9 @@
     flex: none;
     font-size: 12px;
     font-weight: 600;
+    color: var(--m-feedback-ink);
   }
 
-  .mango-message-result__status--success {
-    color: var(--m-success);
-  }
-
-  .mango-message-result__status--danger,
   .mango-message-result__reason {
     color: var(--m-danger);
   }

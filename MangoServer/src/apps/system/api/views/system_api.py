@@ -21,7 +21,7 @@ from src.apps.system.enums import (
 from src.apps.system.services.catalog.assertion_catalog import AssertionCatalogService
 from src.apps.system.services.catalog.enum_catalog import EnumCatalogService
 from src.apps.system.services.configuration.logging_level import LoggingLevelService
-from src.apps.system.services.socket_link.message_service import SocketMessageService
+from src.apps.system.services.websocket.message_service import SocketMessageService
 from src.common.decorators.error_response import error_response
 from src.common.exceptions import MangoServerError
 from src.common.responses import ResponseData

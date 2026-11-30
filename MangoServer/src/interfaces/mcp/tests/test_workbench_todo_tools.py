@@ -172,11 +172,12 @@ class WorkbenchTodoMcpToolTests(SimpleTestCase):
         summary.assert_called_once_with(queryset)
 
     def test_tools_use_home_permission_and_write_classification(self):
-        self.assertEqual(component_policy("list_workbench_todos").permission_key, "index.home")
+        self.assertEqual(component_policy("list_workbench_todos").permission_key, "index.home:read")
         self.assertEqual(
             component_policy("update_workbench_todo_handled").permission_key,
-            "index.home",
+            "index.home:read",
         )
+        self.assertEqual(component_policy("refresh_workbench_todos").permission_key, "index.home:read")
         self.assertEqual(_tool_operation("refresh_workbench_todos"), "execute")
         self.assertEqual(_tool_operation("update_workbench_todo_handled"), "update")
         self.assertEqual(_tool_operation("update_api_case_publication_status"), "update")
@@ -199,13 +200,13 @@ class WorkbenchTodoMcpToolTests(SimpleTestCase):
                 }
                 self.assertTrue(expected_names.issubset(tool_names))
 
-    async def test_home_authorized_client_can_discover_todo_tools(self):
+    async def test_logged_in_client_without_role_grants_can_discover_todo_tools(self):
         expected_names = set(self.registry.tools)
         access = AccessToken(
             token="mango_todo_key",
             client_id="todo-user",
             subject="7",
-            scopes=["index.home"],
+            scopes=[],
             claims={"user_id": 7, "is_super_admin": False},
         )
 

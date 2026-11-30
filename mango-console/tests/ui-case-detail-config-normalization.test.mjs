@@ -3,13 +3,13 @@ import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { loadModule } from './helpers/auth-config-harness.mjs'
 
-const config = loadModule('src/views/uitest/case/details/config.ts', { '@/setting': { fieldNames: { label: 'title', value: 'key' } } })
-test('variable configuration is per-instance and retains field names, environment semantics and input contracts', () => {
-  const calls = [], environments = [{ key: '__common__', title: 'Common' }, { key: 0, title: 'Test' }]
+const config = loadModule('src/views/uitest/case/details/config.ts')
+test('variable configuration is per-instance and normalizes select options, environment semantics and input contracts', () => {
+  const calls = [], environments = [{ value: '__common__', label: 'Common' }, { value: 0, label: 'Test' }]
   const first = config.createUiCaseVariableFields(environments, item => item.test_envs, (value, item) => { item.test_envs = value; calls.push(value) })
   const other = config.createUiCaseVariableFields([], () => [], () => {})
-  assert.deepEqual(first.map(field => field.field), ['test_envs', 'key', 'value']); assert.equal(first[0].multiple, true); assert.equal(first[0].options[1].key, 0)
-  assert.deepEqual(first[0].fieldNames, { label: 'title', value: 'key' }); first[1].label = 'Modified'; assert.equal(other[1].label, 'Key')
+  assert.deepEqual(first.map(field => field.field), ['test_envs', 'key', 'value']); assert.equal(first[0].multiple, true); assert.equal(first[0].options[1].value, 0)
+  assert.deepEqual(first[0].options.map(({ value, label }) => ({ value, label })), [{ value: '__common__', label: 'Common' }, { value: 0, label: 'Test' }]); first[1].label = 'Modified'; assert.equal(other[1].label, 'Key')
   const draft = { test_envs: [] }; first[0].setValue([0], draft); assert.deepEqual(first[0].getValue(draft), [0]); assert.deepEqual(calls, [[0]])
   assert.equal(first[1].type, 'input'); assert.equal(first[2].showTitle, true)
 })

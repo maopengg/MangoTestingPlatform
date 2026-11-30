@@ -62,10 +62,10 @@ test('one configuration selector disables only the opposite option and resets im
     readModule('../src/views/apitest/case/api-case-search-filter-options.ts'), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
   const resolveOptions = new Function(compiled + ';return resolveApiCaseSearchOptions')()
   const conditions = reactive([{ key: 'execution_configuration', value: [] }])
-  const enumStore = { api_case_configuration_filter: ['has_sql', 'no_sql', 'has_data_factory', 'no_data_factory'].map(key => ({ key })) }
+  const enumStore = { api_case_configuration_filter: ['has_sql', 'no_sql', 'has_data_factory', 'no_data_factory'].map(value => ({ value, label: value })) }
   const options = computed(() => resolveOptions(conditions[0], [], enumStore))
   assert.equal(options.value.length, 4)
-  const disabled = key => options.value.find(item => item.key === key).disabled
+  const disabled = key => options.value.find(item => item.value === key).disabled
   assert.ok(options.value.every(item => !item.disabled))
   conditions[0].value = ['has_sql']
   assert.equal(disabled('no_sql'), true)

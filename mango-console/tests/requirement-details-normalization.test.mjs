@@ -25,7 +25,7 @@ function setup(overrides = {}) {
     getManualSuite: async query => ({ data: [suite({ id: query.id })] }), getFunctionalRequirementCases: async () => ({ data: [caseRow()] }),
     getRelatedFunctionalPlans: async () => ({ data: [plan()] }), getRelatedFunctionalDefects: async () => ({ data: [{ id: 9, defect_no: 'DEF-9', title: 'Example defect', status: 0, severity: 0, assignee: null }] }),
     getFunctionalContextResource: async () => ({ data: [{ id: 11, title: 'Example document', content: 'Example text', update_time: '2026-11-01 10:00:00' }] }),
-    getUserName: async () => ({ data: [{ key: 4, title: 'Loaded owner' }] }), getUserDepartment: async () => ({ data: [{ id: 6, name: 'Loaded team' }] }),
+    getUserName: async () => ({ data: [{ value: 4, label: 'Loaded owner' }] }), getUserDepartment: async () => ({ data: [{ id: 6, name: 'Loaded team' }] }),
     getFunctionalIterations: async () => ({ data: [{ id: 7, iteration_no: 'SPR-7', name: 'Loaded sprint' }] }),
     putManualSuite: async body => ({ data: mutation(body) }), putFunctionalRequirement: async body => ({ data: requirement(body) }),
     transitionManualSuiteStatus: async body => ({ data: { suite: suite({ id: body.id, status: body.status, update_time: '2026-11-01 10:02:00' }), warnings: [] } }),
@@ -49,7 +49,7 @@ test('all regions load independently of failed users and plans and slow resource
     f.hooks.mount.forEach(fn => fn()); f.hooks.activate.forEach(fn => fn()); await settle()
     assert.equal(f.loaded.value, true); assert.equal(f.loading.suite, false); assert.equal(f.cases.value.length, 1); assert.equal(f.errors.users, true); assert.equal(f.errors.plans, true); assert.equal(f.loading.resources, true)
     assert.equal(f.form.owner, 4); assert.equal(f.requirementForm.owner, 4); assert.equal(f.requirementForm.issue_type, 0)
-    assert.equal(f.userOptions.value.find(x => x.key === 5).title, 'Developer'); assert.equal(f.calls.filter(([kind]) => kind === 'getManualSuite').length, 1)
+    assert.equal(f.userOptions.value.find(x => x.value === 5).label, 'Developer'); assert.equal(f.calls.filter(([kind]) => kind === 'getManualSuite').length, 1)
     slow.resolve({ data: [] }); await settle(); assert.equal(f.loading.resources, false)
   } finally { f.cleanup() }
 })

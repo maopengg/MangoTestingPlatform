@@ -40,17 +40,17 @@
 </template>
 
 <script lang="ts">
-  import { useDebouncedSearch } from '@/hooks/useDebouncedSearch'
+  import { useDebouncedSearch } from '@/hooks/table/useDebouncedSearch'
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { defineComponent, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
   import { Message, Modal } from '@arco-design/web-vue'
-  import { usePagination, useRowKey } from '@/hooks/table'
-  import { useLatestRequest } from '@/hooks/use-latest-request'
-  import { getSystemTaskSystemJobs, postSystemTaskSystemJobTrigger } from '@/api/system/tasks'
-  import { getFormItems } from '@/utils/datacleaning'
+  import { usePagination, useRowKey } from '@/hooks/table/table'
+  import { useLatestRequest } from '@/hooks/request/use-latest-request'
+  import { getSystemTaskSystemJobs, postSystemTaskSystemJobTrigger } from '@/api/system/scheduling/tasks'
+  import { getFormItems } from '@/utils/forms/values'
   import useUserStore from '@/store/modules/user'
   import usePermissionStore from '@/store/modules/permission'
   import { createConditionItems, tableColumns, tableScrollX } from './config'

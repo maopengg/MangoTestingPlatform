@@ -1,5 +1,5 @@
-import { normalizeEmptyListTotal } from '@/utils/api-response'
-import { formatModulePath } from '@/utils/business-format'
+import { normalizeEmptyListTotal } from '@/utils/request/api-response'
+import { formatModulePath } from '@/utils/formatting/business-format'
 import { selectionId } from './create'
 import type { ScenarioLoadType } from './create'
 

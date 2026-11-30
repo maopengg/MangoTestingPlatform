@@ -10,10 +10,10 @@ import { loadTableHooks } from './helpers/table-hooks.mjs'
 
 const base=path.resolve('src/views/apitest/info')
 const tableConfig={useTableIndexColumn:()=>({key:'index'}),useTableColumn:items=>items,usePagination:loadTableHooks().usePagination}
-const enums={method:[{key:0,title:'GET'},{key:1,title:'POST'},{key:7,title:'MCP_CALL'},{key:8,title:'GRPC_CALL'},{key:9,title:'WEBSOCKET_CONNECT'}]}
+const enums={method:[{ value: 0, label: 'GET'},{ value: 1, label: 'POST'},{ value: 7, label: 'MCP_CALL'},{ value: 8, label: 'GRPC_CALL'},{ value: 9, label: 'WEBSOCKET_CONNECT'}]}
 const row=(id=1)=>({id,name:'Example API',url:'/example',protocol_type:'http',method:0,body_type:'json',status:1,project_product:{id:2,name:'Example'},module:{id:3},published_release_id:10,published_revision_id:11})
 function component(name,bindings,api={},options={}) {
- return harness(name,bindings,{base,api,...options,modules:{'@/hooks/table':tableConfig,'@/store/modules/get-enum':{useEnum:()=>enums},...options.modules}})
+ return harness(name,bindings,{base,api,...options,modules:{'@/hooks/table/table':tableConfig,'@/store/modules/get-enum':{useEnum:()=>enums},...options.modules}})
 }
 function editor(api={}){return component('ApiInfoEditor','draft,open,openEdit,close,loadRecord,save,visible,saving,detailLoading,loadFailed,loadingId,editingId,syncProtocol',api)}
 function loadPure(file){const exports={};new Function('exports',ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(exports);return exports}
@@ -25,9 +25,9 @@ function page(api={}){
  const state=component('index','conditionItems,doRefresh,onResetSearch,onSearchRefresh,onSidebarFilterChange,switchProtocol,activeProtocol,onDelete,onConcurrency,onRunCase,runtimeParametersRef,deactivate,editorRef,grpcImportRef,batchImportRef,boundCasesRef,navigationCreateRef,onAdd,onUpdate,onStep,onBatchUpload,recordingLoading,deletingIds,userOptions,userOptionsLoading,getNickName',api,{
   Modal:{confirm:config=>{const modal={config,closed:false,close(){modal.closed=true;config.onClose?.()}};prompts.push(modal);return modal}},
   modules:{
-   '@/hooks/table':{...tableConfig,useTable:()=>table,useRowKey:()=> 'id',usePagination:()=>pagination,useRowSelection:()=>({selectedRowKeys:selection,showCheckedAll:ref(true),onSelectionChange:()=>{}})},
-   '@/hooks/use-latest-request':loadPure('src/hooks/use-latest-request.ts'),
-   '@/hooks/use-page-polling':{isPendingExecution:loadPure('src/utils/page-polling.ts').isPendingExecution,usePagePolling:(fn,onPause)=>{refresh=fn;pause=onPause;return {start(){running=true},stop(){running=false},isRunning:()=>running}}},
+   '@/hooks/table/table':{...tableConfig,useTable:()=>table,useRowKey:()=> 'id',usePagination:()=>pagination,useRowSelection:()=>({selectedRowKeys:selection,showCheckedAll:ref(true),onSelectionChange:()=>{}})},
+   '@/hooks/request/use-latest-request':loadPure('src/hooks/request/use-latest-request.ts'),
+   '@/hooks/request/use-page-polling':{isPendingExecution:loadPure('src/utils/request/page-polling.ts').isPendingExecution,usePagePolling:(fn,onPause)=>{refresh=fn;pause=onPause;return {start(){running=true},stop(){running=false},isRunning:()=>running}}},
    'vue-router':{useRouter:()=>({push:target=>navigation.push(target)})},
    '@/store/modules/user':{default:()=>user},
   },

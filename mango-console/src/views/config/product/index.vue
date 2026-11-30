@@ -28,12 +28,10 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="fieldNames"
                   :options="enumStore.drive_type"
                   :placeholder="item.placeholder"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onSearch"
                 />
               </template>
@@ -42,12 +40,10 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="fieldNames"
                   :options="enumStore.api_client"
                   :placeholder="item.placeholder"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onSearch"
                 />
               </template>
@@ -56,13 +52,11 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="fieldNames"
                   :options="userOptions"
                   :loading="optionLoading.users"
                   :placeholder="item.placeholder"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onSearch"
                 />
               </template>
@@ -71,13 +65,11 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="fieldNames"
                   :options="userOptions"
                   :loading="optionLoading.users"
                   :placeholder="item.placeholder"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onSearch"
                 />
               </template>
@@ -97,15 +89,15 @@
   />
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+  import type { ProjectApiOption } from '@/api/option-response'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { onMounted, reactive, ref } from 'vue'
   import { useRouter } from 'vue-router'
   import { Modal, Message } from '@arco-design/web-vue'
   import { useProject } from '@/store/modules/get-project'
   import { useEnum } from '@/store/modules/get-enum'
-  import { fieldNames } from '@/setting'
-  import { getUserProduct, getProductProjectOptions, deleteUserProduct } from '@/api/system/product'
+  import { getUserProduct, getProductProjectOptions, deleteUserProduct } from '@/api/system/projects/product'
   import { getUserName } from '@/api/user/user'
   import { createConditionItems } from './config'
   import ProductOverview from './components/ProductOverview.vue'
@@ -119,7 +111,7 @@ import { reportLoadError } from '@/utils/load-error'
     conditionItems = createConditionItems()
   const table = { dataList: reactive<ProductRecord[]>([]), tableLoading: ref(false) }
   const loadError = ref(''),
-    productProjectOptions = ref<ProductOption[]>([]),
+    productProjectOptions = ref<ProjectApiOption[]>([]),
     userOptions = ref<ProductOption[]>([])
   const editorRef = ref<ProductEditorHandle | null>(null)
   const optionLoading = reactive({ projects: false, users: false })

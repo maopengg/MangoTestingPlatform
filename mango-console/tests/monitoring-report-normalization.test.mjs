@@ -9,7 +9,7 @@ import { harness, deferred, flush } from './helpers/case-details-harness.mjs'
 
 const base = path.resolve('src/views/monitoring/report')
 const table = {}
-new Function('exports', 'require', ts.transpileModule(readFileSync('src/hooks/table.ts', 'utf8'), {
+new Function('exports', 'require', ts.transpileModule(readFileSync('src/hooks/table/table.ts', 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 }).outputText)(table, name => { assert.equal(name, 'vue'); return vue })
 const report = (id = 1) => ({ id, task: null, task_name: '', task_notice_group: null, status: 0, status_display: '信息', msg: null, send_text: null, is_notice: 0, create_time: '2026-11-07 10:00:00', update_time: '2026-11-07 10:00:00' })
@@ -25,7 +25,7 @@ function setup(read) {
       'vue-router': { useRoute: () => route },
       '@/store/modules/user': { default: () => user },
       '@/store/modules/get-enum': { useEnum: () => ({ monitoring_log_status: [{ key: 2, title: '警告' }, { key: 0, title: '信息' }] }) },
-      '@/hooks/table': table,
+      '@/hooks/table/table': table,
       '@/api/monitoring/report': { getMonitoringReportList: query => { calls.push(query); return read ? read(query, calls.length) : Promise.resolve(page()) } },
     },
   })

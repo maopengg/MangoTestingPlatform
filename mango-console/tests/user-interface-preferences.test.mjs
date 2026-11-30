@@ -20,7 +20,7 @@ function module(path, modules = {}, timers = {}) {
   return exports
 }
 const types = module('store/types.ts')
-const preferences = module('utils/interface-preferences.ts', { '@/store/types': types })
+const preferences = module('utils/preferences/interface-preferences.ts', { '@/store/types': types })
 const response = (value) => ({
   code: 200,
   data: [
@@ -62,8 +62,8 @@ function setup() {
     pinia: { defineStore: (_name, factory) => factory },
     './user': { default: () => user },
     './app-config': { default: () => app },
-    '@/utils/interface-preferences': preferences,
-    '@/utils/load-error': { reportLoadError: (...args) => feedback.push(args) },
+    '@/utils/preferences/interface-preferences': preferences,
+    '@/utils/request/load-error': { reportLoadError: (...args) => feedback.push(args) },
     '@/api/user/user': {
       getUserConfig: () => {
         const request = deferred()

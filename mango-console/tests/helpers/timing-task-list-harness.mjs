@@ -7,9 +7,9 @@ import { harness, flush } from './case-details-harness.mjs'
 
 export const taskListBase = path.resolve('src/views/timing/tasks')
 const table = {}
-new Function('exports','require',ts.transpileModule(readFileSync('src/hooks/table.ts','utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(table, name => {
+new Function('exports','require',ts.transpileModule(readFileSync('src/hooks/table/table.ts','utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(table, name => {
   if (name === 'vue') return vue
-  { if (['@/utils/load-error', '@/utils/api-response'].includes(name)) return loadFeedbackModule(name); throw Error('Unexpected table dependency '+name) }
+  { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(name)) return loadFeedbackModule(name); throw Error('Unexpected table dependency '+name) }
 })
 export const taskRow = (values = {}) => ({ id: 0, name: 'Example task', project_product: { id: 0, name: 'Product', project: { id: 1, name: 'Project' } }, module: { id: 0, name: 'Module', full_path: 'Root/Module' },
   case_people: { id: 0, name: 'Owner' }, notice_group: null, timing_strategies: [{ id: 0, name: 'Timing', cron: '0 * * * *' }], test_envs: [0], case_types: [1], execution_scenes: ['regression_test'], execution_scope: 'manual', api_concurrency_limit: null,
@@ -21,11 +21,11 @@ export function setupTaskList(overrides = {}) {
   const callbacks = { mount: [], activate: [], deactivate: [], unmount: [] }, writes = [], reads = [], messages = [], navigation = [], confirmations = []
   const route = vue.reactive({ path: '/timing/tasks/index', fullPath: '/timing/tasks/index' })
   const user = vue.reactive({ userId: 1, roleId: 2, token: 'example-session', selected_environment: 0 }), permission = vue.reactive({ permissionKeys: ['timing.tasks:change'] })
-  const enumStore = vue.reactive({ environment_type: [{ key: 0, title: 'Test' }], test_case_type: [{ key: 1, title: 'API' }], automation_execution_scene: [], automation_execution_scope: [], api_case_scenario_tag: [], report_retention_policy: [{ key: 'all', title: 'All' },{ key: 'abnormal_only', title: 'Abnormal' }], colors: [], getEnum: overrides.getEnum || (async () => {}) })
+  const enumStore = vue.reactive({ environment_type: [{ value: 0, label: 'Test' }], test_case_type: [{ value: 1, label: 'API' }], automation_execution_scene: [], automation_execution_scope: [], api_case_scenario_tag: [], report_retention_policy: [{ value: 'all', label: 'All' },{ value: 'abnormal_only', label: 'Abnormal' }], colors: [], getEnum: overrides.getEnum || (async () => {}) })
   const api = Object.fromEntries(Object.entries({
     getSystemTasks: overrides.getSystemTasks || (async () => taskResponse()),
     getSystemTaskRecentResults: overrides.getSystemTaskRecentResults || (async ids => ({ code: 200, data: Object.fromEntries(ids.map(id => [String(id), [taskRecent()]])) })),
-    getUserName: overrides.getUserName || (async () => ({ code: 200, data: [{ key: 0, title: 'Owner' }] })),
+    getUserName: overrides.getUserName || (async () => ({ code: 200, data: [{ value: 0, label: 'Owner' }] })),
     getScheduledTaskGroupOptions: overrides.getScheduledTaskGroupOptions || (async () => ({ code: 200, data: [] })),
     getSystemTaskExecutionOptions: overrides.getSystemTaskExecutionOptions || (async () => ({ code: 200, data: { api_platform_limit: 8 } })),
     deleteSystemTasks: overrides.deleteSystemTasks || (async () => ({ code: 200 })),
@@ -35,7 +35,7 @@ export function setupTaskList(overrides = {}) {
   }).map(([name, fn]) => [name, (...args) => { (name.startsWith('get') ? reads : writes).push([name, ...args]); return fn(...args) }]))
   const h = harness('index', 'conditionItems,activeTab,pagination,list,rows,listLoading,listError,recentResults,recentResultsLoading,recentError,userOptions,usersLoading,usersError,taskGroupOptionsLoading,taskGroupOptionsError,enumsLoading,enumsError,executionOptionsLoading,executionOptionsError,operationError,apiPlatformLimit,navigationCreateRef,navigationProjectProductId,sidebarModuleIds,sidebarSelectedModuleId,sidebarResetKey,taskGroupFilters,taskGroupRef,fineTuningRef,taskEditorRef,triggerModalRef,triggerTarget,triggerSaving,triggerError,triggerPreparingId,finePreparingId,retentionEditor,retentionSaving,retentionError,writeIds,deletingIds,statusSavingIds,offlineExport,diagnosticDrawer,doRefresh,onWorkbenchSearch,onResetSearch,onSidebarFilterChange,filterTasksByGroup,openRecordModuleConfig,getNickName,loadTaskGroupOptions,loadExecutionOptions,openTaskGroupCreate,onAdd,onEdit,onTrigger,onCancelTrigger,onConfirmTrigger,onDelete,openRetentionEditor,closeRetention,saveRetentionPolicy,onModifyStatus,onClick,openRecentResult,openTaskDiagnostic,openOfflineReport,resume', { base: taskListBase, api,
     modules: { vue: { ...vue, onMounted: fn => callbacks.mount.push(fn), onActivated: fn => callbacks.activate.push(fn), onDeactivated: fn => callbacks.deactivate.push(fn), onBeforeUnmount: fn => callbacks.unmount.push(fn) },
-      '@/hooks/table': table, 'vue-router': { useRoute: () => route, useRouter: () => ({ push: value => { navigation.push(value); return Promise.resolve() } }) },
+      '@/hooks/table/table': table, 'vue-router': { useRoute: () => route, useRouter: () => ({ push: value => { navigation.push(value); return Promise.resolve() } }) },
       '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission }, '@/store/modules/get-enum': { useEnum: () => enumStore },
       '@arco-design/web-vue': { Message: Object.fromEntries(['success','warning','info','error'].map(key => [key,value => messages.push([key,value])])), Modal: { confirm(config) { const shell = { config, closed: false, close() { this.closed = true } }; confirmations.push(shell); return shell } } },
     },

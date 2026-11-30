@@ -1,8 +1,8 @@
-import { cloneLosslessJson } from '@/utils/lossless-json'
-import type { UiAuthConfigPayload } from '@/types/ui-test/case'
+import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
+import type { UiAuthConfigPayload } from '@/types/uitest/case'
 
 export type UiAuthId = number | string
-export interface UiAuthOption { key: UiAuthId; title: string }
+export interface UiAuthOption { value: UiAuthId; label: string }
 export interface UiAuthDraft {
   project_product: UiAuthId | null
   test_env: number | null
@@ -100,10 +100,10 @@ export function validateUiAuthDraft(form: UiAuthDraft): string {
 }
 export function readUiAuthOptions(value: unknown): UiAuthOption[] {
   if (!Array.isArray(value)) throw Error('Invalid UI authorization options')
-  return value.map(value => { const row = uiAuthObject(value), key = requiredUiAuthId(row.key ?? row.value ?? row.id); return { key, title: text(row.title ?? row.label ?? row.name) || `ID ${key}` } })
+  return value.map(value => { const row = uiAuthObject(value), key = requiredUiAuthId(row.value ?? row.id); return { value: key, label: text(row.label ?? row.name) || `ID ${key}` } })
 }
 export function selectedUiAuthOptions(options: UiAuthOption[], id: UiAuthId | null, fallback: UiAuthOption[]): UiAuthOption[] {
-  const result = options.map(option => String(option.key) === String(id) && id !== null ? { ...option, key: id } : { ...option })
-  if (id !== null && !result.some(option => String(option.key) === String(id))) result.push({ key: id, title: fallback.find(option => String(option.key) === String(id))?.title ?? `ID ${id}` })
+  const result = options.map(option => String(option.value) === String(id) && id !== null ? { ...option, value: id } : { ...option })
+  if (id !== null && !result.some(option => String(option.value) === String(id))) result.push({ value: id, label: fallback.find(option => String(option.value) === String(id))?.label ?? `ID ${id}` })
   return result
 }

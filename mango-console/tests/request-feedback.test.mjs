@@ -56,7 +56,7 @@ test('background and deactivated panels defer only the current error until retur
 
 test('request-layer errors suppress fallback notifications while state and retry remain intact', () => {
   const notifications = []
-  const api = loadModule('src/utils/load-error.ts', { '@arco-design/web-vue': { Message: { error: message => notifications.push(message) } } })
+  const api = loadModule('src/utils/request/load-error.ts', { '@arco-design/web-vue': { Message: { error: message => notifications.push(message) } } })
   const cause = Error('request rejected')
   api.reportLoadError(cause, '后端明确的错误')
   assert.equal(api.requestFailureMessage(cause, '删除失败，请重试'), '删除失败，请重试')

@@ -18,6 +18,7 @@ from src.apps.functional_test.models import (
     ManualTestSuite,
 )
 from src.apps.test_center.enums import CaseLevelEnum
+from src.apps.auto_api.services.api_case.scene_rules import ExecutionScenePolicy
 
 MAX_CASES_PER_IMPORT = 200
 
@@ -279,6 +280,9 @@ class ManualTestValidationService:
         if data.get("scenario_type") not in ApiCaseScenarioTypeEnum.get_key_list():
             data["scenario_type"] = ApiCaseScenarioTypeEnum.NORMAL.value
         data["scenario_tags"] = data.get("scenario_tags") or []
+        conflict = ExecutionScenePolicy.conflict_message(data["scenario_tags"])
+        if conflict:
+            errors.append(f"第 {index} 条 case {conflict}")
         story_refs = data.get("story_refs") or []
         if not isinstance(story_refs, list):
             story_refs = [story_refs]

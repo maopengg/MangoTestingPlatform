@@ -12,7 +12,7 @@ const source = fs.readFileSync(
   ),
   'utf8'
 )
-const hook = fs.readFileSync(new URL('../../../../src/hooks/table.ts', import.meta.url), 'utf8')
+const hook = fs.readFileSync(new URL('../../../../src/hooks/table/table.ts', import.meta.url), 'utf8')
 const paginationCode = hook.slice(hook.indexOf('export const usePagination ='))
 const hookJs = ts.transpileModule(paginationCode, {
   compilerOptions: { module: ts.ModuleKind.CommonJS },

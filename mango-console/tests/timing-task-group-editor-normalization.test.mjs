@@ -23,19 +23,19 @@ test('module hierarchy normalization deduplicates descendants, preserves zero/lo
   const h = setupGroupEditor(); t.after(h.close); const dto = h.load('task-group-editor-records.ts'), tree = dto.readTaskModuleTree(groupTree())
   assert.deepEqual(dto.normalizeTaskGroupModules([0,1,2,0], tree), [0]); assert.deepEqual(dto.normalizeTaskGroupModules([2,1], tree), [1])
   const decorated = dto.taskGroupSelectableTree(tree, [0]); assert.equal(decorated[0].children[0].disableCheckbox, true); assert.equal(tree[0].children[0].disableCheckbox, false)
-  const long = '90071992547409930000', longTree = dto.readTaskModuleTree([{ key: long, title: 'Long', children: [] }]); assert.deepEqual(dto.normalizeTaskGroupModules([long],longTree), [long])
+  const long = '90071992547409930000', longTree = dto.readTaskModuleTree([{ value: long, label: 'Long', children: [] }]); assert.deepEqual(dto.normalizeTaskGroupModules([long],longTree), [long])
   assert.deepEqual(dto.normalizeTaskGroupModules(['0'], tree), [0]); assert.deepEqual(dto.normalizeTaskGroupModules([99],tree), [99])
-  assert.throws(() => dto.readTaskModuleTree([{ key: 0, title: 'Root', children: [{ key: 0, title: 'Duplicate' }] }]))
+  assert.throws(() => dto.readTaskModuleTree([{ value: 0, label: 'Root', children: [{ value: 0, label: 'Duplicate' }] }]))
   assert.throws(() => dto.readTaskModuleTree(null))
 })
 test('production scene restrictions stay bidirectionally exclusive while selected legacy conflicts remain removable', t => {
   const h = setupGroupEditor(); t.after(h.close); const dto = h.load('task-group-editor-records.ts'), options = h.enumStore.automation_execution_scene
-  const disabled = scenes => dto.groupSceneOptions(options,[2],scenes).filter(item => item.disabled).map(item => item.key)
+  const disabled = scenes => dto.groupSceneOptions(options,[2],scenes).filter(item => item.disabled).map(item => item.value)
   assert.deepEqual(disabled(['stability_monitoring']), ['production_inspection','production_regression'])
   assert.deepEqual(disabled(['production_inspection','production_regression']), ['stability_monitoring'])
   assert.deepEqual(disabled(['stability_monitoring','production_inspection','production_regression']), [])
   assert.equal(dto.hasStabilitySceneConflict(['production_inspection','production_regression']), false)
-  assert.equal(dto.groupSceneOptions(options,[0],[]).some(item => item.key === 'stability_monitoring'), false)
+  assert.equal(dto.groupSceneOptions(options,[0],[]).some(item => item.value === 'stability_monitoring'), false)
 })
 test('create initializes product/module zero, cancels cleanly and reopens with fresh default arrays', async t => {
   const h = setupGroupEditor(); t.after(h.close); await h.openCreate({ projectProduct: 0, module: 0 })
@@ -50,8 +50,8 @@ test('navigation module prefill does not overwrite selection made while the tree
 })
 test('edit ID zero owns a finite draft, preserves selected labels and keeps product immutable', async t => {
   const source = groupDetail(), h = setupGroupEditor({ getScheduledTaskGroupDetail: async () => ({ code: 200, data: source }) }); t.after(h.close); await ready(h)
-  assert.equal(h.editingId.value, 0); assert.equal(h.availableUsers.value[0].title, 'Another owner'); assert.equal(h.availableUsers.value.find(item => item.key === 0).title, 'Group owner')
-  assert.equal(h.availableTimings.value[0].title, 'Hourly'); assert.equal(h.availableNotices.value[0].title, 'Notice option')
+  assert.equal(h.editingId.value, 0); assert.equal(h.availableUsers.value[0].label, 'Another owner'); assert.equal(h.availableUsers.value.find(item => item.value === 0).label, 'Group owner')
+  assert.equal(h.availableTimings.value[0].label, 'Hourly'); assert.equal(h.availableNotices.value[0].label, 'Notice option')
   h.form.name = 'Draft'; h.form.test_envs.push(2); assert.equal(source.name, 'Example group'); assert.deepEqual(source.test_envs, [0])
   h.productSelection.value = 2; await h.onEditorProductChange(2); assert.equal(h.form.project_product_id, 0)
 })
@@ -91,11 +91,11 @@ test('failed module and enum retries cannot reuse stale ready state to preview',
 })
 test('a failed metadata region can retry while an unrelated region remains pending', async t => {
   const pending = deferred(); let attempts = 0
-  const h = setupGroupEditor({ getUserName: () => pending.promise, getSystemTimingList: async () => ({ code: ++attempts === 1 ? 403 : 200, data: [{ key: 0, title: 'Recovered schedule' }] }) }); t.after(h.close)
+  const h = setupGroupEditor({ getUserName: () => pending.promise, getSystemTimingList: async () => ({ code: ++attempts === 1 ? 403 : 200, data: [{ value: 0, label: 'Recovered schedule' }] }) }); t.after(h.close)
   const opening = h.openCreate({ projectProduct: 0, module: 0 }); await flush()
   assert.equal(h.usersLoading.value, true); assert.match(h.metadataErrors.value.join(), /定时策略/)
   await h.loadTimings(); assert.equal(h.usersLoading.value, true); assert.equal(h.timingsLoading.value, false)
-  assert.equal(h.metadataErrors.value.length, 0); assert.equal(h.availableTimings.value[0].title, 'Recovered schedule')
+  assert.equal(h.metadataErrors.value.length, 0); assert.equal(h.availableTimings.value[0].label, 'Recovered schedule')
   pending.resolve({ code: 200, data: [] }); await opening
   h.closeEditor(); await h.loadUsers(); await h.loadModules(); await h.loadNotices(); await h.loadEnums()
   assert.equal(h.metadataLoading.value, false)
@@ -110,7 +110,7 @@ test('product changes clear dependent selections and discard late module/notice 
   await h.openCreate({ projectProduct: 0, module: 0 }); h.form.notice_group = 0
   const first = h.onEditorProductChange(1), second = h.onEditorProductChange(2)
   assert.deepEqual(h.form.module_ids, []); assert.equal(h.form.notice_group, null)
-  current.resolve({ code: 200, data: [{ key: 2, title: 'Current', children: [] }] }); await second; old.resolve({ code: 200, data: [{ key: 1, title: 'Old', children: [] }] }); await first
+  current.resolve({ code: 200, data: [{ value: 2, label: 'Current', children: [] }] }); await second; old.resolve({ code: 200, data: [{ value: 1, label: 'Old', children: [] }] }); await first
   assert.equal(h.moduleTree.value[0].title, 'Current'); assert.equal(h.moduleLoading.value, false); assert.equal(h.form.project_product_id, 2)
 })
 test('local validation covers required fields, empty owner normalization and conflicting scenes', async t => {

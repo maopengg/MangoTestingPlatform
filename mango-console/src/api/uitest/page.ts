@@ -1,3 +1,4 @@
+import { type ApiOption, readApiOptionResponse } from '@/api/option-response'
 import { deleted, get, post, put } from '@/api/http'
 
 export function getUiPage(data: object) {
@@ -39,7 +40,7 @@ export function deleteUiPage(id: number | string | Array<number | string>) {
 }
 
 export function getUiPageName(moduleId: number | string | null, projectProductId?: number | string) {
-  return get({
+  return get<ApiOption[]>({
     url: '/ui/page/name',
     data: () => {
       return {
@@ -47,5 +48,5 @@ export function getUiPageName(moduleId: number | string | null, projectProductId
         project_product_id: projectProductId ?? undefined,
       }
     },
-  })
+  }).then(readApiOptionResponse)
 }

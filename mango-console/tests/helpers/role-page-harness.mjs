@@ -2,7 +2,7 @@ import path from 'node:path'
 import * as vue from 'vue'
 import { harness, flush } from './case-details-harness.mjs'
 export const roleOk = (data = []) => ({ code: 200, data, msg: 'ok' })
-export const roleFixture = (id = 1) => ({ key: id, title: 'Example role', description: 'Description' })
+export const roleFixture = (id = 1) => ({ value: id, label: 'Example role', description: 'Description' })
 export const permissionFixture = () => ({ tree: [{ permissionKey: 'index.home', children: [] }, { permissionKey: 'system.role', children: [] }], menu_keys: ['index.home', 'system.role'], endpoint_groups: [], endpoint_permissions: {} })
 export function setupRolePage(options = {}) {
   const life = { mount: [], activate: [], deactivate: [], unmount: [] }, calls = [], dialogs = [], messages = []

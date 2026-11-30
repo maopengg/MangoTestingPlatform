@@ -15,6 +15,14 @@ from src.common.validators.serializer_fields import RelatedObjectField
 
 
 class ProjectProductSerializers(serializers.ModelSerializer):
+    description = serializers.CharField(
+        required=True, allow_blank=False, allow_null=False, max_length=5000,
+        error_messages={
+            'required': '请输入产品说明',
+            'blank': '请输入产品说明',
+            'null': '请输入产品说明',
+        },
+    )
     create_time = serializers.DateTimeField(format='%Y-%m-%d %H:%M:%S', read_only=True)
     update_time = serializers.DateTimeField(format='%Y-%m-%d %H:%M:%S', read_only=True)
     owners = serializers.PrimaryKeyRelatedField(

@@ -11,7 +11,7 @@ import sys
 import time
 import tkinter as tk
 
-from src.enums.gui_enum import TipsTypeEnum
+from src.services.notifications.policy import normalize_notification_level
 from mangotools.contracts import ActuatorPresenceUpdate
 from src.network import ActuatorToolsEventEnum, socket_conn
 from src.settings import settings
@@ -80,30 +80,7 @@ def _tail_lines(path: Path, limit: int) -> list[str]:
 
 
 def _level_name(level, message: str) -> str:
-    if isinstance(level, TipsTypeEnum):
-        level = level.name
-    elif isinstance(level, int):
-        try:
-            level = TipsTypeEnum(level).name
-        except ValueError:
-            level = None
-    if level:
-        normalized = str(level).lower()
-        if normalized in {"error", "critical", "fail"}:
-            return "error"
-        if normalized in {"warning", "warn"}:
-            return "warning"
-        if normalized in {"success", "response"}:
-            return "success"
-        if normalized in {"info", "debug"}:
-            return "info"
-    if any(word in message for word in ("失败", "异常", "错误", "未找到", "已断开")):
-        return "error"
-    if any(word in message for word in ("警告", "超时", "队列已满", "自动关闭")):
-        return "warning"
-    if any(word in message for word in ("成功", "完成", "通过", "已打开", "已连接")):
-        return "success"
-    return "info"
+    return normalize_notification_level(level).value
 
 
 def _content_parts(message: str) -> tuple[str, str]:

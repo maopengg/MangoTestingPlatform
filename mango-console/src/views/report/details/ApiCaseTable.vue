@@ -112,7 +112,7 @@
   }
   function infrastructureLabel(record: ReportCaseRow) {
     if (record.__failureReason === 'environment') return '环境受阻'
-    return props.phaseOptions?.find(item => item.key === record.__infrastructurePhase)?.title || '平台受阻'
+    return props.phaseOptions?.find(item => item.value === record.__infrastructurePhase)?.label || '平台受阻'
   }
   const formatDuration = formatReportDuration
 

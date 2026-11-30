@@ -13,14 +13,30 @@ from src.common.storage import MangoMinioMediaStorage
 class ExecutionResultCleanupTests(SimpleTestCase):
     def test_failed_delete_preserves_payload_for_next_cleanup(self):
         row = SimpleNamespace(id=1, result_object_key='result/old.json', result_data={'status': 0}, save=Mock())
+        other = SimpleNamespace(id=2, result_object_key='result/other.json', result_data={'status': 1}, save=Mock())
         queryset = Mock()
-        queryset.distinct.return_value.iterator.return_value = iter([row])
+        queryset.distinct.return_value.iterator.side_effect = [iter([row, other]), iter([row])]
         with patch('src.apps.test_center.services.results.execution_result.ExecutionResult.objects.filter', return_value=queryset), \
-                patch('src.apps.test_center.services.results.execution_result.default_storage.delete', side_effect=OSError('unavailable')), \
-                patch('src.apps.test_center.services.results.execution_result.log'):
-            self.assertEqual(ExecutionResultService.clear_expired_result_data(60), 0)
-        row.save.assert_not_called()
-        self.assertEqual(row.result_data, {'status': 0})
+                patch('src.apps.test_center.services.results.execution_result.default_storage.delete',
+                      side_effect=[OSError('sensitive test fixture'), None, None]) as delete, \
+                patch('src.apps.test_center.services.results.execution_result.log') as log, \
+                patch('src.apps.test_center.services.results.execution_result.iter_current_storage_files', return_value=[]):
+            first = ExecutionResultService.cleanup_expired(60)
+            self.assertEqual(first['updated_count'], 1)
+            self.assertEqual(first['linked_deleted_file_count'], 1)
+            self.assertEqual(first['linked_failed_file_count'], 1)
+            self.assertEqual(first['failed_file_count'], 0)
+            row.save.assert_not_called()
+            self.assertFalse(getattr(row, 'result_cleaned', False))
+            self.assertEqual(row.result_data, {'status': 0})
+            self.assertTrue(other.result_cleaned)
+            self.assertNotIn('sensitive test fixture', str(log.system.error.call_args))
+
+            second = ExecutionResultService.cleanup_expired(60)
+            self.assertEqual(second['linked_failed_file_count'], 0)
+            self.assertEqual(second['linked_deleted_file_count'], 1)
+            self.assertTrue(row.result_cleaned)
+            delete.assert_called_with(row.result_object_key)
 
     def test_successful_delete_marks_record_cleaned(self):
         row = SimpleNamespace(id=1, result_object_key='result/old.json', result_data={'status': 0}, save=Mock())

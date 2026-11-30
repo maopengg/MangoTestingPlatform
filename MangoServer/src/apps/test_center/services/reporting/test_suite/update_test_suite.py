@@ -11,6 +11,8 @@ from mangotools.enums import TaskEnum
 from src.apps.auto_pytest.services.reporting.test_report_writing import PtestTestReportWriting
 from src.apps.auto_ui.services.reporting.test_report_writing import TestReportWriting
 from src.apps.system.enums import ClientTypeEnum
+from src.apps.system.services.websocket.feedback_policy import WebFeedbackPolicy
+from src.apps.system.enums.notification import NotificationTopicEnum
 from src.apps.test_center.enums import TestCaseTypeEnum
 from src.apps.test_center.models import TestSuite, TestSuiteDetails
 from src.apps.test_center.schemas.execution import TestSuiteDetailResultSchema
@@ -185,13 +187,14 @@ class UpdateTestSuite:
             ScheduledTaskGroupExecutionService.complete_test_suite(test_suite_id)
             return
         grouped = SendNotice(test_suite_id).send_test_suite()
-        from src.apps.system.services.socket_link.message_service import SocketMessageService
+        from src.apps.system.services.websocket.message_service import SocketMessageService
         SocketMessageService.send_socket_data(SocketEnvelopeContract(
             code=200 if test_suite.status else 300,
+            level=WebFeedbackPolicy.execution_level(test_suite.status),
             msg=f'测试套ID：{test_suite_id} 执行完成，结果：{msg}' if msg else f'测试套ID：{test_suite_id} 执行完成',
             user=test_suite.user.username,
             is_notice=ClientTypeEnum.WEB,
-        ))
+        ), notification_topic=NotificationTopicEnum.REPORT_RESULT.value)
         from src.apps.test_center.services.reporting.test_suite.retention import TestSuiteRetentionService
         if not grouped:
             TestSuiteRetentionService.cleanup_safely(test_suite_id)

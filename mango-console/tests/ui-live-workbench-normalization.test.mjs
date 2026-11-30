@@ -5,7 +5,7 @@ import { loadModule } from './helpers/auth-config-harness.mjs'
 import { liveHarness, models, lossless } from './helpers/ui-live-workbench-harness.mjs'
 
 test('route adapter rejects repeated/object query parameters and preserves zero and long IDs', () => {
-  const { liveWorkbenchRoute } = loadModule('src/views/uitest/live-workbench/config.ts', { '@/components/business/ui-live-workbench': models })
+  const { liveWorkbenchRoute } = loadModule('src/views/uitest/live-workbench/config.ts', { '@/components/business/uitest/workbench/ui-live-workbench': models })
   assert.deepEqual(liveWorkbenchRoute({ pageId: ['1', '2'], testEnv: {}, category: ['x'] }), { mode: 'element', pageId: undefined, pageStepId: undefined, testEnv: undefined, category: undefined })
   assert.equal(liveWorkbenchRoute({ pageId: 0 }).pageId, '0'); assert.equal(liveWorkbenchRoute({ mode: 'step', pageStepId: '900719925474099399' }).pageStepId, '900719925474099399')
 })

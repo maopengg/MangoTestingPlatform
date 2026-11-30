@@ -9,7 +9,7 @@
 
 <script setup lang="ts">
   import { onActivated, onBeforeUnmount, onDeactivated, onMounted, watch } from 'vue'
-  import { reportLoadError } from '@/utils/load-error'
+  import { reportLoadError } from '@/utils/request/load-error'
 
   const props = defineProps<{ message?: string | boolean | null }>()
   let active = true

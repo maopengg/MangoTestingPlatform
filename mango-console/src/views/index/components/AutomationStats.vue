@@ -58,7 +58,7 @@
   import { useHomeMenuIcon } from '@/views/index/composables/use-home-menu-icon'
   import { useHomeSnapshot } from '../composables/use-home-snapshot'
   import { emptyStatistics, readStatistics } from '../records'
-  import { displayDensityScale, scaleDensityPixels } from '@/hooks/useDisplayDensity'
+  import { displayDensityScale, scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
 
   const { snapshot: statistics, loading, loadFailed, reload: fetchStatistics, isAvailable } = useHomeSnapshot({
     read: getSystemIndexStatistics, parse: readStatistics, empty: emptyStatistics,

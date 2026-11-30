@@ -1,9 +1,11 @@
-import { normalizeEmptyListTotal } from '@/utils/api-response'
+import { normalizeEmptyListTotal } from '@/utils/request/api-response'
 import type { TaskCaseId } from './task-config'
-import { formatModulePath, formatProjectProductPath } from '@/utils/business-format'
+import { formatModulePath, formatProjectProductPath } from '@/utils/formatting/business-format'
 
-export interface TaskCaseOption { key: TaskCaseId; title: string }
-export interface CandidateCase extends TaskCaseOption {
+export interface TaskCaseOption { value: TaskCaseId; label: string }
+export interface CandidateCase {
+  key: TaskCaseId
+  title: string
   module: { id: TaskCaseId; name: string; full_path: string } | null
   published_release_id: TaskCaseId | null
 }
@@ -78,13 +80,13 @@ function named(value: unknown): string {
 export function parseTaskCaseOptions(value: unknown): TaskCaseOption[] {
   return unique(list(response(value).data).map(value => {
     const row = object(value)
-    return { key: id(row.key), title: text(row.title) }
-  }), row => row.key)
+    return { value: id(row.value), label: text(row.label) }
+  }), row => row.value)
 }
 export function parseCandidateCases(value: unknown): CandidateCase[] {
   return unique(list(response(value).data).map(value => {
     const row = object(value), module = row.module == null ? null : object(row.module)
-    return { key: id(row.key), title: text(row.title),
+    return { key: id(row.value), title: text(row.label),
       module: module ? { id: id(module.id), name: text(module.name), full_path: text(module.full_path, true) } : null,
       published_release_id: row.published_release_id == null ? null : id(row.published_release_id) }
   }), row => row.key)

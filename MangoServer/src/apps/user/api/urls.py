@@ -27,6 +27,8 @@ urlpatterns = [
     #
     path("info", UserCRUD.as_view()),
     path("info/name", UserViews.as_view({'get': 'get_name'})),
+    path("info/access", UserViews.as_view({'get': 'get_current_access'})),
+    path("info/notification-subscriptions", UserViews.as_view({'get': 'get_notification_subscriptions'})),
     path("info/department/name", UserViews.as_view({'get': 'get_department_name'})),
     path("info/config", UserViews.as_view({
         'get': 'get_config',

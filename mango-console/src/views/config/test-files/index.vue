@@ -33,8 +33,7 @@
                   :placeholder="item.placeholder"
                   :options="item.optionItems"
                   :loading="usersLoading"
-                  :field-names="fieldNames"
-                  value-key="key"
+
                   allow-clear
                   allow-search
                   @change="onSearch"
@@ -55,8 +54,8 @@
             >
           </a-space>
         </template>
-        
-        
+
+
         <a-table
           :scroll="{ x: tableScrollX, y: '100%' }"
           class="mango-test-files-table mango-native-scroll-table"
@@ -137,19 +136,18 @@
   />
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, onMounted, reactive, ref } from 'vue'
-  import { usePagination } from '@/hooks/table'
+  import { usePagination } from '@/hooks/table/table'
   import { Message, Modal } from '@arco-design/web-vue'
-  import { deleteUserFile, getUserFile, getUserFileDownloadUrl } from '@/api/system/file_data'
+  import { deleteUserFile, getUserFile, getUserFileDownloadUrl } from '@/api/system/resources/file-data'
   import { getUserName } from '@/api/user/user'
-  import { fieldNames } from '@/setting'
-  import { getFormItems } from '@/utils/datacleaning'
-  import { setUpdateUserOptions } from '@/utils/update-user'
-  import { formatProjectProductPath } from '@/utils/business-format'
-  import type { NavigationCreateSource } from '@/utils/navigation-create-defaults'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
+  import { getFormItems } from '@/utils/forms/values'
+  import { setUpdateUserOptions } from '@/components/table/config/update-user'
+  import { formatProjectProductPath } from '@/utils/formatting/business-format'
+  import type { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import TestFileEditor from './components/TestFileEditor.vue'
   import TestFileUploadDialog from './components/TestFileUploadDialog.vue'

@@ -1,4 +1,4 @@
-import { formatModulePath } from '@/utils/business-format'
+import { formatModulePath } from '@/utils/formatting/business-format'
 import { readLoadConfiguration } from './load-configuration'
 import { isRecommendedPerformanceGoal, performanceGoalFromApi } from './performance-goal'
 import type { ScenarioConfigurationRecord, SourceCaseRelease, SourceCaseStep } from './types'
@@ -39,7 +39,7 @@ export function readSourceCase(value: unknown): SourceCaseRelease {
   })
   return {
     release_id: integer(row.release_id, 1), case_id: integer(row.case_id, 1),
-    name: text(row.name), title: text(row.title), disabled: boolean(row.disabled), compatible: boolean(row.compatible),
+    name: text(row.name), label: text(row.label), disabled: boolean(row.disabled), compatible: boolean(row.compatible),
     incompatible_reasons: row.incompatible_reasons.map(text),
     version_label: text(row.version_label), revision_no: integer(row.revision_no, 1),
     module_full_path: formatModulePath({ full_path: text(row.module_full_path) }), steps,

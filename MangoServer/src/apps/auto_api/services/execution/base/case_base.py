@@ -118,6 +118,7 @@ class CaseBase:
             value = custom.get('value', None)
             if not key or not value:
                 raise AutoApiError(TEST_CASE_PRE_KEY_VALUE_EMPTY)
+            value = self.test_setup.test_data.replace(value)
             log.api.debug(f'前置自定义->key:{key}，value:{value}')
             self.test_setup.test_data.set_cache(key, value)
 

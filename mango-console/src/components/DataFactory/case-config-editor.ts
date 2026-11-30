@@ -1,4 +1,4 @@
-import { cloneLosslessJson } from '@/utils/lossless-json'
+import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
 import type { DataFactoryAnyFieldOverrides, DataFactoryEnumGeneratorConfig, DataFactoryFieldOverrides, DataFactoryFieldRule, DataFactoryGeneratorConfig } from '@/types/data-factory'
 import { factoryConfigId, factoryConfigObject, readFactoryConfigTemplate, type FactoryConfigId, type FactoryConfigTemplate } from './case-config-record'
 

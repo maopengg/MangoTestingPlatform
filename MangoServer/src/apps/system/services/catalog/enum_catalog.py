@@ -1,5 +1,7 @@
 import hashlib
 import json
+from mangotools.enums import NotificationLevelEnum
+from src.apps.system.enums.web_feedback import WebFeedbackKind
 from typing import Any
 
 from django.conf import settings
@@ -21,6 +23,7 @@ from src.apps.data_factory.enums.cleanup_resource import EsCleanupModeEnum
 from src.apps.auto_api.enums.module_coverage import ModuleCoverageInterfaceCoverageStatus, ModuleCoveragePolicy, ModuleCoverageAnalysisStatus, ModuleCoverageInventoryStatus
 
 from src.common.enums.variable_tags import VariableTagOperationEnum
+from src.apps.auto_api.services.api_case.scene_rules import ExecutionScenePolicy
 from src.apps.auto_api.enums import (
     ApiCaseConfigurationFilterEnum,
     ApiAuthRefreshModeEnum,
@@ -109,24 +112,27 @@ from src.apps.test_center.enums.reporting import ReportExecutionPhaseEnum
 class EnumCatalogService:
     @staticmethod
     def task_status_options():
-        return [item for item in TaskEnum.get_option() if item['key'] != TaskEnum.INFRASTRUCTURE_BLOCKED.value]
+        return [item for item in TaskEnum.get_option(k='value', v='label') if item['value'] != TaskEnum.INFRASTRUCTURE_BLOCKED.value]
 
     @classmethod
     def catalog(cls) -> dict[str, Any]:
         enum_data = {
+            'web_feedback_kind': [{'value': value, 'label': title} for value, title in WebFeedbackKind.choices],
+            'web_feedback_level': [{'value': value, 'label': title} for value, title in NotificationLevelEnum.choices()],
+            'execution_scene_constraints': ExecutionScenePolicy.constraints(),
             'execution_content_search_kind': ContentSearchKindEnum.get_option(),
             'execution_content_search_status': ContentSearchStatusEnum.get_option(),
             'module_coverage_policy': [
-                {'key': value, 'title': title} for value, title in ModuleCoveragePolicy.choices
+                {'value': value, 'label': title} for value, title in ModuleCoveragePolicy.choices
             ],
             'module_coverage_analysis_status': [
-                {'key': item.value, 'title': item.label} for item in ModuleCoverageAnalysisStatus
+                {'value': item.value, 'label': item.label} for item in ModuleCoverageAnalysisStatus
             ],
             'module_coverage_inventory_status': [
-                {'key': item.value, 'title': item.label} for item in ModuleCoverageInventoryStatus
+                {'value': item.value, 'label': item.label} for item in ModuleCoverageInventoryStatus
             ],
             'module_coverage_interface_coverage_status': [
-                {'key': value, 'title': title} for value, title in ModuleCoverageInterfaceCoverageStatus.choices
+                {'value': value, 'label': title} for value, title in ModuleCoverageInterfaceCoverageStatus.choices
             ],
             'api_default_assertion_check': ApiDefaultAssertionCheck.get_option(),
             'api_transient_retry_condition': ApiTransientRetryCondition.get_option(),
@@ -136,21 +142,21 @@ class EnumCatalogService:
             'api_callback_event_mode': CallbackEventMode.get_option(),
             'api_callback_delivery_policy': CallbackDeliveryPolicy.get_option(),
             'api_callback_response_mode': CallbackResponseMode.get_option(),
-            'cline_type': ClientTypeEnum.get_option(),
-            'method': MethodEnum.get_option(),
+            'cline_type': ClientTypeEnum.get_option(k='value', v='label'),
+            'method': MethodEnum.get_option(k='value', v='label'),
             'api_public_type': ApiPublicTypeEnum.get_option(),
             'variable_tag_operation': VariableTagOperationEnum.get_option(),
             'api_auth_type': ApiAuthTypeEnum.get_option(),
             'api_auth_refresh_mode': ApiAuthRefreshModeEnum.get_option(),
             'api_auth_refresh_status': ApiAuthRefreshStatusEnum.get_option(),
             'api_client': ApiClientEnum.get_option(),
-            'notice': NoticeEnum.get_option(),
-            'status': StatusEnum.get_option(),
-            'drive_type': DriveTypeEnum.get_option(),
-            'browser_type': BrowserTypeEnum.get_option(),
+            'notice': NoticeEnum.get_option(k='value', v='label'),
+            'status': StatusEnum.get_option(k='value', v='label'),
+            'drive_type': DriveTypeEnum.get_option(k='value', v='label'),
+            'browser_type': BrowserTypeEnum.get_option(k='value', v='label'),
             'element_exp': ElementExpEnum.get_option(),
             'case_level': CaseLevelEnum.get_option(),
-            'ui_public': UiPublicTypeEnum.get_option(),
+            'ui_public': UiPublicTypeEnum.get_option(k='value', v='label'),
             'ui_auth_type': UiAuthTypeEnum.get_option(),
             'ui_case_publication_status': UiCasePublicationStatusEnum.get_option(),
             'ui_auth_refresh_mode': UiAuthRefreshModeEnum.get_option(),
@@ -205,12 +211,12 @@ class EnumCatalogService:
             'api_case_list_result_state': ApiCaseListResultStateEnum.get_option(),
             'environment_type': EnvironmentEnum.get_option(),
             'environment_type_defaults': [
-                {'key': key, 'title': title} for key, title in EnvironmentEnum.default_obj().items()
+                {'value': key, 'label': title} for key, title in EnvironmentEnum.default_obj().items()
             ],
             'automation_execution_scene': AutomationExecutionSceneEnum.get_option(),
             'automation_execution_scope': AutomationExecutionScopeEnum.get_option(),
             'report_retention_policy': ReportRetentionPolicyEnum.get_option(),
-            'test_case_type': TestCaseTypeEnum.get_option(),
+            'test_case_type': TestCaseTypeEnum.get_option(k='value', v='label'),
             'report_failure_reason': ReportFailureReasonEnum.get_option(),
             'report_execution_phase': ReportExecutionPhaseEnum.get_option(),
             'report_source': ReportSourceEnum.get_option(),

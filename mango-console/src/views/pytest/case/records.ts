@@ -54,7 +54,7 @@ export function readPublication(value: unknown, id: number, expected?: BatchPubl
 export function caseUsers(value: unknown): BatchUserOption[] {
   const data = batchSuccess(value).data
   if (!Array.isArray(data)) throw new Error('用户选项格式不正确')
-  return data.map(value => { const row = object(value); return { key: batchId(row.key), title: text(row.title) } })
+  return data.map(value => { const row = object(value); return { value: batchId(row.value), label: text(row.label) } })
 }
 export function readDirectory(value: unknown): DirectoryNode[] {
   const data = batchSuccess(value).data, keys = new Set<string>(), cases = new Set<number>()
@@ -89,4 +89,4 @@ export function findFile(nodes: DirectoryNode[], id: number): DirectoryNode | nu
 export function directoryCaseIds(node: DirectoryNode): number[] { return node.type === 'file' ? [batchId(node.case_id)] : node.children.flatMap(directoryCaseIds) }
 export function projectNodes(nodes: DirectoryNode[]): DirectoryNode[] { return nodes.flatMap(node => [...(node.type === 'project' ? [node] : []), ...projectNodes(node.children)]) }
 export function optionalCaseId(value: unknown): number | null { try { return value == null || value === '' ? null : batchId(Array.isArray(value) ? value[0] : value) } catch { return null } }
-export function enumTitle(options: Array<{ key: BatchOptionId; title: string }> | undefined | null, value: BatchOptionId | null): string { return options?.find(option => String(option.key) === String(value))?.title || '-' }
+export function enumTitle(options: Array<{ value: BatchOptionId; label: string }> | undefined | null, value: BatchOptionId | null): string { return options?.find(option => String(option.value) === String(value))?.label || '-' }

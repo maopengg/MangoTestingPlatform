@@ -10,7 +10,7 @@ function compile(source, names = [], values = [], result) {
   const js = ts.transpileModule(plain, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
   return new Function(...names, `${js};return ${result}`)(...values)
 }
-const createChangeAwareSave = compile(read('../src/utils/change-aware-save.ts'), [], [], 'createChangeAwareSave')
+const createChangeAwareSave = compile(read('../src/views/apitest/case/details/utils/change-aware-save.ts'), [], [], 'createChangeAwareSave')
 const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b }); return { promise, resolve, reject } }
 
 test('unchanged blur, nested SQL and JSON formatting do not send requests', async () => {

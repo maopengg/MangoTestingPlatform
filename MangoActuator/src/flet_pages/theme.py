@@ -1,4 +1,5 @@
 import flet as ft
+from mangotools.enums import NotificationLevelEnum
 import base64
 from functools import lru_cache
 from pathlib import Path
@@ -18,6 +19,8 @@ TINT = "#EFF6FF"
 SUCCESS = "#047857"
 WARNING = "#92400E"
 DANGER = "#DC2626"
+NOTIFICATION_COLORS = {NotificationLevelEnum.INFO: PRIMARY, NotificationLevelEnum.SUCCESS: SUCCESS,
+                       NotificationLevelEnum.WARNING: WARNING, NotificationLevelEnum.ERROR: DANGER}
 SOFT = "#F1F5F9"
 CODE_BG = "#172033"
 CODE_TEXT = "#E2E8F0"

@@ -18,7 +18,7 @@ function setup(overrides = {}, editor = false) {
   const route = vue.reactive({ path: '/functional-test/plan/index', fullPath: '/functional-test/plan/index', query: {} })
   const user = vue.reactive({ userId: 1, roleId: 1, token: 'example-test-token', selected_environment: 1 })
   const api = {
-    getFunctionalPlans: async () => ({ data: [row()], totalSize: 42 }), getUserName: async () => ({ data: [{ key: 4, title: 'Owner' }] }),
+    getFunctionalPlans: async () => ({ data: [row()], totalSize: 42 }), getUserName: async () => ({ data: [{ value: 4, label: 'Owner' }] }),
     getFunctionalRequirements: async () => ({ data: [{ id: 5, name: 'Example requirement', version_no: 2 }] }),
     getFunctionalIterations: async () => ({ data: [{ id: 6, name: 'Example sprint', iteration_no: 'SPR-6' }] }),
     postFunctionalPlan: async () => ({ data: { id: 2 } }), putFunctionalPlan: async body => ({ data: { id: body.id } }), deleteFunctionalPlan: async () => ({}), ...overrides.api,
@@ -26,14 +26,14 @@ function setup(overrides = {}, editor = false) {
   const f = harness(editor ? 'PlanEditor' : 'index', editor
     ? 'open,reset,save,form,visible,saving,saveError,recordId,requirements,iterations,requirementOptions,iterationOptions,ownerOptions,loadOptions,onScopeTypeChange,canCancel'
     : 'loadAll,loadPlans,loadUsers,loadEnums,rows,loading,readError,usersError,enumsError,usersLoading,filters,appliedQuery,pagination,onNavigationFilterChange,search,reset,editorRef,navigationCreateRef,openEditor,openRouteCreate,onSaved,removePlan,deletingIds,isBusy,goDetail,navigatingId,navigationError,contextKey', {
-      base, props: { contextKey: 'A', users: [], scopeOptions: [{ key: 0, title: 'Requirement' }] },
+      base, props: { contextKey: 'A', users: [], scopeOptions: [{ value: 0, label: 'Requirement' }] },
       api: Object.fromEntries(Object.entries(api).map(([name, fn]) => [name, (...args) => { calls.push([name, ...args]); return fn(...args) }])),
       modules: {
         vue: { ...vue, onMounted: fn => hooks.mount.push(fn), onActivated: fn => hooks.activate.push(fn), onDeactivated: fn => hooks.stop.push(fn), onBeforeUnmount: fn => hooks.unmount.push(fn) },
         'vue-router': { useRoute: () => route, useRouter: () => ({ push: overrides.push || (async () => {}) }) },
         '@/store/modules/user': { default: () => user },
         '@/store/modules/get-enum': { useEnum: () => ({ colors: {}, getEnum: overrides.getEnum || (async () => {}), functional_test_plan_scope_type: [{ key: 0, title: 'Requirement' }], functional_test_plan_status: [{ key: 0, title: 'Draft' }] }) },
-        '@/hooks/table': { usePagination: callback => vue.reactive({ page: 1, pageSize: 20, pageCount: 0, onChange: callback, setTotalSize(total) { this.pageCount = total } }) },
+        '@/hooks/table/table': { usePagination: callback => vue.reactive({ page: 1, pageSize: 20, pageCount: 0, onChange: callback, setTotalSize(total) { this.pageCount = total } }) },
         '@arco-design/web-vue': { Message: Object.fromEntries(['success', 'error', 'warning'].map(kind => [kind, text => notifications.push([kind, text])])), Modal: { warning(config) { const handle = { closed: false, close() { handle.closed = true } }; dialogs.push({ config, handle }); return handle } } },
       },
     })
@@ -163,7 +163,7 @@ test('editor opens immediately, owns its draft, preserves fallback labels and re
   try {
     const original = row(); f.open(original); assert.equal(f.visible.value, true); assert.equal(f.requirements.loading, true)
     f.form.name = 'Changed'; assert.equal(original.name, 'Example plan'); assert.equal(f.form.requirement_version, 5)
-    assert.equal(f.requirementOptions.value[0].label, 'Example requirement · V2'); assert.equal(f.ownerOptions.value[0].title, 'Example owner')
+    assert.equal(f.requirementOptions.value[0].label, 'Example requirement · V2'); assert.equal(f.ownerOptions.value[0].label, 'Example owner')
     f.reset(); f.open(null, { productId: 3 }); assert.equal(f.form.name, ''); assert.equal(f.form.requirement_version, null)
     slow.resolve({ data: [] }); await settle(); assert.equal(f.requirementOptions.value.length, 0)
   } finally { f.cleanup() }

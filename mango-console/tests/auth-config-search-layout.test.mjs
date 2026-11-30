@@ -11,11 +11,11 @@ function loadUtils(filename, modules = {}) {
   const exports = {}
   new Function('exports', 'require', ts.transpileModule(readFileSync(filename, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText)(exports, id => { if (!(id in modules)) { if (['@/utils/load-error', '@/utils/api-response'].includes(id)) return loadFeedbackModule(id); throw Error('Unexpected utility dependency '+id); } return modules[id] })
+  }).outputText)(exports, id => { if (!(id in modules)) { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(id)) return loadFeedbackModule(id); throw Error('Unexpected utility dependency '+id); } return modules[id] })
   return exports
 }
-const { enableMultiSelectSearch } = loadUtils('src/utils/search-condition.ts')
-const { getFormItems } = loadUtils('src/utils/datacleaning.ts')
+const { enableMultiSelectSearch } = loadUtils('src/utils/search/search-condition.ts')
+const { getFormItems } = loadUtils('src/utils/forms/values.ts')
 const uiSource = readFileSync('src/views/uitest/auth-config/index.vue', 'utf8')
 
 test('API authorization name search serializes and resets with the existing search controls', () => {
@@ -38,12 +38,12 @@ function loadConfig(kind) {
   if (kind === 'apitest') return apiAuthConfig
   const source = readFileSync(`src/views/${kind}/auth-config/config.ts`, 'utf8')
   const exports = {}, modules = {
-    vue: { reactive }, '@/utils/id-search': { createIdSearchValue: () => '' },
-    '@/utils/update-user': { createUpdateUserCondition: () => ({ key: 'update_user', type: 'select', value: [] }), updateUserColumn: () => ({ key:'update_user',width:110 }) },
-    '@/utils/search-condition': { enableMultiSelectSearch }, '@/hooks/table': { useTableIndexColumn: () => ({ key:'index',width:100 }), useTableColumn: columns => columns },
+    vue: { reactive }, '@/components/table/config/id-search': { createIdSearchValue: () => '' },
+    '@/components/table/config/update-user': { createUpdateUserCondition: () => ({ key: 'update_user', type: 'select', value: [] }), updateUserColumn: () => ({ key:'update_user',width:110 }) },
+    '@/utils/search/search-condition': { enableMultiSelectSearch }, '@/hooks/table/table': { useTableIndexColumn: () => ({ key:'index',width:100 }), useTableColumn: columns => columns },
   }
   new Function('exports','require',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(exports,id=>{
-    if (!(id in modules)) { if (['@/utils/load-error', '@/utils/api-response'].includes(id)) return loadFeedbackModule(id); throw Error('Unexpected UI config dependency '+id) }
+    if (!(id in modules)) { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(id)) return loadFeedbackModule(id); throw Error('Unexpected UI config dependency '+id) }
     return modules[id]
   })
   return { ...exports, conditionItems: exports.createConditionItems() }
@@ -86,7 +86,7 @@ test('UI search supports the API filter set with multi-select and retains name s
 })
 
 test('shared search options can use UI enums without changing API defaults', () => {
-  const source = readFileSync('src/components/business/ApiResourceSearchFilters.vue', 'utf8')
+  const source = readFileSync('src/components/business/apitest/ApiResourceSearchFilters.vue', 'utf8')
   const ast = ts.createSourceFile('search.ts', parse(source).descriptor.scriptSetup.content, ts.ScriptTarget.Latest, true)
   const method = ast.statements.find(node => ts.isFunctionDeclaration(node) && node.name.text === 'selectOptions')
   const code = ts.transpileModule(method.getText(ast), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
@@ -109,8 +109,8 @@ test('UI query omits empty filters, preserves zero and resets pagination with se
   const query = { project_product: null }
   const pagination = { page: 4, pageSize: 20 }
   const json = { cloneLosslessJson: value => JSON.parse(JSON.stringify(value)) }
-  const editor = loadUtils('src/views/uitest/auth-config/auth-editor-records.ts', { '@/utils/lossless-json': json })
-  const dto = loadUtils('src/views/uitest/auth-config/auth-list-records.ts', { '@/utils/lossless-json': json, './auth-editor-records': editor })
+  const editor = loadUtils('src/views/uitest/auth-config/auth-editor-records.ts', { '@/utils/serialization/lossless-json': json })
+  const dto = loadUtils('src/views/uitest/auth-config/auth-list-records.ts', { '@/utils/serialization/lossless-json': json, './auth-editor-records': editor })
   const functions = new Function('conditionItems', 'getFormItems', 'query', 'uiAuthListQuery', 'pagination', 'sidebarResetKey', 'doRefresh', 'closeConfirmations',
     code + ';return {normalizeQuery,onReset}')(conditionItems, getFormItems, query, dto.uiAuthListQuery,
       pagination, { value: 0 }, () => {}, () => {})

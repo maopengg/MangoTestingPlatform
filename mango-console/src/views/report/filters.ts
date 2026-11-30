@@ -1,5 +1,5 @@
 import type { ReportCondition, ReportSearchId, ReportSearchKey } from './config'
-import { normalizeIdSearchValue } from '@/utils/id-search'
+import { normalizeIdSearchValue } from '@/utils/search/id-search'
 
 export type ReportFilterItem = Pick<ReportCondition, 'key' | 'type' | 'multiple'> & {
   value: ReportSearchId | ReportSearchId[] | null

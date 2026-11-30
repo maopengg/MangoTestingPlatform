@@ -86,7 +86,7 @@ def _filter_json_to_expected(actual: Any, expect: Any) -> Any:
 
 def describe_json_consistency(actual: Any, expect: Any, limit: int = 5) -> str | None:
     filtered_actual = _filter_json_to_expected(actual, expect)
-    differences = DeepDiff(filtered_actual, expect, ignore_order=True, view='tree')
+    differences = DeepDiff(filtered_actual, expect, ignore_order=True, view='tree', ignore_private_variables=False)
     if not differences:
         return None
     messages = []

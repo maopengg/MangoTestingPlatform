@@ -65,7 +65,7 @@
   </BaseSidePanel>
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { reactive, ref } from 'vue'
   import { getDataFactoryEntityStatusLog } from '@/api/data-factory'

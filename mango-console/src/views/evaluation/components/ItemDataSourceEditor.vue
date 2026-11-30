@@ -122,14 +122,14 @@
   </section>
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { Message } from '@arco-design/web-vue'
   import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
   import useUserStore from '@/store/modules/user'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
-  import ProductModuleSelect from '@/components/business/ProductModuleSelect.vue'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
+  import ProductModuleSelect from '@/components/business/navigation/ProductModuleSelect.vue'
   import DataFieldsEditor from './DataFieldsEditor.vue'
   import DataSourceOperationList from '@/components/forms/DataSourceOperationList.vue'
   import DataFactoryCaseConfigPanel from '@/components/DataFactory/CaseConfigPanel.vue'

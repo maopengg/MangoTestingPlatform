@@ -115,9 +115,8 @@
             <a-select
               v-model="form.datasource_alias"
               :disabled="readonly"
-              :options="datasourceAliasOptions"
+              :options="datasourceAliasOptions.map(item => ({ ...item, value: item.id, label: item.name }))"
               :loading="editorPending.aliases"
-              :field-names="{ value: 'id', label: 'name' }"
               allow-clear
               allow-search
               placeholder="请选择逻辑数据库"
@@ -160,7 +159,7 @@
               v-model="form.cleanup_strategy"
               :disabled="readonly"
               :options="cleanupStrategyOptions"
-              :field-names="{ value: 'key', label: 'title' }"
+
               allow-clear
               placeholder="默认使用模板清理策略"
               data-testid="qa-components-datafactory-caseconfigpanel-select-默认使用模板清理策略"
@@ -401,23 +400,23 @@
 </template>
 
 <script lang="ts" setup>
-  import { scaleDensityPixels } from '@/hooks/useDisplayDensity'
+  import { scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
   import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
   import { Message, Modal } from '@arco-design/web-vue'
-  import { reportLoadError } from '@/utils/load-error'
+  import { reportLoadError } from '@/utils/request/load-error'
   import { useEnum } from '@/store/modules/get-enum'
   import { useCaseConfigCollection } from './composables/useCaseConfigCollection'
   import type { FactoryConfigId, FactoryConfigRecord, FactoryConfigSummary } from './case-config-record'
   import { factoryConfigId, factoryConfigObject } from './case-config-record'
-  import { cloneLosslessJson } from '@/utils/lossless-json'
+  import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
   import { emptyFactoryPreview, factorySceneOverrides, readFactoryEditorTemplates, readFactoryFields, readFactoryOverrides, readFactoryPreview, type FactoryEditorDraft, type FactoryEditorItem, type FactoryEditorPreview, type FactoryEditorTemplate, type FactoryPreviewField } from './case-config-editor'
   import type { FactoryConfigTemplate } from './case-config-record'
   import { factoryConfigResponse } from './case-config-record'
 
   import DataFactoryRelationFlow from '@/components/DataFactory/DataFactoryRelationFlow.vue'
   import TemplateFieldConfigEditor from '@/components/DataFactory/TemplateFieldConfigEditor.vue'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
-  import ProductModuleSelect from '@/components/business/ProductModuleSelect.vue'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
+  import ProductModuleSelect from '@/components/business/navigation/ProductModuleSelect.vue'
   import {
     getDataFactoryDatasourceAlias,
     getDataFactoryField,
@@ -575,7 +574,7 @@
   const deleteLoading = computed(() => collectionPending.value?.kind === 'delete' ? collectionPending.value.recordId : null)
 
   const cleanupStrategyOptions = computed(() => [
-    { key: null, title: '使用模板默认策略' },
+    { value: null, label: '使用模板默认策略' },
     ...(enumStore.data_factory_cleanup_strategy || []),
   ])
   const currentTemplate = computed(() =>
@@ -595,8 +594,8 @@
 
   function enumTitle(options: unknown = [], value: unknown) {
     if (Array.isArray(options)) {
-      const match = options.find(item => item && typeof item === 'object' && factoryConfigObject(item).key === value)
-      if (match) { const title = factoryConfigObject(match).title; if (typeof title === 'string') return title }
+      const match = options.find(item => item && typeof item === 'object' && factoryConfigObject(item).value === value)
+      if (match) { const label = factoryConfigObject(match).label; if (typeof label === 'string') return label }
     }
     return value == null || value === '' ? '-' : String(value)
   }

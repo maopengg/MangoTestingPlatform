@@ -17,11 +17,9 @@
       <a-form-item class="mango-form-item__require mango-simple-form-item" label="测试环境">
         <a-select
           v-model="draft.environment"
-          :field-names="fieldNames"
           :options="bindingEnvironmentOptions"
           :disabled="editingId !== null"
           placeholder="请选择测试环境"
-          value-key="key"
           data-testid="qa-views-config-product-datasource-select-请选择测试环境-2"
         />
       </a-form-item>
@@ -56,7 +54,7 @@
   </a-modal>
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, reactive, ref } from 'vue'
   import { Message } from '@arco-design/web-vue'
@@ -64,9 +62,8 @@ import { reportLoadError } from '@/utils/load-error'
     postDataFactoryDatasourceBinding,
     putDataFactoryDatasourceBinding,
   } from '@/api/data-factory'
-  import { getSystemDataSource } from '@/api/system/data_source'
+  import { getSystemDataSource } from '@/api/system/resources/data-source'
   import { useEnum } from '@/store/modules/get-enum'
-  import { fieldNames } from '@/setting'
   import DataSourceTargetFields from '@/components/forms/DataSourceTargetFields.vue'
   import { bindingDataSource, connectionName, sourceLabel, requestError } from '../form'
   import { useProductDatasourceScope } from '../composables/useProductDatasourceScope'
@@ -106,11 +103,11 @@ import { reportLoadError } from '@/utils/load-error'
     )
     return (enumStore.environment_type || []).map((item) => ({
       ...item,
-      disabled: editingId.value === null && bound.has(Number(item.key)),
-      title:
-        editingId.value === null && bound.has(Number(item.key))
-          ? `${item.title}（已绑定）`
-          : item.title,
+      disabled: editingId.value === null && bound.has(Number(item.value)),
+      label:
+        editingId.value === null && bound.has(Number(item.value))
+          ? `${item.label}（已绑定）`
+          : item.label,
     }))
   })
   function open(record?: LogicalBinding) {

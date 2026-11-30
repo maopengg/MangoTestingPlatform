@@ -1,12 +1,13 @@
+import { businessComponentPath } from './helpers/business-component-path.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import path from 'node:path'
 import { harness, deferred, flush, method } from './helpers/case-details-harness.mjs'
 import { loadModule } from './helpers/auth-config-harness.mjs'
 import { ref } from 'vue'
-const assets = loadModule('src/components/business/ui-case-step-create.ts')
+const assets = loadModule('src/components/business/uitest/steps/ui-case-step-create.ts')
 function component(name, bindings, api = {}) {
-  return harness('index', bindings, { filename: path.resolve(`src/components/business/${name}.vue`), api, modules: { '@arco-design/web-vue/es/icon': {}, '@/hooks/use-live-workbench-scope': { useLiveWorkbenchScope: () => ({ available: () => true, capture: () => () => true }) } } })
+  return harness('index', bindings, { filename: businessComponentPath(name), api, modules: { '@arco-design/web-vue/es/icon': {}, '@/hooks/uitest/use-live-workbench-scope': { useLiveWorkbenchScope: () => ({ available: () => true, capture: () => () => true }) } } })
 }
 test('AI element metadata cannot reopen a panel after its owning step is unmounted', async () => {
   const pending = deferred(), h = component('UiElementAiHealPanel', 'open,visible,currentElement', { getUiElementAiInfo: () => pending.promise })

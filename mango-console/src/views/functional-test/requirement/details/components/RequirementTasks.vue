@@ -8,7 +8,7 @@
         >新增子任务</a-button
       >
     </div>
-    
+
     <a-table
       :data="rows"
       :columns="taskColumns"
@@ -42,7 +42,7 @@
           :disabled="isBlocked(record)"
           size="small"
           :options="taskTypeOptions"
-          :field-names="fieldNames"
+
           @change="saveTask(record)"
       /></template>
       <template #task_status="{ record }"
@@ -51,7 +51,7 @@
           :disabled="isBlocked(record)"
           size="small"
           :options="taskStatusOptions"
-          :field-names="fieldNames"
+
           @change="saveTask(record)"
       /></template>
       <template #task_owner="{ record }"
@@ -61,7 +61,7 @@
           size="small"
           :options="ownerOptions(record)"
           :loading="usersLoading"
-          :field-names="fieldNames"
+
           allow-search
           allow-clear
           @change="saveTask(record)"
@@ -106,7 +106,7 @@
           :disabled="isBlocked(record)"
           size="small"
           :options="selfTestOptions"
-          :field-names="fieldNames"
+
           @change="saveTask(record)"
       /></template>
       <template #task_operations="{ record }"
@@ -132,7 +132,7 @@
   </section>
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import {
     computed,
@@ -167,7 +167,7 @@ import { reportLoadError } from '@/utils/load-error'
     requirementId: number | null
     enabled: boolean
     blocked?: boolean
-    users: Array<{ key: number | string; title: string }>
+    users: Array<{ value: number | string; label: string }>
     usersLoading?: boolean
     parentLoading?: boolean
   }>()
@@ -178,7 +178,6 @@ import { reportLoadError } from '@/utils/load-error'
   const deletingKeys = reactive(new Set<string>())
   const dialogs = reactive(new Map<string, ReturnType<typeof Modal.warning>>())
   const queued = new Map<string, RequirementTaskForm>()
-  const fieldNames = { value: 'key', label: 'title' }
   let active = true,
     mounted = false,
     readSequence = 0,
@@ -205,8 +204,8 @@ import { reportLoadError } from '@/utils/load-error'
   )
   function ownerOptions(row: RequirementTaskRow) {
     const saved = row.confirmed
-    return saved?.owner && !props.users.some((item) => Number(item.key) === saved.owner)
-      ? [...props.users, { key: saved.owner, title: saved.owner_name || `ID ${saved.owner}` }]
+    return saved?.owner && !props.users.some((item) => Number(item.value) === saved.owner)
+      ? [...props.users, { value: saved.owner, label: saved.owner_name || `ID ${saved.owner}` }]
       : props.users
   }
   function invalidateRead() {

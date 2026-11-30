@@ -29,12 +29,12 @@
   </div>
 </template>
 <script lang="ts">
-  import useEcharts from '@/hooks/useEcharts'
+  import useEcharts from '@/hooks/chart/useEcharts'
   import { computed, defineComponent, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
   import { dispose } from 'echarts/core'
   import { useHomeSnapshot } from '../../composables/use-home-snapshot'
   import { emptyExecutionTrend, readExecutionTrend } from '../../records'
-  import { scaleDensityPixels } from '@/hooks/useDisplayDensity'
+  import { scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
   import { getSystemCaseResultWeekSum } from '@/api/system'
 
   export default defineComponent({

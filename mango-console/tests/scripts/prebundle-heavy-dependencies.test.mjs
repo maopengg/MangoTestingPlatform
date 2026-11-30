@@ -28,7 +28,7 @@ test('large dependencies stay in one esbuild graph and leave the Rollup graph th
   assert.equal(options[0].define['process.env.NODE_ENV'], '"production"')
   assert.equal(assets.length, Object.keys(options[0].entryPoints).length + 1)
   assert.equal(new Set(assets.map(asset => asset.fileName.split('/')[1])).size, 1)
-  for (const source of ['@/plugins/univer-sheets', '/workspace/src/plugins/univer-sheets.js', 'C:\\workspace\\src\\plugins\\univer-sheets.js', 'mermaid', 'xlsx', 'echarts', 'echarts/core', 'echarts/charts', 'echarts/components', 'echarts/renderers', 'codemirror', '@codemirror/state', '@codemirror/view', '@lezer/highlight']) {
+  for (const source of ['@/plugins/univer-sheets', '/workspace/src/plugins/univer-sheets.ts', 'C:\\workspace\\src\\plugins\\univer-sheets.ts', 'mermaid', 'xlsx', 'echarts', 'echarts/core', 'echarts/charts', 'echarts/components', 'echarts/renderers', 'codemirror', '@codemirror/state', '@codemirror/view', '@lezer/highlight']) {
     const id = plugin.resolveId(source)
     const code = plugin.load(id)
     await esbuild.transform(code, { loader: 'js' })

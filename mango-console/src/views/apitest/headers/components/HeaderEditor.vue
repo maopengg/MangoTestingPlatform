@@ -43,7 +43,7 @@
 <script setup lang="ts">
   import { onBeforeUnmount, onDeactivated, reactive, ref } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
   import { postApiHeaders, putApiHeaders } from '@/api/apitest/headers'
   import { createFormItems } from '../config'
   import { createHeaderDraft, headerPayload } from '../form'

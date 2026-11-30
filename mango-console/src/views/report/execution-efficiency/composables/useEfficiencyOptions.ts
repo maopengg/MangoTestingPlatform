@@ -1,7 +1,7 @@
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 import { reactive, watch, onBeforeUnmount, onDeactivated } from 'vue'
-import { getExecutionEfficiencyOptions } from '@/api/system/execution_efficiency'
+import { getExecutionEfficiencyOptions } from '@/api/system/reports/execution-efficiency'
 import { parseEfficiencyOptions, type EfficiencyId, type EfficiencyOption } from '../overview'
 import type { TaskOptionKey } from '../config'
 

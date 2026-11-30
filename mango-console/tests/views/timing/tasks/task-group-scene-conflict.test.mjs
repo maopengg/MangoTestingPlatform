@@ -10,8 +10,8 @@ test('任务组生产场景双向互斥，巡检与回归可共选，旧冲突�
   const { groupSceneOptions, hasStabilitySceneConflict, validateTaskGroupDraft, createTaskGroupDraft } = h.load('task-group-editor-records.ts')
   const keys = ['stability_monitoring', 'production_inspection', 'production_regression']
   const form = { ...createTaskGroupDraft(), name: 'Example', project_product_id: 0, timing_strategies: [0], case_people: 0, module_ids: [0], test_envs: [2] }
-  const options = keys.map(key => ({ key, title: key }))
-  const disabled = () => groupSceneOptions(options, form.test_envs, form.execution_scenes).filter(item => item.disabled).map(item => item.key)
+  const options = keys.map(key => ({ value: key, label: key }))
+  const disabled = () => groupSceneOptions(options, form.test_envs, form.execution_scenes).filter(item => item.disabled).map(item => item.value)
   assert.deepEqual(disabled(), [])
   form.execution_scenes = [keys[0]]
   assert.deepEqual(disabled(), keys.slice(1))

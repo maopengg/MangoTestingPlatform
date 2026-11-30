@@ -1,5 +1,5 @@
 <template>
-  <component :is="tag">
+  <component :is="tag" data-onboarding="navigation">
     <a-menu
       v-model:openKeys="defaultExpandKeys"
       v-model:selectedKeys="defaultPath"
@@ -42,10 +42,10 @@
     watchEffect,
   } from 'vue'
   import { RouteRecordRaw, useRoute, useRouter } from 'vue-router'
-  import { isExternal } from '@/utils'
+  import { isExternal } from '@/utils/url'
   import useAppConfigStore from '@/store/modules/app-config'
   import { LayoutMode, SideTheme, ThemeMode } from '@/store/types'
-  import { transfromMenu } from '@/store/help'
+  import { transfromMenu } from '@/store/modules/help'
   import MenuStatusBadge from './MenuStatusBadge.vue'
 
   export default defineComponent({

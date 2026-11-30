@@ -1,8 +1,8 @@
 import type {
   ApiCaseVersionListRow,
   ApiCaseBatchRunRequestItem,
-} from '@/types/api-test/case-version'
-import type { ApiParametrizeSuite } from '@/types/api-test/case'
+} from '@/types/apitest/case-version'
+import type { ApiParametrizeSuite } from '@/types/apitest/case'
 export type CaseEntityId = string | number
 export interface CaseListRow extends ApiCaseVersionListRow {
   module?: { id: number; name?: string; full_path?: string } | null
@@ -29,8 +29,8 @@ export interface CaseParametrizeSuite extends Omit<ApiParametrizeSuite, 'paramet
   parametrize: Array<{ key: string; value: string | null; test_envs?: number[] }>
 }
 export interface UserOption {
-  key: number
-  title: string
+  value: number | string
+  label: string
 }
 export interface RelatedTask {
   relation_key: string

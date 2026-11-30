@@ -68,14 +68,13 @@ export type ModalDialogType = InstanceType<
   typeof import('../components/overlays/ModalDialog.vue').default
 >
 
-// export type DataFormType = InstanceType<typeof import('../components/common/DataForm').default>
 
 export type TableHeaderType = InstanceType<
-  typeof import('../components/common/TableHeader.vue').default
+  typeof import('../components/table/TableHeader.vue').default
 >
 
 export type TableFooterType = InstanceType<
-  typeof import('../components/common/TableFooter.vue').default
+  typeof import('../components/table/TableFooter.vue').default
 >
 
 // FlowChart 组件相关类型定义

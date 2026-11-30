@@ -1,12 +1,18 @@
 from src.apps.auto_api.models import ApiCaseExecutionResource
 from src.apps.auto_api.selectors.case_configuration import ApiCaseConfigurationSelector
 from src.apps.auto_api.exceptions import AutoApiError
-from src.apps.auto_api.schemas.resource_cleanup import ApiResourceProof
+from src.apps.auto_api.schemas.resource_cleanup import ApiResourceProof, parse_resource_proof
 from src.apps.user.services.authorization.permission import PermissionMenuService
 from src.common.exceptions import RESOURCE_ACCESS_DENIED
 
 
 class ApiResourceCleanupSelector:
+    @staticmethod
+    def owned_source(trace_id, rule_key, case_id):
+        from src.apps.auto_api.enums.resource_cleanup import ApiResourceCleanupStatus
+        return ApiCaseExecutionResource.objects.filter(trace_id=trace_id, case_id=case_id, rule_key=rule_key,
+            status=ApiResourceCleanupStatus.OWNED.value).first()
+
     @staticmethod
     def case_deletion_summary(case_id):
         from django.db.models import Count, Q
@@ -52,6 +58,16 @@ class ApiResourceCleanupSelector:
 
     @staticmethod
     def summary(record):
+        if record.rule.get('resource_type') == 'redis':
+            proof = parse_resource_proof(record.rule, record.proof)
+            return {'id': record.id, 'case_id': record.case_id, 'trace_id': record.trace.trace_id,
+                    'step_id': record.step_id, 'parameter_id': record.parameter_id, 'test_env': record.test_env,
+                    'rule_key': record.rule_key, 'resource_type': 'redis', 'status': record.status,
+                    'error_message': record.error_message, 'redis_key': proof.redis_key,
+                    'hash_field': proof.hash_field, 'value_digest': proof.value_digest,
+                    'redis_verified': proof.verified, 'owner_source': proof.owner_source,
+                    'owner_id': proof.owner_id, 'absent_samples': proof.absent_samples,
+                    'request_sent': proof.request_sent, 'verification_required': proof.request_sent}
         proof = ApiResourceProof.model_validate(record.proof)
         return {'id': record.id, 'case_id': record.case_id, 'trace_id': record.trace.trace_id,
                 'step_id': record.step_id, 'parameter_id': record.parameter_id, 'test_env': record.test_env,

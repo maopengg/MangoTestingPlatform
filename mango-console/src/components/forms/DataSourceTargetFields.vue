@@ -45,8 +45,8 @@
   import { computed, onActivated, onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
   import useUserStore from '@/store/modules/user'
-  import { getDataSourceDatabases, getDataSourceSchemas } from '@/api/system/data_source'
-  import { postDataSourceExecution } from '@/api/data-source-execution'
+  import { getDataSourceDatabases, getDataSourceSchemas } from '@/api/system/resources/data-source'
+  import { postDataSourceExecution } from '@/api/data-factory/data-source-execution'
   type Target = { database_name: string; schema_name: string; redis_db: number | null }
   const props = defineProps<{
     sourceId?: number | null

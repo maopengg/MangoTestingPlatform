@@ -200,14 +200,14 @@
 </template>
 
 <script lang="ts" setup>
-import { requestFailureMessage } from '@/utils/load-error'
+import { requestFailureMessage } from '@/utils/request/load-error'
 
   import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
   import { Message, Modal } from '@arco-design/web-vue'
   import { useRoute, useRouter } from 'vue-router'
   import { useEnum } from '@/store/modules/get-enum'
   import useUserStore from '@/store/modules/user'
-  import { formatModulePath, formatProjectProductPath } from '@/utils/business-format'
+  import { formatModulePath, formatProjectProductPath } from '@/utils/formatting/business-format'
   import {
     getFunctionalContextResource,
     getFunctionalRequirementCases,
@@ -365,7 +365,7 @@ import { requestFailureMessage } from '@/utils/load-error'
     defects = defectsRegion.data,
     resources = resourcesRegion.data
   const enumTitle = (options: IterationUserOption[] = [], value: unknown) =>
-    options.find((item) => item.key === value)?.title || '-'
+    options.find((item) => item.value === value)?.label || '-'
   const formatRate = (value: number) => `${Number.isFinite(value) ? value.toFixed(0) : '0'}%`
   function invalidate() {
     ++generation

@@ -36,6 +36,8 @@ class DrainingMcpServer(uvicorn.Server):
             django.setup()
         from src.apps.data_factory.services.governance.datasource_governor import DatasourceGovernorService
         DatasourceGovernorService.policy()
+        from src.apps.auto_api.services.protocols.downloads import ApiDownloadScope
+        ApiDownloadScope.recover_at_startup()
         from src.apps.system.services.runtime_center.mcp_execution import McpExecutionLifecycle
         stop_event = Event()
         thread = Thread(target=_heartbeat_loop,

@@ -1,4 +1,4 @@
-import { normalizeEmptyListTotal } from '@/utils/api-response'
+import { normalizeEmptyListTotal } from '@/utils/request/api-response'
 export type ReportId = number | string
 export type ReportSummaryKey = 'total' | 'success' | 'fail' | 'warning' | 'proceed' | 'stay_begin' | 'stopped' | 'blocked' | 'excluded_count'
 export interface ReportOption { value: ReportId; label: string }
@@ -75,15 +75,26 @@ export function parseReportList(value: unknown) {
   })
   return { rows, total }
 }
-export function parseReportOptions(value: unknown): ReportOption[] {
-  const response = reportEnvelope(value)
-  if (!Array.isArray(response.data)) throw new Error('Invalid report options')
+function uniqueReportOptions(rows: Record<string, unknown>[]): ReportOption[] {
   const items = new Map<string, ReportOption>()
-  for (const entry of response.data) {
-    const row = reportObject(entry), value = reportId(row.key) ?? reportId(row.id) ?? reportId(row.value)
-    if (value !== null) items.set(String(value), { value, label: reportText(row.title) || reportText(row.name) || reportText(row.label) || String(value) })
+  for (const row of rows) {
+    const value = reportId(row.value)
+    if (value !== null && typeof row.label === 'string') items.set(String(value), { value, label: row.label })
   }
   return [...items.values()]
+}
+export function parseReportOptions(response: unknown): ReportOption[] {
+  const { data } = reportEnvelope(response)
+  if (!Array.isArray(data)) throw new Error('Invalid report options')
+  return uniqueReportOptions(data.map(reportObject))
+}
+export function parseReportTaskOptions(response: unknown): ReportOption[] {
+  const { data } = reportEnvelope(response)
+  if (!Array.isArray(data)) throw new Error('Invalid report task list')
+  return uniqueReportOptions(data.map((entry) => {
+    const row = reportObject(entry)
+    return { value: row.id, label: row.name }
+  }))
 }
 export function createReportCounts() { return { success: 0, fail: 0, warning: 0, pending: 0, todo: 0, stopped: 0, blocked: 0 } }
 export function parseReportTrendItems(value: unknown): ReportTrendItem[] {

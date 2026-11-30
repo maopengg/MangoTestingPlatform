@@ -2,6 +2,7 @@ import { deleted, get, post, put } from '@/api/http'
 import { readUserNames, invalidateUserNames } from './user-name-cache'
 import type { Response } from '@/api/http'
 import type { UserConfigUpdate } from '@/types/user-config'
+import { readApiOptionResponse, type ApiOption } from '@/api/option-response'
 
 function userNamesChanged(response: Response) {
   if (response.code === 200) invalidateUserNames()
@@ -9,21 +10,21 @@ function userNamesChanged(response: Response) {
 }
 
 export function getUserName(force = false) {
-  return readUserNames(() => get({
+  return readUserNames(() => get<ApiOption[]>({
     url: '/user/info/name',
     data: () => {
       return {}
     },
-  }), force)
+  }).then(readApiOptionResponse), force)
 }
 
 export function getUserDepartmentName() {
-  return get({
+  return get<ApiOption[]>({
     url: '/user/info/department/name',
     data: () => {
       return {}
     },
-  })
+  }).then(readApiOptionResponse)
 }
 
 export function getUserInfo(data: object) {
@@ -71,9 +72,14 @@ export function putUserApiKey(data: object) {
   })
 }
 
-export function getCurrentUserApiKey() {
+export function getCurrentUserAccess(token: string) {
+  return get<unknown>({ url: '/user/info/access', data: () => ({}), headers: { Authorization: token } })
+}
+
+export function getCurrentUserApiKey(token?: string) {
   return get({
     url: '/user/info/api-key',
+    ...(token ? { headers: { Authorization: token } } : {}),
     data: () => {
       return {}
     },
@@ -118,15 +124,18 @@ export function resetUserApiKey(data: object) {
   })
 }
 
-export function getUserConfig(key?: string) {
+export function getUserConfig(key?: string, context?: { token: string }) {
   return get<unknown>({
     url: '/user/info/config',
     data: () => key === undefined ? {} : { key },
+    ...(context ? { headers: { Authorization: context.token } } : {}),
   })
 }
 
-export function updateUserConfig(data: UserConfigUpdate) {
-  return put<unknown>({ url: '/user/info/config', data: () => data })
+export function updateUserConfig(data: UserConfigUpdate, context?: { token: string }) {
+  return put<unknown>({ url: '/user/info/config', data: () => data,
+    ...(context ? { headers: { Authorization: context.token } } : {}),
+  })
 }
 
 export function clearUserConfig(data: { key: string }) {

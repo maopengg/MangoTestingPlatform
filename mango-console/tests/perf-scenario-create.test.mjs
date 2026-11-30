@@ -188,7 +188,7 @@ test('actual parent passes navigation defaults and rejects stale created events 
     base, modules: {
       'vue-router': { useRoute: () => route, useRouter: () => ({ push: value => navigations.push(value) }) },
       '@/store/modules/user': { default: () => user },
-      '@/hooks/table': { usePagination: () => vue.reactive({ page: 1, pageSize: 20, setTotalSize() {} }) },
+      '@/hooks/table/table': { usePagination: () => vue.reactive({ page: 1, pageSize: 20, setTotalSize() {} }) },
     },
   })
   h.navigationCreateRef.value = { getCreateDefaults: () => selection }

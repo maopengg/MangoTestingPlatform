@@ -41,8 +41,8 @@ function chart(settings = {}) {
     modules: {
       vue: { ...vue, nextTick: settings.deferTicks ? () => { const tick = deferred(); ticks.push(tick); return tick.promise } : vue.nextTick,
         onMounted: fn => life.mount.push(fn), onBeforeUnmount: fn => life.unmount.push(fn), onActivated: fn => life.activate.push(fn), onDeactivated: fn => life.deactivate.push(fn) },
-      'vue-router': { useRoute: () => route }, '@/hooks/useEcharts': { default: useEcharts },
-      '@/hooks/useDisplayDensity': { scaleDensityLength: value => value.replace(/([\d.]+)px/g, (_, raw) => `${Number(raw) * density.value}px`) },
+      'vue-router': { useRoute: () => route }, '@/hooks/chart/useEcharts': { default: useEcharts },
+      '@/hooks/app/useDisplayDensity': { scaleDensityLength: value => value.replace(/([\d.]+)px/g, (_, raw) => `${Number(raw) * density.value}px`) },
     },
   })
   h.chartRef.value = vue.markRaw({ id: 'chart-node' })

@@ -1,15 +1,14 @@
 import { AxiosResponse } from 'axios'
-import type { App } from 'vue'
 import request from './axios.config'
 import { handleAuthExpired, isAuthExpiredResponse } from './auth-expired'
 import { ApiBusinessError } from './errors'
-import { isErrorReported, isSilentLoadRequest, markErrorReported, reportLoadError } from '@/utils/load-error'
-import { normalizeEmptyListTotal } from '@/utils/api-response'
+import { isErrorReported, isSilentLoadRequest, markErrorReported, reportLoadError } from '@/utils/request/load-error'
+import { normalizeEmptyListTotal } from '@/utils/request/api-response'
 import {
   containsLosslessJsonNumber,
   parseApiConfigLosslessJson,
   stringifyLosslessJson,
-} from '@/utils/lossless-json'
+} from '@/utils/serialization/lossless-json'
 
 // 定义请求选项
 export interface HttpOption {
@@ -20,8 +19,6 @@ export interface HttpOption {
   losslessJson?: boolean
   silentError?: boolean
   timeout?: number
-  beforeRequest?: () => void
-  afterRequest?: () => void
 }
 
 // 定义响应数据选项，这个需要根据后台人员给的实际字段来配置
@@ -41,8 +38,6 @@ export function http<T = any>({
   losslessJson,
   silentError,
   timeout,
-  beforeRequest,
-  afterRequest,
 }: HttpOption) {
   silentError = silentError ?? isSilentLoadRequest()
   const successHandler = (res: AxiosResponse<Response<T>>) => {
@@ -63,14 +58,12 @@ export function http<T = any>({
     throw error
   }
   const failHandler = (error: Response<Error>) => {
-    afterRequest && afterRequest()
     const failure = new Error(error.msg || '请求失败，未知异常')
     if (isErrorReported(error)) markErrorReported(failure)
     throw failure
   }
   method = method || 'GET'
   const params = Object.assign(typeof data === 'function' ? data() : data || {}, {})
-  beforeRequest && beforeRequest()
   const requestData = containsLosslessJsonNumber(params) ? stringifyLosslessJson(params) : params
   const requestConfig = {
     headers,
@@ -101,8 +94,6 @@ export function get<T = any>({
   url,
   data,
   method = 'GET',
-  beforeRequest,
-  afterRequest,
   losslessJson,
   silentError,
   timeout,
@@ -111,8 +102,6 @@ export function get<T = any>({
     url,
     method,
     data,
-    beforeRequest,
-    afterRequest,
     losslessJson,
     silentError,
     timeout,
@@ -125,8 +114,6 @@ export function post<T = any>({
   data,
   method = 'POST',
   headers,
-  beforeRequest,
-  afterRequest,
   losslessJson,
   silentError,
 }: HttpOption): Promise<Response> {
@@ -135,8 +122,6 @@ export function post<T = any>({
     method,
     data,
     headers,
-    beforeRequest,
-    afterRequest,
     losslessJson,
     silentError,
   })
@@ -146,8 +131,6 @@ export function put<T = any>({
   url,
   data,
   method = 'PUT',
-  beforeRequest,
-  afterRequest,
   losslessJson,
   silentError,
 }: HttpOption): Promise<Response> {
@@ -155,8 +138,6 @@ export function put<T = any>({
     url,
     method,
     data,
-    beforeRequest,
-    afterRequest,
     losslessJson,
     silentError,
   })
@@ -166,46 +147,12 @@ export function deleted<T = any>({
   url,
   data,
   method = 'DELETE',
-  beforeRequest,
-  afterRequest,
   silentError,
 }: HttpOption): Promise<Response> {
   return http<T>({
     url,
     method,
     data,
-    beforeRequest,
-    afterRequest,
     silentError,
   })
-}
-
-// 这里的声明主要以 'option api' 方式定义的组件提供选项，当然前提是你使用typescript语言开发的
-function install(app: App): void {
-  app.config.globalProperties.$http = http
-
-  app.config.globalProperties.$get = get
-
-  app.config.globalProperties.$post = post
-  app.config.globalProperties.$put = put
-  app.config.globalProperties.$deleted = deleted
-}
-
-export default {
-  install,
-  get,
-  post,
-  put,
-  deleted,
-}
-
-declare module '@vue/runtime-core' {
-  // 为 `this.$` 提供类型声明
-  interface ComponentCustomProperties {
-    $get: <T>(options: HttpOption) => Promise<Response<T>>
-    $post: <T>(options: HttpOption) => Promise<Response<T>>
-    $put: <T>(options: HttpOption) => Promise<Response<T>>
-    $delete: <T>(options: HttpOption) => Promise<Response<T>>
-    $http: <T>(options: HttpOption) => Promise<Response<T>>
-  }
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { useLatestRequest } from '../../src/hooks/use-latest-request.ts'
+import { useLatestRequest } from '../../src/hooks/request/use-latest-request.ts'
 
 test('只有最后发起的请求可以更新页面状态', () => {
   const { beginRequest, isLatestRequest } = useLatestRequest()

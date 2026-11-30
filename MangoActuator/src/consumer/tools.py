@@ -8,7 +8,7 @@ import asyncio
 
 from src.models.system_model import CmdTestModel
 from src.network import ActuatorToolsEventEnum, socket_conn
-from mangotools.enums import ClientTypeEnum
+from mangotools.enums import ClientTypeEnum, NotificationLevelEnum
 from mangotools.enums import TestCaseTypeEnum
 from src.settings import settings
 from src.tools.set_config import SetConfig
@@ -81,6 +81,7 @@ class Tools:
 
         await socket_conn.async_send(
             '刷新执行器方法缓存成功',
+            level=NotificationLevelEnum.SUCCESS,
             func_name=ActuatorToolsEventEnum.SET_OPERATION_OPTIONS.value,
             is_notice=ClientTypeEnum.WEB,
             func_args={'version': settings.SETTINGS.get('version'), 'data': func_info}
@@ -132,6 +133,7 @@ class Tools:
         }
         await socket_conn.async_send(
             '执行器配置读取完成',
+            level=NotificationLevelEnum.INFO,
             func_name=ActuatorToolsEventEnum.SET_ACTUATOR_CONFIG_SNAPSHOT.value,
             is_notice=ClientTypeEnum.WEB,
             func_args=result,
@@ -163,6 +165,7 @@ class Tools:
         }
         await socket_conn.async_send(
             message,
+            level=NotificationLevelEnum.SUCCESS if status else NotificationLevelEnum.ERROR,
             func_name=ActuatorToolsEventEnum.SET_ACTUATOR_CONFIG_SAVE_RESULT.value,
             is_notice=ClientTypeEnum.WEB,
             func_args=result,

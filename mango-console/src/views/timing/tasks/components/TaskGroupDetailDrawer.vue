@@ -32,14 +32,14 @@
 </template>
 
 <script setup lang="ts">
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
 import { onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Message } from '@arco-design/web-vue'
 import useUserStore from '@/store/modules/user'
 import usePermissionStore from '@/store/modules/permission'
-import { getScheduledTaskGroupDetail, updateScheduledTaskGroupMemberStatus } from '@/api/system/tasks'
-import { formatModulePath } from '@/utils/business-format'
+import { getScheduledTaskGroupDetail, updateScheduledTaskGroupMemberStatus } from '@/api/system/scheduling/tasks'
+import { formatModulePath } from '@/utils/formatting/business-format'
 import { taskEditorResponse, type TaskEditorId } from '../task-editor-records'
 import { taskListId } from '../task-list-records'
 import { readTaskGroupDetail, readTaskGroupMemberUpdate, taskGroupSyncColor, taskGroupSyncText, type TaskGroupDetail, type TaskGroupMember } from '../task-group-detail-records'

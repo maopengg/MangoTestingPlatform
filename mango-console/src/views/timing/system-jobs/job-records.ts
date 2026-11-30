@@ -1,4 +1,4 @@
-import { normalizeEmptyListTotal } from '@/utils/api-response'
+import { normalizeEmptyListTotal } from '@/utils/request/api-response'
 export type SystemJobId = number | string
 export interface SystemJobFire {
   id: SystemJobId

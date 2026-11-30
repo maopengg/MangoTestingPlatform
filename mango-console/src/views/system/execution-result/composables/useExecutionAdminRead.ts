@@ -1,6 +1,6 @@
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 import { ref } from 'vue'
-import { useLatestRequest } from '@/hooks/use-latest-request'
+import { useLatestRequest } from '@/hooks/request/use-latest-request'
 
 /** One independent read region, with an owner-provided identity and query snapshot. */
 export function useExecutionAdminRead<T>(options: {

@@ -325,7 +325,7 @@
   <CleanupCompensationDrawer ref="compensationRef" @completed="load()" />
 </template>
 <script setup lang="ts">
-  import { reportLoadError } from '@/utils/load-error'
+  import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, ref, shallowRef } from 'vue'
   import { Message } from '@arco-design/web-vue'

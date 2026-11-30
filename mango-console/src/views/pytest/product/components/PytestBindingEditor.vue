@@ -70,7 +70,7 @@
         <a-select
           v-model="draft.auto_type"
           :options="enumStore.test_case_type"
-          :field-names="fieldNames"
+
           allow-search
           allow-clear
           placeholder="请选择自动化类型"
@@ -104,7 +104,7 @@
 </template>
 
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import {
     computed,
@@ -121,7 +121,6 @@ import { reportLoadError } from '@/utils/load-error'
   import { useProject } from '@/store/modules/get-project'
   import { useEnum } from '@/store/modules/get-enum'
   import useUserStore from '@/store/modules/user'
-  import { fieldNames } from '@/setting'
   import {
     getPytestProductTestDirectories,
     postPytestProductImport,

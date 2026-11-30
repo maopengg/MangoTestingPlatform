@@ -4,15 +4,27 @@ from django.db import transaction
 from django.utils import timezone
 from pydantic import ValidationError
 
-from src.apps.user.constants import USER_CONFIG_ITEMS
+from src.apps.user.constants import USER_CONFIG_ITEMS, USER_GUIDE_CONFIG_ITEMS
 from src.apps.user.exceptions import USER_CONFIG_INVALID, USER_TEST_ENVIRONMENT_NOT_FOUND, UserError
 from src.apps.user.models import User
-from src.apps.user.schemas.preferences import InterfacePreferences, UserConfigBatch
+from src.apps.user.schemas.preferences import InterfacePreferences, NotificationSubscriptions, UserConfigBatch
+from src.apps.system.services.catalog.notification import NotificationCatalog
 from src.apps.test_center.enums.environment import EnvironmentEnum
 
 
 class UserConfigService:
     """User.config 为固定字段的扁平配置列表；配置写入统一在此校验和合并。"""
+
+    @staticmethod
+    def _notification_value(value, _previous=None):
+        try:
+            config = NotificationSubscriptions.model_validate(value)
+        except ValidationError as error:
+            raise UserError(USER_CONFIG_INVALID) from error
+        keys = [key.value for key in config.disabled]
+        if len(keys) != len(set(keys)) or not set(keys) <= NotificationCatalog.configurable_keys():
+            raise UserError(USER_CONFIG_INVALID)
+        return {'version': 1, 'disabled': sorted(keys)}
 
     @staticmethod
     def _now_text():
@@ -73,7 +85,25 @@ class UserConfigService:
                                             description=item.get('description', ''), clearable=item.get('clearable', True),
                                             updated_at=item.get('updated_at')))
             items.extend(cls._entry(key, value) for key, value in source.items() if key != 'personal_cache')
+        items = [item for item in items if item['key'] != 'first_login_guide_mcp']
+        legacy = next((item for item in items if item['key'] == 'first_login_guide'), None)
+        if legacy is not None:
+            items = [item for item in items if item['key'] != 'first_login_guide']
+            existing = {item['key'] for item in items}
+            value = legacy['value']
+            pages = value.get('pages') if isinstance(value, dict) else None
+            for key in USER_GUIDE_CONFIG_ITEMS:
+                page = key.removeprefix('first_login_guide_')
+                if key in existing or isinstance(pages, dict) and page not in pages:
+                    continue
+                state = pages[page] if isinstance(pages, dict) else value
+                if isinstance(state, dict):
+                    state = {name: content for name, content in state.items() if name != 'pages'}
+                items.append(cls._entry(key, state, updated_at=legacy['updated_at']))
         for item in items:
+            if item['key'] in USER_GUIDE_CONFIG_ITEMS:
+                # 旧对象和空占位均已消费展示资格；GET 仅规范化返回，明确写入时再持久化。
+                item['value'] = item['value'] if isinstance(item['value'], bool) else True
             if item['key'] == 'selected_environment':
                 try:
                     value = item['value']
@@ -109,7 +139,27 @@ class UserConfigService:
             return {}
 
     @classmethod
-    def update(cls, user: User, value) -> list[dict]:
+    def _guide_value(cls, value):
+        if not isinstance(value, bool):
+            raise UserError(USER_CONFIG_INVALID)
+        return value
+
+    @classmethod
+    def suppress_first_login_guide(cls, user: User) -> bool:
+        with transaction.atomic():
+            current = User.objects.select_for_update().get(pk=user.id)
+            items = cls._items(current)
+            if any(item['key'] in USER_GUIDE_CONFIG_ITEMS for item in items):
+                return False
+            now = cls._now_text()
+            current.config = [*items, *(cls._entry(key, True, updated_at=now)
+                                       for key in USER_GUIDE_CONFIG_ITEMS)]
+            current.update_user_id = None
+            current.save(update_fields=['config', 'update_user', 'update_time'])
+            return True
+
+    @classmethod
+    def update(cls, user: User, value, *, claimed_keys: list[str] | None = None) -> list[dict]:
         try:
             patches = UserConfigBatch.model_validate({'items': value}).items
         except ValidationError as error:
@@ -117,18 +167,28 @@ class UserConfigService:
         keys = [item.key for item in patches]
         if len(set(keys)) != len(keys) or any(key not in USER_CONFIG_ITEMS for key in keys):
             raise UserError(USER_CONFIG_INVALID)
-        validators = {'interface': cls._interface_value, 'selected_environment': cls._environment_value}
+        validators = {'interface': cls._interface_value, 'selected_environment': cls._environment_value,
+                      'notification_subscriptions': cls._notification_value}
         with transaction.atomic():
             current = User.objects.select_for_update().get(pk=user.id)
             items = {item['key']: item for item in cls._items(current)}
-            normalized = {item.key: validators[item.key](item.value, items.get(item.key, {}).get('value'))
-                          if item.value is not None else None for item in patches}
             now = cls._now_text()
+            normalized = {}
+            for item in patches:
+                if item.key in USER_GUIDE_CONFIG_ITEMS:
+                    guide = cls._guide_value(item.value)
+                    if item.key not in items or guide != items[item.key]['value']:
+                        normalized[item.key] = guide
+                        if guide and claimed_keys is not None:
+                            claimed_keys.append(item.key)
+                else:
+                    normalized[item.key] = validators[item.key](item.value, items.get(item.key, {}).get('value')) if item.value is not None else None
             for key, item_value in normalized.items():
                 items[key] = cls._entry(key, item_value, updated_at=now)
             current.config = list(items.values())
             current.update_user_id = user.id
-            current.save(update_fields=['config', 'update_user', 'update_time'])
+            if normalized:
+                current.save(update_fields=['config', 'update_user', 'update_time'])
             result = cls.read(current)
         user.config = deepcopy(current.config)
         return result
@@ -140,12 +200,10 @@ class UserConfigService:
         with transaction.atomic():
             current = User.objects.select_for_update().get(pk=user.id)
             items = cls._items(current)
-            entry = next((item for item in items if item['key'] == key), None)
-            if not entry or entry['value'] is None:
+            remaining = [item for item in items if item['key'] != key]
+            if len(remaining) == len(items):
                 return 0
-            entry['value'] = None
-            entry['updated_at'] = cls._now_text()
-            current.config = items
+            current.config = remaining
             current.update_user_id = user.id
             current.save(update_fields=['config', 'update_user', 'update_time'])
         user.config = deepcopy(current.config)

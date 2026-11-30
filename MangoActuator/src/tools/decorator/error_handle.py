@@ -5,7 +5,7 @@
 # @Author : 毛鹏
 import traceback
 
-from mangotools.enums import ClientTypeEnum
+from mangotools.enums import ClientTypeEnum, NotificationLevelEnum
 from src.tools.log_collector import log
 from src.services.system_error_reporter import ActuatorSystemErrorReporter
 
@@ -27,6 +27,7 @@ def async_error_handle(is_error=False):
                 from src.network import socket_conn
                 await socket_conn.async_send(
                     code=300,
+                    level=NotificationLevelEnum.ERROR,
                     msg=f"发生未知异常，请先自行查看错误信息后联系管理员！错误信息：{error}",
                     is_notice=ClientTypeEnum.WEB
                 )
@@ -54,6 +55,7 @@ def sync_error_handle(is_error=False):
                 from src.network import socket_conn
                 socket_conn.sync_send(
                     code=300,
+                    level=NotificationLevelEnum.ERROR,
                     msg=f"发生未知异常，请先自行查看错误信息后联系管理员！错误信息：{error}",
                     is_notice=ClientTypeEnum.WEB
                 )

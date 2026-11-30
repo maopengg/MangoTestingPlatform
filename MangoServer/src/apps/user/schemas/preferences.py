@@ -4,6 +4,12 @@ from pydantic import Field, JsonValue, StrictBool, StrictInt, model_validator
 from typing_extensions import Self
 
 from src.common.schemas import StrictSchema
+from src.apps.system.enums.notification import NotificationTopicEnum
+
+
+class NotificationSubscriptions(StrictSchema):
+    version: Literal[1] = 1
+    disabled: list[NotificationTopicEnum] = Field(default_factory=list, max_length=100)
 
 
 class InterfaceActionBarPreferences(StrictSchema):

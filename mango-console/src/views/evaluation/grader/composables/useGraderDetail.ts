@@ -1,5 +1,5 @@
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 import { onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
 import { getGrader } from '@/api/evaluation'
 import type { GraderCatalogEntry } from '../../types'

@@ -9,6 +9,7 @@ const base = path.resolve('src/views/config/product')
 const record = (id = 1) => ({
   id,
   name: 'Example',
+  description: 'Example product purpose',
   project: { id: 4, name: 'Project' },
   owners: [{ id: 7 }],
   ui_client_type: 0,
@@ -41,7 +42,7 @@ function setup(name, bindings, api = {}, props = {}) {
           projectProductName: async () => {},
         }),
       },
-      '@/hooks/table': {
+      '@/hooks/table/table': {
         useTableIndexColumn: () => ({ key: 'index' }),
         useTableColumn: (rows) => rows,
       },
@@ -114,7 +115,7 @@ test('editor isolates drafts and preserves missing project labels and zero types
     assert.deepEqual(row.owners, [{ id: 7 }])
     assert.equal(b.draft.name, '')
     assert.equal(a.draft.ui_client_type, 0)
-    assert.deepEqual(a.editorProjectOptions.value, [{ key: 4, title: 'Project' }])
+    assert.deepEqual(a.editorProjectOptions.value, [{ value: 4, label: 'Project' }])
     a.exposed.close()
     a.open()
     assert.deepEqual(a.draft.owners, [])
@@ -161,6 +162,7 @@ test('failed save keeps input and permits retry', async () => {
     Object.assign(s.draft, {
       project: 0,
       name: 'New',
+      description: 'New product purpose',
       owners: [7],
       ui_client_type: 0,
       api_client_type: 0,
@@ -172,6 +174,31 @@ test('failed save keeps input and permits retry', async () => {
     assert.equal(await s.save(), true)
   } finally {
     s.dispose()
+  }
+})
+test('description is required on create and edit, and valid saves trim it', async () => {
+  for (const editing of [false, true]) {
+    const calls = [], save = async (payload) => {
+      calls.push(payload)
+      return { msg: 'ok' }
+    }
+    const s = edit({ postUserProduct: save, putUserProduct: save })
+    try {
+      s.open(editing ? { ...record(), description: null } : undefined)
+      Object.assign(s.draft, { project: 4, name: 'Example', owners: [7], ui_client_type: 0, api_client_type: 0 })
+      assert.equal(s.formItems.find((item) => item.key === 'description').required, true)
+      for (const value of ['', ' \n\t ']) {
+        s.draft.description = value
+        assert.equal(await s.save(), false)
+        assert.equal(s.visible.value, true)
+        assert.equal(calls.length, 0)
+      }
+      s.draft.description = '  Product purpose\nRepository information  '
+      assert.equal(await s.save(), true)
+      assert.equal(calls[0].description, 'Product purpose\nRepository information')
+    } finally {
+      s.dispose()
+    }
   }
 })
 test('cleared required type is rejected', async () => {
@@ -279,11 +306,11 @@ test('identity changes discard project options and reject old delete callbacks',
   try {
     const pending=s.refreshProductProjectOptions();s.onDelete(record())
     s.user.roleId=2
-    old.resolve({data:[{key:4,title:'Old'}]});await pending
+    old.resolve({data:[{value:4,label:'Old'}]});await pending
     assert.deepEqual(s.productProjectOptions.value,[])
     assert.equal(await s.dialogs[0].config.onBeforeOk(),false);assert.equal(writes,0)
-    fresh.resolve({data:[{key:5,title:'Fresh'}]});await flush()
-    assert.deepEqual(s.productProjectOptions.value,[{key:5,title:'Fresh'}])
+    fresh.resolve({data:[{value:5,label:'Fresh'}]});await flush()
+    assert.deepEqual(s.productProjectOptions.value,[{value:5,label:'Fresh'}])
   } finally {s.dispose()}
 })
 
@@ -291,7 +318,7 @@ test('project selection can be prepared before options arrive and preserves ID t
   const s=edit()
   try {
     s.open(undefined,'4');assert.equal(s.draft.project,'4')
-    s.exposed.close();s.props.projects=[{key:4,title:'Project'}]
+    s.exposed.close();s.props.projects=[{value:4,label:'Project'}]
     s.open(undefined,'4');assert.equal(s.draft.project,4)
   } finally {s.dispose()}
 })

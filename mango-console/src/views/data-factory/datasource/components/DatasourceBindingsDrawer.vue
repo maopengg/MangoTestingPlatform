@@ -41,8 +41,8 @@
             <template v-else-if="item.key === 'environment'" #cell="{ record }">
               <a-tag :color="enumStore.colors[record.environment]" size="small">{{
                 enumStore.environment_type.find(
-                  (item) => String(item.key) === String(record.environment)
-                )?.title ?? record.environment
+                  (item) => String(item.value) === String(record.environment)
+                )?.label ?? record.environment
               }}</a-tag>
             </template>
             <template v-else-if="item.key === 'data_source'" #cell="{ record }">{{
@@ -85,7 +85,7 @@
   <DatasourceBindingEditor ref="editorRef" @saved="onSaved" @saving-change="onEditorSaving" />
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { reactive, ref } from 'vue'
   import { Message, Modal } from '@arco-design/web-vue'

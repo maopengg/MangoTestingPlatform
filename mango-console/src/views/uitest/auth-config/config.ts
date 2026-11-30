@@ -1,9 +1,9 @@
-import { useTableIndexColumn, useTableColumn } from '@/hooks/table'
-import { createUpdateUserCondition, updateUserColumn } from '@/utils/update-user'
+import { useTableIndexColumn, useTableColumn } from '@/hooks/table/table'
+import { createUpdateUserCondition, updateUserColumn } from '@/components/table/config/update-user'
 import { reactive } from 'vue'
 import type { FormItem } from '@/types/components'
-import { createIdSearchValue } from '@/utils/id-search'
-import { enableMultiSelectSearch } from '@/utils/search-condition'
+import { createIdSearchValue } from '@/components/table/config/id-search'
+import { enableMultiSelectSearch } from '@/utils/search/search-condition'
 
 export function createConditionItems(): FormItem[] {
   const fields: Array<Omit<FormItem, 'disabled'>> = [

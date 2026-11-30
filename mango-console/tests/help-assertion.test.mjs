@@ -13,7 +13,7 @@ const base = path.resolve('src/views/help/assertion'),
 new Function(
   'exports',
   'require',
-  ts.transpileModule(readFileSync('src/utils/lossless-json.ts', 'utf8'), {
+  ts.transpileModule(readFileSync('src/utils/serialization/lossless-json.ts', 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText
 )(lossless, require)
@@ -114,7 +114,7 @@ function fixture(api = {}, vueOverrides = {}) {
         },
         '@/store/modules/user': { default: () => user },
         'vue-router': { useRoute: () => route },
-        '@/utils/lossless-json': lossless,
+        '@/utils/serialization/lossless-json': lossless,
         '@arco-design/web-vue': {
           Message: Object.fromEntries(
             ['warning', 'success', 'error'].map((k) => [

@@ -11,7 +11,7 @@
         <a-input :model-value="draft.description ?? ''" placeholder="请输入任务描述" @update:model-value="draft.description = $event" />
       </a-form-item>
       <a-form-item class="mango-simple-form-item" label="测试环境">
-        <a-select v-model="draft.test_env" :options="enumStore.environment_type" :field-names="fieldNames" placeholder="可选；选择后向脚本注入域名和数据库配置" allow-clear allow-search value-key="key" />
+        <a-select v-model="draft.test_env" :options="enumStore.environment_type" placeholder="可选；选择后向脚本注入域名和数据库配置" allow-clear allow-search />
       </a-form-item>
       <a-form-item class="mango-simple-form-item" label="是否通知">
         <a-switch v-model="draft.is_notice" :checked-value="1" :unchecked-value="0" size="small" />
@@ -33,15 +33,14 @@
 </template>
 
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, reactive, ref } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
-  import { getSystemNoticeName } from '@/api/system/notice_group'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
+  import { getSystemNoticeName } from '@/api/system/resources/notice-group'
   import { postMonitoringTask, putMonitoringTask } from '@/api/monitoring/task'
   import { useEnum } from '@/store/modules/get-enum'
-  import { fieldNames } from '@/setting'
   import { createTaskEditorDraft, productId, readNoticeOptions, readTaskEditorRecord, taskEditorPayload } from '../editor-draft'
   import { useMonitoringTaskScope } from '../composables/useMonitoringTaskScope'
   import type { NoticeOption, ProductSelection, TaskEditorHandle } from '../types'

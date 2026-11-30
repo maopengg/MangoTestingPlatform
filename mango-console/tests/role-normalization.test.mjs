@@ -79,7 +79,7 @@ test('permission writes fix role and key snapshots; load/saving prevent events a
   pending.reject({ msg: 'Denied' }); await saving; assert.equal(h.permissionPanel.saving, false); assert.equal(h.canSavePermission.value, true)
 })
 test('guest target stays immutable while empty caller permissions do not preblock other role writes', async t => {
-  const h = setupRolePage({ getUserAllRole: async () => ok([{ ...row(), title: '游客' }]) }); t.after(h.close)
+  const h = setupRolePage({ getUserAllRole: async () => ok([{ ...row(), label: '游客' }]) }); t.after(h.close)
   h.mount(); await flush(); h.onUpdate(h.roles.value[0]); h.onDelete(h.roles.value[0]); h.onActionCheck('system.role:change', false); await h.onSavePermission()
   assert.equal(h.editorVisible.value, false); assert.equal(h.dialogs.length, 0); assert.equal(h.calls.filter(c => c[0].startsWith('put')).length, 0)
   await h.onSelectRole({ id: 2, name: 'Other', description: '' }); await h.onSavePermission()

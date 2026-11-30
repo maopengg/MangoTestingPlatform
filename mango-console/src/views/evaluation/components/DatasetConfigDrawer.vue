@@ -133,7 +133,7 @@
   </BaseSidePanel>
 </template>
 <script setup lang="ts">
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import { computed, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
   import BaseSidePanel from '@/components/overlays/BaseSidePanel.vue'
@@ -141,7 +141,7 @@
   import JsonDisplay from '@/components/display/JsonDisplay.vue'
   import { useRoute } from 'vue-router'
   import useUserStore from '@/store/modules/user'
-  import { cloneLosslessJson } from '@/utils/lossless-json'
+  import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
   import { updateDatasetVersion, previewDatasetInputs } from '@/api/evaluation'
   import { inputVariableColumns, datasetConfigurationError } from '../dataset/workflow'
   import { createDatasetConfiguration, datasetInputFields } from '../dataset/configuration'

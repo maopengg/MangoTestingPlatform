@@ -1,4 +1,4 @@
-import { normalizeEmptyListTotal } from '@/utils/api-response'
+import { normalizeEmptyListTotal } from '@/utils/request/api-response'
 export type DepartmentId = number | string
 export interface DepartmentForm { name: string; status: 0 | 1; description: string }
 export interface DepartmentRow extends DepartmentForm {

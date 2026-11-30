@@ -241,8 +241,8 @@ class TasksViews(ViewSet):
             ]
         data = [
             {
-                'key': task.id,
-                'title': f'{task.module.name if task.module else "全部模块"}/{task.name}',
+                'value': task.id,
+                'label': f'{task.module.name if task.module else "全部模块"}/{task.name}',
                 'name': task.name,
                 'project_product_id': task.project_product_id,
                 'module_id': task.module_id,

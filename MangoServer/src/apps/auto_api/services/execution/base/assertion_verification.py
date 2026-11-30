@@ -100,7 +100,10 @@ class ApiAssertionVerificationService:
             )
             assertion_results, status, error_message = case_parameter.verify_all_assertions(response)
         finally:
-            test_setup.close_db_connections()
+            try:
+                test_setup.close_downloads()
+            finally:
+                test_setup.close_db_connections()
 
         effective_results = [
             item for item in assertion_results

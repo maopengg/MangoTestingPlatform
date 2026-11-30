@@ -4,7 +4,7 @@ import type {
   ApiAssertionVerifyResult,
   ApiCaseParameterPayload,
   ApiCaseParameterQuery,
-} from '@/types/api-test/case-parameter'
+} from '@/types/apitest/case-parameter'
 
 export function getApiCaseDetailedParameter(data: ApiCaseParameterQuery) {
   return get({

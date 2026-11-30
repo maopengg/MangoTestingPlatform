@@ -94,7 +94,7 @@
 
 <script setup lang="ts">
   import { computed, ref, watch } from 'vue'
-  import { cloneLosslessJson, stringifyLosslessJson } from '@/utils/lossless-json'
+  import { cloneLosslessJson, stringifyLosslessJson } from '@/utils/serialization/lossless-json'
   import type { MockAssertionMethodOption, MockCondition } from '@/api/apitest/mock'
   import { sourceOptions } from '../config'
   import { editorKey } from '../form'

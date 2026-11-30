@@ -13,10 +13,10 @@ new Function(
 )(exports)
 const { loadAllProducts, groupProducts, productEditorProjectOptions } = exports
 const projects = [
-  { key: null, title: '选择项目' },
-  { key: 1, title: '项目甲' },
-  { key: 2, title: '项目乙' },
-  { key: 3, title: '空项目' },
+  { value: null, label: '选择项目' },
+  { value: 1, label: '项目甲' },
+  { value: 2, label: '项目乙' },
+  { value: 3, label: '空项目' },
 ]
 const products = [
   {
@@ -48,7 +48,7 @@ const products = [
 test('product editor displays the current project even when it is absent from selectable projects', () => {
   const current = { id: 4, name: '项目丁' }
   const options = productEditorProjectOptions(projects, current)
-  assert.deepEqual(options.at(-1), { key: 4, title: '项目丁' })
+  assert.deepEqual(options.at(-1), { value: 4, label: '项目丁' })
   assert.equal(projects.length, 4)
   assert.equal(productEditorProjectOptions(projects, null), projects)
   const page = readFileSync('src/views/config/product/components/ProductEditor.vue', 'utf8')
@@ -58,21 +58,21 @@ test('product editor displays the current project even when it is absent from se
 
 test('project selection preserves the form ID type and fresh option labels without duplicates', () => {
   const options = [
-    { key: '4', title: '项目新名称' },
-    { key: 5, title: '项目戊' },
+    { value: '4', label: '项目新名称' },
+    { value: 5, label: '项目戊' },
   ]
   const result = productEditorProjectOptions(options, { id: 4, name: '项目旧名称' })
   assert.deepEqual(result, [
-    { key: 4, title: '项目新名称' },
-    { key: 5, title: '项目戊' },
+    { value: 4, label: '项目新名称' },
+    { value: 5, label: '项目戊' },
   ])
-  assert.equal(options[0].key, '4')
+  assert.equal(options[0].value, '4')
   assert.deepEqual(productEditorProjectOptions([], { id: 4, name: '项目丁' }), [
-    { key: 4, title: '项目丁' },
+    { value: 4, label: '项目丁' },
   ])
 })
 
-test('product configuration exposes optional multiline description and project prerequisite', () => {
+test('product configuration exposes required multiline description and project prerequisite', () => {
   const config = readFileSync('src/views/config/product/config.ts', 'utf8')
   const page = readFileSync('src/views/config/product/components/ProductEditor.vue', 'utf8')
   const overview = readFileSync('src/views/config/product/components/ProductOverview.vue', 'utf8')
@@ -155,7 +155,7 @@ test('overview, CRUD form and navigation workbench compile', () => {
   for (const filename of [
     'src/views/config/product/index.vue',
     'src/views/config/product/components/ProductOverview.vue',
-    'src/components/business/ProjectProductNavigationWorkbench.vue',
+    'src/components/business/navigation/ProjectProductNavigationWorkbench.vue',
   ]) {
     const { descriptor, errors } = parse(readFileSync(filename, 'utf8'), { filename })
     assert.deepEqual(errors, [])

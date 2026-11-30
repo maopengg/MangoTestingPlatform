@@ -1,6 +1,6 @@
 import { ref, reactive, onScopeDispose } from 'vue'
 import { putApiInfo } from '@/api/apitest/info'
-import { cloneLosslessJson, stringifyLosslessJson } from '@/utils/lossless-json'
+import { cloneLosslessJson, stringifyLosslessJson } from '@/utils/serialization/lossless-json'
 import { normalizeApiInfoRecord } from '../record'
 import type { ApiInfoId, ApiInfoRecord, ApiInfoPatch } from '../types'
 

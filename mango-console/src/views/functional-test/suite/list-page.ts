@@ -1,4 +1,4 @@
-import { normalizeEmptyListTotal } from '@/utils/api-response'
+import { normalizeEmptyListTotal } from '@/utils/request/api-response'
 export function readListPage(value: unknown) {
   value = normalizeEmptyListTotal(value)
 

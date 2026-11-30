@@ -1,5 +1,5 @@
 <template>
-  <TableBody ref="tableBody" plain class="mango-detail-workbench-page">
+  <TableBody ref="tableBody" plain class="mango-detail-workbench-page" data-onboarding="case-list">
     <template #header>
       <TableHeader title="测试用例" />
     </template>
@@ -33,13 +33,11 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="fieldNames"
                   :options="list.users.value"
                   :loading="list.usersLoading.value"
                   :placeholder="item.placeholder"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onSearchRefresh"
                 />
               </template>
@@ -48,13 +46,11 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="fieldNames"
                   :options="list.users.value"
                   :loading="list.usersLoading.value"
                   :placeholder="item.placeholder"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onSearchRefresh"
                 />
               </template>
@@ -63,13 +59,12 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="fieldNames"
+
                   :loading="enumsLoading"
                   :options="enumStore.task_status"
                   :placeholder="item.placeholder"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onSearchRefresh"
                 />
               </template>
@@ -78,13 +73,12 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="fieldNames"
+
                   :loading="enumsLoading"
                   :options="enumStore.case_level"
                   :placeholder="item.placeholder"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onSearchRefresh"
                 />
               </template>
@@ -93,13 +87,12 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="fieldNames"
+
                   :loading="enumsLoading"
                   :options="enumStore.api_case_scenario_layer"
                   :placeholder="item.placeholder"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onSearchRefresh"
                 />
               </template>
@@ -108,27 +101,25 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="fieldNames"
+
                   :loading="enumsLoading"
                   :options="enumStore.api_case_scenario_type"
                   :placeholder="item.placeholder"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onSearchRefresh"
                 />
               </template>
               <template v-else-if="item.type === 'select' && item.key === 'scenario_tags'">
                 <MangoSearchSelect
                   v-model="item.value"
-                  :field-names="fieldNames"
+
                   :loading="enumsLoading"
                   :options="enumStore.api_case_scenario_tag"
                   :placeholder="item.placeholder"
                   allow-clear
                   allow-search
                   multiple
-                  value-key="key"
                   @change="onSearchRefresh"
                 />
               </template>
@@ -163,9 +154,9 @@
           </TableTabs>
         </template>
 
-      
-      
-      
+
+
+
       <MangoRequestFeedback v-if="actions.error.value" :message="(actions.error.value)" />
       <a-table
         class="mango-native-scroll-table"
@@ -216,7 +207,7 @@
             </template>
             <template v-else-if="item.key === 'level'" #cell="{ record }">
               <a-tag :color="enumStore.colors[record?.level]" size="small"
-                >{{ record.level !== null ? enumStore.case_level[record.level]?.title || '-' : '-' }}
+                >{{ record.level !== null ? enumStore.case_level[record.level]?.label || '-' : '-' }}
               </a-tag>
             </template>
             <template v-else-if="item.key === 'case_people'" #cell="{ record }">
@@ -224,7 +215,7 @@
             </template>
             <template v-else-if="item.key === 'status'" #cell="{ record }">
               <a-tag :color="enumStore.status_colors[record.status]" size="small"
-                >{{ enumStore.task_status[record.status]?.title || '-' }}
+                >{{ enumStore.task_status[record.status]?.label || '-' }}
               </a-tag>
             </template>
             <template v-else-if="item.key === 'publication_status'" #cell="{ record }">
@@ -261,24 +252,23 @@
   <UiCaseTaskBindingModal ref="taskBindingRef" @saved="saved()" />
 </template>
 <script setup lang="ts">
-  import MangoSearchSelect from '@/components/business/MangoSearchSelect.vue'
-import { reportLoadError } from '@/utils/load-error'
+  import MangoSearchSelect from '@/components/forms/MangoSearchSelect.vue'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, onMounted, ref } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { Message } from '@arco-design/web-vue'
-  import { usePagination } from '@/hooks/table'
-  import { usePagePolling, isPendingExecution } from '@/hooks/use-page-polling'
+  import { usePagination } from '@/hooks/table/table'
+  import { usePagePolling, isPendingExecution } from '@/hooks/request/use-page-polling'
   import { useEnum } from '@/store/modules/get-enum'
   import useUserStore from '@/store/modules/user'
-  import { usePageData } from '@/store/page-data'
-  import { fieldNames } from '@/setting'
-  import { getFormItems } from '@/utils/datacleaning'
-  import { getItemValue, setItemValue, formatProjectProductPath, formatModulePath } from '@/utils/business-format'
-  import type { NavigationCreateSource } from '@/utils/navigation-create-defaults'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
+  import { usePageData } from '@/store/modules/page-data'
+  import { getFormItems } from '@/utils/forms/values'
+  import { getItemValue, setItemValue, formatProjectProductPath, formatModulePath } from '@/utils/formatting/business-format'
+  import type { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
   import ExecutionSceneTagGrid from '@/components/display/ExecutionSceneTagGrid.vue'
-  import CasePublicationReviewModal from '@/components/business/CasePublicationReviewModal.vue'
+  import CasePublicationReviewModal from '@/components/business/publication/CasePublicationReviewModal.vue'
   import UiCaseMetadataEditor from './components/UiCaseMetadataEditor.vue'
   import UiCaseSuiteEditor from './components/UiCaseSuiteEditor.vue'
   import UiCaseTaskBindingModal from './components/UiCaseTaskBindingModal.vue'
@@ -350,8 +340,8 @@ import { reportLoadError } from '@/utils/load-error'
   }
   function getEnumTitle(options: unknown, value: unknown): string {
     if (!Array.isArray(options)) return '-'
-    const row = options.find(item => item && typeof item === 'object' && String(item.key) === String(value))
-    return typeof row?.title === 'string' ? row.title : '-'
+    const row = options.find(item => item && typeof item === 'object' && String(item.value) === String(value))
+    return typeof row?.label === 'string' ? row.label : '-'
   }
   async function loadEnums() {
     if (!scope.available()) return

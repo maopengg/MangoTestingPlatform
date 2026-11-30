@@ -168,7 +168,7 @@ class AddTasks:
 
     def notify_actuator_task_available(self, task_type: TestCaseTypeEnum):
         try:
-            from src.apps.system.services.socket_link.message_service import SocketMessageService
+            from src.apps.system.services.websocket.message_service import SocketMessageService
             from src.apps.user.models import User
             from src.apps.system.enums import ServerToolsCommandEnum
             from src.apps.system.enums import ClientTypeEnum

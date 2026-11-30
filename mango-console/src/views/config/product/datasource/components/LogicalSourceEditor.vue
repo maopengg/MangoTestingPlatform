@@ -23,11 +23,9 @@
       <a-form-item class="mango-form-item__require mango-simple-form-item" label="数据库分类">
         <a-select
           v-model="draft.sourceCategory"
-          :field-names="fieldNames"
           :options="enumStore.data_source_category"
           :loading="optionsLoading"
           placeholder="请选择数据库分类"
-          value-key="key"
           @change="onAliasCategoryChange"
           data-testid="qa-views-config-product-datasource-select-请选择数据库分类"
         />
@@ -35,13 +33,11 @@
       <a-form-item class="mango-form-item__require mango-simple-form-item" label="数据库类型">
         <a-select
           v-model="draft.dbType"
-          :field-names="fieldNames"
           :options="aliasSourceTypeOptions"
           :loading="optionsLoading"
           placeholder="请选择数据库类型"
           allow-clear
           allow-search
-          value-key="key"
           data-testid="qa-views-config-product-datasource-select-请选择数据库类型"
         />
       </a-form-item>
@@ -63,7 +59,6 @@
   import { Message } from '@arco-design/web-vue'
   import { postDataFactoryDatasourceAlias, putDataFactoryDatasourceAlias } from '@/api/data-factory'
   import { useEnum } from '@/store/modules/get-enum'
-  import { fieldNames } from '@/setting'
   import { createAliasDraft, aliasPayload } from '../form'
   import { useProductDatasourceScope } from '../composables/useProductDatasourceScope'
   import type { EntityId, LogicalSource } from '../types'
@@ -78,12 +73,12 @@
   const scope = useProductDatasourceScope(() => [props.productId], close)
   const aliasSourceTypeOptions = computed(() =>
     (enumStore.data_source_type || []).filter(
-      (item) => enumStore.data_source_type_category[item.key] === draft.sourceCategory
+      (item) => enumStore.data_source_type_category[item.value] === draft.sourceCategory
     )
   )
   function onAliasCategoryChange() {
     draft.dbType = aliasSourceTypeOptions.value.length
-      ? Number(aliasSourceTypeOptions.value[0].key)
+      ? Number(aliasSourceTypeOptions.value[0].value)
       : null
   }
   function open(record?: LogicalSource) {

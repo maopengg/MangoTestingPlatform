@@ -19,13 +19,13 @@ class EnvironmentDisplayTests(SimpleTestCase):
     @patch.object(SystemConfigService, 'get', return_value={'1': '蓝环境', '5': '绿环境'})
     def test_names_override_display_only_and_share_cached_configuration(self, get):
         result = EnumCatalogService.catalog()
-        self.assertEqual(dict((item['key'], item['title']) for item in result['environment_type'])[1], '蓝环境')
+        self.assertEqual(dict((item['value'], item['label']) for item in result['environment_type'])[1], '蓝环境')
         self.assertEqual(EnvironmentEnum.get_value(5), '绿环境')
         self.assertEqual(EnvironmentEnum.get_value(2), '生产环境')
         self.assertEqual(EnvironmentEnum.default_obj()[1], '预发环境')
         self.assertEqual(EnvironmentEnum.PRO.value, 2)
         self.assertEqual(dict(EnvironmentEnum.choices())[1], '预发环境')
-        self.assertEqual(dict((item['key'], item['title']) for item in result['environment_type_defaults']),
+        self.assertEqual(dict((item['value'], item['label']) for item in result['environment_type_defaults']),
                          EnvironmentEnum.default_obj())
         get.assert_any_call(ENVIRONMENT_DISPLAY_NAMES_KEY, default={})
         self.assertEqual(get.call_count, 1)
@@ -39,11 +39,11 @@ class EnvironmentDisplayTests(SimpleTestCase):
     @patch.object(SystemConfigService, 'get', return_value={'5': '蓝环境', '2': '线上环境'})
     def test_environment_display_order_does_not_change_values_or_model_choices(self, get):
         result = EnumCatalogService.catalog()
-        self.assertEqual([item['key'] for item in result['environment_type']], [3, 0, 1, 4, 5, 2])
-        self.assertEqual([item['title'] for item in result['environment_type']], [
+        self.assertEqual([item['value'] for item in result['environment_type']], [3, 0, 1, 4, 5, 2])
+        self.assertEqual([item['label'] for item in result['environment_type']], [
             '开发环境', '测试环境', '预发环境', '验收环境', '蓝环境', '线上环境',
         ])
-        self.assertEqual([item['key'] for item in result['environment_type_defaults']], [3, 0, 1, 4, 5, 2])
+        self.assertEqual([item['value'] for item in result['environment_type_defaults']], [3, 0, 1, 4, 5, 2])
         self.assertEqual([value for value, _name in EnvironmentEnum.choices()], list(range(6)))
 
     @patch.object(SystemConfigService, 'get', return_value={})

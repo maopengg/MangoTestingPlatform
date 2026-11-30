@@ -1,4 +1,4 @@
-import { normalizeEmptyListTotal } from '@/utils/api-response'
+import { normalizeEmptyListTotal } from '@/utils/request/api-response'
 import type { MonitoringTaskQuery } from '@/api/monitoring/task'
 import type { MonitoringTaskSnapshot, TaskSearchItem } from './types'
 import { productId } from './editor-draft'

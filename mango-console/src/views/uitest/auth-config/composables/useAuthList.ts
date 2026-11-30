@@ -1,5 +1,5 @@
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 import { ref } from 'vue'
 import { getUiAuthConfig } from '@/api/uitest/auth-config'
 import { readUiAuthList, type UiAuthListQuery, type UiAuthListRecord } from '../auth-list-records'

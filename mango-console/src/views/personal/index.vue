@@ -1,11 +1,24 @@
 <template>
   <TableBody class="mango-personal-workbench">
     <template #header>
-      <TableHeader title="个人中心" />
+      <TableHeader title="个人中心">
+        <template #header-extra>
+          <a-button class="mango-back-button" size="small" @click="goBack">返回</a-button>
+        </template>
+      </TableHeader>
     </template>
     <main class="mango-personal-page">
-      <section class="mango-section-card mango-personal-profile" :aria-busy="loading">
-        <div class="mango-section-title"><h2>个人资料</h2></div>
+      <aside class="mango-personal-navigation" aria-label="个人中心导航">
+        <a-menu :selected-keys="[activeSection]" @menu-item-click="selectSection">
+          <a-menu-item v-for="section in personalSections" :key="section.key">
+            <template #icon><component :is="section.icon" /></template>
+            {{ section.title }}
+          </a-menu-item>
+        </a-menu>
+      </aside>
+      <div class="mango-personal-content">
+      <section v-if="activeSection === 'profile'" class="mango-personal-profile" :aria-busy="loading">
+        <div class="mango-section-title"><h2>个人信息</h2></div>
         <MangoPanelSpin :loading="loading" class="mango-personal-profile__loading">
         <header class="mango-personal-profile__header">
           <div class="mango-personal-profile__identity">
@@ -20,20 +33,30 @@
         </header>
 
         <dl class="mango-personal-profile__details">
+          <div class="mango-personal-profile__detail"><dt>账号 ID</dt><dd>{{ profile?.id || '-' }}</dd></div>
           <div class="mango-personal-profile__detail">
             <dt>角色</dt>
             <dd :title="profile?.roleName || '未分配角色'">
-              <a-tag size="small">{{ profile?.roleName || '未分配角色' }}</a-tag>
+              <a-tag :color="enumStore.colors[(userStore.roleId || 0) % enumStore.colors.length]">{{ profile?.roleName || '未分配角色' }}</a-tag>
             </dd>
           </div>
           <div class="mango-personal-profile__detail">
             <dt>部门</dt>
-            <dd :title="profile?.departmentNames.join('、') || '-'">{{ profile?.departmentNames.join('、') || '-' }}</dd>
+            <dd :title="profile?.departmentNames.join('、') || '-'">
+              <a-space v-if="profile?.departmentNames.length" wrap>
+                <a-tag v-for="(name, index) in profile.departmentNames" :key="name" :color="enumStore.colors[(index + 2) % enumStore.colors.length]">{{ name }}</a-tag>
+              </a-space>
+              <span v-else>-</span>
+            </dd>
           </div>
           <div class="mango-personal-profile__detail">
             <dt>登录 IP</dt>
             <dd :title="profile?.ip || ''">{{ profile?.ip || '-' }}</dd>
           </div>
+        </dl>
+        <dl class="mango-personal-profile__details">
+          <div class="mango-personal-profile__detail"><dt>创建时间</dt><dd>{{ profile?.createdAt || '-' }}</dd></div>
+          <div class="mango-personal-profile__detail"><dt>更新时间</dt><dd>{{ profile?.updatedAt || '-' }}</dd></div>
         </dl>
 
         <div class="mango-personal-profile__actions">
@@ -51,9 +74,13 @@
           </a-button>
         </div>
         </MangoPanelSpin>
+        <PersonalCredentialPanel />
       </section>
 
-      <UserConfigPanel />
+      <UserConfigPanel v-else-if="activeSection === 'config'" />
+      <NotificationSubscriptionsPanel v-else-if="activeSection === 'subscriptions'" />
+      <PersonalAccessPanel v-else />
+      </div>
     </main>
   </TableBody>
   <PasswordChangeDialog ref="passwordDialog" :user-id="profile?.id || 0" :requires-email-migration="profile?.requiresEmailMigration || false"
@@ -63,7 +90,7 @@
 </template>
 
 <script lang="ts" setup>
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import useUserStore from '@/store/modules/user'
   import { onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
@@ -71,14 +98,29 @@ import { reportLoadError } from '@/utils/load-error'
   import { Message } from '@arco-design/web-vue'
   import { getUserInfo } from '@/api/user/user'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
+  import PersonalAccessPanel from './components/PersonalAccessPanel.vue'
+  import PersonalCredentialPanel from './components/PersonalCredentialPanel.vue'
+  import { useEnum } from '@/store/modules/get-enum'
   import UserConfigPanel from './components/UserConfigPanel.vue'
+  import NotificationSubscriptionsPanel from './components/NotificationSubscriptionsPanel.vue'
   import PasswordChangeDialog from './components/PasswordChangeDialog.vue'
   import PasswordResetDialog from './components/PasswordResetDialog.vue'
   import { readPersonalProfile } from './records'
+  import { personalSections } from './config'
+  import type { PersonalSection } from './config'
   import type { PasswordDialogHandle, PersonalProfile } from './types'
 
   const userStore = useUserStore()
+  const enumStore = useEnum()
   const route = useRoute()
+  const activeSection = ref<PersonalSection>('profile')
+  function goBack(): void { window.history.back() }
+  function selectSection(key: string): void {
+    if (key !== 'profile' && key !== 'config' && key !== 'access' && key !== 'subscriptions') return
+    passwordDialog.value?.close()
+    resetPasswordDialog.value?.close()
+    activeSection.value = key
+  }
   const profile = ref<PersonalProfile | null>(null), passwordDialog = ref<PasswordDialogHandle | null>(null)
   const resetPasswordDialog = ref<PasswordDialogHandle | null>(null)
   const loading = ref(false), failed = ref(false), loggingOut = ref(false), contextVersion = ref(0)
@@ -142,17 +184,71 @@ import { reportLoadError } from '@/utils/load-error'
   onBeforeUnmount(() => { disposed = true; suspend(true); if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibilityChange) })
 </script>
 <style lang="less" scoped>
+  .mango-personal-workbench :deep(.mango-table-body__content) {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    background: var(--m-surface);
+  }
+
   .mango-personal-page {
+    flex: 1;
     display: grid;
-    grid-template-columns: 280px minmax(0, 1fr);
-    align-items: start;
-    gap: var(--m-page-gap);
+    grid-template-columns: 248px minmax(0, 1fr);
+    align-items: stretch;
+    gap: 0;
     width: 100%;
-    padding-top: var(--m-page-gap);
+    min-height: 100%;
+    box-sizing: border-box;
+    background: var(--m-surface);
+  }
+
+  .mango-personal-navigation {
+    padding: var(--m-page-gap);
+    min-width: 0;
+    background: var(--m-surface-soft);
+
+    :deep(.arco-menu) {
+      background: transparent;
+    }
+
+    :deep(.arco-menu-item) {
+      margin-bottom: var(--m-space-sm);
+      font-size: var(--m-font-body);
+      color: var(--m-text-2);
+      background: transparent;
+      border-radius: var(--m-radius-md);
+    }
+
+    :deep(.arco-menu-item:hover) {
+      color: var(--m-layout-sidebar-active-text);
+      background: var(--m-layout-sidebar-hover-bg);
+    }
+
+    :deep(.arco-menu-item.arco-menu-selected) {
+      color: var(--m-layout-sidebar-active-text);
+      background: var(--m-layout-sidebar-active-bg);
+      font-weight: 600;
+    }
+
+    :deep(.arco-menu-icon) {
+      margin-right: var(--m-space-md);
+      font-size: var(--m-font-subtitle);
+      color: inherit;
+    }
+  }
+
+  .mango-personal-content {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    font-size: var(--m-font-body);
   }
 
   .mango-personal-profile {
+    flex: 1;
     min-width: 0;
+    padding: var(--m-card-padding);
   }
 
   .mango-personal-profile__loading {
@@ -167,20 +263,20 @@ import { reportLoadError } from '@/utils/load-error'
   }
 
   .mango-personal-profile__header {
-    padding-bottom: var(--m-card-padding);
+    padding-bottom: var(--m-space-lg);
     border-bottom: 1px solid var(--m-border);
   }
 
   .mango-personal-profile__identity {
     min-width: 0;
     width: 100%;
-    gap: var(--m-card-padding);
+    gap: var(--m-space-lg);
   }
 
   .mango-personal-profile__avatar {
     flex: 0 0 auto;
-    color: var(--m-primary);
-    background: var(--m-surface-soft);
+    color: var(--m-layout-sidebar-active-text);
+    background: var(--m-primary-soft);
     border: 1px solid var(--m-primary-border);
     font-size: 24px;
   }
@@ -200,13 +296,14 @@ import { reportLoadError } from '@/utils/load-error'
     h2 {
       color: var(--m-text);
       font-size: 18px;
+      font-weight: 650;
       line-height: 26px;
     }
 
     p {
-      margin-top: 2px;
+      margin-top: var(--m-space-xs);
       color: var(--m-muted);
-      font-size: 13px;
+      font-size: var(--m-font-body);
     }
   }
 
@@ -216,22 +313,22 @@ import { reportLoadError } from '@/utils/load-error'
 
   .mango-personal-profile__detail {
     display: grid;
-    grid-template-columns: 64px minmax(0, 1fr);
+    grid-template-columns: 112px minmax(0, 1fr);
     align-items: center;
     min-width: 0;
-    padding: var(--m-card-padding) 0;
+    padding: var(--m-space-md) 0;
     border-bottom: 1px solid var(--m-border);
 
     dt {
       color: var(--m-muted);
-      font-size: 13px;
+      font-size: var(--m-font-body);
     }
 
     dd {
       overflow: hidden;
       margin: 0;
       color: var(--m-text);
-      font-size: 13px;
+      font-size: var(--m-font-body);
       text-align: left;
       text-overflow: ellipsis;
       white-space: nowrap;

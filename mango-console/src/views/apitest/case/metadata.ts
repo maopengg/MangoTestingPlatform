@@ -1,5 +1,5 @@
 import type { CaseMetadataDraft, CaseListRow } from './types'
-import { getOptionId } from '@/utils/business-format'
+import { getOptionId } from '@/utils/formatting/business-format'
 export function createMetadataDraft(
   record?: CaseListRow,
   defaults: { projectProduct?: string | number | null; module?: string | number | null } = {}

@@ -33,9 +33,9 @@ function setup(overrides = {}, cachedRecord = null) {
       vue: { ...vue, onMounted: fn => life.mount.push(fn), onBeforeUnmount: fn => life.unmount.push(fn), onUnmounted: fn => life.unmount.push(fn), onActivated: fn => life.activate.push(fn), onDeactivated: fn => life.deactivate.push(fn) },
       'vue-router': { useRoute: () => route },
       '@/store/modules/user': { useUserStoreContext: () => user },
-      '@/store/page-data': { usePageData: () => ({ ...store, setRecord: value => store.writes.push(value) }) },
-      '@/store/modules/get-enum': { useEnum: () => ({ task_status: [{ key: 0, title: '失败' }], environment_type: [], test_suite_notice: [] }) },
-      '@/hooks/use-page-polling': { isPendingExecution: record => [2, 3].includes(Number(record?.status)), usePagePolling(refresh, pause) {
+      '@/store/modules/page-data': { usePageData: () => ({ ...store, setRecord: value => store.writes.push(value) }) },
+      '@/store/modules/get-enum': { useEnum: () => ({ task_status: [{ value: 0, label: '失败' }], environment_type: [], test_suite_notice: [] }) },
+      '@/hooks/request/use-page-polling': { isPendingExecution: record => [2, 3].includes(Number(record?.status)), usePagePolling(refresh, pause) {
         polling.refresh = refresh; polling.pause = pause
         return { start() { polling.enabled = true }, stop() { polling.enabled = false } }
       } },

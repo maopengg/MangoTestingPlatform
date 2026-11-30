@@ -190,11 +190,11 @@
 </template>
 
 <script lang="ts" setup>
-  import CasePublicationReviewModal from '@/components/business/CasePublicationReviewModal.vue'
+  import CasePublicationReviewModal from '@/components/business/publication/CasePublicationReviewModal.vue'
   import { computed, onBeforeUnmount, onMounted, onActivated, onDeactivated, ref, watch } from 'vue'
   import { Message, Modal } from '@arco-design/web-vue'
-  import ApiVersionCompareDrawer from '@/components/business/ApiVersionCompareDrawer.vue'
-  import ExecutionResultHistoryDrawer from '@/components/business/ExecutionResultHistoryDrawer.vue'
+  import ApiVersionCompareDrawer from '@/components/business/apitest/ApiVersionCompareDrawer.vue'
+  import ExecutionResultHistoryDrawer from '@/components/business/execution/ExecutionResultHistoryDrawer.vue'
   import {
     checkoutApiCaseRevision,
     createApiCaseRevision,
@@ -210,15 +210,15 @@
     ApiCaseRevisionCheckoutImpact,
     ApiCaseRevisionDetail,
     ApiCaseRevisionListItem,
-  } from '@/types/api-test/case-version'
-  import type { ApiVersionCompareTarget } from '@/types/api-test/version-compare'
+  } from '@/types/apitest/case-version'
+  import type { ApiVersionCompareTarget } from '@/types/apitest/version-compare'
   import {
     getApiCaseRevisionLabel,
     toApiCaseCurrentExecutionVersion,
     toApiCaseExecutionVersion,
     type ApiCaseExecutionVersion,
-  } from '@/utils/api-case-revision'
-  import { parseApiCaseRevisionPayload } from '@/types/api-test/case-revision-payload'
+  } from '@/views/apitest/case/utils/api-case-revision'
+  import { parseApiCaseRevisionPayload } from '@/types/apitest/case-revision-payload'
 
   const props = defineProps<{
     caseId: number | string

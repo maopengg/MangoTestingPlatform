@@ -17,9 +17,9 @@ function setup(t, values = {}) {
       modules: {
         '@/store/modules/user': {default: () => user},
         '@/store/modules/get-enum': {useEnum: () => ({task_status: {
-          0:{title:'失败'},1:{title:'通过'},3:{title:'进行中'}}, report_execution_phase:{},
-          environment_type:[{key:0,title:'测试环境'},{key:1,title:'开发环境'},{key:2,title:'生产环境'}]})},
-        '@/utils/load-error': {reportLoadError: (...args) => errors.push(args)},
+          0:{label:'失败'},1:{label:'通过'},3:{label:'进行中'}}, report_execution_phase:{},
+          environment_type:[{ value: 0, label: '测试环境'},{ value: 1, label: '开发环境'},{ value: 2, label: '生产环境'}]})},
+        '@/utils/request/load-error': {reportLoadError: (...args) => errors.push(args)},
       },
     })
   t.after(state.close)

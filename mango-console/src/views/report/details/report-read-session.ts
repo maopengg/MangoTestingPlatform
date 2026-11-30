@@ -1,5 +1,5 @@
 import type { Ref } from 'vue'
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
 interface ReadOptions<T> {
   key: string

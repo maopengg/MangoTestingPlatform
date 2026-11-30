@@ -1,4 +1,4 @@
-import type { StepField } from '@/components/business/ui-page-step'
+import type { StepField } from '@/components/business/uitest/steps/ui-page-step'
 import { Message } from '@arco-design/web-vue'
 
 export function isEmptyStepField(value: unknown) {

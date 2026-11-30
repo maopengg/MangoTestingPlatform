@@ -32,7 +32,7 @@ function setup(options={}) {
       vue:{...vue,onMounted:f=>life.mount.push(f),onActivated:f=>life.activate.push(f),onDeactivated:f=>life.deactivate.push(f),onBeforeUnmount:f=>life.unmount.push(f)},
       'vue-router':{useRoute:()=>route,useRouter:()=>({push:route=>{navigations.push(route);return options.navigate?.(route)??Promise.resolve()}})},
       '@/store/modules/user':{default:()=>user},'@/store/modules/permission':{default:()=>permission},
-      '@/hooks/table':{useTableColumn:v=>v,usePagination:(fn,loading)=>vue.reactive({page:1,pageSize:20,pageCount:0,setTotalSize(n){this.pageCount=n},onChange(){loading.value=true;return fn()}})},
+      '@/hooks/table/table':{useTableColumn:v=>v,usePagination:(fn,loading)=>vue.reactive({page:1,pageSize:20,pageCount:0,setTotalSize(n){this.pageCount=n},onChange(){loading.value=true;return fn()}})},
       '@/store/modules/get-enum':{useEnum:()=>({colors:['blue'],getEnum:()=>options.enums?.()??Promise.resolve()})},
       '@arco-design/web-vue':{Message:Object.fromEntries(['success','error','warning'].map(kind=>[kind,message=>messages.push([kind,message])]))},
       '@arco-design/web-vue/es/icon':{IconCopy:{}},

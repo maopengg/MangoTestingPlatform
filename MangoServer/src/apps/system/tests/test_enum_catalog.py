@@ -26,14 +26,14 @@ class EnumCatalogTests(SimpleTestCase):
     def test_legacy_blocked_status_is_not_a_new_report_result_option(self):
         from mangotools.enums import TaskEnum
         values = EnumCatalogService.catalog()['task_status']
-        self.assertEqual([item['key'] for item in values], list(range(6)))
+        self.assertEqual([item['value'] for item in values], list(range(6)))
         self.assertEqual(TaskEnum.INFRASTRUCTURE_BLOCKED.value, 6)
 
     def test_public_variable_labels_use_number_prefixes_without_changing_values(self):
         expected = [
-            {'key': 0, 'title': '① 自定义'},
-            {'key': 1, 'title': '② SQL'},
-            {'key': 2, 'title': '③ 代码变量'},
+            {'value': 0, 'label': '① 自定义'},
+            {'value': 1, 'label': '② SQL'},
+            {'value': 2, 'label': '③ 代码变量'},
         ]
         catalog = EnumCatalogService.catalog()
         self.assertEqual(catalog['api_public_type'], expected)
@@ -44,9 +44,9 @@ class EnumCatalogTests(SimpleTestCase):
                           ApiCaseScenarioLayerEnum.INTEGRATION.value,
                           ApiCaseScenarioLayerEnum.E2E.value), (0, 1, 2))
         self.assertEqual(EnumCatalogService.catalog()['api_case_scenario_layer'], [
-            {'key': 0, 'title': '接口/组件级'},
-            {'key': 1, 'title': '模块级'},
-            {'key': 2, 'title': '端到端'},
+            {'value': 0, 'label': '接口/组件级'},
+            {'value': 1, 'label': '模块级'},
+            {'value': 2, 'label': '端到端'},
         ])
 
     def test_datasource_audit_enums_are_explicitly_registered(self):
@@ -69,7 +69,7 @@ class EnumCatalogTests(SimpleTestCase):
             (6, '自动化发现（本迭代需求）'),
             (7, '自动化发现（回归测试）'),
         ):
-            self.assertIn({'key': value, 'title': title}, options)
+            self.assertIn({'value': value, 'label': title}, options)
             self.assertEqual(field.run_validation(value), value)
         self.assertEqual(FunctionalTestDefectSourceEnum.OTHER.value, 5)
 
@@ -85,7 +85,7 @@ class EnumCatalogTests(SimpleTestCase):
         from src.apps.evaluation.enums.data_source import EvaluationItemSourceEnum
         options = EnumCatalogService.catalog()['evaluation_item_source']
         self.assertEqual(options, EvaluationItemSourceEnum.get_option())
-        self.assertIn({'key': 'api_info', 'title': '参考接口查询'}, options)
+        self.assertIn({'value': 'api_info', 'label': '参考接口查询'}, options)
 
     def test_memory_fact_status_is_registered(self):
         from src.apps.evaluation.enums.memory import MemoryFactStatusEnum
@@ -106,10 +106,10 @@ class EnumCatalogTests(SimpleTestCase):
         self.assertEqual(
             EnumCatalogService.catalog()['api_case_release_status'],
             [
-                {'key': ApiCaseReleaseStatusEnum.PREPUBLISHED.value, 'title': '预发布'},
-                {'key': ApiCaseReleaseStatusEnum.PUBLISHED.value, 'title': '已发布'},
-                {'key': ApiCaseReleaseStatusEnum.DEPRECATED.value, 'title': '已取消发布'},
-                {'key': ApiCaseReleaseStatusEnum.RETIRED.value, 'title': '已归档'},
+                {'value': ApiCaseReleaseStatusEnum.PREPUBLISHED.value, 'label': '预发布'},
+                {'value': ApiCaseReleaseStatusEnum.PUBLISHED.value, 'label': '已发布'},
+                {'value': ApiCaseReleaseStatusEnum.DEPRECATED.value, 'label': '已取消发布'},
+                {'value': ApiCaseReleaseStatusEnum.RETIRED.value, 'label': '已归档'},
             ],
         )
 
@@ -128,17 +128,17 @@ class EnumCatalogTests(SimpleTestCase):
         self.assertEqual(
             ApiClientEnum.get_option(),
             [
-                {'key': 0, 'title': 'WEB'},
-                {'key': 1, 'title': 'PC桌面'},
-                {'key': 2, 'title': 'APP'},
-                {'key': 3, 'title': '小程序'},
+                {'value': 0, 'label': 'WEB'},
+                {'value': 1, 'label': 'PC桌面'},
+                {'value': 2, 'label': 'APP'},
+                {'value': 3, 'label': '小程序'},
             ],
         )
 
     def test_catalog_version_is_stable_and_changes_with_content(self):
-        first = EnumCatalogService.build({'status': [{'key': 1, 'title': '成功'}]})
-        reordered = EnumCatalogService.build({'status': [{'title': '成功', 'key': 1}]})
-        changed = EnumCatalogService.build({'status': [{'key': 1, 'title': '通过'}]})
+        first = EnumCatalogService.build({'status': [{'value': 1, 'label': '成功'}]})
+        reordered = EnumCatalogService.build({'status': [{'label': '成功', 'value': 1}]})
+        changed = EnumCatalogService.build({'status': [{'value': 1, 'label': '通过'}]})
 
         self.assertEqual(first['enum_version'], reordered['enum_version'])
         self.assertNotEqual(first['enum_version'], changed['enum_version'])
@@ -344,6 +344,10 @@ class EnumCatalogTests(SimpleTestCase):
         self.assertNotIn('case_generation_tool_status', data)
         self.assertNotIn('ai_skill_type', data)
         self.assertNotIn('ai_agent_tool_call_status', data)
+        for name, options in data.items():
+            if isinstance(options, list):
+                for option in options:
+                    self.assertEqual(set(option), {'value', 'label'}, name)
         self.assertEqual(data['api_client'], ApiClientEnum.get_option())
         self.assertEqual(
             data['assertion_result_display_max_length'],

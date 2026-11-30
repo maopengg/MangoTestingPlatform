@@ -38,6 +38,7 @@ NOTICE_OPTION_PERMISSIONS = _option_permissions(
 
 
 HTTP_PERMISSION_RULES = {
+    ('src.apps.system.api.views.web_feedback.WebFeedbackViews', 'active', 'get'): 'index.home:read',
     ('src.apps.auto_api.api.views.api_pulic.ApiPublicViews', 'reference_counts', 'get'): 'api.public:read',
     ('src.apps.auto_api.api.views.api_pulic.ApiPublicViews', 'reference_cases', 'get'): 'api.public:read',
     ('src.apps.auto_api.api.views.api_headers.ApiHeadersViews', 'reference_counts', 'get'): 'api.headers:read',
@@ -565,7 +566,7 @@ HTTP_PERMISSION_RULES = {
     ('src.apps.system.api.views.sql_execution.SqlExecutionRecordViews', 'search_status', 'get'): 'system.sql_execution:read',
     ('src.apps.system.api.views.sql_execution.SqlExecutionRecordViews', 'search_cancel', 'post'): 'system.sql_execution:read',
     ('src.apps.system.api.views.system_api.SystemViews', 'assertion_list', 'get'): 'help.assertion:read',
-    ('src.apps.system.api.views.system_api.SystemViews', 'assertion_test', 'post'): 'help.assertion:change',
+    ('src.apps.system.api.views.system_api.SystemViews', 'assertion_test', 'post'): 'help.assertion:read',
     ('src.apps.system.api.views.system_api.SystemViews', 'common_variable', 'get'): 'help.variable:read',
     ('src.apps.system.api.views.system_api.SystemViews', 'enum_api', 'get'): 'index.home:read',
     ('src.apps.system.api.views.system_api.SystemViews', 'method_cache_refresh', 'post'): 'system.settings:change',
@@ -616,7 +617,7 @@ HTTP_PERMISSION_RULES = {
     ('src.apps.task_center.api.views.time_tasks.TimeTasksCRUD', 'put', 'put'): 'timing.strategy:change',
     ('src.apps.task_center.api.views.time_tasks.TimeTasksViews', 'get_time_obj_name', 'get'): ('timing.strategy:read', 'timing.tasks:read'),
     ('src.apps.task_center.api.views.workbench_todo.WorkbenchTodoViews', 'list_items', 'get'): 'index.home:read',
-    ('src.apps.task_center.api.views.workbench_todo.WorkbenchTodoViews', 'mark_handled', 'post'): 'index.home:change',
+    ('src.apps.task_center.api.views.workbench_todo.WorkbenchTodoViews', 'mark_handled', 'post'): 'index.home:read',
     ('src.apps.test_center.api.views.data_source.DataSourceCRUD', 'delete', 'delete'): 'config.datasource:remove',
     ('src.apps.test_center.api.views.data_source.DataSourceCRUD', 'get', 'get'): 'config.datasource:read',
     ('src.apps.test_center.api.views.data_source.DataSourceCRUD', 'post', 'post'): 'config.datasource:add',

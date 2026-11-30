@@ -20,12 +20,12 @@ function module(filename, dependencies = {}) {
   const exports = {}
   const source = ts.transpileModule(readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   new Function('exports', 'require', source)(exports, id => {
-    if (!(id in dependencies)) { if (['@/utils/load-error', '@/utils/api-response'].includes(id)) return loadFeedbackModule(id); throw Error(`Unmocked module ${id}`) }
+    if (!(id in dependencies)) { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(id)) return loadFeedbackModule(id); throw Error(`Unmocked module ${id}`) }
     return dependencies[id]
   })
   return exports
 }
-const pollingModule = module(path.resolve('src/utils/page-polling.ts'))
+const pollingModule = module(path.resolve('src/utils/request/page-polling.ts'))
 function panel(api = {}) {
   const hooks = { mount: [], activate: [], deactivate: [], unmount: [] }, timers = new Map(), listeners = new Set(), calls = []
   let timerId = 0
@@ -34,18 +34,18 @@ function panel(api = {}) {
   const route = vue.reactive({ path: '/index/home', fullPath: '/index/home' })
   const vueModule = { ...vue, onMounted: fn => hooks.mount.push(fn), onActivated: fn => hooks.activate.push(fn), onDeactivated: fn => hooks.deactivate.push(fn), onBeforeUnmount: fn => hooks.unmount.push(fn) }
   const hookExports = {}
-  const hookSource = ts.transpileModule(readFileSync('src/hooks/use-page-polling.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
+  const hookSource = ts.transpileModule(readFileSync('src/hooks/request/use-page-polling.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
   new Function('exports', 'require', 'document', hookSource)(hookExports, id => ({
-    '@/utils/load-error': loadFeedbackModule('@/utils/load-error'),
+    '@/utils/request/load-error': loadFeedbackModule('@/utils/request/load-error'),
     vue: vueModule, 'vue-router': { useRoute: () => route },
-    '@/utils/page-polling': { ...pollingModule, createPagePolling: (refresh, available) => pollingModule.createPagePolling(refresh, available, {
+    '@/utils/request/page-polling': { ...pollingModule, createPagePolling: (refresh, available) => pollingModule.createPagePolling(refresh, available, {
       setTimeout: (fn, delay) => { const id = ++timerId; timers.set(id, { fn, delay }); return id }, clearTimeout: id => timers.delete(id),
     }) },
   })[id], document)
   const p = harness('PendingTasks', 'dataList,loading,loadingMore,loadFailed,loadMoreFailed,page,total,fetchData,refresh,loadNextPage,handleScroll', {
     base, filename: path.join(base, 'components/PendingTasks.vue'),
     api: { getSystemIndexPendingTasks: args => { calls.push(args); return api.read ? api.read(args) : Promise.resolve(response([0])) } },
-    modules: { vue: vueModule, 'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/hooks/use-page-polling': hookExports },
+    modules: { vue: vueModule, 'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/hooks/request/use-page-polling': hookExports },
   })
   const dispose = p.close
   return { ...p, user, route, calls, timers, listeners,

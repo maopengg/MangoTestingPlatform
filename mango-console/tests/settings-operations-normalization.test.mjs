@@ -18,7 +18,7 @@ function setup(api = {}) {
     base, api, modules: {
       vue: { ...vue, onMounted() {}, onActivated: f => callbacks.activate.push(f), onDeactivated: f => callbacks.deactivate.push(f), onBeforeUnmount: f => callbacks.unmount.push(f) },
       'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission },
-      '@/hooks/useMenuIcon': { useMenuIcon: () => ({ resolveMenuIcon: () => '' }) },
+      '@/hooks/app/useMenuIcon': { useMenuIcon: () => ({ resolveMenuIcon: () => '' }) },
       '@/store/modules/platform-branding': { default: () => ({ apply() {} }) },
       '@arco-design/web-vue': { Message: Object.fromEntries(['warning', 'error', 'success'].map(kind => [kind, value => messages.push([kind, value])])), Modal: {} },
     },

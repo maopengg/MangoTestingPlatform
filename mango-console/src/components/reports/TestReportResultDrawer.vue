@@ -45,15 +45,15 @@
 </template>
 
 <script lang="ts" setup>
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
   import { useUserStoreContext } from '@/store/modules/user'
   import { IconExclamationCircleFill, IconFile } from '@arco-design/web-vue/es/icon'
-  import { getSystemTestSuiteDetailsResultOptionsShare, getSystemTestSuiteDetailsResultShare } from '@/api/system/test_sute_details'
-  import ExecutionHistoryList from '@/components/business/ExecutionHistoryList.vue'
-  import { historyId, type ExecutionHistoryItem } from '../business/execution-history'
+  import { getSystemTestSuiteDetailsResultOptionsShare, getSystemTestSuiteDetailsResultShare } from '@/api/system/reports/test-suite-details'
+  import ExecutionHistoryList from '@/components/business/execution/ExecutionHistoryList.vue'
+  import { historyId, type ExecutionHistoryItem } from '@/components/business/execution/execution-history'
   import { failureResultTarget, failureResultOptions, failureResultRecord, type FailureResultOption } from './test-report-result'
   import ElementTestReport from './ElementTestReport.vue'
   import ApiTestReport from './ApiTestReport.vue'

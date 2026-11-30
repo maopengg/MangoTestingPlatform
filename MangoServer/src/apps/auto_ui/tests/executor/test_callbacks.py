@@ -2,12 +2,12 @@ from unittest.mock import patch
 
 from django.test import SimpleTestCase
 
-from src.apps.system.services.socket_link.consumer.ui import UIConsumer
+from src.apps.system.services.websocket.consumer.ui import UIConsumer
 
 
 class UiExecutorCallbackTest(SimpleTestCase):
     @patch(
-        "src.apps.system.services.socket_link.consumer.ui.ExecutorSlotLeaseService.set_running"
+        "src.apps.system.services.websocket.consumer.ui.ExecutorSlotLeaseService.set_running"
     )
     def test_final_result_releases_executor_slot_running_state(self, set_running):
         UIConsumer._finish_executor_slot({
@@ -24,10 +24,10 @@ class UiExecutorCallbackTest(SimpleTestCase):
         )
 
     @patch(
-        "src.apps.system.services.socket_link.consumer.ui.TestReportWriting.update_page_step_status"
+        "src.apps.system.services.websocket.consumer.ui.TestReportWriting.update_page_step_status"
     )
     @patch(
-        "src.apps.system.services.socket_link.consumer.ui.ExecutorSlotLeaseService.set_running"
+        "src.apps.system.services.websocket.consumer.ui.ExecutorSlotLeaseService.set_running"
     )
     def test_page_step_increment_does_not_release_executor_slot(
             self,
@@ -55,10 +55,10 @@ class UiExecutorCallbackTest(SimpleTestCase):
         update_status.assert_called_once()
 
     @patch(
-        "src.apps.system.services.socket_link.consumer.ui.TestReportWriting.update_page_step_status"
+        "src.apps.system.services.websocket.consumer.ui.TestReportWriting.update_page_step_status"
     )
     @patch(
-        "src.apps.system.services.socket_link.consumer.ui.ExecutorSlotLeaseService.set_running"
+        "src.apps.system.services.websocket.consumer.ui.ExecutorSlotLeaseService.set_running"
     )
     def test_page_step_final_releases_executor_slot(
             self,
@@ -91,10 +91,10 @@ class UiExecutorCallbackTest(SimpleTestCase):
         update_status.assert_called_once()
 
     @patch(
-        "src.apps.system.services.socket_link.consumer.ui.TestReportWriting.update_page_step_status"
+        "src.apps.system.services.websocket.consumer.ui.TestReportWriting.update_page_step_status"
     )
     @patch(
-        "src.apps.system.services.socket_link.consumer.ui.ExecutorSlotLeaseService.set_running"
+        "src.apps.system.services.websocket.consumer.ui.ExecutorSlotLeaseService.set_running"
     )
     def test_case_step_final_does_not_release_case_executor_slot(
             self,
@@ -123,10 +123,10 @@ class UiExecutorCallbackTest(SimpleTestCase):
         update_status.assert_called_once()
 
     @patch(
-        "src.apps.system.services.socket_link.consumer.ui.TestReportWriting.update_page_step_status"
+        "src.apps.system.services.websocket.consumer.ui.TestReportWriting.update_page_step_status"
     )
     @patch(
-        "src.apps.system.services.socket_link.consumer.ui.UiPageStepResult"
+        "src.apps.system.services.websocket.consumer.ui.UiPageStepResult"
     )
     def test_page_step_debug_result_is_saved(self, result_model, update_status):
         result = object()
@@ -139,25 +139,25 @@ class UiExecutorCallbackTest(SimpleTestCase):
         update_status.assert_called_once_with(result)
 
     @patch(
-        "src.apps.system.services.socket_link.consumer.ui.GrayCaseExecutionRunner.restore_by_config_ids"
+        "src.apps.system.services.websocket.consumer.ui.ExecutorSlotLeaseService.set_running"
     )
     @patch(
-        "src.apps.system.services.socket_link.consumer.ui.TestReportWriting.update_test_case"
+        "src.apps.system.services.websocket.consumer.ui.TestReportWriting.update_test_case"
     )
     @patch(
-        "src.apps.system.services.socket_link.consumer.ui.UiCaseExecutionResult"
+        "src.apps.system.services.websocket.consumer.ui.UiCaseExecutionResult"
     )
-    def test_case_execution_result_is_saved_and_gray_config_is_restored(
+    def test_case_execution_result_is_saved_and_executor_slot_is_released(
             self,
             result_model,
             update_case,
-            restore_gray,
+            set_running,
     ):
         result = type("Result", (), {
-            "gray_config_ids": [7],
-            "gray_execution_log_ids": [9],
+            "executor_connection_id": "connection-1",
+            "slot_id": "slot-1",
             "id": 12,
-            "name": "Mango Mock UI 执行与直播",
+            "name": "示例 UI 用例",
             "test_env": 1,
         })()
         result_model.return_value = result
@@ -165,5 +165,6 @@ class UiExecutorCallbackTest(SimpleTestCase):
 
         UIConsumer.u_test_case.__wrapped__(UIConsumer, data)
 
+        result_model.assert_called_once_with(**data)
         update_case.assert_called_once_with(result)
-        restore_gray.assert_called_once()
+        set_running.assert_called_once_with('connection-1', 'slot-1', False, execution_id='12')

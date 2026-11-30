@@ -9,8 +9,10 @@ export function loadModule(file, mocks = {}) {
   const exports = {}
   new Function('exports', 'require', compile(readFileSync(file, 'utf8')))(exports, id => {
     if (id in mocks) return mocks[id]
-    if (id === '@/utils/api-response') return loadModule('src/utils/api-response.ts')
-    if (id === '@/utils/load-error') return loadModule('src/utils/load-error.ts', {
+    if (id === '@/api/option-response') return loadModule('src/api/option-response.ts')
+    if (id === '@/utils/search/id-search') return loadModule('src/utils/search/id-search.ts')
+    if (id === '@/utils/request/api-response') return loadModule('src/utils/request/api-response.ts')
+    if (id === '@/utils/request/load-error') return loadModule('src/utils/request/load-error.ts', {
       '@arco-design/web-vue': { Message: { error() {}, ...mocks['@arco-design/web-vue']?.Message } },
     })
     if (id === 'vue') return vue
@@ -18,16 +20,16 @@ export function loadModule(file, mocks = {}) {
   })
   return exports
 }
-const utils = loadModule('src/utils/search-condition.ts')
-export const { getFormItems } = loadModule('src/utils/datacleaning.ts')
+const utils = loadModule('src/utils/search/search-condition.ts')
+export const { getFormItems } = loadModule('src/utils/forms/values.ts')
 export const form = loadModule(base + 'auth-form.ts')
 export const messages = []
 export const config = loadModule(base + 'config.ts', {
-  '@/utils/search-condition': utils,
-  '@/utils/id-search': { createIdSearchValue: () => '' },
+  '@/utils/search/search-condition': utils,
+  '@/components/table/config/id-search': { createIdSearchValue: () => '' },
   '@arco-design/web-vue': { Message: { error: message => messages.push(message) } },
-  '@/hooks/table': { useTableIndexColumn: () => ({ width: 100, key: 'index' }), useTableColumn: columns => columns },
-  '@/utils/update-user': { createUpdateUserCondition: () => ({ key: 'update_user', type: 'select', value: [] }), updateUserColumn: () => ({ width: 110 }) },
+  '@/hooks/table/table': { useTableIndexColumn: () => ({ width: 100, key: 'index' }), useTableColumn: columns => columns },
+  '@/components/table/config/update-user': { createUpdateUserCondition: () => ({ key: 'update_user', type: 'select', value: [] }), updateUserColumn: () => ({ width: 110 }) },
 })
 export const record = (overrides = {}) => ({
   id: 1, name: 'Example auth', project_product: { id: 2, name: 'Example product' }, test_env: 0,
@@ -48,28 +50,27 @@ export function component(name, bindings, mocks = {}) {
     vue: { ...vue, onMounted: () => {}, onActivated: () => {}, onBeforeUnmount: fn => cleanup.push(fn), onDeactivated: fn => cleanup.push(fn) },
     '@arco-design/web-vue': { Message: { error: message => messages.push(message), success: () => {} }, Modal: mocks.Modal },
     'vue-router': { useRoute: () => ({path:'/apitest/auth-config/index',query:{}}) },
-    '@/hooks/table': {
+    '@/hooks/table/table': {
       useTable: () => ({dataList:vue.shallowReactive([]),tableLoading:vue.ref(false),handleSuccess(response){this.dataList.splice(0,this.dataList.length,...response.data)}}),
       usePagination: () => ({page:1,pageSize:20,setTotalSize(){}}),
       useRowKey: key => key,
       useRowSelection: () => ({selectedRowKeys:vue.ref([]),showCheckedAll:vue.ref(true),onSelectionChange(){}}),
     },
-    '@/hooks/use-latest-request': loadModule('src/hooks/use-latest-request.ts'),
-    '@/utils/datacleaning': {getFormItems},
-    '@/utils/status-color': {AUTH_REFRESH_STATUS_COLORS:{},getStatusTagColor:()=>''},
+    '@/hooks/request/use-latest-request': loadModule('src/hooks/request/use-latest-request.ts'),
+    '@/utils/forms/values': {getFormItems},
+    '@/utils/formatting/status-color': {AUTH_REFRESH_STATUS_COLORS:{},getStatusTagColor:()=>''},
     '@/store/modules/get-enum': { useEnum: () => ({}) },
     '@/store/modules/user': { default: () => ({ selected_environment: 0 }) },
-    '@/setting': { fieldNames: { label: 'title', value: 'key' } },
-    '@/utils/business-format': { getOptionId: value => Array.isArray(value) ? value.at(-1) : value },
+    '@/utils/formatting/business-format': { getOptionId: value => Array.isArray(value) ? value.at(-1) : value },
     '@/api/apitest/info': { getApiInfoOptions: mocks.getApiInfoOptions || (async () => []) },
-    '@/api/system/time': { getSystemTimingList: mocks.getSystemTimingList || (async () => ({ data: [] })) },
-    '@/api/system/notice_group': { getSystemNoticeName: mocks.getSystemNoticeName || (async () => ({ data: [] })) },
+    '@/api/system/operations/time': { getSystemTimingList: mocks.getSystemTimingList || (async () => ({ data: [] })) },
+    '@/api/system/resources/notice-group': { getSystemNoticeName: mocks.getSystemNoticeName || (async () => ({ data: [] })) },
     '@/api/apitest/auth-config': api,
     '@/api/user/user': {getUserName:async()=>({data:[]})},
     '../config': config,
     './config': config,
     '../auth-form': form,
-    '@/utils/load-error': loadModule('src/utils/load-error.ts', {
+    '@/utils/request/load-error': loadModule('src/utils/request/load-error.ts', {
       '@arco-design/web-vue': { Message: { error: message => messages.push(message) } },
     }),
   }

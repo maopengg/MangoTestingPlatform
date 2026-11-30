@@ -15,7 +15,7 @@ function setup(api = {}) {
   globalThis.document = doc
   const write = (domain, id) => { writes.push([domain, id]); return api.write ? api.write(domain, id) : Promise.resolve({ code: 200 }) }
   const h = harness('review', 'visible,loading,publishing,rows,selectedIds,acknowledged,configurationDrawerRef,detailVisible,detailCaseId,open,reload,closeDialog:close,invalidate,publishSelected,selectRows,openConfiguration,openCaseDetail', {
-    filename: path.resolve('src/components/business/CasePublicationReviewModal.vue'), modules: {
+    filename: path.resolve('src/components/business/publication/CasePublicationReviewModal.vue'), modules: {
       vue: { ...vue, onMounted: fn => life.mount.push(fn), onBeforeUnmount: fn => life.unmount.push(fn), onActivated: fn => life.activate.push(fn), onDeactivated: fn => life.deactivate.push(fn) },
       'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user },
       '@/api/http': { get: query => api.read ? api.read(query.data().case_id) : Promise.resolve(response(query.data().case_id)) },

@@ -1,7 +1,7 @@
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 import { reactive, ref, watch, onBeforeUnmount, onDeactivated } from 'vue'
-import { postAutomationEffectivenessAiSummary, type EffectivenessAiContext } from '@/api/system/automation-effectiveness'
+import { postAutomationEffectivenessAiSummary, type EffectivenessAiContext } from '@/api/system/reports/automation-effectiveness'
 import { createEmptyAiState, effectivenessObject, missingAiInsightKeys, parseEffectivenessAiState, parseEffectivenessInsights, type EffectivenessAiState, type InsightMap } from '../ai-summary'
 
 interface AiSnapshot { overview: Record<string, unknown>; context: EffectivenessAiContext }

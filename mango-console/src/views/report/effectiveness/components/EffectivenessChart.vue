@@ -16,12 +16,12 @@
 </template>
 
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
-  import useEcharts from '@/hooks/useEcharts'
-  import { scaleDensityLength } from '@/hooks/useDisplayDensity'
+  import useEcharts from '@/hooks/chart/useEcharts'
+  import { scaleDensityLength } from '@/hooks/app/useDisplayDensity'
   import { resolveChartOption } from '../chart-boundary'
   import EffectivenessAiNote from './EffectivenessAiNote.vue'
   import EffectivenessEmptyState from './EffectivenessEmptyState.vue'

@@ -6,7 +6,7 @@ from channels.db import database_sync_to_async
 from src.apps.system.enums import RuntimeServiceName
 from src.apps.system.services.runtime_center.heartbeat import ServiceHeartbeatService
 from src.apps.system.services.runtime_center.system_error_event import SystemErrorEventSource
-from src.apps.system.services.socket_link.connection_service import SocketConnectionService
+from src.apps.system.services.websocket.connection_service import SocketConnectionService
 from src.common.decorators.system_error import areport_system_error
 from src.common.logging import log
 from src.processes.realtime.completion_dispatcher import ExecutorTaskCompletionDispatcher

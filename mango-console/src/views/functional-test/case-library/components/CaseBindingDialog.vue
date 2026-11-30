@@ -15,7 +15,7 @@
         <a-select
           v-model="form.automation_type"
           :options="automationTypes"
-          :field-names="fieldNames"
+
           @change="loadBindingId"
         />
       </a-form-item>
@@ -32,7 +32,7 @@
 </template>
 
 <script setup lang="ts">
-import { requestFailureMessage } from '@/utils/load-error'
+import { requestFailureMessage } from '@/utils/request/load-error'
 
   import { computed, onActivated, onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
@@ -43,10 +43,9 @@ import { requestFailureMessage } from '@/utils/load-error'
   const props = defineProps<{ contextKey: string }>()
   const emit = defineEmits<{ (event: 'saved'): void }>()
   const enumStore = useEnum()
-  const fieldNames = { value: 'key', label: 'title' }
   const automationTypes = computed(() =>
     (enumStore.manual_test_automation_type ?? []).filter(
-      (item) => item.key === 0 || item.key === 1
+      (item) => item.value === 0 || item.value === 1
     )
   )
   const visible = ref(false),

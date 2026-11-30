@@ -1,4 +1,4 @@
-import { requiredUiCaseAssetId, uiCaseAssetObject, uiCaseAssetResponse, type UiCaseAssetId } from '@/components/business/ui-case-step-create'
+import { requiredUiCaseAssetId, uiCaseAssetObject, uiCaseAssetResponse, type UiCaseAssetId } from '@/components/business/uitest/steps/ui-case-step-create'
 
 export type CaseStepStructureChange =
   | { kind: 'delete' | 'sync'; caseId: UiCaseAssetId; recordId: UiCaseAssetId }

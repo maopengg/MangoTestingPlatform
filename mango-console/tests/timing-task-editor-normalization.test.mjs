@@ -23,14 +23,14 @@ function setup(overrides = {}) {
   const route = vue.reactive({ path: '/timing/tasks/index', fullPath: '/timing/tasks/index' })
   const user = vue.reactive({ userId: 1, roleId: 2, token: 'example-session', selected_environment: 0 }), permission = vue.reactive({ permissionKeys: ['timing.tasks:change'] })
   const enumStore = vue.reactive({
-    environment_type: [{ key: 0, title: 'Test' }, { key: 2, title: 'Production' }], test_case_type: [{ key: 1, title: 'API' }, { key: 3, title: 'Disabled' }],
-    automation_execution_scope: ['manual','module','full_product'].map(key => ({ key, title: key })),
-    automation_execution_scene: ['unclassified','effectiveness_test','regression_test','stability_monitoring','production_regression'].map(key => ({ key, title: key })),
-    api_case_scenario_tag: [{ key: 'regression_test', title: 'Regression' }], report_retention_policy: [{ key: 'all', title: 'All' }],
+    environment_type: [{ value: 0, label: 'Test' }, { value: 2, label: 'Production' }], test_case_type: [{ value: 1, label: 'API' }, { value: 3, label: 'Disabled' }],
+    automation_execution_scope: ['manual','module','full_product'].map(key => ({ value: key, label: key })),
+    automation_execution_scene: ['unclassified','effectiveness_test','regression_test','stability_monitoring','production_regression'].map(key => ({ value: key, label: key })),
+    api_case_scenario_tag: [{ value: 'regression_test', label: 'Regression' }], report_retention_policy: [{ value: 'all', label: 'All' }],
     getEnum: overrides.getEnum || (async () => {}),
   })
   const api = {
-    getUserName: () => (overrides.getUserName || (async () => ({ code: 200, data: [{ key: '0', title: 'Current owner' }] })))(),
+    getUserName: () => (overrides.getUserName || (async () => ({ code: 200, data: [{ value: '0', label: 'Current owner' }] })))(),
     getSystemTimingList: overrides.getSystemTimingList || (async () => ({ code: 200, data: [] })),
     getSystemTaskExecutionOptions: overrides.getSystemTaskExecutionOptions || (async () => ({ code: 200, data: { api_platform_limit: 8 } })),
     getSystemNoticeName: product => { reads.push(product); return (overrides.getSystemNoticeName || (async () => ({ code: 200, data: [{ value: 0, label: 'Notice option' }] })))(product) },
@@ -63,17 +63,17 @@ test('typed task drafts and payloads whitelist fields, copy arrays and preserve 
 })
 test('normalizes legacy option protocols and keeps selected ID types without changing metadata', () => {
   const options = dto.readTaskEditorOptions([{ value: 0, label: 'Notice' }])
-  assert.deepEqual(options, [{ key: 0, title: 'Notice' }])
-  assert.deepEqual(dto.taskEditorSelectedOptions(options, ['0', 2], [{ key: 2, title: 'Old owner' }]), [{ key: '0', title: 'Notice' }, { key: 2, title: 'Old owner' }])
-  assert.equal(options[0].key, 0)
+  assert.deepEqual(options, [{ value: 0, label: 'Notice' }])
+  assert.deepEqual(dto.taskEditorSelectedOptions(options, ['0', 2], [{ value: 2, label: 'Old owner' }]), [{ value: '0', label: 'Notice' }, { value: 2, label: 'Old owner' }])
+  assert.equal(options[0].value, 0)
   for (const value of [{ api_platform_limit: 0 }, { api_platform_limit: '8' }]) assert.throws(() => dto.readTaskEditorCapacity(value))
   assert.throws(() => dto.taskEditorResponse({ code: 403 })); assert.throws(() => dto.readTaskEditorOptions({}))
 })
 test('open/edit/cancel/reopen isolate draft, retain unavailable selected labels, normalize product path', async t => {
   const h = setup(); t.after(h.close); const source = row()
   await h.openEdit(source); assert.equal(h.opened.value, true); assert.equal(h.recordId.value, 0)
-  assert.equal(h.availableUsers.value[0].key, 0); assert.equal(h.availableTimings.value[0].title, 'Example timing')
-  assert.equal(h.availableNotices.value[0].title, 'Notice option'); assert.equal(h.classificationSummary.value.includes('Regression'), true)
+  assert.equal(h.availableUsers.value[0].value, 0); assert.equal(h.availableTimings.value[0].label, 'Example timing')
+  assert.equal(h.availableNotices.value[0].label, 'Notice option'); assert.equal(h.classificationSummary.value.includes('Regression'), true)
   h.form.name = 'Draft'; h.form.timing_strategies.push(1); assert.equal(source.name, 'Example task'); assert.equal(source.timing_strategies.length, 1)
   h.closeEditor(); assert.equal(h.opened.value, false); assert.equal(h.form.case_people, null)
   await h.openCreate({ projectProduct: 0, module: 0 }); assert.equal(h.recordId.value, null); assert.equal(h.form.module, 0); assert.equal(h.form.execution_scope, 'manual'); assert.equal(h.form.name, '')
@@ -100,19 +100,19 @@ test('cleared single selects normalize empty and undefined before validating req
   const h = setup(); t.after(h.close); await h.openEdit(row())
   for (const empty of ['', undefined, null]) {
     h.form.case_people = empty; assert.equal(await h.save(), false); assert.match(h.saveError.value, /负责人/)
-    assert.equal(h.availableUsers.value.some(option => option.title === 'ID undefined'), false)
+    assert.equal(h.availableUsers.value.some(option => option.label === 'ID undefined'), false)
   }
   h.form.case_people = 0; h.form.notice_group = ''; assert.equal(await h.save(), true); assert.equal(h.writes[0][1].notice_group, null)
 })
 test('preserves scene/scope business restrictions and does not erase initially hydrated scenes', async t => {
   const h = setup(); t.after(h.close); await h.openEdit(row({ test_envs: [2], execution_scenes: ['production_regression'] }))
-  assert.deepEqual(h.form.execution_scenes, ['production_regression']); assert.equal(h.sceneOptions.value.some(option => option.key === 'stability_monitoring'), true)
-  assert.equal(h.scopeOptions.value.find(option => option.key === 'module').disabled, true)
-  h.form.test_envs = [0]; await flush(); assert.equal(h.sceneOptions.value.some(option => option.key === 'stability_monitoring'), false)
+  assert.deepEqual(h.form.execution_scenes, ['production_regression']); assert.equal(h.sceneOptions.value.some(option => option.value === 'stability_monitoring'), true)
+  assert.equal(h.scopeOptions.value.find(option => option.value === 'module').disabled, true)
+  h.form.test_envs = [0]; await flush(); assert.equal(h.sceneOptions.value.some(option => option.value === 'stability_monitoring'), false)
   h.form.case_types = [0]; await flush(); assert.equal(h.supportsApi.value, false); assert.equal(h.form.api_concurrency_limit, null)
   const options = h.enumStore.automation_execution_scene
-  assert.deepEqual(dto.taskEditorScenes(options, { execution_scope: 'full_product', test_envs: [2] }).map(option => option.key), ['stability_monitoring','production_regression'])
-  assert.equal(dto.taskEditorScopes(h.enumStore.automation_execution_scope, { test_envs: [2], execution_scenes: ['regression_test'] }).find(option => option.key === 'full_product').disabled, true)
+  assert.deepEqual(dto.taskEditorScenes(options, { execution_scope: 'full_product', test_envs: [2] }).map(option => option.value), ['stability_monitoring','production_regression'])
+  assert.equal(dto.taskEditorScopes(h.enumStore.automation_execution_scope, { test_envs: [2], execution_scenes: ['regression_test'] }).find(option => option.value === 'full_product').disabled, true)
 })
 test('network/business failures keep draft and retry with loading released', async t => {
   let attempts = 0
@@ -149,7 +149,7 @@ test('late metadata from replaced record/product cannot overwrite the current se
   const old = h.openEdit(row()); await flush(); const fresh = h.openEdit(row({ id: 1, project_product: { id: 2 }, notice_group: null })); await flush()
   second.resolve({ code: 200, data: [{ value: 2, label: 'New notice' }] }); await fresh
   first.resolve({ code: 200, data: [{ value: 0, label: 'Old notice' }] }); await old
-  assert.equal(h.recordId.value, 1); assert.deepEqual(h.availableNotices.value, [{ key: 2, title: 'New notice' }]); assert.equal(h.noticesLoading.value, false)
+  assert.equal(h.recordId.value, 1); assert.deepEqual(h.availableNotices.value, [{ value: 2, label: 'New notice' }]); assert.equal(h.noticesLoading.value, false)
 })
 test('cancel during save retains physical lock and suppresses stale window feedback', async t => {
   const pending = deferred(), h = setup({ save: () => pending.promise }); t.after(h.close)
@@ -172,7 +172,7 @@ test('background, KeepAlive deactivation and unmount invalidate pending reads an
       if (mode === 'background') h.visibility('hidden')
       else h.callbacks[mode].forEach(fn => fn())
       assert.equal(h.opened.value, false); await h.openCreate(); assert.equal(h.opened.value, false)
-      pending.resolve({ code: 200, data: [{ key: 99, title: 'Late owner' }] }); await opening
+      pending.resolve({ code: 200, data: [{ value: 99, label: 'Late owner' }] }); await opening
       assert.deepEqual(h.availableUsers.value, []); assert.equal(h.usersLoading.value, false)
       if (mode === 'background') h.visibility('visible')
       if (mode === 'deactivate') h.callbacks.activate.forEach(fn => fn())

@@ -443,19 +443,19 @@
   />
 </template>
 <script lang="ts" setup>
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
-  import { scaleDensityPixels } from '@/hooks/useDisplayDensity'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
+  import { scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
   import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
   import { IconDesktop } from '@arco-design/web-vue/es/icon'
   import FlowChart from './FlowChart.vue'
   import type { UIEdge, UiStepControl } from '@/types/components'
-  import { createNodeDraft, readStepDetail, readStepRecord, readStepFlow, readStepResult, stepResponse, stepArray, defaultStepControl, requiredStepId, readStepFiles, type StepDetail, type StepElement, type StepField, type StepId, type StepRecord, type StepResult, type StepFlow as FlowData, type StepNode as UINode, type StepSql, type StepDatasource, type StepFileOption, type StepCanvasPort } from '@/components/business/ui-page-step'
-  import { cloneLosslessJson } from '@/utils/lossless-json'
-  import type { UiPageStepsDetailPayload } from '@/types/ui-test/case'
+  import { createNodeDraft, readStepDetail, readStepRecord, readStepFlow, readStepResult, stepResponse, stepArray, defaultStepControl, requiredStepId, readStepFiles, type StepDetail, type StepElement, type StepField, type StepId, type StepRecord, type StepResult, type StepFlow as FlowData, type StepNode as UINode, type StepSql, type StepDatasource, type StepFileOption, type StepCanvasPort } from '@/components/business/uitest/steps/ui-page-step'
+  import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
+  import type { UiPageStepsDetailPayload } from '@/types/uitest/case'
   import { useRoute } from 'vue-router'
-  import { getFormItems } from '@/utils/datacleaning'
-  import { usePageData } from '@/store/page-data'
+  import { getFormItems } from '@/utils/forms/values'
+  import { usePageData } from '@/store/modules/page-data'
   import { createNodeFields, isEmptyStepField } from './config'
   import {
     deleteUiPageStepsDetailed,
@@ -471,35 +471,35 @@
   } from '@/api/uitest/page-steps'
   import { useCaseNodeInputs } from '@/views/uitest/case/details/composables/useCaseNodeInputs'
   import { useStepResources } from './composables/useStepResources'
-  import { uiCaseAssetId, uiCaseAssetObject } from '@/components/business/ui-case-step-create'
+  import { uiCaseAssetId, uiCaseAssetObject } from '@/components/business/uitest/steps/ui-case-step-create'
   import type { CaseNodeInputContext } from '@/views/uitest/case/details/case-node-inputs'
   import {
     getUiUiElementName,
   } from '@/api/uitest/element'
-  import { getUserFile } from '@/api/system/file_data'
+  import { getUserFile } from '@/api/system/resources/file-data'
   import useUserStore from '@/store/modules/user'
   import { useSelectValueStore } from '@/store/modules/get-ope-value'
   import { useProject } from '@/store/modules/get-project'
-  import UiStepNodeConfigForm from '@/components/business/UiStepNodeConfigForm.vue'
+  import UiStepNodeConfigForm from '@/components/business/uitest/steps/UiStepNodeConfigForm.vue'
   import ExcelAssertionEditor from '@/components/forms/ExcelAssertionEditor.vue'
   import DataSourceOperationList from '@/components/forms/DataSourceOperationList.vue'
   import { getDataFactoryDatasourceAlias } from '@/api/data-factory'
   import { useEnum } from '@/store/modules/get-enum'
   import TipMessage from '@/components/feedback/TipMessage.vue'
-  import UiElementEditPanel from '@/components/business/UiElementEditPanel.vue'
-  import UiElementAiHealPanel from '@/components/business/UiElementAiHealPanel.vue'
-  import UiElementDeepCheckVariablesDialog from '@/components/business/UiElementDeepCheckVariablesDialog.vue'
-  import UiElementCheckResultPanel from '@/components/business/UiElementCheckResultPanel.vue'
-  import UiPageStepHealingPanel from '@/components/business/UiPageStepHealingPanel.vue'
-  import UiLiveWorkbenchPanel from '@/components/business/UiLiveWorkbenchPanel.vue'
-  import VariableReferencePanel from '@/components/business/VariableReferencePanel.vue'
+  import UiElementEditPanel from '@/components/business/uitest/elements/UiElementEditPanel.vue'
+  import UiElementAiHealPanel from '@/components/business/uitest/elements/UiElementAiHealPanel.vue'
+  import UiElementDeepCheckVariablesDialog from '@/components/business/uitest/elements/UiElementDeepCheckVariablesDialog.vue'
+  import UiElementCheckResultPanel from '@/components/business/uitest/elements/UiElementCheckResultPanel.vue'
+  import UiPageStepHealingPanel from '@/components/business/uitest/steps/UiPageStepHealingPanel.vue'
+  import UiLiveWorkbenchPanel from '@/components/business/uitest/workbench/UiLiveWorkbenchPanel.vue'
+  import VariableReferencePanel from '@/components/business/variables/VariableReferencePanel.vue'
   import JsonDisplay from '@/components/display/JsonDisplay.vue'
-  import { useElementChecks, type ElementWorkbenchPort } from '@/hooks/use-ui-element-checks'
-  import { liveId, liveObject } from '@/components/business/ui-live-workbench'
+  import { useElementChecks, type ElementWorkbenchPort } from '@/hooks/uitest/use-ui-element-checks'
+  import { liveId, liveObject } from '@/components/business/uitest/workbench/ui-live-workbench'
   import UiStepRuntimeResult from '@/components/reports/UiStepRuntimeResult.vue'
   import { Scrollbar } from '@/components/Scrollbar'
   import PageElements from '@/views/uitest/page/elements/index.vue'
-  import { useUiLiveWorkbench } from '@/hooks/use-ui-live-workbench'
+  import { useUiLiveWorkbench } from '@/hooks/uitest/use-ui-live-workbench'
   import { useStepFlowSave } from './composables/useStepFlowSave'
   import { useStepDebug } from './composables/useStepDebug'
   import {
@@ -507,7 +507,7 @@
     getUiUploadFileValueFromCascader,
     isUiUploadFileParam,
     normalizeUiUploadFileValue,
-  } from '@/utils/ui-test-file'
+  } from '@/components/forms/ui-test-file'
 
   const excelAssertionEditorRef = ref<{ validate: () => boolean } | null>(null)
   const elementEditPanelRef = ref<InstanceType<typeof UiElementEditPanel> | null>(null)
@@ -1924,7 +1924,7 @@
   }
 
   function getNodeTypeLabel(type: unknown) {
-    const enumLabel = enumStore.element_ope?.find(item => String(item.key) === String(type))?.title
+    const enumLabel = enumStore.element_ope?.find(item => String(item.value) === String(type))?.label
     return enumLabel || nodeTypes.find((item) => item.type === Number(type))?.label || '未知类型'
   }
 

@@ -3,6 +3,7 @@ from unittest.mock import MagicMock, patch
 
 from django.test import SimpleTestCase
 from rest_framework.exceptions import ValidationError
+from rest_framework.fields import empty
 
 from src.apps.test_center.api.serializers.project_product import ProjectProductSerializers, ProjectProductSerializersC
 from src.apps.test_center.models import ProjectProduct
@@ -11,19 +12,31 @@ from src.interfaces.mcp.tools.project.context import register_project_context_to
 
 
 class ProductDescriptionTests(SimpleTestCase):
-    def test_optional_model_and_rest_field_contract(self):
+    def test_historical_model_and_read_field_allow_empty_description(self):
         field = ProjectProduct._meta.get_field('description')
         self.assertEqual(field.verbose_name, '产品说明')
         self.assertTrue(field.blank)
         self.assertEqual(field.default, '')
         text = '订单管理与审批\nGit: https://git.example.com/team/product.git'
-        for serializer in (ProjectProductSerializers(), ProjectProductSerializersC()):
+        for serializer in (ProjectProductSerializersC(),):
             description = serializer.fields['description']
             self.assertFalse(description.required)
             self.assertEqual(description.run_validation(text), text)
             self.assertEqual(description.run_validation(''), '')
             with self.assertRaises(ValidationError):
                 description.run_validation('x' * 5001)
+
+    def test_write_description_is_required_and_trimmed(self):
+        description = ProjectProductSerializers().fields['description']
+        self.assertTrue(description.required)
+        for value in (empty, None, '', ' \n\t '):
+            with self.subTest(value=value), self.assertRaises(ValidationError) as caught:
+                description.run_validation(value)
+            self.assertEqual(str(caught.exception.detail[0]), '请输入产品说明')
+        self.assertEqual(description.run_validation('  产品用途\n仓库说明  '), '产品用途\n仓库说明')
+        self.assertEqual(description.run_validation('x' * 5000), 'x' * 5000)
+        with self.assertRaises(ValidationError):
+            description.run_validation('x' * 5001)
 
     def test_menu_label_changes_without_changing_permission_identity(self):
         def flatten(items):

@@ -28,7 +28,7 @@
             :user-list="userOptions"
             :users-loading="userOptionsLoading"
             :enum-store="enumStore"
-            :field-names="fieldNames"
+
             :project-product-id="getConditionValue('project_product')"
             @search="onSearchRefresh"
           />
@@ -152,8 +152,8 @@
                     >{{
                       enumStore.api_client?.find(
                         (option) =>
-                          String(option.key) === String(record.project_product?.api_client_type)
-                      )?.title || '-'
+                          String(option.value) === String(record.project_product?.api_client_type)
+                      )?.label || '-'
                     }}
                   </a-tag>
                 </template>
@@ -161,8 +161,8 @@
                   <a-tag :color="enumStore.colors[record.method]" size="small">
                     {{
                       enumStore.method?.find(
-                        (option) => String(option.key) === String(record.method)
-                      )?.title || '-'
+                        (option) => String(option.value) === String(record.method)
+                      )?.label || '-'
                     }}
                   </a-tag>
                 </template>
@@ -175,8 +175,8 @@
                   <a-tag :color="enumStore.status_colors[record.status]" size="small"
                     >{{
                       enumStore.task_status?.find(
-                        (option) => String(option.key) === String(record.status)
-                      )?.title || '-'
+                        (option) => String(option.value) === String(record.status)
+                      )?.label || '-'
                     }}
                   </a-tag>
                 </template>
@@ -274,11 +274,10 @@
   import { Message, Modal } from '@arco-design/web-vue'
   import type { ModalConfig } from '@arco-design/web-vue'
   import { useRouter } from 'vue-router'
-  import { usePagePolling, isPendingExecution } from '@/hooks/use-page-polling'
-  import { usePagination, useRowKey, useRowSelection, useTable } from '@/hooks/table'
-  import { useLatestRequest } from '@/hooks/use-latest-request'
-  import { getFormItems } from '@/utils/datacleaning'
-  import { fieldNames } from '@/setting'
+  import { usePagePolling, isPendingExecution } from '@/hooks/request/use-page-polling'
+  import { usePagination, useRowKey, useRowSelection, useTable } from '@/hooks/table/table'
+  import { useLatestRequest } from '@/hooks/request/use-latest-request'
+  import { getFormItems } from '@/utils/forms/values'
   import { useEnum } from '@/store/modules/get-enum'
   import useUserStore from '@/store/modules/user'
   import { getUserName } from '@/api/user/user'
@@ -288,19 +287,19 @@
     getApiInfo,
     postApiInfoBatchRun,
   } from '@/api/apitest/info'
-  import { getSystemSocketNewBrowser } from '@/api/system/socket_api'
-  import { getApiInfoPublicationMeta } from '@/utils/api-info-revision'
+  import { getSystemSocketNewBrowser } from '@/api/system/execution/socket-api'
+  import { getApiInfoPublicationMeta } from '@/views/apitest/info/utils/api-info-revision'
   import {
     formatProjectProductPath,
     formatModulePath,
     getOptionId,
     getItemValue,
     setItemValue,
-  } from '@/utils/business-format'
-  import type { NavigationCreateSource } from '@/utils/navigation-create-defaults'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
+  } from '@/utils/formatting/business-format'
+  import type { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
   import StickyHorizontalTable from '@/components/table/StickyHorizontalTable.vue'
-  import ApiInfoRuntimeParametersModal from '@/components/business/ApiInfoRuntimeParametersModal.vue'
+  import ApiInfoRuntimeParametersModal from '@/components/business/apitest/ApiInfoRuntimeParametersModal.vue'
   import ApiInfoSearchFilters from './components/ApiInfoSearchFilters.vue'
   import ApiInfoEditor from './components/ApiInfoEditor.vue'
   import ApiInfoGrpcImport from './components/ApiInfoGrpcImport.vue'

@@ -1,8 +1,8 @@
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 import { reactive, ref } from 'vue'
-import { usePagination } from '@/hooks/table'
-import { getSystemTaskSelectionCases } from '@/api/system/tasks'
+import { usePagination } from '@/hooks/table/table'
+import { getSystemTaskSelectionCases } from '@/api/system/scheduling/tasks'
 import { parseRuleCases, taskCaseLeaf, type RuleCaseRecord } from '../case-records'
 import type { TaskCaseId } from '../task-config'
 

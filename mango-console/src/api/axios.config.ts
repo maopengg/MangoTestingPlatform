@@ -1,10 +1,10 @@
 import Axios, { AxiosResponse } from 'axios'
 import qs from 'qs'
-import { normalizeIdSearchParams } from '@/utils/id-search'
+import { normalizeIdSearchParams } from '@/utils/search/id-search'
 import CustomRequestInterceptor from './interceptors/CustomRequestInterceptor'
 import UserTokenExpiredInterceptor from './interceptors/UserTokenExpiredInterceptor'
-import { markErrorReported, reportLoadError } from '@/utils/load-error'
-import { normalizeEmptyListTotal } from '@/utils/api-response'
+import { markErrorReported, reportLoadError } from '@/utils/request/load-error'
+import { normalizeEmptyListTotal } from '@/utils/request/api-response'
 
 const deploymentConfig: { apiBase?: string; socketURL?: string; storageBase?: string } =
   typeof window === 'undefined' ? {} : (window as any).__MANGO_CONFIG__ || {}
@@ -52,8 +52,6 @@ export const CONTENT_TYPE = 'Content-Type'
 export const FORM_URLENCODED = 'application/x-www-form-urlencoded; charset=UTF-8'
 
 export const APPLICATION_JSON = 'application/json; charset=UTF-8'
-
-export const TEXT_PLAIN = 'text/plain; charset=UTF-8'
 
 const service = Axios.create({
   baseURL,

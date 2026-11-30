@@ -1,4 +1,4 @@
-import { useTableColumn } from '@/hooks/table'
+import { useTableColumn } from '@/hooks/table/table'
 
 export const tableScroll = { x: 1250, y: '100%' }
 export const tableColumns = useTableColumn([

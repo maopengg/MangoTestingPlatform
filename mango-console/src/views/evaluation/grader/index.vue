@@ -42,7 +42,7 @@
         <template #category="{ record }"
           ><a-tag
             size="small"
-            :color="getEnumTagColor(categoryEnumOptions, record.category, enumStore.colors)"
+            :color="getEnumTagColor(categoryOptions, record.category, enumStore.colors)"
             >{{
               categoryOptions.find((item) => item.value === record.category)?.label ||
               record.category ||
@@ -87,9 +87,9 @@
   </EvaluationDrawer>
 </template>
 <script setup lang="ts">
-  import { useDebouncedSearch } from '@/hooks/useDebouncedSearch'
+  import { useDebouncedSearch } from '@/hooks/table/useDebouncedSearch'
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import EvaluationDrawer from '../components/EvaluationDrawer.vue'
   import { computed, reactive, ref } from 'vue'
@@ -97,9 +97,9 @@ import { reportLoadError } from '@/utils/load-error'
   import useUserStore from '@/store/modules/user'
   import GraderDetail from './GraderDetail.vue'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
-  import { graderColumns, categoryOptions, categoryEnumOptions, GRADER_SCROLL_X } from './config'
+  import { graderColumns, categoryOptions, GRADER_SCROLL_X } from './config'
   import { useEnum } from '@/store/modules/get-enum'
-  import { getEnumTagColor } from '@/utils/business-format'
+  import { getEnumTagColor } from '@/utils/formatting/business-format'
   import { formatVersion } from '../components/presentation'
   import { useEvaluationScope } from '../composables/useEvaluationScope'
   import { useGraderDetail } from './composables/useGraderDetail'

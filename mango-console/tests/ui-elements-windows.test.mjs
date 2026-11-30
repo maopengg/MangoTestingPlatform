@@ -35,7 +35,7 @@ for (const [component, apiName] of [['UiElementBaselineDetailPanel', 'getUiEleme
     const first = h.open(0, 0); await h.open(2, 0); pending.resolve({ data: { id: 0, element_id: 0 } }); assert.equal(await first, false); assert.equal(h.detail.value.id, 2); assert.equal(h.loading.value, false); h.user.roleId++; assert.equal(h.visible.value, false); assert.equal(h.detail.value, null)
   })
 }
-const importer = (api = {}) => liveHarness({ filename: path.resolve('src/views/uitest/page/elements/components/ElementBatchImportModal.vue'), bindings: 'upload,downloadTemplate,uploading,downloading,error,selectedFile', props: { pageId: 0, visible: true }, api, modules: { '@/components/business/ui-element-editor': editor } })
+const importer = (api = {}) => liveHarness({ filename: path.resolve('src/views/uitest/page/elements/components/ElementBatchImportModal.vue'), bindings: 'upload,downloadTemplate,uploading,downloading,error,selectedFile', props: { pageId: 0, visible: true }, api, modules: { '@/components/business/uitest/elements/ui-element-editor': editor } })
 test('batch import freezes zero page ID and file, blocks duplicates and retains file on failure', async t => {
   const pending = deferred(), h = importer({ getUiElementUpload: () => pending.promise }); t.after(h.cleanup)
   const file = new File(['Example'], 'example.xlsx'), uploading = h.upload(file); await h.upload(file); const calls = h.reads.filter(([name]) => name === 'getUiElementUpload'); assert.equal(calls.length, 1); assert.equal(calls[0][1].get('page_id'), '0'); assert.equal(calls[0][1].get('file').name, 'example.xlsx')

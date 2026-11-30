@@ -35,3 +35,4 @@ uvicorn==0.35.0
 websockets==15.0.1
 cryptography==49.0.0
 concurrent-log-handler==0.9.28
+portalocker==4.4.2

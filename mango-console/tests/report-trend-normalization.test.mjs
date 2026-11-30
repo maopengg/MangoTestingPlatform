@@ -8,7 +8,7 @@ function trend(items = []) {
   const density = ref(1)
   const h = harness('ReportTrendChart', 'items,batchTotal,scheduledTotal,otherTotal,total,chartOption,chartContainer,shouldShowTrendLabel,tooltip', {
     base: path.resolve('src/views/report'), props: { items },
-    modules: { '@/hooks/useDisplayDensity': { scaleDensityPixels: value => value * density.value } },
+    modules: { '@/hooks/app/useDisplayDensity': { scaleDensityPixels: value => value * density.value } },
   })
   h.chartContainer.value = markRaw({ clientWidth: 1000 })
   return { ...h, density }

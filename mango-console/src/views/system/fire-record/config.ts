@@ -1,8 +1,8 @@
 import { reactive } from 'vue'
 
 import type { FormItem } from '@/types/components'
-import { useTableIndexColumn, useTableColumn } from '@/hooks/table'
-import { enableMultiSelectSearch } from '@/utils/search-condition'
+import { useTableIndexColumn, useTableColumn } from '@/hooks/table/table'
+import { enableMultiSelectSearch } from '@/utils/search/search-condition'
 
 export const tableScrollX = 1650
 

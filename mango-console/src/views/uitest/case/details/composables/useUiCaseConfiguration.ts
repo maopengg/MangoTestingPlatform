@@ -1,13 +1,13 @@
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Message } from '@arco-design/web-vue'
 import useUserStore from '@/store/modules/user'
 import usePermissionStore from '@/store/modules/permission'
 import { getUiCase, putUiCase } from '@/api/uitest/case'
-import { cloneLosslessJson } from '@/utils/lossless-json'
-import { requiredUiCaseAssetId, uiCaseAssetResponse } from '@/components/business/ui-case-step-create'
+import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
+import { requiredUiCaseAssetId, uiCaseAssetResponse } from '@/components/business/uitest/steps/ui-case-step-create'
 import { emptyUiCaseConfiguration, readUiCaseConfiguration, readUiCaseConfigurationRecord, uiCaseConfigurationPayload, uiCaseConfigurationSignature, type UiCaseConfiguration, type UiCaseConfigurationMode, type UiCaseConfigurationRecord } from '../case-configuration'
 
 export function useUiCaseConfiguration(caseId: () => unknown) {

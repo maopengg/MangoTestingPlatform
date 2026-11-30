@@ -31,17 +31,17 @@
 </template>
 
 <script setup lang="ts">
-  import { useDebouncedSearch } from '@/hooks/useDebouncedSearch'
+  import { useDebouncedSearch } from '@/hooks/table/useDebouncedSearch'
 
-import { reportLoadError, runLoadRequest } from '@/utils/load-error'
+import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
 
   import { Message } from '@arco-design/web-vue'
   import { onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import useUserStore from '@/store/modules/user'
-  import { usePagePolling, type PollingContext } from '@/hooks/use-page-polling'
+  import { usePagePolling, type PollingContext } from '@/hooks/request/use-page-polling'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
-  import { usePagination } from '@/hooks/table'
+  import { usePagination } from '@/hooks/table/table'
   import { getPerfRuns, stopPerfRun } from '@/api/perf'
   import { activeRunStatuses, runStatusColor, runStatusTitle, runVerdictColor, verdictTitle } from '../types'
   import { runColumns, runScrollX, statusOptions, verdictOptions } from './config'

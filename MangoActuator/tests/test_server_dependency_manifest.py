@@ -30,9 +30,9 @@ class ServerDependencyManifestTests(TestCase):
     def test_docker_stages_use_linux_server_local_dependencies(self):
         dockerfile = (ACTUATOR_ROOT / "deploy" / "docker" / "Dockerfile").read_text(encoding="utf-8")
 
-        self.assertIn(
-            "FROM mcr.microsoft.com/playwright/python:v1.62.0-noble AS core_runtime",
+        self.assertRegex(
             dockerfile,
+            r"(?m)^FROM (?:m\.daocloud\.io/)?mcr\.microsoft\.com/playwright/python:v1\.62\.0-noble AS core_runtime$",
         )
         self.assertNotIn("docker.io/playwright", dockerfile)
         self.assertEqual(dockerfile.count("-r requirements/linux-local.txt"), 1)

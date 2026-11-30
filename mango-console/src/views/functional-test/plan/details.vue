@@ -200,7 +200,7 @@
   </a-modal>
 </template>
 <script lang="ts" setup>
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import {
     computed,
     onActivated,
@@ -255,7 +255,7 @@
   )
   const plan = shallowRef<PlanDetail | null>(null)
   const selectedPlanCases = shallowRef<PlanCaseRow[]>([])
-  const users = shallowRef<Array<{ key: number | string; title: string }>>([])
+  const users = shallowRef<Array<{ value: number | string; label: string }>>([])
   const loading = ref(false),
     usersLoading = ref(false),
     enumsLoading = ref(false)
@@ -352,8 +352,8 @@
       for (const defect of row.defects) values.set(defect.id, `${defect.defect_no} ${defect.title}`)
     return [...values].map(([value, label]) => ({ value, label }))
   })
-  const enumTitle = (options: Array<{ key: number | string; title: string }>, value: number) =>
-    options?.find((item) => Number(item.key) === value)?.title || '-'
+  const enumTitle = (options: Array<{ value: number | string; label: string }>, value: number) =>
+    options?.find((item) => Number(item.value) === value)?.label || '-'
   const formatRate = (value: number) => `${value.toFixed(2).replace(/\.00$/, '')}%`
   const scopeLabel = computed(() => {
     const value = plan.value
@@ -411,11 +411,11 @@
       users.value = planList(data).map((value) => {
         const item = planObject(value)
         if (
-          (typeof item.key !== 'number' && typeof item.key !== 'string') ||
-          typeof item.title !== 'string'
+          (typeof item.value !== 'number' && typeof item.value !== 'string') ||
+          typeof item.label !== 'string'
         )
           throw Error('用户选项格式错误')
-        return { key: item.key, title: item.title }
+        return { value: item.value, label: item.label }
       })
       return true
     } catch (loadFailure1) {

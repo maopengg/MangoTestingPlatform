@@ -26,8 +26,8 @@
 <script setup lang="ts">
   import { reactive, ref } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import { putUserFile } from '@/api/system/file_data'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
+  import { putUserFile } from '@/api/system/resources/file-data'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
   import { createFileDraft, productId } from '../file'
   import { useTestFileScope } from '../composables/useTestFileScope'
   import type { TestFileRecord } from '../types'

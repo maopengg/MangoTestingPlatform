@@ -128,6 +128,20 @@ class UserCRUD(ModelCRUD):
 
 
 class UserViews(ViewSet):
+    @action(methods=['GET'], detail=False)
+    @error_response('user')
+    def get_notification_subscriptions(self, request: Request):
+        """获取当前账号的通知订阅目录与有效设置。"""
+        from src.apps.user.services.preferences.notification_subscriptions import NotificationSubscriptionService
+        return ResponseData.success(RESPONSE_MSG_0001, NotificationSubscriptionService.read(request.user.user_obj))
+
+    @action(methods=['GET'], detail=False)
+    @error_response('user')
+    def get_current_access(self, request: Request):
+        """查看当前账号的项目范围与可见菜单树。"""
+        from src.apps.user.selectors.personal_access import PersonalAccessSelector
+        return ResponseData.success(RESPONSE_MSG_0033, PersonalAccessSelector.read(request.user.user_obj))
+
     model = User
     serializer = UserSerializers
 
@@ -141,7 +155,7 @@ class UserViews(ViewSet):
     @action(methods=['delete'], detail=False)
     @error_response('user')
     def clear_config(self, request: Request):
-        """清除当前用户指定配置项的值"""
+        """删除当前用户指定的整条配置"""
         count = UserConfigService.clear(
             request.user.user_obj,
             key=request.query_params.get('key'),
@@ -152,8 +166,11 @@ class UserViews(ViewSet):
     @error_response('user')
     def update_config(self, request: Request):
         """按配置标识合并保存当前用户配置"""
-        data = UserConfigService.update(request.user.user_obj, request.data)
-        return ResponseData.success(RESPONSE_MSG_0001, data)
+        claimed_keys = []
+        data = UserConfigService.update(request.user.user_obj, request.data, claimed_keys=claimed_keys)
+        response = ResponseData.success(RESPONSE_MSG_0001, data)
+        response.data['claimed_keys'] = claimed_keys
+        return response
 
     @action(methods=['post'], detail=False)
     @error_response('user')
@@ -182,7 +199,7 @@ class UserViews(ViewSet):
         :return:
         """
         res = User.objects.values_list('id', 'name')
-        data = [{'key': _id, 'title': name} for _id, name in res]
+        data = [{'value': _id, 'label': name} for _id, name in res]
         return ResponseData.success(RESPONSE_MSG_0033, data)
 
     @action(methods=['get'], detail=False)
@@ -190,7 +207,7 @@ class UserViews(ViewSet):
     def get_department_name(self, request: Request):
         """获取可用部门名称选项"""
         res = Department.objects.filter(status=1).values_list('id', 'name')
-        data = [{'key': _id, 'title': name} for _id, name in res]
+        data = [{'value': _id, 'label': name} for _id, name in res]
         return ResponseData.success(RESPONSE_MSG_0033, data)
 
     @action(methods=['get'], detail=False)

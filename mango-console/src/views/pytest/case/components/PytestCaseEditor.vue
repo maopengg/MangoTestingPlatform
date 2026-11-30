@@ -10,11 +10,11 @@
       </a-form-item>
       <a-form-item label="用例名称" class="mango-form-item__require mango-pytest-case-editor__wide mango-simple-form-item"><a-input v-model="draft.name" placeholder="请输入名称" /></a-form-item>
       <a-form-item v-for="field of enumFields" :key="field.key" :label="field.label" class="mango-form-item__require mango-simple-form-item">
-        <a-select v-model="draft[field.key]" :options="field.options" :field-names="fieldNames" allow-clear allow-search :placeholder="`请选择${field.label}`" />
+        <a-select v-model="draft[field.key]" :options="field.options" allow-clear allow-search :placeholder="`请选择${field.label}`" />
       </a-form-item>
-      <a-form-item label="执行场景" class="mango-form-item__require mango-simple-form-item"><a-select v-model="draft.scenario_tags" :options="enumStore.api_case_scenario_tag" :field-names="fieldNames" multiple :max-tag-count="1" allow-clear allow-search placeholder="请选择执行场景" /></a-form-item>
+      <a-form-item label="执行场景" class="mango-form-item__require mango-simple-form-item"><ExecutionSceneSelect v-model="draft.scenario_tags" :options="enumStore.api_case_scenario_tag" multiple :max-tag-count="1" allow-clear allow-search placeholder="请选择执行场景" /></a-form-item>
       <a-form-item label="用例负责人" class="mango-form-item__require mango-simple-form-item">
-        <a-select v-model="draft.case_people" :options="userOptions" :field-names="fieldNames" :loading="userLoading" :disabled="saving || userLoading || userFailed" allow-clear allow-search placeholder="请设置用例负责人" />
+        <a-select v-model="draft.case_people" :options="userOptions" :loading="userLoading" :disabled="saving || userLoading || userFailed" allow-clear allow-search placeholder="请设置用例负责人" />
         <template v-if="userFailed" #extra><a-button size="small" :loading="userLoading" @click="loadUsers">重试</a-button></template>
       </a-form-item>
       <a-form-item label="场景描述" class="mango-pytest-case-editor__wide mango-simple-form-item"><a-textarea v-model="draft.scenario_description" placeholder="请输入场景描述" :auto-size="{ minRows: 2, maxRows: 5 }" /></a-form-item>
@@ -23,18 +23,18 @@
 </template>
 
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import ExecutionSceneSelect from '@/components/business/execution/ExecutionSceneSelect.vue'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
   import { Message } from '@arco-design/web-vue'
-  import ProductModuleSelect from '@/components/business/ProductModuleSelect.vue'
+  import ProductModuleSelect from '@/components/business/navigation/ProductModuleSelect.vue'
   import { useProject } from '@/store/modules/get-project'
   import useUserStore from '@/store/modules/user'
   import { useEnum } from '@/store/modules/get-enum'
   import { getUserName } from '@/api/user/user'
   import { putPytestCase } from '@/api/pytest/case'
-  import { fieldNames } from '@/setting'
   import { batchId, batchSuccess } from '../batch-editor'
   import type { BatchUserOption } from '../batch-editor'
   import { caseDraft, caseEditorPayload, caseEditorRecord, checkCaseSave, emptyCaseDraft } from '../editor'
@@ -50,8 +50,8 @@ import { reportLoadError } from '@/utils/load-error'
   const current = (window: number) => available() && visible.value && version === window
   const realProductId = computed(() => projectFailed.value ? null : projects.getPytestProjectProductId(draft.project_product))
   const assetOptions = computed(() => (enumStore.pytest_asset_status || []).filter(option => record.value?.publication_status === 'prepublished'
-    ? Number(option.key) === Number(record.value.asset_status)
-    : (Number(option.key) === 1) === (record.value?.publication_status === 'published')))
+    ? Number(option.value) === Number(record.value.asset_status)
+    : (Number(option.value) === 1) === (record.value?.publication_status === 'published')))
   const enumFields = computed(() => [
     { key: 'asset_status' as const, label: '资产状态', options: assetOptions.value },
     { key: 'level' as const, label: '优先级', options: enumStore.case_level },
@@ -90,8 +90,8 @@ import { reportLoadError } from '@/utils/load-error'
       const options = response.data.map(value => {
         if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('用户选项格式不正确')
         const row = value as Record<string, unknown>
-        if (typeof row.title !== 'string') throw new Error('用户名称格式不正确')
-        return { key: batchId(row.key), title: row.title }
+        if (typeof row.label !== 'string') throw new Error('用户名称格式不正确')
+        return { value: batchId(row.value), label: row.label }
       })
       userOptions.value = options
     } catch (loadFailure1) { if (current(window) && request === userRequest) (reportLoadError(loadFailure1, "加载失败，请重试", false), userFailed.value = true) }

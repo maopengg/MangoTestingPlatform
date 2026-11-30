@@ -94,19 +94,28 @@ class UserConfigTests(SimpleTestCase):
         user.save.assert_not_called()
         self.assertEqual(user.config, [])
 
-    def test_clear_keeps_uniform_metadata_and_leaves_environment_unselected(self):
+    def test_clear_deletes_record_and_leaves_environment_unselected(self):
         user = self.user([UserConfigService._entry('selected_environment', 1)])
         self.assertEqual(UserConfigService.clear(user, key='selected_environment'), 1)
         self.assertIsNone(UserConfigService.selected_environment(user))
-        self.assertIsNone(UserConfigService.read(user, 'selected_environment')['value'])
+        self.assertIsNone(UserConfigService.read(user, 'selected_environment'))
         self.assertEqual(UserConfigService.clear(user, key='selected_environment'), 0)
         self.assertEqual(UserConfigService.clear(user, key='missing'), 0)
 
     def test_clear_ignores_legacy_clearable_metadata(self):
         user = self.user([UserConfigService._entry('custom.setting', {'keep': True}, clearable=False)])
         self.assertEqual(UserConfigService.clear(user, key='custom.setting'), 1)
-        self.assertIsNone(UserConfigService.read(user, 'custom.setting')['value'])
+        self.assertIsNone(UserConfigService.read(user, 'custom.setting'))
         self.assertEqual(UserConfigService.clear(user, key='custom.setting'), 0)
+
+    def test_clear_removes_null_theme_and_environment_rows_without_touching_other_items(self):
+        for key, value in [('interface', {'sideWidth': 220}), ('selected_environment', 0), ('empty', None)]:
+            with self.subTest(key=key):
+                keep = UserConfigService._entry('custom.keep', {'enabled': False})
+                user = self.user([UserConfigService._entry(key, value), keep])
+                self.assertEqual(UserConfigService.clear(user, key=key), 1)
+                self.assertEqual(UserConfigService.read(user), [keep])
+                self.assertEqual(UserConfigService.clear(user, key=key), 0)
 
     def test_old_json_is_read_as_flat_items_and_converted_only_on_explicit_write(self):
         old = {'unrelated': {'keep': True}, 'personal_cache': {'preferences': {'items': {
@@ -158,7 +167,7 @@ class UserConfigTests(SimpleTestCase):
         request.data = [{'key': 'interface', 'value': {'sideWidth': 200}}]
         with patch.object(UserConfigService, 'update', return_value=[]) as update:
             self.assertEqual(UserViews().update_config(request).data['code'], 200)
-        update.assert_called_once_with(user, request.data)
+        update.assert_called_once_with(user, request.data, claimed_keys=[])
         request.data = {}
         with patch.object(UserConfigService, 'clear', return_value=1) as clear:
             self.assertEqual(UserViews().clear_config(request).data['data']['count'], 1)

@@ -33,7 +33,7 @@
 <script setup lang="ts">
   import { computed, onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import { getFormItems } from '@/utils/datacleaning'
+  import { getFormItems } from '@/utils/forms/values'
   import {
     postApiCaseDetailedParameter,
     postApiCaseDetailedParameterCopy,

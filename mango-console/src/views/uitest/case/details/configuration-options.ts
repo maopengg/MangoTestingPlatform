@@ -1,4 +1,4 @@
-import { requiredUiCaseAssetId, uiCaseAssetId, uiCaseAssetObject, uiCaseAssetResponse, type UiCaseAssetId } from '@/components/business/ui-case-step-create'
+import { requiredUiCaseAssetId, uiCaseAssetId, uiCaseAssetObject, uiCaseAssetResponse, type UiCaseAssetId } from '@/components/business/uitest/steps/ui-case-step-create'
 
 interface Choice { value: UiCaseAssetId; name: string; disabled: boolean; statusText: string }
 export interface UiCasePublicChoice extends Choice { key: string; type: UiCaseAssetId | null; testEnvs: UiCaseAssetId[]; isCommonEnv: boolean }

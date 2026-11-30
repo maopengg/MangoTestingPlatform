@@ -15,15 +15,15 @@ test('environment name settings are editable and refresh enum titles after savin
   assert.match(store, /this.environment_type_defaults.length > 0/)
 })
 
-test('environment titles are resolved by enum key rather than display position', () => {
+test('environment titles are resolved by enum value rather than display position', () => {
   const source = fs.readFileSync(new URL('../../../../src/views/config/test-object/index.vue', import.meta.url), 'utf8')
-  const expression = source.match(/enumStore\.environment_type\.find\([\s\S]*?\)\?\.title/)[0]
+  const expression = source.match(/enumStore\.environment_type\.find\([\s\S]*?\)\?\.label/)[0]
   const evaluate = new Function('enumStore', 'record', `return ${expression}`)
   const context = {
     environment_type: [
-      { key: 3, title: '开发环境' }, { key: 0, title: '测试环境' },
-      { key: 1, title: '预发环境' }, { key: 4, title: '验收环境' },
-      { key: 5, title: '蓝环境' }, { key: 2, title: '线上环境' },
+      { value: 3, label: '开发环境' }, { value: 0, label: '测试环境' },
+      { value: 1, label: '预发环境' }, { value: 4, label: '验收环境' },
+      { value: 5, label: '蓝环境' }, { value: 2, label: '线上环境' },
     ],
   }
   const find = (value) => evaluate(context, { environment: value })
@@ -47,7 +47,7 @@ test('optional overrides support all environments, preserve input identity and d
       ref, toRaw, watch,
       () => reactive({
         get modelValue() { return parent.value },
-        options: ['测试环境', '预发环境', '生产环境', '开发环境', '验收环境', '仿真环境'].map((title, key) => ({ key, title })),
+        options: ['测试环境', '预发环境', '生产环境', '开发环境', '验收环境', '仿真环境'].map((label, value) => ({ value, label })),
         loading: false,
       }),
       () => (event, value) => { if (event === 'save') saves++; else parent.value = value },

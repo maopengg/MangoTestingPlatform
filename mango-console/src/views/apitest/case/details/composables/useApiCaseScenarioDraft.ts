@@ -1,7 +1,7 @@
 import { ref, watch, onScopeDispose, onDeactivated } from 'vue'
-import { cloneLosslessJson } from '@/utils/lossless-json'
+import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
 import type { ApiCaseScenario, ScenarioPatch } from '../types'
-import type { ApiCaseParameterPayload } from '@/types/api-test/case-parameter'
+import type { ApiCaseParameterPayload } from '@/types/apitest/case-parameter'
 
 type Save = (payload: ApiCaseParameterPayload) => Promise<{ msg: string } | null>
 export function useApiCaseScenarioDraft(

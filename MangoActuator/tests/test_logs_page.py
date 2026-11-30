@@ -2,7 +2,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from src.enums.gui_enum import TipsTypeEnum
+from mangotools.enums import NotificationLevelEnum
 from src.settings import settings
 from src.tk_pages.pages.logs import LogsPage, _content_parts, _level_name, _tail_lines, parse_local_log
 
@@ -29,9 +29,9 @@ def test_local_log_is_structured_for_display():
 
 def test_realtime_log_extracts_source_and_level():
     assert _content_parts("UI-开始执行元素或操作：提交") == ("UI", "开始执行元素或操作：提交")
-    assert _level_name(TipsTypeEnum.WARNING, "连接重试") == "warning"
-    assert _level_name(None, "执行完成") == "success"
-    assert _level_name(None, "元素执行失败") == "error"
+    assert _level_name(NotificationLevelEnum.WARNING, "连接重试") == "warning"
+    assert _level_name(None, "执行完成") == "info"
+    assert _level_name(None, "元素执行失败") == "info"
 
 
 def test_runtime_debug_switch_updates_runtime_and_server():

@@ -15,7 +15,7 @@ function evaluate(source, file) {
   new Function('exports', 'require', transpile(source))(exports, id => {
     if (id === 'vue') return vue
     if (id.startsWith('.')) return load(path.resolve(path.dirname(file), id) + '.ts')
-    { if (['@/utils/load-error', '@/utils/api-response'].includes(id)) return loadFeedbackModule(id); throw Error('Unexpected dependency: ' + id) }
+    { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(id)) return loadFeedbackModule(id); throw Error('Unexpected dependency: ' + id) }
   })
   return exports
 }

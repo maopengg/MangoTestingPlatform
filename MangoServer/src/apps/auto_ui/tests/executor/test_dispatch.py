@@ -352,7 +352,7 @@ class UiExecutorDispatchTest(SimpleTestCase):
         require_actuator.assert_not_called()
         send_socket_data.assert_not_called()
 
-    @patch("src.apps.system.services.socket_link.message_service.SocketMessageService.send_socket_data")
+    @patch("src.apps.system.services.websocket.message_service.SocketMessageService.send_socket_data")
     @patch("src.apps.auto_ui.services.live_stream.workspace_service.LiveWorkspaceService.get_workspace")
     @patch("src.apps.auto_ui.services.elements.element_service.Page.objects.filter")
     def test_page_scan_is_created_as_workspace_executor_task(

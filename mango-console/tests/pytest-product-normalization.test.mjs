@@ -75,7 +75,7 @@ function setup(kind = 'editor', api = {}) {
         '@/store/modules/get-enum': {
           useEnum: () => ({ test_case_type: [{ key: 0, title: 'API' }], colors: {} }),
         },
-        '@/hooks/table': {
+        '@/hooks/table/table': {
           useTableColumn: (values) => values,
           usePagination: (callback) =>
             vue.reactive({

@@ -16,8 +16,8 @@ async function flush() {
 const compile = source => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
 const response = data => ({ code: 200, data })
 const products = label => [{ value: 1, label: 'Project', children: [{ value: 10, label }] }]
-const modules = title => [{ key: 20, title, project_product_id: 10, children: [{ key: 25, title: 'Group', project_product_id: 10, children: [{ key: 30, title: 'Child', project_product_id: 10 }] }] }]
-function factory(read = async kind => response(kind === 'modules' ? modules('Module') : kind === 'projects' ? [{ key: null, title: '选择项目' }] : products('Product'))) {
+const modules = title => [{ value: 20, label: title, project_product_id: 10, children: [{ value: 25, label: 'Group', project_product_id: 10, children: [{ value: 30, label: 'Child', project_product_id: 10 }] }] }]
+function factory(read = async kind => response(kind === 'modules' ? modules('Module') : kind === 'projects' ? [{ value: null, label: '选择项目' }] : products('Product'))) {
   const requests = []
   const useUser = pinia.defineStore('fixture-navigation-user', { state: () => ({ userId: 1, roleId: 1, token: 'fixture-a', selected_environment: 0 }) })
   const parsers = {}
@@ -29,10 +29,10 @@ function factory(read = async kind => response(kind === 'modules' ? modules('Mod
     if (id === './user') return { default: useUser }
     if (id === './project-options') return parsers
     const fetch = kind => () => { requests.push(kind); return read(kind) }
-    if (id === '@/api/system/project') return { getUserProjectAll: fetch('projects'), getUserProjectProductName: fetch('products'), getProjectPytestName: fetch('pytest') }
-    if (id === '@/api/system/module') return { getUserModuleTree: fetch('modules') }
-    if (id === '@/api/system/module-directory-cache') return { invalidateModuleDirectoryCache() {}, moduleDirectoryExpiresAt: () => 0 }
-    { if (['@/utils/load-error', '@/utils/api-response'].includes(id)) return loadFeedbackModule(id); throw new Error('Unmocked dependency ' + id) }
+    if (id === '@/api/system/projects/project') return { getUserProjectAll: fetch('projects'), getUserProjectProductName: fetch('products'), getProjectPytestName: fetch('pytest') }
+    if (id === '@/api/system/projects/module') return { getUserModuleTree: fetch('modules') }
+    if (id === '@/api/system/projects/module-directory-cache') return { invalidateModuleDirectoryCache() {}, moduleDirectoryExpiresAt: () => 0 }
+    { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(id)) return loadFeedbackModule(id); throw new Error('Unmocked dependency ' + id) }
   })
   return { requests, parsers, definition: exports.definition, root(initial, identity = {}, direct = false) {
     const root = pinia.createPinia(), user = useUser(root)
@@ -43,11 +43,11 @@ function factory(read = async kind => response(kind === 'modules' ? modules('Mod
   } }
 }
 
-const sidebarFilename = 'src/components/business/ProjectProductNavigationSidebar.vue'
-const selectFilename = 'src/components/business/ProjectProductSelect.vue'
+const sidebarFilename = 'src/components/business/navigation/ProjectProductNavigationSidebar.vue'
+const selectFilename = 'src/components/business/navigation/ProjectProductSelect.vue'
 test('产品说明穿过目录缓存和两类导航，筛选后仍保留且不冒充模块说明', () => {
   const f = factory(), filters = {}
-  new Function('exports', compile(readFileSync('src/components/business/project-product-filter.ts', 'utf8')))(filters)
+  new Function('exports', compile(readFileSync('src/components/business/navigation/project-product-filter.ts', 'utf8')))(filters)
   const options = f.parsers.productOptions([{ value: 1, label: '项目', children: [
     { value: 10, label: '产品', description: '  第一行说明\n第二行说明  ' },
     { value: 11, label: '空说明', description: null },
@@ -87,7 +87,7 @@ function productSelect(owner, values = {}) {
   }
   const scope = vue.effectScope()
   const result = scope.run(() => new Function('exports', 'require', 'defineProps', 'defineEmits', compile(descriptor.scriptSetup.content) + '\nreturn {productOptions,loading,failed,loadOptions,onPopupVisibleChange,onUpdate,onChange};')(
-    {}, id => { if (!(id in dependencies)) { if (['@/utils/load-error', '@/utils/api-response'].includes(id)) return loadFeedbackModule(id); throw Error('Unmocked dependency ' + id); } return dependencies[id] }, () => props, () => (...args) => events.push(args)))
+    {}, id => { if (!(id in dependencies)) { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(id)) return loadFeedbackModule(id); throw Error('Unmocked dependency ' + id); } return dependencies[id] }, () => props, () => (...args) => events.push(args)))
   return { ...result, props, events,
     mount() { life.mount.forEach(f => f()) }, pause() { life.deactivate.forEach(f => f()) }, resume() { life.activate.forEach(f => f()) },
     close() { life.unmount.forEach(f => f()); scope.stop() },
@@ -98,17 +98,17 @@ function sidebar(owner, values = {}) {
   const props = vue.reactive({ modelValue: null, moduleValue: null, resetKey: 0, showModules: true, emitInitialFilter: true, title: '', description: '', collapsed: false, ...values })
   const life = { mount: [], activate: [], deactivate: [], unmount: [] }, events = []
   const filters = {}
-  new Function('exports', compile(readFileSync('src/components/business/project-product-filter.ts', 'utf8')))(filters)
+  new Function('exports', compile(readFileSync('src/components/business/navigation/project-product-filter.ts', 'utf8')))(filters)
   const dependencies = {
     vue: { ...vue, onMounted: f => life.mount.push(f), onActivated: f => life.activate.push(f), onDeactivated: f => life.deactivate.push(f), onBeforeUnmount: f => life.unmount.push(f) },
     '@arco-design/web-vue/es/icon': {},
     '@/store/modules/get-project': { useProject: () => owner.store },
     '@/store/modules/user': { default: () => owner.user },
-    './project-product-filter': filters,
+    '@/components/business/navigation/project-product-filter': filters,
   }
   const scope = vue.effectScope()
   const result = scope.run(() => new Function('exports', 'require', 'defineProps', 'defineEmits', compile(descriptor.scriptSetup.content) + '\nreturn {loadNavigation,loading,loadFailed,initialized,moduleOptionsByProduct,displayTree,expandedKeys,keyword,onSelect};')(
-    {}, id => { if (!(id in dependencies)) { if (['@/utils/load-error', '@/utils/api-response'].includes(id)) return loadFeedbackModule(id); throw Error('Unmocked dependency ' + id); } return dependencies[id] }, () => props, () => (...args) => events.push(args)))
+    {}, id => { if (!(id in dependencies)) { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(id)) return loadFeedbackModule(id); throw Error('Unmocked dependency ' + id); } return dependencies[id] }, () => props, () => (...args) => events.push(args)))
   return { ...result, props, events,
     mount() { life.mount.forEach(f => f()) }, pause() { life.deactivate.forEach(f => f()) }, resume() { life.activate.forEach(f => f()) },
     close() { life.unmount.forEach(f => f()); scope.stop() },
@@ -216,7 +216,7 @@ test('the first action initializes request state even without the exported store
     assert.deepEqual(a.store.projectProduct, [])
     a.store.invalidateAllProductModuleTreeCache()
     await a.store.getAllProductModuleTree()
-    assert.equal(a.store.allProductModuleTreeCache.data[0].title, 'Module')
+    assert.equal(a.store.allProductModuleTreeCache.data[0].label, 'Module')
   } finally { a.close() }
 })
 
@@ -245,10 +245,10 @@ test('Pinia devtools action proxies resolve the same request scope as the origin
   })
   try {
     await Promise.all([receiver().getProject(), receiver().projectProductName(), receiver().projectPytestName(), receiver().getAllProductModuleTree()])
-    assert.equal(a.store.data[0].title, '选择项目')
+    assert.equal(a.store.data[0].label, '选择项目')
     assert.equal(a.store.projectProduct[0].children[0].label, 'Product')
     assert.equal(a.store.projectPytest[0].children[0].label, 'Product')
-    assert.equal(a.store.allProductModuleTreeCache.data[0].title, 'Module')
+    assert.equal(a.store.allProductModuleTreeCache.data[0].label, 'Module')
     receiver().invalidateAllProductModuleTreeCache()
     assert.equal(a.store.allProductModuleTreeCache.data.length, 0)
   } finally { a.close() }
@@ -327,8 +327,8 @@ test('invalidating a module cache prevents its pending Promise returning old nod
   const joined = a.store.getAllProductModuleTree(); await flush()
   assert.equal(f.requests.length, 2)
   pending[1].resolve(response(modules('New tree')))
-  assert.equal((await current)[0].title, 'New tree')
-  assert.equal((await joined)[0].title, 'New tree')
+  assert.equal((await current)[0].label, 'New tree')
+  assert.equal((await joined)[0].label, 'New tree')
   await a.store.getAllProductModuleTree()
   assert.equal(f.requests.length, 2)
   a.close()
@@ -380,9 +380,9 @@ test('disposal stops identity observation and ignores late response; sibling sto
   const pending = deferred(), f = factory(() => pending.promise), a = f.root(), b = f.root()
   const old = a.store.projectProductName(), sibling = b.store.projectProductName(); await flush()
   a.store.$dispose()
-  a.store.data = [{ key: 1, title: 'Detached' }]
+  a.store.data = [{ value: 1, label: 'Detached' }]
   a.user.roleId = 2
-  assert.equal(a.store.data[0].title, 'Detached')
+  assert.equal(a.store.data[0].label, 'Detached')
   pending.resolve(response(products('Sibling'))); await Promise.all([old, sibling])
   assert.deepEqual(a.store.projectProduct, [])
   assert.equal(b.store.projectProduct[0].children[0].label, 'Sibling')
@@ -394,7 +394,7 @@ test('selection arrays are detached and legitimate zero/null values survive pars
   a.store.setModuleNavigationSelection(30, 'module:30', ids)
   ids.push(40)
   assert.deepEqual(a.store.projectProductNavigationSelection.moduleIds, [30])
-  assert.deepEqual(f.parsers.projectOptions([{ key: null, title: 'Choose' }, { key: 0, title: 'Zero' }]), [{ key: null, title: 'Choose' }, { key: 0, title: 'Zero' }])
+  assert.deepEqual(f.parsers.projectOptions([{ value: null, label: 'Choose' }, { value: 0, label: 'Zero' }]), [{ value: null, label: 'Choose' }, { value: 0, label: 'Zero' }])
   a.close()
 })
 
@@ -436,7 +436,7 @@ test('sidebar initialization ignores previous identity products and emits only t
   assert.equal(h.loading.value, false)
   assert.equal(h.initialized.value, true)
   assert.equal(h.displayTree.value[1].title, 'Project / Current product')
-  assert.equal(h.moduleOptionsByProduct.value['10'][0].title, 'Current module')
+  assert.equal(h.moduleOptionsByProduct.value['10'][0].label, 'Current module')
   h.onSelect(['module:30'])
   assert.deepEqual(h.events.at(-1), ['filter-change', { projectProduct: 10, module: 30, moduleIds: [30], selectedModuleId: 30 }])
   h.close(); a.close()
@@ -455,7 +455,7 @@ test('sidebar rejects late module completion after identity A-B-A and cannot cle
   assert.equal(h.loading.value, true)
   assert.equal(a.store.projectProductNavigationSelection.module, null)
   pending[1].resolve(response(modules('Current A'))); await flush()
-  assert.equal(h.moduleOptionsByProduct.value['10'][0].title, 'Current A')
+  assert.equal(h.moduleOptionsByProduct.value['10'][0].label, 'Current A')
   assert.equal(h.events.some(event => event[0] === 'filter-change' && event[1].module === 30), false)
   h.close(); a.close()
 })
@@ -536,7 +536,7 @@ test('unmounted sidebar never emits a late module result while its mounted sibli
   assert.equal(old.events.length, count)
   assert.equal(old.initialized.value, false)
   assert.equal(current.initialized.value, true)
-  assert.equal(current.moduleOptionsByProduct.value['10'][0].title, 'Shared tree')
+  assert.equal(current.moduleOptionsByProduct.value['10'][0].label, 'Shared tree')
   current.close(); a.close()
 })
 

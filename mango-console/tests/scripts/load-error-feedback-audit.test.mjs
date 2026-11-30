@@ -33,9 +33,9 @@ test('notification bridge, empty states, business validation and actual results 
 
 test('business validation, publication gates and execution result messages remain visible', () => {
   for (const [filename, expression] of [
-    ['src/components/business/ExecutionResultHistoryDrawer.vue', 'selectedErrorMessage && !selectedApiResult'],
+    ['src/components/business/execution/ExecutionResultHistoryDrawer.vue', 'selectedErrorMessage && !selectedApiResult'],
     ['src/components/reports/UiCaseExecutionResult.vue', 'executionError'],
-    ['src/components/business/CasePublicationReviewModal.vue', 'record.error && !record.loadFailed'],
+    ['src/components/business/publication/CasePublicationReviewModal.vue', 'record.error && !record.loadFailed'],
     ['src/views/evaluation/components/DatasetConfigDrawer.vue', 'previewError'],
     ['src/views/evaluation/components/DatasetConfigDrawer.vue', 'error'],
     ['src/components/DataFactory/CaseConfigPanel.vue', 'readonlyError'],

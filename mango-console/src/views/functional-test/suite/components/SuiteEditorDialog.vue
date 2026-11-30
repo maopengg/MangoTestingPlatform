@@ -12,8 +12,8 @@
     @update:visible="onVisibleChange"
   >
     <MangoRequestFeedback v-if="saveError" :message="&quot;保存失败，输入已保留，请重试。&quot;" />
-    
-    
+
+
     <a-form auto-label-width class="mango-simple-form" :model="form" layout="horizontal" :disabled="saving">
       <a-grid class="mango-simple-form-fields" :cols="2" :col-gap="16">
         <a-grid-item class="mango-simple-form-fields" :span="2"
@@ -49,14 +49,14 @@
             ><a-select
               v-model="form.priority"
               :options="priorityOptions"
-              :field-names="fieldNames" /></a-form-item
+ /></a-form-item
         ></a-grid-item>
         <a-grid-item class="mango-simple-form-fields"
           ><a-form-item class="mango-simple-form-item" label="开发负责人"
             ><a-select
               v-model="form.development_owner"
               :options="userOptions"
-              :field-names="fieldNames"
+
               allow-search
               allow-clear /></a-form-item
         ></a-grid-item>
@@ -65,7 +65,7 @@
             ><a-select
               v-model="form.owner"
               :options="userOptions"
-              :field-names="fieldNames"
+
               allow-search
               placeholder="请选择测试负责人" /></a-form-item
         ></a-grid-item>
@@ -86,18 +86,18 @@
             ><a-select
               v-model="form.status"
               :options="statusOptions"
-              :field-names="fieldNames" /></a-form-item
+ /></a-form-item
         ></a-grid-item>
       </a-grid>
     </a-form>
   </a-modal>
 </template>
 <script setup lang="ts">
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import { computed, onActivated, onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
-  import ProductModuleSelect from '@/components/business/ProductModuleSelect.vue'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
+  import ProductModuleSelect from '@/components/business/navigation/ProductModuleSelect.vue'
   import { getFunctionalIterations, postManualSuite, putManualSuite } from '@/api/functional-test'
   import {
     createSuiteEditorForm,
@@ -115,11 +115,11 @@
   const props = defineProps<{
     contextKey: string
     blocked: boolean
-    users: Array<{ key: number | string; title: string }>
+    users: Array<{ value: number | string; label: string }>
     usersLoading: boolean
     usersError: boolean
-    priorityOptions: Array<{ key: number | string; title: string }>
-    statusOptions: Array<{ key: number | string; title: string }>
+    priorityOptions: Array<{ value: number | string; label: string }>
+    statusOptions: Array<{ value: number | string; label: string }>
   }>()
   const emit = defineEmits<{
     (event: 'saved', id: number): void
@@ -127,7 +127,6 @@
     (event: 'visible', value: boolean): void
     (event: 'retry-users'): void
   }>()
-  const fieldNames = { value: 'key', label: 'title' }
   const visible = ref(false),
     saving = ref(false),
     saveError = ref(false)
@@ -147,10 +146,10 @@
     const options = [...props.users]
     for (const relation of [original.value?.owner, original.value?.development_owner]) {
       const id = suiteSelectionId(relation)
-      if (id !== null && !options.some((option) => String(option.key) === String(id))) {
+      if (id !== null && !options.some((option) => String(option.value) === String(id))) {
         const label =
           relation && typeof relation === 'object' ? relation.name || relation.username : ''
-        options.push({ key: id, title: label || `ID ${id}` })
+        options.push({ value: id, label: label || `ID ${id}` })
       }
     }
     return options

@@ -7,9 +7,9 @@ import ts from 'typescript'
 import { parse,compileScript,compileTemplate,compileStyleAsync } from '@vue/compiler-sfc'
 import { harness,deferred,flush } from './helpers/case-details-harness.mjs'
 const base=path.resolve('src/views/system/execution-result')
-const latest={};new Function('exports',ts.transpileModule(readFileSync('src/hooks/use-latest-request.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(latest)
+const latest={};new Function('exports',ts.transpileModule(readFileSync('src/hooks/request/use-latest-request.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(latest)
 const ok=(data,extra={})=>({code:200,data,...extra})
-const configData=()=>({retention_days:7,expired_pending_count:0,cleanup_cron:'0 0 * * *',next_cleanup_at:'2026-11-10 00:00:00',source_type_options:[{key:'page',title:'页面'}],target_type_options:[{key:'api_case',title:'接口用例'}],status_options:[{key:0,title:'失败'}],test_env_options:[{key:0,title:'示例环境'}],result_state_options:[{key:'available',title:'结果可用'}],is_latest_options:[{key:'true',title:'最新结果'},{key:'false',title:'历史结果'}]})
+const configData=()=>({retention_days:7,expired_pending_count:0,cleanup_cron:'0 0 * * *',next_cleanup_at:'2026-11-10 00:00:00',source_type_options:[{value:'page',label:'页面'}],target_type_options:[{value:'api_case',label:'接口用例'}],status_options:[{value:0,label:'失败'}],test_env_options:[{value:0,label:'示例环境'}],result_state_options:[{value:'available',label:'结果可用'}],is_latest_options:[{value:'true',label:'最新结果'},{value:'false',label:'历史结果'}]})
 const row=(id=1,extra={})=>({id,source_type:'page',target_type:'api_case',target_id:0,status:0,test_env:0,duration:'0.25',attempt_no:1,is_latest:false,has_result_data:true,result_cleaned:false,result_size:1024,...extra})
 function setup(options={}){
  const route=vue.reactive({path:'/system/execution-result/index',fullPath:'/system/execution-result/index'}),user=vue.reactive({userId:1,roleId:1,token:'fixture',selected_environment:0}),permission=vue.reactive({permissionKeys:[]})
@@ -18,15 +18,15 @@ function setup(options={}){
  const api={
   getExecutionResultAdminList:q=>{calls.push(['list',q]);return options.list?.(q)??Promise.resolve(ok([row()],{totalSize:1}))},
   getExecutionResultAdminConfig:()=>{calls.push(['config']);return options.config?.()??Promise.resolve(ok(configData()))},
-  getUserName:()=>{calls.push(['users']);return options.users?.()??Promise.resolve(ok([{key:0,title:'Example'}]))},
+  getUserName:()=>{calls.push(['users']);return options.users?.()??Promise.resolve(ok([{ value: 0, label: 'Example'}]))},
   postExecutionResultAdminCleanup:()=>{calls.push(['cleanup']);return options.cleanup?.()??Promise.resolve(ok({updated_count:0}))},
  }
  const h=harness('index','conditionItems,rows,config,userOptions,cleanupLoading,listLoading,listError,configLoading,configError,usersLoading,usersError,enumLoading,enumError,pagination,cleanupReady,buildQuery,doRefresh,onSearch,onResetSearch,loadConfig,loadUsers,loadEnums,onCleanup,selectOptions,selectLoading,optionTagColor,resultState,formatDuration,formatBytes',{
   base,api,modules:{
    vue:{...vue,onMounted:f=>life.mount.push(f),onActivated:f=>life.activate.push(f),onDeactivated:f=>life.deactivate.push(f),onBeforeUnmount:f=>life.unmount.push(f)},
    'vue-router':{useRoute:()=>route},'@/store/modules/user':{default:()=>user},'@/store/modules/permission':{default:()=>permission},
-   '@/hooks/use-latest-request':latest,
-   '@/hooks/table':{useTable:()=>({indexColumn:{key:'index',width:100}}),useTableColumn:v=>v,useRowKey:()=> 'id',usePagination:(fn,loading)=>vue.reactive({page:1,pageSize:20,pageCount:0,setTotalSize(n){this.pageCount=n},onChange(){loading.value=true;return fn()}})},
+   '@/hooks/request/use-latest-request':latest,
+   '@/hooks/table/table':{useTable:()=>({indexColumn:{key:'index',width:100}}),useTableColumn:v=>v,useRowKey:()=> 'id',usePagination:(fn,loading)=>vue.reactive({page:1,pageSize:20,pageCount:0,setTotalSize(n){this.pageCount=n},onChange(){loading.value=true;return fn()}})},
    '@/store/modules/get-enum':{useEnum:()=>({colors:['blue','green'],getEnum:()=>options.enums?.()??Promise.resolve()})},
    '@arco-design/web-vue':{Message:Object.fromEntries(['success','error','warning'].map(kind=>[kind,text=>messages.push([kind,text])])),Modal:{confirm(config){const handle={config,closed:false,close(){this.closed=true}};dialogs.push(handle);return handle}}},
   },
@@ -59,14 +59,14 @@ test('finite DTO parses nulls, zero IDs and booleans; malformed cleanup/config f
  assert.throws(()=>m.parseExecutionAdminRows(ok([row(1,{is_latest:'false'})],{totalSize:1})))
  assert.throws(()=>m.parseExecutionAdminConfig(ok({...configData(),retention_days:0})))
  assert.throws(()=>m.parseExecutionAdminConfig(ok({...configData(),status_options:null})))
- assert.equal(m.parseExecutionAdminConfig(ok(configData())).options.test_env[0].key,0)
+ assert.equal(m.parseExecutionAdminConfig(ok(configData())).options.test_env[0].value,0)
 })
 test('list loads independently of pending/failed metadata and all regions have retry',async t=>{
- const pending=deferred();let users=0;const h=setup({config:()=>pending.promise,users:()=>++users===1?Promise.reject(Error('offline')):Promise.resolve(ok([{key:0,title:'Recovered'}])),enums:()=>Promise.reject(Error('offline'))});t.after(h.close);h.mount();await flush()
+ const pending=deferred();let users=0;const h=setup({config:()=>pending.promise,users:()=>++users===1?Promise.reject(Error('offline')):Promise.resolve(ok([{ value: 0, label: 'Recovered'}])),enums:()=>Promise.reject(Error('offline'))});t.after(h.close);h.mount();await flush()
  assert.equal(h.rows.value.length,1);assert.equal(h.listLoading.value,false);assert.equal(h.configLoading.value,true);assert.equal(h.cleanupReady.value,false)
  assert.ok(h.usersError.value);assert.ok(h.enumError.value);h.onCleanup();assert.equal(h.dialogs.length,0)
  pending.reject(Error('offline'));await flush();assert.equal(h.config.value,null);assert.ok(h.configError.value);assert.equal(h.configLoading.value,false)
- await h.loadUsers();assert.equal(h.usersError.value,'');assert.equal(h.userOptions.value[0].key,0)
+ await h.loadUsers();assert.equal(h.usersError.value,'');assert.equal(h.userOptions.value[0].value,0)
 })
 test('search/reset page1, pagination retains page; list newest response and coalescing',async t=>{
  const a=deferred(),b=deferred();let n=0;const h=setup({list:()=>++n===1?a.promise:n===2?b.promise:Promise.resolve(ok([row(3)],{totalSize:50}))});t.after(h.close);h.mount();await flush()
@@ -112,8 +112,8 @@ test('page script, template and style compile',async()=>{
 })
 test('metadata from previous identity cannot replace retention policy or user options',async t=>{
  const config=deferred(),users=deferred();let c=0,u=0
- const h=setup({config:()=>++c===1?config.promise:Promise.resolve(ok({...configData(),retention_days:14})),users:()=>++u===1?users.promise:Promise.resolve(ok([{key:2,title:'Current'}]))});t.after(h.close);h.mount();await flush();h.user.roleId=2;await flush()
- config.resolve(ok(configData()));users.resolve(ok([{key:1,title:'Old'}]));await flush();assert.equal(h.config.value.retention_days,14);assert.equal(h.userOptions.value[0].key,2);assert.equal(h.configLoading.value,false)
+ const h=setup({config:()=>++c===1?config.promise:Promise.resolve(ok({...configData(),retention_days:14})),users:()=>++u===1?users.promise:Promise.resolve(ok([{ value: 2, label: 'Current'}]))});t.after(h.close);h.mount();await flush();h.user.roleId=2;await flush()
+ config.resolve(ok(configData()));users.resolve(ok([{ value: 1, label: 'Old'}]));await flush();assert.equal(h.config.value.retention_days,14);assert.equal(h.userOptions.value[0].value,2);assert.equal(h.configLoading.value,false)
 })
 test('config failure retries to enable cleanup; changed policy invalidates old confirmation',async t=>{
  let n=0;const h=setup({config:()=>++n===1?Promise.reject(Error('offline')):Promise.resolve(ok({...configData(),retention_days:n===2?7:14}))});t.after(h.close);h.mount();await flush()

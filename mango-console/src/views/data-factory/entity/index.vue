@@ -34,8 +34,7 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="{ value: 'id', label: 'name' }"
-                  :options="datasourceAliasOptions"
+                  :options="datasourceAliasOptions.map(item => ({ ...item, value: item.id, label: item.name }))"
                   :loading="aliasLoading"
                   :placeholder="item.placeholder"
                   allow-clear
@@ -48,13 +47,11 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="enumFieldNames"
                   :options="statusOptions"
                   :loading="enumsLoading"
                   :placeholder="item.placeholder"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onSearch"
                 />
               </template>
@@ -63,13 +60,11 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="enumFieldNames"
                   :options="item.optionItems"
                   :loading="usersLoading"
                   :placeholder="item.placeholder"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onSearch"
                 />
               </template>
@@ -204,7 +199,7 @@
   <EntityStatusLogs ref="logsRef" />
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, onMounted, reactive, ref } from 'vue'
   import { Message, Modal } from '@arco-design/web-vue'
@@ -215,13 +210,13 @@ import { reportLoadError } from '@/utils/load-error'
   } from '@/api/data-factory'
   import { getUserName } from '@/api/user/user'
   import { useEnum } from '@/store/modules/get-enum'
-  import { usePagination } from '@/hooks/table'
-  import { getFormItems } from '@/utils/datacleaning'
-  import { formatProjectProductPath, formatModulePath } from '@/utils/business-format'
-  import { setUpdateUserOptions } from '@/utils/update-user'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
+  import { usePagination } from '@/hooks/table/table'
+  import { getFormItems } from '@/utils/forms/values'
+  import { formatProjectProductPath, formatModulePath } from '@/utils/formatting/business-format'
+  import { setUpdateUserOptions } from '@/components/table/config/update-user'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
-  import type { NavigationCreateSource } from '@/utils/navigation-create-defaults'
+  import type { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
   import EntityEditor from './components/EntityEditor.vue'
   import EntityBatchDrawer from './components/EntityBatchDrawer.vue'
   import EntityFieldsEditor from './components/EntityFieldsEditor.vue'
@@ -230,7 +225,7 @@ import { reportLoadError } from '@/utils/load-error'
     createConditionItems,
     entityTableColumns,
     entityScrollX,
-    enumFieldNames,
+
     statusOptions,
   } from './config'
   import { enumTitle, statusSourceColor, statusTooltip } from './display'
@@ -439,8 +434,8 @@ import { reportLoadError } from '@/utils/load-error'
   function statusSourceTitle(value: unknown) {
     return (
       (enumStore.data_factory_entity_status_change_source || []).find(
-        (item) => Number(item.key) === Number(value)
-      )?.title || '历史来源未知'
+        (item) => Number(item.value) === Number(value)
+      )?.label || '历史来源未知'
     )
   }
   async function switchEntityStatus(newValue: boolean, id: number): Promise<boolean> {

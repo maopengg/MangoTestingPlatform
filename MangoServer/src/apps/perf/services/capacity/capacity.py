@@ -17,7 +17,7 @@ from src.apps.perf.exceptions import (
 )
 from src.apps.perf.models import PerfRun, PerfRunNode
 from src.apps.system.enums import ExecutorTaskTypeEnum
-from src.apps.system.services.socket_link.connection_service import SocketConnectionService
+from src.apps.system.services.websocket.connection_service import SocketConnectionService
 from src.apps.system.services.configuration.system_config import SystemConfigService
 from src.apps.task_center.models import SocketConnection
 

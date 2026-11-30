@@ -508,5 +508,5 @@ class CaseListExecutionEndpointTests(SimpleTestCase):
         with patch('src.apps.system.services.configuration.system_config.SystemConfigService.get_environment_display_names',
                    return_value={}):
             catalog = EnumCatalogService.catalog()
-        self.assertEqual({item['key'] for item in catalog['api_case_list_result_state']},
+        self.assertEqual({item['value'] for item in catalog['api_case_list_result_state']},
                          {'not_run', 'needs_validation', 'executed'})

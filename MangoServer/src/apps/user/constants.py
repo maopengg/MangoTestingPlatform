@@ -1,5 +1,20 @@
 
+from src.apps.user.enums.onboarding import FirstLoginGuidePageEnum
+
+
+USER_GUIDE_CONFIG_ITEMS = {
+    f'first_login_guide_{page.value}': {
+        'name': f'{page.label}使用引导', 'value_type': 'boolean',
+        'description': f'是否已展示{page.label}引导；清除此项后仅该功能重新展示',
+        'clearable': True,
+    }
+    for page in FirstLoginGuidePageEnum
+}
+
 USER_CONFIG_ITEMS = {
+    **USER_GUIDE_CONFIG_ITEMS,
+    'notification_subscriptions': {'name': '通知订阅', 'value_type': 'json',
+                                 'description': '主动通知的关闭项；清除此项恢复默认全部订阅', 'clearable': True},
     'selected_environment': {'name': '被测环境', 'value_type': 'environment', 'description': '当前用户执行时默认使用的被测环境', 'clearable': True},
     'interface': {'name': '界面偏好', 'value_type': 'json', 'description': '主题、布局与显示密度', 'clearable': True},
 }

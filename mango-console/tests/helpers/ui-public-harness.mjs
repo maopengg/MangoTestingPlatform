@@ -21,25 +21,25 @@ export const publicList = (rows = [publicRow()], totalSize = rows.length) => ({
   data: rows,
   totalSize,
 })
-const table = loadModule('src/hooks/table.ts')
+const table = loadModule('src/hooks/table/table.ts')
 export const publicConfig = loadModule('src/views/uitest/public/config.ts', {
-  '@/utils/search-condition': loadModule('src/utils/search-condition.ts'),
-  '@/utils/id-search': loadModule('src/utils/id-search.ts', {
+  '@/utils/search/search-condition': loadModule('src/utils/search/search-condition.ts'),
+  '@/components/table/config/id-search': loadModule('src/components/table/config/id-search.ts', {
     '@arco-design/web-vue': { Message: { warning() {} } },
   }),
-  '@/hooks/table': table,
-  '@/utils/update-user': loadModule('src/utils/update-user.ts'),
+  '@/hooks/table/table': table,
+  '@/components/table/config/update-user': loadModule('src/components/table/config/update-user.ts'),
 })
 export function publicHarness({ component = false, api = {}, enums = {}, props = {} } = {}) {
   const confirmations = [],
     messages = []
   const enumStore = {
     ui_public: [
-      { key: 0, title: '普通' },
-      { key: 1, title: 'SQL' },
-      { key: 2, title: '代码' },
+      { value: 0, label: '普通' },
+      { value: 1, label: 'SQL' },
+      { value: 2, label: '代码' },
     ],
-    environment_type: [{ key: 0, title: 'Example environment' }],
+    environment_type: [{ value: 0, label: 'Example environment' }],
     colors: [],
     getEnum: async () => {},
     ...enums,
@@ -70,9 +70,9 @@ export function publicHarness({ component = false, api = {}, enums = {}, props =
       ...api,
     },
     modules: {
-      '@/hooks/table': table,
+      '@/hooks/table/table': table,
       '@/store/modules/get-enum': { useEnum: () => enumStore },
-      '@/utils/datacleaning': { getFormItems },
+      '@/utils/forms/values': { getFormItems },
       '@arco-design/web-vue': {
         Message: Object.fromEntries(
           ['success', 'warning', 'error'].map((kind) => [

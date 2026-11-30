@@ -27,7 +27,6 @@
                 v-model="item.value"
                 :multiple="item.multiple"
                 :max-tag-count="item.multiple ? 1 : undefined"
-                :field-names="enumFieldNames"
                 :options="item.key === 'db_type' ? enumStore.data_source_type : item.optionItems"
                 :loading="item.key === 'db_type' ? enumsLoading : usersLoading"
                 :placeholder="item.placeholder"
@@ -80,8 +79,8 @@
               <template v-else-if="item.key === 'db_type'" #cell="{ record }">
                 <a-tag :color="enumStore.colors[record.db_type]" size="small">{{
                   enumStore.data_source_type.find(
-                    (item) => String(item.key) === String(record.db_type)
-                  )?.title ?? record.db_type
+                    (item) => String(item.value) === String(record.db_type)
+                  )?.label ?? record.db_type
                 }}</a-tag>
               </template>
               <template v-else-if="item.key === 'update_user'" #cell="{ record }">{{
@@ -126,22 +125,22 @@
   <DatasourceBindingsDrawer ref="bindingsRef" @writing-change="onBindingWriting" />
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, onMounted, reactive, ref } from 'vue'
   import { Message, Modal } from '@arco-design/web-vue'
-  import { usePagination } from '@/hooks/table'
+  import { usePagination } from '@/hooks/table/table'
   import {
     getDataFactoryDatasourceAlias,
     deleteDataFactoryDatasourceAlias,
   } from '@/api/data-factory'
   import { getUserName } from '@/api/user/user'
   import { useEnum } from '@/store/modules/get-enum'
-  import { getFormItems } from '@/utils/datacleaning'
-  import { formatProjectProductPath } from '@/utils/business-format'
-  import { setUpdateUserOptions } from '@/utils/update-user'
-  import type { NavigationCreateSource } from '@/utils/navigation-create-defaults'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
+  import { getFormItems } from '@/utils/forms/values'
+  import { formatProjectProductPath } from '@/utils/formatting/business-format'
+  import { setUpdateUserOptions } from '@/components/table/config/update-user'
+  import type { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import DatasourceAliasEditor from './components/DatasourceAliasEditor.vue'
   import DatasourceBindingsDrawer from './components/DatasourceBindingsDrawer.vue'
@@ -149,7 +148,7 @@ import { reportLoadError } from '@/utils/load-error'
     createConditionItems,
     datasourceAliasColumns,
     aliasScrollX,
-    enumFieldNames,
+
   } from './config'
   import { productId } from './form'
   import { useDatasourceScope } from './composables/useDatasourceScope'

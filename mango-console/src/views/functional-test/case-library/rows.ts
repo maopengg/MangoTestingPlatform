@@ -1,4 +1,4 @@
-import { formatModulePath, formatProjectProductPath } from '@/utils/business-format'
+import { formatModulePath, formatProjectProductPath } from '@/utils/formatting/business-format'
 import { formatAutomationBindings } from './config'
 import { createLibraryCaseForm } from './form'
 import type {

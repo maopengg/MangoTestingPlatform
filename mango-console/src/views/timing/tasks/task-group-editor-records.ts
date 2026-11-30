@@ -74,7 +74,8 @@ export function readTaskGroupEditorDetail(response: unknown, id: TaskEditorId) {
   })
   const selected = (value: unknown): TaskEditorOption[] => array(value).flatMap(entry => {
     if (entry === null || typeof entry !== 'object') return []
-    return readTaskEditorOptions([entry])
+    const row = taskListObject(entry)
+    return readTaskEditorOptions([{ value: row.id, label: row.name }])
   })
   return { draft, users: selected(row.case_people == null ? [] : [row.case_people]), timings: selected(row.timing_strategies), notices: selected(row.notice_group == null ? [] : [row.notice_group]) }
 }
@@ -83,10 +84,10 @@ export function hasStabilitySceneConflict(scenes: string[]) {
 }
 export function groupSceneOptions(options: TaskEditorOption[], envs: number[], scenes: string[]): TaskEditorOption[] {
   const productionScenes = ['stability_monitoring', 'production_inspection', 'production_regression']
-  const eligible = options.filter(item => !['unclassified', 'effectiveness_test', 'temporary_validation', 'performance_test'].includes(String(item.key)))
+  const eligible = options.filter(item => !['unclassified', 'effectiveness_test', 'temporary_validation', 'performance_test'].includes(String(item.value)))
   const production = envs.includes(2), other = envs.some(env => env !== 2)
-  return eligible.filter(item => !envs.length || (production && other) || (production ? productionScenes.includes(String(item.key)) : item.key !== 'stability_monitoring')).map(item => ({ ...item,
-    disabled: !scenes.includes(String(item.key)) && hasStabilitySceneConflict([...scenes, String(item.key)]),
+  return eligible.filter(item => !envs.length || (production && other) || (production ? productionScenes.includes(String(item.value)) : item.value !== 'stability_monitoring')).map(item => ({ ...item,
+    disabled: !scenes.includes(String(item.value)) && hasStabilitySceneConflict([...scenes, String(item.value)]),
   }))
 }
 export function validateTaskGroupDraft(form: TaskGroupDraft): string {
@@ -104,10 +105,10 @@ export function readTaskModuleTree(value: unknown): TaskModuleNode[] {
   if (!Array.isArray(value)) throw Error('Invalid module tree')
   const seen = new Set<string>()
   const parse = (value: unknown): TaskModuleNode[] => array(value).map(entry => {
-    const row = taskListObject(entry), key = taskListId(row.key)
+    const row = taskListObject(entry), key = taskListId(row.value)
     if (seen.has(String(key))) throw Error('Duplicate module node')
     seen.add(String(key))
-    return { key, title: text(row.title), disableCheckbox: row.disableCheckbox === true, disabled: row.disabled === true, children: parse(row.children) }
+    return { key, title: text(row.label), disableCheckbox: row.disableCheckbox === true, disabled: row.disabled === true, children: parse(row.children) }
   })
   return parse(value)
 }

@@ -5,13 +5,41 @@ import test from 'node:test'
 import ts from 'typescript'
 import * as vue from 'vue'
 import { parse, compileScript, compileTemplate } from '@vue/compiler-sfc'
+import { loadModule } from './helpers/auth-config-harness.mjs'
 import { deferred, flush } from './helpers/case-details-harness.mjs'
 
-const filename = 'src/components/business/ProductModuleSelect.vue'
+const filename = 'src/components/business/navigation/ProductModuleSelect.vue'
 const descriptor = parse(readFileSync(filename, 'utf8'), { filename }).descriptor
 const compile = source => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
-const tree = title => [{ key: 100, title: 'Root', children: [{ key: 200, title: 'Group', children: [{ key: 300, title }] }] }]
+const tree = title => [{ value: 100, label: 'Root', children: [{ value: 200, label: 'Group', children: [{ value: 300, label: title }] }] }]
 const envelope = data => ({ code: 200, data })
+
+test('three-level module select supplies native options, restores the saved path and emits the chosen ID', async () => {
+  const filename = 'src/components/business/navigation/ProductModuleLevelSelect.vue'
+  const { descriptor } = parse(readFileSync(filename, 'utf8'), { filename })
+  const props = vue.reactive({ modelValue: 300, projectProductId: 10 })
+  const events = []
+  const scope = vue.effectScope()
+  try {
+    const setup = new Function('require', 'defineProps', 'defineEmits', 'exports',
+      compile(descriptor.scriptSetup.content) +
+      '\nreturn { levelOneOptions, levelTwoOptions, levelThreeOptions, selectedPath, loadOptions, onLevelChange };')
+    const selector = scope.run(() => setup(id => {
+      if (id === 'vue') return { ...vue, onMounted() {} }
+      assert.equal(id, '@/api/system/projects/module')
+      return { getUserModuleTree: async () => envelope(tree('Module')) }
+    }, () => props, () => (...event) => events.push(event), {}))
+    await selector.loadOptions()
+    assert.deepEqual(selector.selectedPath.value, [100, 200, 300])
+    assert.deepEqual(selector.levelOneOptions.value, [{ value: 100, label: 'Root' }])
+    assert.deepEqual(selector.levelTwoOptions.value, [{ value: 200, label: 'Group' }])
+    assert.deepEqual(selector.levelThreeOptions.value, [{ value: 300, label: 'Module' }])
+    selector.onLevelChange(2, 300)
+    assert.deepEqual(events.at(-1), ['change', 300])
+  } finally {
+    scope.stop()
+  }
+})
 function factory(read = async () => envelope(tree('Module'))) {
   const create = new Function(compile(descriptor.script.content) + '\nreturn function(require,defineProps,defineEmits){ const exports = {};\n' +
     compile(descriptor.scriptSetup.content) + '\nreturn {options,loading,failed,cascaderOptions,loadOptions,onPopupVisibleChange,onUpdate,onChange};}')()
@@ -22,16 +50,15 @@ function factory(read = async () => envelope(tree('Module'))) {
       const props = vue.reactive({ ...initialProps }), events = [], life = { mount: [], unmount: [], activate: [], deactivate: [] }
       const modules = {
         vue: { ...vue, onMounted: fn => life.mount.push(fn), onBeforeUnmount: fn => life.unmount.push(fn), onActivated: fn => life.activate.push(fn), onDeactivated: fn => life.deactivate.push(fn) },
-        '@/setting': { fieldNames: { label: 'title', value: 'key', children: 'children' } },
         '@/store/modules/user': { default: () => user },
-        '@/api/system/module': { getUserModuleTree: async product => {
+        '@/api/system/projects/module': { getUserModuleTree: async product => {
           const snapshot = { product, role: user.roleId, environment: user.selected_environment }
           requests.push(snapshot)
           return read(snapshot)
         } },
       }
       const scope = vue.effectScope()
-      const result = scope.run(() => create(id => { if (!(id in modules)) { if (['@/utils/load-error', '@/utils/api-response'].includes(id)) return loadFeedbackModule(id); throw new Error('Unmocked dependency ' + id); } return modules[id] }, definitions => {
+      const result = scope.run(() => create(id => { if (!(id in modules)) { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(id)) return loadFeedbackModule(id); throw new Error('Unmocked dependency ' + id); } return modules[id] }, definitions => {
         for (const [key, definition] of Object.entries(definitions)) {
           if (!(key in props)) props[key] = typeof definition.default === 'function' ? definition.default() : definition.default
         }
@@ -52,7 +79,11 @@ test('same identity/product consumers share only an in-flight request and preser
   a.mount(); b.mount()
   assert.equal(f.requests.length, 1)
   pending.resolve(envelope(tree('Module'))); await flush()
-  assert.equal(a.cascaderOptions.value[0].children[0].children[0].title, 'Module')
+  assert.equal(a.cascaderOptions.value[0].children[0].children[0].label, 'Module')
+  const [root] = a.cascaderOptions.value
+  assert.equal(root.value, 100)
+  assert.equal(root.children[0].children[0].value, 300)
+  assert.equal(root.children[0].children[0].label, 'Module')
   assert.deepEqual(b.cascaderOptions.value, [])
   assert.equal(a.loading.value, false); assert.equal(b.loading.value, false)
   a.onUpdate(100); assert.equal(a.events.some(event => event[0] === 'update:modelValue'), false)
@@ -73,7 +104,7 @@ test('identity A-B-A never reuses the first A promise or accepts old success/err
   assert.equal(a.failed.value, false)
   assert.equal(a.loading.value, true)
   pending[2].resolve(envelope(tree('New A'))); await flush()
-  assert.equal(a.cascaderOptions.value[0].children[0].children[0].title, 'New A')
+  assert.equal(a.cascaderOptions.value[0].children[0].children[0].label, 'New A')
   assert.equal(a.events.filter(event => event[0] === 'loaded').length, 1)
   a.close()
 })
@@ -104,7 +135,7 @@ test('separate store roots do not share request scopes even when numeric identit
   pending[0].resolve(envelope(tree('First'))); pending[1].resolve(envelope(tree('Second')))
   await flush()
   assert.notEqual(a.options.value, b.options.value)
-  assert.equal(b.cascaderOptions.value[0].children[0].children[0].title, 'Second')
+  assert.equal(b.cascaderOptions.value[0].children[0].children[0].label, 'Second')
   a.close(); b.close()
 })
 
@@ -120,7 +151,7 @@ test('product A-B-A discards old responses and honors autoClear=false without ch
   assert.equal(a.loading.value, true)
   assert.deepEqual(a.options.value, [])
   pending[2].resolve(envelope(tree('Correct product'))); await flush()
-  assert.equal(a.cascaderOptions.value[0].children[0].children[0].title, 'Correct product')
+  assert.equal(a.cascaderOptions.value[0].children[0].children[0].label, 'Correct product')
   assert.equal(a.events.some(event => event[0] === 'update:modelValue'), false)
   a.close()
 })
@@ -151,7 +182,7 @@ test('refreshToken keeps selection but reloads; all-option, level and display ru
   const f = factory(), a = f.instance({ projectProductId: null, selectableLevel: 0, maxSelectableLevel: 1, maxDisplayLevel: 2, showAllOption: true })
   a.mount(); await flush()
   assert.equal(f.requests[0].product, null)
-  assert.equal(a.cascaderOptions.value[0].key, '__all__')
+  assert.equal(a.cascaderOptions.value[0].value, '__all__')
   assert.equal(a.cascaderOptions.value[1].children[0].selectionDisabledByLevel, true)
   assert.equal(a.cascaderOptions.value[1].children[0].children, undefined)
   a.onChange('__all__'); assert.deepEqual(a.events.at(-1), ['change', '__all__'])
@@ -186,7 +217,7 @@ test('new window instance starts a fresh read instead of borrowing the closed in
   assert.deepEqual(current.options.value, [])
   assert.equal(current.loading.value, true)
   pending[1].resolve(envelope(tree('Current instance'))); await flush()
-  assert.equal(current.cascaderOptions.value[0].children[0].children[0].title, 'Current instance')
+  assert.equal(current.cascaderOptions.value[0].children[0].children[0].label, 'Current instance')
   current.close()
 })
 
@@ -201,7 +232,7 @@ test('KeepAlive defers identity reads while inactive, then resumes without accep
   assert.deepEqual(a.options.value, [])
   a.resume(); await flush()
   assert.equal(f.requests.length, 2)
-  assert.equal(a.cascaderOptions.value[0].children[0].children[0].title, 'Resumed')
+  assert.equal(a.cascaderOptions.value[0].children[0].children[0].label, 'Resumed')
   a.close()
 })
 

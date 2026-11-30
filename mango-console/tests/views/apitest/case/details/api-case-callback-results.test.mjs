@@ -12,8 +12,8 @@ const { callbackResultsForScenario, callbackAssertionCount, callbackCheckRows, c
   callbackCheckPresentation, callbackNeedsDefinitions } = exports
 
 test('human-readable checks use frozen type/source/field, never guess from internal keys', () => {
-  const enums = { api_callback_check_type: [{ key: 'json_compact', title: '紧凑 JSON' },
-    { key: 'field', title: '字段断言' }], api_callback_source: [{ key: 'business_json', title: '业务 JSON（解密后）' }] }
+  const enums = { api_callback_check_type: [{ value: 'json_compact', label: '紧凑 JSON' },
+    { value: 'field', label: '字段断言' }], api_callback_source: [{ value: 'business_json', label: '业务 JSON（解密后）' }] }
   assert.deepEqual(callbackCheckPresentation({ type: 'json_compact', source: 'business_json', key: 'business_compact' }, enums), {
     title: '紧凑 JSON', target: '业务 JSON（解密后）', source: '',
     requirement: 'JSON 不含格式化换行和多余空格', missingDefinition: false,

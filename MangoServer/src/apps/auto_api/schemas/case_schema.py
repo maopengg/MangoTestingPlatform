@@ -22,6 +22,7 @@ from src.apps.auto_api.exceptions import (
     AutoApiError,
 )
 from src.apps.test_center.enums.environment import EnvironmentEnum
+from src.apps.auto_api.services.api_case.scene_rules import ExecutionScenePolicy
 from src.common.schemas import StrictSchema
 
 DEFAULT_RAW_CONTENT_TYPE = 'application/json'
@@ -496,7 +497,7 @@ def validate_scenario_tag_list(value: Any, field_name: str = '执行场景') -> 
             raise serializers.ValidationError(f'{field_name}包含不支持的标签：{item}')
         if item not in normalized:
             normalized.append(item)
-    return normalized
+    return ExecutionScenePolicy.validate(normalized)
 
 
 def validate_json_object(value: Any, field_name: str, allow_list: bool = False, allow_none: bool = True):

@@ -13,7 +13,7 @@ const transpile = source => ts.transpileModule(source, { compilerOptions: { modu
 function loadApi(request) {
   const errors = {}, api = {}
   new Function('exports', transpile(readFileSync('src/api/errors.ts', 'utf8')))(errors)
-  new Function('exports', 'require', transpile(readFileSync('src/api/system/offline_report.ts', 'utf8')))(api, name => {
+  new Function('exports', 'require', transpile(readFileSync('src/api/system/reports/offline-report.ts', 'utf8')))(api, name => {
     if (name === '@/api/axios.config') return { default: request }
     if (name === '@/api/errors') return errors
     if (name === '@/api/http') return { get: () => Promise.resolve({}) }
@@ -38,9 +38,9 @@ function setup(settings = {}) {
   const h = harness('OfflineReportExportDialog', 'generate,loadOptions,loadMoreOptions,retryOptions,cancelRequest,closeDialog:close,links,options,selectedId,page,total,optionsLoading,optionsError,downloading,busy,downloaded,error,statusText,canGenerate,optionLabel', {
     filename: path.resolve('src/components/reports/OfflineReportExportDialog.vue'), props: { visible: true, sourceKind: 'suite', sourceId: 1, ...settings.props }, modules: {
       vue: { ...vue, onMounted: fn => life.mount.push(fn), onBeforeUnmount: fn => life.unmount.push(fn), onActivated: fn => life.activate.push(fn), onDeactivated: fn => life.deactivate.push(fn) },
-      'vue-router': { useRoute: () => route }, '@/api/system/offline_report': api, '@/api/errors': errors,
+      'vue-router': { useRoute: () => route }, '@/api/system/reports/offline-report': api, '@/api/errors': errors,
       '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission },
-      '@/store/modules/get-enum': { useEnum: () => ({ environment_type: [{ key: 0, title: 'Zero' }], task_status: [{ key: 1, title: 'Passed' }] }) },
+      '@/store/modules/get-enum': { useEnum: () => ({ environment_type: [{ value: 0, label: 'Zero' }], task_status: [{ value: 1, label: 'Passed' }] }) },
     },
   })
   let closed = false

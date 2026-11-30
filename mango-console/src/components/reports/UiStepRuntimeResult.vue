@@ -209,7 +209,7 @@
 
 <script lang="ts" setup>
   import { computed } from 'vue'
-  import { useArtifactUrl } from '@/hooks/use-artifact-url'
+  import { useArtifactUrl } from '@/hooks/execution/use-artifact-url'
   import { useEnum } from '@/store/modules/get-enum'
   import { useSelectValueStore } from '@/store/modules/get-ope-value'
   import { normalizeUiRuntime, uiFallbackElements, type UiElementView, type UiLocatorCandidate, type UiRuntimeView } from './ui-report'
@@ -279,7 +279,7 @@
   }
   function getElementLocatorRows(element: UiElementView) {
     return element.locators.map(locator => ({
-      ...locator, expText: enumStore.element_exp?.find(item => item.key === locator.exp)?.title ?? locator.exp ?? '-',
+      ...locator, expText: enumStore.element_exp?.find(item => item.value === locator.exp)?.label ?? locator.exp ?? '-',
     }))
   }
   function getElementTitle(element: UiElementView, index: number) {

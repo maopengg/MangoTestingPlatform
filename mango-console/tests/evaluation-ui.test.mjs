@@ -248,11 +248,11 @@ test('grader category cells render real Arco tags using the global classificatio
     return module.exports
   }
   const config = loadModule(read('grader/config.ts'), () => { throw new Error('Unexpected config dependency') })
-  const formatting = loadModule(readFileSync(new URL('../src/utils/business-format.ts', import.meta.url), 'utf8'), () => { throw new Error('Unexpected formatter dependency') })
+  const formatting = loadModule(readFileSync(new URL('../src/utils/formatting/business-format.ts', import.meta.url), 'utf8'), () => { throw new Error('Unexpected formatter dependency') })
   const source = compileScript(parse(read('grader/index.vue')).descriptor, { id: 'grader-tags', inlineTemplate: true }).content
   const categories = ['deterministic', 'algorithm', 'model']
   function resolveModule(name) {
-    if (name === '@/hooks/useDebouncedSearch') return loadModule(read('../../hooks/useDebouncedSearch.ts'), resolveModule)
+    if (name === '@/hooks/table/useDebouncedSearch') return loadModule(read('../../hooks/table/useDebouncedSearch.ts'), resolveModule)
     if (name === 'vue') return { ...Vue, onMounted: Vue.onServerPrefetch }
     if (name.endsWith('.vue')) return { __esModule: true, default: { render: () => null } }
     if (name === './config') return config
@@ -261,7 +261,7 @@ test('grader category cells render real Arco tags using the global classificatio
     if (name === '../composables/useEvaluationScope') return loadModule(read('composables/useEvaluationScope.ts'), resolveModule)
     if (name === '@/store/modules/user') return { __esModule: true, default: () => { Vue.onServerPrefetch(() => new Promise(resolve => setImmediate(resolve))); return { userId: 1, roleId: 1, token: 'fixture', selected_environment: 1 } } }
     if (name === 'vue-router') return { useRoute: () => ({ path: '/evaluation/grader/index' }) }
-    if (name === '@/utils/business-format') return formatting
+    if (name === '@/utils/formatting/business-format') return formatting
     if (name === '@/store/modules/get-enum') return { useEnum: () => ({ colors: ['cyan', 'gold', 'pinkpurple'] }) }
     if (name === '@/store/modules/permission') return { __esModule: true, default: () => ({ hasPermission: () => false }) }
     if (name.endsWith('/presentation')) return { formatVersion: value => `V${value}` }
@@ -270,7 +270,7 @@ test('grader category cells render real Arco tags using the global classificatio
         name: `评分器 ${index}`, grader_key: `rule_${index}`, category, grader_version: 1, description: '规则说明',
       })) } }),
     }
-    { if (['@/utils/load-error', '@/utils/api-response'].includes(name)) return loadFeedbackModule(name); throw new Error(`Unexpected rendering dependency: ${name}`) }
+    { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(name)) return loadFeedbackModule(name); throw new Error(`Unexpected rendering dependency: ${name}`) }
   }
   const component = loadModule(source, resolveModule).default
   const app = Vue.createSSRApp(component)

@@ -26,9 +26,9 @@ function setup(kind = 'editor', api = {}) {
   const h = harness(kind === 'editor' ? 'PytestCaseEditor' : 'PytestCaseSyncDialog', bindings, { base, modules: {
     vue: { ...vue, onMounted: fn => life.mount.push(fn), onBeforeUnmount: fn => life.unmount.push(fn), onActivated: fn => life.activate.push(fn), onDeactivated: fn => life.deactivate.push(fn) },
     'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/store/modules/get-project': { useProject: () => projects },
-    '@/store/modules/get-enum': { useEnum: () => ({ pytest_asset_status: [0, 1, 2, 3, 4].map(key => ({ key, title: String(key) })) }) },
+    '@/store/modules/get-enum': { useEnum: () => ({ pytest_asset_status: [0, 1, 2, 3, 4].map(key => ({ value: key, label: String(key) })) }) },
     '@arco-design/web-vue': { Message: Object.fromEntries(['success', 'error', 'warning'].map(key => [key, value => messages.push([key, value])])) },
-    '@/api/user/user': { getUserName: () => { reads.push('users'); return api.users ? api.users() : Promise.resolve(response([{ key: 2, title: 'Fixture' }])) } },
+    '@/api/user/user': { getUserName: () => { reads.push('users'); return api.users ? api.users() : Promise.resolve(response([{ value: 2, label: 'Fixture' }])) } },
     '@/api/pytest/case': {
       putPytestCase: payload => { writes.push(payload); return api.save ? api.save(payload) : Promise.resolve(response({ id: payload.id })) },
       postPytestCaseUpdate: id => { writes.push(id); return api.sync ? api.sync(id) : Promise.resolve(response({ created_count: 0 })) },
@@ -58,7 +58,7 @@ test('editing is synchronous and record-owned: open A-B-A never shares drafts or
   const h = setup(), input = record()
   h.open(input); await flush(); h.draft.name = 'Discard'; h.draft.scenario_tags.push('discard')
   h.open(record(2, { publication_status: 'published', asset_status: 1 })); await flush()
-  assert.equal(h.record.value.id, 2); assert.deepEqual(h.assetOptions.value.map(x => x.key), [1])
+  assert.equal(h.record.value.id, 2); assert.deepEqual(h.assetOptions.value.map(x => x.value), [1])
   h.open(input); await flush(); assert.equal(h.record.value.id, 1); assert.equal(h.draft.name, 'Fixture 1')
   assert.deepEqual(h.draft.scenario_tags, ['regression']); assert.equal(h.realProductId.value, 10)
   h.changeProject([20, 51]); assert.equal(h.draft.project_product, 51); assert.equal(h.draft.module, null); assert.equal(h.realProductId.value, 11)
@@ -70,11 +70,11 @@ test('old user-option success or failure and finalizer cannot overwrite a reopen
   const pending = [deferred(), deferred()]; let index = 0
   const h = setup('editor', { users: () => pending[index++].promise })
   h.open(record()); h.closeDialog(); h.open(record(2)); await flush()
-  pending[0].resolve(response([{ key: 99, title: 'Old' }])); await flush()
+  pending[0].resolve(response([{ value: 99, label: 'Old' }])); await flush()
   assert.deepEqual(h.userOptions.value, []); assert.equal(h.userLoading.value, true)
   pending[1].reject(Error('failure')); await flush(); assert.equal(h.userFailed.value, true); assert.equal(h.userLoading.value, false)
-  index = 0; pending[0] = deferred(); const read = h.loadUsers(); pending[0].resolve(response([{ key: 2, title: 'Current' }]))
-  await read; assert.equal(h.userFailed.value, false); assert.equal(h.userOptions.value[0].title, 'Current')
+  index = 0; pending[0] = deferred(); const read = h.loadUsers(); pending[0].resolve(response([{ value: 2, label: 'Current' }]))
+  await read; assert.equal(h.userFailed.value, false); assert.equal(h.userOptions.value[0].label, 'Current')
   h.close()
 })
 
@@ -159,11 +159,11 @@ test('sync waits for options and holds a physical lock until the request settles
 })
 
 test('invalid user responses are errors, and a synchronous read failure still allows retry', async () => {
-  let value = response([{ key: 2, title: false }]), fail = false
+  let value = response([{ value: 2, label: false }]), fail = false
   const h = setup('editor', { users: () => { if (fail) throw Error('sync'); return Promise.resolve(value) } })
   h.open(record()); await flush(); assert.equal(h.userFailed.value, true); assert.deepEqual(h.userOptions.value, [])
   assert.equal(await h.save(), false); fail = true; await h.loadUsers(); assert.equal(h.userLoading.value, false)
-  fail = false; value = response([{ key: 2, title: 'Fixture' }]); await h.loadUsers(); assert.equal(h.userFailed.value, false)
+  fail = false; value = response([{ value: 2, label: 'Fixture' }]); await h.loadUsers(); assert.equal(h.userFailed.value, false)
   assert.equal(await h.save(), true)
   h.close()
 })

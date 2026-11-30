@@ -34,5 +34,5 @@ class TimeTasksViews(ViewSet):
          :return:
          """
         res = TimeTasks.objects.values_list('id', 'name')
-        data = [{'key': _id, 'title': name} for _id, name in res]
+        data = [{'value': _id, 'label': name} for _id, name in res]
         return ResponseData.success(RESPONSE_MSG_0103, data)
