@@ -5,7 +5,7 @@ import ts from 'typescript'
 import { parse } from '@vue/compiler-sfc'
 import { loadModule } from './helpers/auth-config-harness.mjs'
 
-const catalog = loadModule('src/utils/assertion-catalog.ts')
+const catalog = loadModule('src/utils/assertion/assertion-catalog.ts')
 const group = (value) => ({ value, label: value, children: [{ value: value + '-methods', children: [] }] })
 const visual = group('文件视觉识别')
 const future = group('Future checks')
@@ -37,8 +37,8 @@ test('UI store exposes visual and future assertions on Web, Android and iOS', as
       for (const [key, value] of Object.entries(options.actions)) state[key] = value.bind(state)
       return state
     } },
-    '@/utils/assertion-catalog': catalog,
-    '@/api/system/cache_data': { getSystemCacheDataKeyValue: async key => {
+    '@/utils/assertion/assertion-catalog': catalog,
+    '@/api/system/operations/cache-data': { getSystemCacheDataKeyValue: async key => {
       calls.push(key)
       return { data: key === 'select_value'
         ? [group('web'), group('ass_web'), group('ass_android'), group('ass_ios'), group('outdated')]

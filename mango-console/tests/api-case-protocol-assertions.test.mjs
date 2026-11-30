@@ -8,8 +8,8 @@ function panel(value) {
   return harness('ApiCaseProtocolAssertions', 'form,leave,popupChange,changed,sourceOptions,checkOptions', {
     props: {scenarioId: 1, value, editLocked: false, saving: false},
     modules: {'@/store/modules/get-enum': {useEnum: () => ({api_default_assertion_check: [
-      {key: 'http_status', title: 'HTTP / SSE 等 · 状态码为 2xx'},
-      {key: 'mcp_result', title: 'MCP · isError 不为 true'},
+      { value: 'http_status', label: 'HTTP / SSE 等 · 状态码为 2xx'},
+      { value: 'mcp_result', label: 'MCP · isError 不为 true'},
     ]})}},
   })
 }

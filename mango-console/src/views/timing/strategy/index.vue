@@ -7,11 +7,11 @@
             <a-form-item v-for="item of conditionItems" :key="item.key" :label="item.label">
               <a-input v-if="item.type === 'input'" v-model="item.value" :placeholder="item.placeholder" @blur="onSearch" />
               <a-select v-else-if="item.type === 'select'" v-model="item.value" :multiple="item.multiple"
-                :max-tag-count="item.multiple ? 1 : undefined" :field-names="fieldNames" :options="updaterOptions"
+                :max-tag-count="item.multiple ? 1 : undefined" :options="updaterOptions"
                 :loading="updaterLoading" :placeholder="item.placeholder" allow-clear allow-search @change="onSearch" />
             </a-form-item>
           </a-form>
-          
+
         </template>
       </TableHeader>
     </template>
@@ -23,7 +23,7 @@
           </a-space>
         </template>
       </TableTabs>
-      
+
       <a-table :scroll="{ x: tableScrollX }" :bordered="false" :data="rows" :loading="listLoading" :pagination="false" :row-key="rowKey">
         <template #columns>
           <a-table-column v-for="item of tableColumns" :key="item.key" :align="item.align" :data-index="item.key" :fixed="item.fixed"
@@ -54,16 +54,15 @@
 </template>
 
 <script setup lang="ts">
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
   import { Message, Modal } from '@arco-design/web-vue'
-  import { usePagination, useRowKey } from '@/hooks/table'
-  import { useLatestRequest } from '@/hooks/use-latest-request'
+  import { usePagination, useRowKey } from '@/hooks/table/table'
+  import { useLatestRequest } from '@/hooks/request/use-latest-request'
   import type { ModalDialogType } from '@/types/components'
-  import { getFormItems } from '@/utils/datacleaning'
-  import { fieldNames } from '@/setting'
-  import { deleteSystemTime, getSystemTime, postSystemTime, putSystemTime } from '@/api/system/time'
+  import { getFormItems } from '@/utils/forms/values'
+  import { deleteSystemTime, getSystemTime, postSystemTime, putSystemTime } from '@/api/system/operations/time'
   import { getUserName } from '@/api/user/user'
   import useUserStore from '@/store/modules/user'
   import usePermissionStore from '@/store/modules/permission'

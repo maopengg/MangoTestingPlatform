@@ -9,7 +9,7 @@
     @update:visible="onVisibleChange"
   >
     <MangoRequestFeedback v-if="saveError" :message="&quot;保存失败，输入已保留。若版本冲突，请核对最新记录后重试。&quot;" />
-    
+
     <a-form :model="form" layout="horizontal" :disabled="saving">
       <a-grid :cols="2" :col-gap="16">
         <a-grid-item
@@ -20,7 +20,7 @@
             ><a-select
               v-model="form.priority"
               :options="enumStore.case_level"
-              :field-names="fieldNames" /></a-form-item
+ /></a-form-item
         ></a-grid-item>
         <a-grid-item :span="2"
           ><a-form-item label="用例标题" required><a-input v-model="form.title" /></a-form-item
@@ -36,7 +36,7 @@
             ><a-select
               v-model="form.test_types"
               :options="enumStore.manual_test_type"
-              :field-names="fieldNames"
+
               multiple /></a-form-item
         ></a-grid-item>
         <a-grid-item
@@ -59,21 +59,21 @@
             ><a-select
               v-model="form.scenario_layer"
               :options="enumStore.api_case_scenario_layer"
-              :field-names="fieldNames" /></a-form-item
+ /></a-form-item
         ></a-grid-item>
         <a-grid-item
           ><a-form-item label="验证类型" required
             ><a-select
               v-model="form.scenario_type"
               :options="enumStore.api_case_scenario_type"
-              :field-names="fieldNames" /></a-form-item
+ /></a-form-item
         ></a-grid-item>
         <a-grid-item :span="2"
           ><a-form-item label="执行场景" required
             ><a-select
               v-model="form.scenario_tags"
               :options="enumStore.api_case_scenario_tag"
-              :field-names="fieldNames"
+
               multiple /></a-form-item
         ></a-grid-item>
         <a-grid-item :span="2"
@@ -82,7 +82,7 @@
               v-model="form.owner"
               :options="ownerOptions"
               :loading="usersLoading"
-              :field-names="fieldNames"
+
               allow-search
               placeholder="请选择负责人" /></a-form-item
         ></a-grid-item>
@@ -99,12 +99,12 @@
   </a-drawer>
 </template>
 <script setup lang="ts">
-import { requestFailureMessage } from '@/utils/load-error'
+import { requestFailureMessage } from '@/utils/request/load-error'
 
   import { computed, onActivated, onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
-  import ProductModuleSelect from '@/components/business/ProductModuleSelect.vue'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
+  import ProductModuleSelect from '@/components/business/navigation/ProductModuleSelect.vue'
   import { useEnum } from '@/store/modules/get-enum'
   import { putManualCase } from '@/api/functional-test'
   import { suiteSelectionId } from '../editor-form'
@@ -114,7 +114,7 @@ import { requestFailureMessage } from '@/utils/load-error'
   const props = defineProps<{
     contextKey: string
     blocked: boolean
-    users: Array<{ key: number | string; title: string }>
+    users: Array<{ value: number | string; label: string }>
     usersLoading: boolean
     usersError: boolean
   }>()
@@ -124,8 +124,7 @@ import { requestFailureMessage } from '@/utils/load-error'
     (event: 'visible', value: boolean): void
     (event: 'retry-users'): void
   }>()
-  const enumStore = useEnum(),
-    fieldNames = { value: 'key', label: 'title' }
+  const enumStore = useEnum()
   const form: ListCaseForm = reactive(createListCaseForm())
   const visible = ref(false),
     saving = ref(false),
@@ -140,9 +139,9 @@ import { requestFailureMessage } from '@/utils/load-error'
     const options = [...props.users],
       owner = source.value?.owner,
       id = suiteSelectionId(owner)
-    if (id !== null && !options.some((option) => String(option.key) === String(id))) {
+    if (id !== null && !options.some((option) => String(option.value) === String(id))) {
       const name = owner && typeof owner === 'object' ? owner.name || owner.username : ''
-      options.push({ key: id, title: name || `ID ${id}` })
+      options.push({ value: id, label: name || `ID ${id}` })
     }
     return options
   })

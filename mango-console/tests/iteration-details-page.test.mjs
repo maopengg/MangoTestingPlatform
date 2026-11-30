@@ -20,7 +20,7 @@ function setup(overrides = {}) {
     getRelatedFunctionalPlans: async () => ({ data: [{ id: 21, name: 'Example plan', owner: null }] }),
     getRelatedFunctionalDefects: async () => ({ data: [{ id: 31, defect_no: 'DEF-31', title: 'Example defect', assignee: null }] }),
     getFunctionalIterationCases: async () => ({ data: [], totalSize: 0 }),
-    getUserName: async () => ({ data: [{ key: 4, title: 'Example developer' }] }),
+    getUserName: async () => ({ data: [{ value: 4, label: 'Example developer' }] }),
     transitionManualSuiteStatus: async body => ({ data: { suite: suite({ id: body.id, status: body.status }), warnings: [] } }),
     confirmManualSuiteSubmit: async id => ({ data: suite({ id, status: 4 }) }),
     ...overrides.api,

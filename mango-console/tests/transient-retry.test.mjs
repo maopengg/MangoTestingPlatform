@@ -49,9 +49,9 @@ test('default assertions use registered protocol checks and preserve empty selec
 test('protocol cascader groups options without changing saved leaf keys', () => {
   const { buildDefaultAssertionOptions } = load('views/system/settings/config.ts')
   const input = [
-    { key: 'http_status', title: 'HTTP / SSE 等 · 状态码为 2xx' },
-    { key: 'websocket_close', title: 'WebSocket · 正常关闭（1000 / 1001）' },
-    { key: 'websocket_handshake', title: 'WebSocket · 握手及协议状态正常' },
+    { value: 'http_status', label: 'HTTP / SSE 等 · 状态码为 2xx' },
+    { value: 'websocket_close', label: 'WebSocket · 正常关闭（1000 / 1001）' },
+    { value: 'websocket_handshake', label: 'WebSocket · 握手及协议状态正常' },
   ]
   const options = buildDefaultAssertionOptions(input)
   assert.deepEqual(options.map(option => option.label), ['HTTP / SSE 等', 'WebSocket'])
@@ -59,9 +59,9 @@ test('protocol cascader groups options without changing saved leaf keys', () => 
     { value: 'websocket_close', label: '正常关闭（1000 / 1001）' },
     { value: 'websocket_handshake', label: '握手及协议状态正常' },
   ])
-  assert.deepEqual(options.flatMap(option => option.children.map(child => child.value)), input.map(option => option.key))
+  assert.deepEqual(options.flatMap(option => option.children.map(child => child.value)), input.map(option => option.value))
   assert.deepEqual(buildDefaultAssertionOptions([]), [])
-  assert.deepEqual(buildDefaultAssertionOptions([{ key: 'future_check', title: '新增检查' }])[0].children,
+  assert.deepEqual(buildDefaultAssertionOptions([{ value: 'future_check', label: '新增检查' }])[0].children,
     [{ value: 'future_check', label: '新增检查' }])
 })
 

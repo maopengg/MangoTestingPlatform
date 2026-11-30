@@ -38,14 +38,14 @@ test('create preserves navigation product zero while requiring an explicit envir
 })
 test('edit zero preserves relation labels and copies config text without mutating the source record', async t=>{
   const source=uiAuthRecord(),h=setupUiAuthEditor();t.after(h.close);await h.openEdit(source)
-  assert.equal(h.editingId.value,0);assert.equal(h.pageStepOptions.value[0].title,'Login steps');assert.equal(h.timeTaskOptions.value[0].title,'Daily');assert.equal(h.noticeOptions.value[0].title,'Current notice');assert.equal(h.apiInfoOptions.value[0].title,'Login API / /login')
+  assert.equal(h.editingId.value,0);assert.equal(h.pageStepOptions.value[0].label,'Login steps');assert.equal(h.timeTaskOptions.value[0].label,'Daily');assert.equal(h.noticeOptions.value[0].label,'Current notice');assert.equal(h.apiInfoOptions.value[0].label,'Login API / /login')
   h.form.name='Draft';h.json.auto='{}';assert.equal(source.name,'Example auth');assert.equal(source.auto_auth_config.url,'https://example.com')
 })
 test('metadata loading/error/retry is independent across options and enums', async t=>{
   const pages=deferred(),enums=deferred();let fail=true
-  const h=setupUiAuthEditor({getUiSteps:()=>pages.promise,getEnum:()=>enums.promise,getSystemNoticeName:async()=>({code:fail?403:200,data:[{key:0,title:'Recovered'}]})});t.after(h.close)
+  const h=setupUiAuthEditor({getUiSteps:()=>pages.promise,getEnum:()=>enums.promise,getSystemNoticeName:async()=>({code:fail?403:200,data:[{ value: 0, label: 'Recovered'}]})});t.after(h.close)
   const opening=h.openCreate(0);await flush();assert.equal(h.pages.loading.value,true);assert.equal(h.enumsLoading.value,true);assert.equal(h.apis.loading.value,false);assert.equal(h.timings.loading.value,false);assert.match(h.notices.error.value,/失败/)
-  fail=false;await h.loadNoticeList();assert.equal(h.noticeOptions.value[0].title,'Recovered');assert.equal(h.pages.loading.value,true)
+  fail=false;await h.loadNoticeList();assert.equal(h.noticeOptions.value[0].label,'Recovered');assert.equal(h.pages.loading.value,true)
   pages.resolve({code:200,data:[]});enums.reject(Error('network'));await opening;assert.equal(h.pages.loading.value,false);assert.match(h.enumsError.value,/失败/)
   h.enumStore.getEnum=async()=>{};await h.loadEnums();assert.equal(h.enumsError.value,'')
 })
@@ -53,19 +53,19 @@ test('product changes clear dependent relations and ignore old option results wi
   const old=deferred(),current=deferred(),h=setupUiAuthEditor({getUiSteps:query=>query.project_product===1?old.promise:query.project_product===2?current.promise:Promise.resolve({code:200,data:[]})});t.after(h.close);await readyUiAuth(h)
   const first=h.onFormProjectProductChange(1),second=h.onFormProjectProductChange(2);assert.equal(h.form.page_step,null);assert.equal(h.form.api_info,null);assert.equal(h.form.notice_group,null)
   old.resolve({code:200,data:[{id:1,name:'Old'}]});await first;assert.equal(h.pages.loading.value,true);assert.deepEqual(h.pageStepOptions.value,[])
-  current.resolve({code:200,data:[{id:2,name:'Current'}]});await second;assert.equal(h.pageStepOptions.value[0].title,'Current');assert.equal(h.pages.loading.value,false)
+  current.resolve({code:200,data:[{id:2,name:'Current'}]});await second;assert.equal(h.pageStepOptions.value[0].label,'Current');assert.equal(h.pages.loading.value,false)
 })
 test('cancelled edit option reads cannot overwrite a new create session', async t=>{
   const pending=deferred();let calls=0
   const h=setupUiAuthEditor({getUiSteps:()=>++calls===1?pending.promise:Promise.resolve({code:200,data:[{id:2,name:'New'}]})});t.after(h.close)
   const old=h.openEdit(uiAuthRecord());await flush();h.closeEditor();await h.openCreate(2);h.form.name='New draft'
-  pending.resolve({code:200,data:[{id:0,name:'Old'}]});await old;assert.equal(h.editingId.value,null);assert.equal(h.form.name,'New draft');assert.equal(h.pageStepOptions.value[0].title,'New')
+  pending.resolve({code:200,data:[{id:0,name:'Old'}]});await old;assert.equal(h.editingId.value,null);assert.equal(h.form.name,'New draft');assert.equal(h.pageStepOptions.value[0].label,'New')
 })
 test('auth type and refresh changes preserve four supported modes and clear only incompatible relationships', async t=>{
   const h=setupUiAuthEditor();t.after(h.close);await readyUiAuth(h)
   h.form.auth_type=2;h.form.refresh_mode=1;h.onAuthTypeChange();assert.equal(h.form.time_task,0);assert.equal(h.refreshModeOptions.value.length,3)
-  h.form.auth_type=1;h.onAuthTypeChange();assert.equal(h.form.refresh_mode,0);assert.equal(h.form.time_task,null);assert.equal(h.refreshModeOptions.value.some(x=>x.key===1),false)
-  h.form.auth_type=3;h.form.notice_group=0;h.onAuthTypeChange();assert.equal(h.form.notice_group,null);assert.equal(h.form.refresh_mode,0);assert.equal(h.enabledAuthTypeOptions.value.some(x=>x.key===4),false)
+  h.form.auth_type=1;h.onAuthTypeChange();assert.equal(h.form.refresh_mode,0);assert.equal(h.form.time_task,null);assert.equal(h.refreshModeOptions.value.some(x=>x.value===1),false)
+  h.form.auth_type=3;h.form.notice_group=0;h.onAuthTypeChange();assert.equal(h.form.notice_group,null);assert.equal(h.form.refresh_mode,0);assert.equal(h.enabledAuthTypeOptions.value.some(x=>x.value===4),false)
   h.form.refresh_mode=0;h.form.time_task=0;h.form.notice_group=0;h.onRefreshModeChange();assert.equal(h.form.time_task,null);assert.equal(h.form.notice_group,null)
 })
 test('JSON drawer keeps cancel isolated, rejects nonobjects and applies valid text only on explicit save', async t=>{

@@ -4,7 +4,7 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 
-const source = readFileSync(new URL('../src/utils/chartDensity.ts', import.meta.url), 'utf8')
+const source = readFileSync(new URL('../src/utils/chart/chart-density.ts', import.meta.url), 'utf8')
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS },
 })

@@ -11,7 +11,7 @@
     <MangoRequestFeedback v-if="saveError" :message="&quot;保存失败，输入已保留，请重试。&quot;" />
     <a-spin :loading="categoryLoading" class="mango-library-case-editor__categories">
       <span v-if="categoryLoading">正在加载分类选项…</span>
-      
+
     </a-spin>
     <a-form :model="form" layout="horizontal" :disabled="saving" class="mango-library-case-editor">
       <div class="mango-library-case-editor__fields">
@@ -23,7 +23,7 @@
             ><a-select
               v-model="form.priority"
               :options="enumStore.case_level"
-              :field-names="fieldNames" /></a-form-item
+ /></a-form-item
         ></div>
         <div class="mango-library-case-editor__wide"
           ><a-form-item label="用例标题" required><a-input v-model="form.title" /></a-form-item
@@ -70,7 +70,7 @@
             ><a-select
               v-model="form.owner"
               :options="users"
-              :field-names="fieldNames"
+
               allow-search /></a-form-item
         ></div>
         <div
@@ -78,7 +78,7 @@
             ><a-select
               v-model="form.test_types"
               :options="enumStore.manual_test_type"
-              :field-names="fieldNames"
+
               multiple /></a-form-item
         ></div>
         <div
@@ -86,7 +86,7 @@
             ><a-select
               v-model="form.status"
               :options="enumStore.functional_case_status"
-              :field-names="fieldNames" /></a-form-item
+ /></a-form-item
         ></div>
         <div
           ><a-form-item label="自动化状态"
@@ -99,21 +99,21 @@
             ><a-select
               v-model="form.scenario_layer"
               :options="enumStore.api_case_scenario_layer"
-              :field-names="fieldNames" /></a-form-item
+ /></a-form-item
         ></div>
         <div
           ><a-form-item label="验证类型" required
             ><a-select
               v-model="form.scenario_type"
               :options="enumStore.api_case_scenario_type"
-              :field-names="fieldNames" /></a-form-item
+ /></a-form-item
         ></div>
         <div class="mango-library-case-editor__wide"
           ><a-form-item label="执行场景" required
-            ><a-select
+            ><ExecutionSceneSelect
               v-model="form.scenario_tags"
               :options="enumStore.api_case_scenario_tag"
-              :field-names="fieldNames"
+
               multiple /></a-form-item
         ></div>
         <div class="mango-library-case-editor__wide"
@@ -185,18 +185,19 @@
 </template>
 
 <script setup lang="ts">
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+import ExecutionSceneSelect from '@/components/business/execution/ExecutionSceneSelect.vue'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import { nextTick, onActivated, onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
-  import ProductModuleSelect from '@/components/business/ProductModuleSelect.vue'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
+  import ProductModuleSelect from '@/components/business/navigation/ProductModuleSelect.vue'
   import { useEnum } from '@/store/modules/get-enum'
   import {
     getFunctionalCaseCategoryOptions,
     postManualCase,
     putManualCase,
   } from '@/api/functional-test'
-  import type { NavigationCreateSelection } from '@/utils/navigation-create-defaults'
+  import type { NavigationCreateSelection } from '@/components/business/navigation/navigation-create-defaults'
   import { AUTOMATION_STATUS_OPTIONS } from '../config'
   import {
     caseProductId,
@@ -213,7 +214,6 @@
   }>()
   const emit = defineEmits<{ (event: 'saved'): void }>()
   const enumStore = useEnum()
-  const fieldNames = { value: 'key', label: 'title' }
   const form = reactive(createLibraryCaseForm())
   const categoryOptions = reactive(emptyCaseCategories())
   const visible = ref(false)

@@ -21,7 +21,7 @@ function setup(options={}) {
       vue:{...vue,onMounted:f=>life.mount.push(f),onActivated:f=>life.activate.push(f),onDeactivated:f=>life.deactivate.push(f),onBeforeUnmount:f=>life.unmount.push(f)},
       'vue-router':{useRoute:()=>route},
       '@/store/modules/user':{default:()=>user},'@/store/modules/permission':{default:()=>permission},
-      '@/hooks/table':{useTable:()=>({indexColumn:{key:'index',width:100}}),useTableColumn:v=>v,useRowKey:()=> 'id',usePagination:(fn,loading)=>vue.reactive({page:1,pageSize:20,pageCount:0,setTotalSize(n){this.pageCount=n},onChange(){loading.value=true;return fn()}})},
+      '@/hooks/table/table':{useTable:()=>({indexColumn:{key:'index',width:100}}),useTableColumn:v=>v,useRowKey:()=> 'id',usePagination:(fn,loading)=>vue.reactive({page:1,pageSize:20,pageCount:0,setTotalSize(n){this.pageCount=n},onChange(){loading.value=true;return fn()}})},
       '@arco-design/web-vue':{Message:{success(){},error(){}},Modal:{confirm(config){const handle={config,closed:false,close(){this.closed=true}};dialogs.push(handle);return handle}}},
     },
   })

@@ -1,5 +1,5 @@
 import { deleted, get, post, put } from '@/api/http'
-import type { UiAuthConfigPayload } from '@/types/ui-test/case'
+import type { UiAuthConfigPayload } from '@/types/uitest/case'
 
 export function getUiAuthConfig(data: Record<string, unknown>) {
   return get({

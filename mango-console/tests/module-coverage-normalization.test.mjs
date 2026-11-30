@@ -68,7 +68,7 @@ test('overview module search and progress selections request server pages and re
     api:{getCoverageInventory:()=>new Promise(()=>{}),getCoverageModuleProgress:async params=>{
       requests.push(params);return {data:{items:[{id:requests.length}],count:41}}
     }},
-    modules: { 'echarts/core': { use() {}, dispose() {} }, 'echarts/components': { TitleComponent: {} }, '@/hooks/useEcharts': { default() {} }, '@/hooks/table': { usePagination: () => pagination } },
+    modules: { 'echarts/core': { use() {}, dispose() {} }, 'echarts/components': { TitleComponent: {} }, '@/hooks/chart/useEcharts': { default() {} }, '@/hooks/table/table': { usePagination: () => pagination } },
   })
   t.after(() => { state.close(); globalThis.window = previousWindow })
   await flush()
@@ -578,13 +578,13 @@ test('chart update queued before disposal cannot initialize charts after unmount
             disposed++
           },
         },
-        '@/hooks/useEcharts': {
+        '@/hooks/chart/useEcharts': {
           default: () => {
             initialized++
             return { getOption: () => ({}), setOption() {}, resize() {} }
           },
         },
-        '@/hooks/table': {
+        '@/hooks/table/table': {
           usePagination: () => reactive({ page: 1, pageSize: 20, setTotalSize() {} }),
         },
       },

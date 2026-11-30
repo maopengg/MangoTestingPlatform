@@ -57,9 +57,9 @@ test('cancel then reopen rebuilds the form, label and owner fallback without edi
 test('selected owner fallback retains a readable label until asynchronous options arrive', async () => {
   const f = setup()
   try {
-    f.open(subject()); assert.deepEqual(f.ownerOptions.value, [{ key: 4, title: 'Example developer' }])
-    f.props.users = [{ key: 4, title: 'Fresh name' }]; await flush()
-    assert.deepEqual(f.ownerOptions.value, [{ key: 4, title: 'Fresh name' }])
+    f.open(subject()); assert.deepEqual(f.ownerOptions.value, [{ value: 4, label: 'Example developer' }])
+    f.props.users = [{ value: 4, label: 'Fresh name' }]; await flush()
+    assert.deepEqual(f.ownerOptions.value, [{ value: 4, label: 'Fresh name' }])
     assert.equal(f.form.development_owner, 4)
   } finally { f.cleanup() }
 })

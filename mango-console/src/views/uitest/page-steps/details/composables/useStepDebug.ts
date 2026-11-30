@@ -1,13 +1,13 @@
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 import { ref } from 'vue'
 import { getUiStepsTest } from '@/api/uitest/page-steps'
-import { getExecutorTask, getActiveExecutorTasks } from '@/api/system/executor-task'
-import { getExecutionResultLatestResolved } from '@/api/system/execution_result'
-import { clearExecutorTaskObservation, loadExecutorTaskObservation, saveExecutorTaskObservation } from '@/utils/executor-task-observer.mjs'
-import { cloneLosslessJson } from '@/utils/lossless-json'
-import { liveObject, liveId } from '@/components/business/ui-live-workbench'
-import { readStepResult, requiredStepId, stepResponse, stepArray, type StepId, type StepResult, type StepExecution } from '@/components/business/ui-page-step'
+import { getExecutorTask, getActiveExecutorTasks } from '@/api/system/execution/executor-task'
+import { getExecutionResultLatestResolved } from '@/api/system/reports/execution-result'
+import { clearExecutorTaskObservation, loadExecutorTaskObservation, saveExecutorTaskObservation } from '@/hooks/uitest/support/executor-task-observer'
+import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
+import { liveObject, liveId } from '@/components/business/uitest/workbench/ui-live-workbench'
+import { readStepResult, requiredStepId, stepResponse, stepArray, type StepId, type StepResult, type StepExecution } from '@/components/business/uitest/steps/ui-page-step'
 import type { UiStepControl } from '@/types/components'
 
 export function useStepDebug(options: {

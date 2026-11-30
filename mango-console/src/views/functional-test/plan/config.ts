@@ -104,9 +104,9 @@ export const createPlanCaseColumns = (
     fixed: 'right',
     align: 'center',
     options: (enums.functional_test_result || []).map((item) => ({
-      label: item.title,
-      value: item.key,
-      colorToken: RESULT_COLOR_TOKENS[String(item.key)] || '--m-primary',
+      label: item.label,
+      value: item.value,
+      colorToken: RESULT_COLOR_TOKENS[String(item.value)] || '--m-primary',
     })),
   },
 ]

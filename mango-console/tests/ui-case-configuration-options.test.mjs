@@ -4,8 +4,8 @@ import * as vue from 'vue'
 import { loadModule } from './helpers/auth-config-harness.mjs'
 import { deferred, flush } from './helpers/case-details-harness.mjs'
 
-const assets = loadModule('src/components/business/ui-case-step-create.ts')
-const options = loadModule('src/views/uitest/case/details/configuration-options.ts', { '@/components/business/ui-case-step-create': assets })
+const assets = loadModule('src/components/business/uitest/steps/ui-case-step-create.ts')
+const options = loadModule('src/views/uitest/case/details/configuration-options.ts', { '@/components/business/uitest/steps/ui-case-step-create': assets })
 const publicResponse = (name = 'Variable') => ({ code: 200, data: [{ id: 0, name, key: 'example', value: 'omit', type: 5, test_envs: [0], status: 1 }] })
 const authResponse = () => ({ code: 200, data: [{ id: '90071992547409930000', name: 'Auth', auth_type: 0, test_env: null, status: 0, custom_code: 'omit' }] })
 const datasourceResponse = () => ({ code: 200, data: [{ id: 0, name: 'Datasource', db_type: 1, password: 'omit' }] })
@@ -18,7 +18,7 @@ function setup(overrides = {}) {
   const module = loadModule('src/views/uitest/case/details/composables/useCaseConfigurationOptions.ts', {
     vue: { ...vue, onMounted: fn => callbacks.mount.push(fn), onActivated: fn => callbacks.activate.push(fn), onDeactivated: fn => callbacks.deactivate.push(fn), onBeforeUnmount: fn => callbacks.unmount.push(fn) },
     'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission },
-    '@/components/business/ui-case-step-create': assets, '../configuration-options': options,
+    '@/components/business/uitest/steps/ui-case-step-create': assets, '../configuration-options': options,
     '@/api/uitest/public': { getUiPublic: wrap('public', async () => publicResponse()) }, '@/api/uitest/auth-config': { getUiAuthConfig: wrap('auth', async () => authResponse()) }, '@/api/data-factory': { getDataFactoryDatasourceAlias: wrap('datasources', async () => datasourceResponse()) },
   })
   const scope = vue.effectScope(), h = scope.run(() => module.useCaseConfigurationOptions(() => state.productId))

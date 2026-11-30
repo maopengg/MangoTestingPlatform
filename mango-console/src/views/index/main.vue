@@ -1,5 +1,5 @@
 <template>
-  <div class="mango-home-workbench-scroll mango-workbench-scroll-x">
+  <div class="mango-home-workbench-scroll mango-workbench-scroll-x" data-onboarding="home-workbench">
     <div class="main-container mango-home-dashboard">
       <div class="left">
         <div class="item mango-section-card">
@@ -101,7 +101,7 @@
 </template>
 
 <script lang="ts" setup>
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'

@@ -1,5 +1,5 @@
 export type ProjectOptionId = string | number
-export interface ProjectOption { key: ProjectOptionId | null; title: string }
+export interface ProjectOption { value: ProjectOptionId | null; label: string }
 export interface ProjectProductOption {
   value: ProjectOptionId
   label: string
@@ -8,8 +8,8 @@ export interface ProjectProductOption {
   children?: ProjectProductOption[]
 }
 export interface ProductModuleOption {
-  key: ProjectOptionId
-  title: string
+  value: ProjectOptionId
+  label: string
   project_product_id: ProjectOptionId
   children?: ProductModuleOption[]
 }
@@ -39,7 +39,7 @@ export function optionResponse(value: unknown): unknown[] {
 export function projectOptions(value: unknown): ProjectOption[] {
   return list(value).map(value => {
     const row = record(value)
-    return { key: row.key === null ? null : id(row.key), title: text(row.title) }
+    return { value: row.value === null ? null : id(row.value), label: text(row.label) }
   })
 }
 export function productOptions(value: unknown): ProjectProductOption[] {
@@ -57,7 +57,7 @@ export function moduleOptions(value: unknown): ProductModuleOption[] {
   return list(value).map(value => {
     const row = record(value)
     return {
-      key: id(row.key), title: text(row.title), project_product_id: id(row.project_product_id),
+      value: id(row.value), label: text(row.label), project_product_id: id(row.project_product_id),
       ...(row.children != null ? { children: moduleOptions(row.children) } : {}),
     }
   })

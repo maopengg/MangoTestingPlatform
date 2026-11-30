@@ -1,17 +1,17 @@
 import { FormItem } from '@/types/components'
-import { enableMultiSelectSearch } from '@/utils/search-condition'
+import { enableMultiSelectSearch } from '@/utils/search/search-condition'
 import { reactive, ref } from 'vue'
-import { useTableIndexColumn, useTableColumn } from '@/hooks/table'
+import { useTableIndexColumn, useTableColumn } from '@/hooks/table/table'
 
 export const tableScrollX = 1800
 export const requestMethodOptions = [
-  { key: 'GET', title: 'GET' },
-  { key: 'POST', title: 'POST' },
-  { key: 'PUT', title: 'PUT' },
-  { key: 'PATCH', title: 'PATCH' },
-  { key: 'DELETE', title: 'DELETE' },
-  { key: 'OPTIONS', title: 'OPTIONS' },
-  { key: 'HEAD', title: 'HEAD' },
+  { value: 'GET', label: 'GET' },
+  { value: 'POST', label: 'POST' },
+  { value: 'PUT', label: 'PUT' },
+  { value: 'PATCH', label: 'PATCH' },
+  { value: 'DELETE', label: 'DELETE' },
+  { value: 'OPTIONS', label: 'OPTIONS' },
+  { value: 'HEAD', label: 'HEAD' },
 ]
 
 export const tableColumns = useTableColumn([

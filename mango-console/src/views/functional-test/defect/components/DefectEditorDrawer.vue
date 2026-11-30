@@ -10,9 +10,9 @@
     :esc-to-close="!saving"
     @cancel="reset"
   >
-    
-    
-    
+
+
+
     <MangoRequestFeedback v-if="saveError" :message="&quot;保存失败，输入及已上传附件已保留，请重试。&quot;" />
     <MangoPanelSpin :loading="detailLoading">
       <a-form :model="form" layout="horizontal" :disabled="saving || detailLoading || detailError">
@@ -48,7 +48,7 @@
                 v-model="form.source_type"
                 :loading="enumsLoading"
                 :options="sourceOptions"
-                :field-names="fieldNames" /></a-form-item
+ /></a-form-item
           ></a-grid-item>
           <a-grid-item
             ><a-form-item label="缺陷类型" required
@@ -56,7 +56,7 @@
                 v-model="form.defect_type"
                 :loading="enumsLoading"
                 :options="typeOptions"
-                :field-names="fieldNames" /></a-form-item
+ /></a-form-item
           ></a-grid-item>
           <a-grid-item
             ><a-form-item label="严重程度" required
@@ -64,7 +64,7 @@
                 v-model="form.severity"
                 :loading="enumsLoading"
                 :options="severityOptions"
-                :field-names="fieldNames" /></a-form-item
+ /></a-form-item
           ></a-grid-item>
           <a-grid-item
             ><a-form-item label="优先级" required
@@ -72,7 +72,7 @@
                 v-model="form.priority"
                 :loading="enumsLoading"
                 :options="priorityOptions"
-                :field-names="fieldNames" /></a-form-item
+ /></a-form-item
           ></a-grid-item>
           <a-grid-item
             ><a-form-item label="经办人"
@@ -80,7 +80,7 @@
                 v-model="form.assignee"
                 :options="users"
                 :loading="usersLoading"
-                :field-names="fieldNames"
+
                 allow-search
                 allow-clear /></a-form-item
           ></a-grid-item>
@@ -251,15 +251,15 @@
 </template>
 
 <script setup lang="ts">
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import { computed, onActivated, onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
   import type { FileItem } from '@arco-design/web-vue/es/upload/interfaces'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
-  import ProductModuleSelect from '@/components/business/ProductModuleSelect.vue'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
+  import ProductModuleSelect from '@/components/business/navigation/ProductModuleSelect.vue'
   import { useEnum } from '@/store/modules/get-enum'
-  import { postUserFile } from '@/api/system/file_data'
+  import { postUserFile } from '@/api/system/resources/file-data'
   import {
     getFunctionalDefectDetail,
     getFunctionalPlanCases,
@@ -300,7 +300,6 @@
     (event: 'retry-enums'): void
   }>()
   const enumStore = useEnum()
-  const fieldNames = { value: 'key', label: 'title' }
   const visible = ref(false),
     saving = ref(false),
     saveError = ref(false)
@@ -325,8 +324,8 @@
   const priorityOptions = computed(() => enumStore.functional_test_defect_priority ?? [])
   const statusOptions = computed(() => enumStore.functional_test_defect_status ?? [])
   const resolutionOptions = computed(() => enumStore.functional_test_defect_resolution ?? [])
-  const enumTitle = (options: Array<{ key: string | number; title: string }>, value: unknown) =>
-    options.find((item) => item.key === value)?.title ?? '-'
+  const enumTitle = (options: Array<{ value: string | number; label: string }>, value: unknown) =>
+    options.find((item) => item.value === value)?.label ?? '-'
   const caseOptions = computed(() => mergeCaseOptions(libraryCaseRows.value, false))
   const planCaseOptions = computed(() => mergeCaseOptions(planCaseRows.value, true))
   const planOptions = computed(() => {

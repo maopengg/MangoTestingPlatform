@@ -54,8 +54,8 @@ export type LibraryCaseEditorRecord = Partial<
 }
 
 export interface CaseUserOption {
-  key: number
-  title: string
+  value: number
+  label: string
 }
 
 export interface CaseCategoryOptions {

@@ -61,6 +61,8 @@ class ApiWorkerRunner:
             from src.apps.data_factory.services.governance.datasource_governor import DatasourceGovernorService
             # 构造阶段已经启动非守护线程；启动校验失败也必须进入同一条资源回收路径。
             DatasourceGovernorService.policy()
+            from src.apps.auto_api.services.protocols.downloads import ApiDownloadScope
+            ApiDownloadScope.recover_at_startup()
             log.api.info(f'api-worker 启动：worker={self.worker_name}, thread_pool_size={self.thread_pool_size}')
             while self.running:
                 try:

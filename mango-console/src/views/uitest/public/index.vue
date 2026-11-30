@@ -30,20 +30,17 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="fieldNames"
                   :options="typeOptions"
                   :loading="enumsLoading"
                   :placeholder="item.placeholder"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onSearchRefresh"
                 />
               </template>
               <template v-else-if="item.type === 'select'">
                 <a-select
                   v-model="item.value"
-                  :field-names="fieldNames"
                   :options="item.key === 'test_envs' ? environmentOptions : userOptions"
                   :loading="item.key === 'test_envs' ? enumsLoading : usersLoading"
                   :placeholder="item.placeholder"
@@ -51,7 +48,6 @@
                   allow-search
                   :multiple="item.multiple || item.key === 'test_envs'"
                   :max-tag-count="item.multiple || item.key === 'test_envs' ? 1 : undefined"
-                  value-key="key"
                   @change="onSearchRefresh"
                 />
               </template>
@@ -64,7 +60,7 @@
             <a-button size="small" type="primary" :disabled="editingBusy" @click="onAdd"
               >新增</a-button
             >
-            
+
             <MangoRequestFeedback v-if="actionError" :message="(actionError)" />
           </a-space>
         </template>
@@ -115,7 +111,7 @@
                     size="small"
                   >
                     {{
-                      environments.find((item) => String(item.key) === String(env))?.title || '-'
+                      environments.find((item) => String(item.value) === String(env))?.label || '-'
                     }}
                   </a-tag>
                 </a-space>
@@ -123,8 +119,8 @@
               <template v-else-if="item.key === 'type'" #cell="{ record }">
                 <a-tag :color="enumStore.colors[record.type]" size="small">
                   {{
-                    typeOptions.find((option) => String(option.key) === String(record.type))
-                      ?.title || '-'
+                    typeOptions.find((option) => String(option.value) === String(record.type))
+                      ?.label || '-'
                   }}
                 </a-tag>
               </template>
@@ -191,30 +187,29 @@
   <ApiInfoBoundCases ref="referenceCasesRef" domain="ui" reference-mode :read-cases="getUiPublicReferenceCases" />
 </template>
 <script setup lang="ts">
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
-import VariableTagWorkbench from '@/components/business/VariableTagWorkbench.vue'
-import VariableTagCell from '@/components/business/VariableTagCell.vue'
-import VariableTagBatchDialog from '@/components/business/VariableTagBatchDialog.vue'
-import { variableTagFilter } from '@/components/business/variable-tags'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
+import VariableTagWorkbench from '@/components/business/variables/VariableTagWorkbench.vue'
+import VariableTagCell from '@/components/business/variables/VariableTagCell.vue'
+import VariableTagBatchDialog from '@/components/business/variables/VariableTagBatchDialog.vue'
+import { variableTagFilter } from '@/components/business/variables/variable-tags'
 
   import { computed, onMounted, ref, watch } from 'vue'
   import { Message, Modal } from '@arco-design/web-vue'
-  import { usePagination } from '@/hooks/table'
-  import { useLiveWorkbenchScope } from '@/hooks/use-live-workbench-scope'
-  import { formatProjectProductPath } from '@/utils/business-format'
-  import { getFormItems } from '@/utils/datacleaning'
-  import { fieldNames } from '@/setting'
+  import { usePagination } from '@/hooks/table/table'
+  import { useLiveWorkbenchScope } from '@/hooks/uitest/use-live-workbench-scope'
+  import { formatProjectProductPath } from '@/utils/formatting/business-format'
+  import { getFormItems } from '@/utils/forms/values'
   import { useEnum } from '@/store/modules/get-enum'
   import useUserStore from '@/store/modules/user'
   import usePermissionStore from '@/store/modules/permission'
   import { getUserName } from '@/api/user/user'
   import { getUiPublic, deleteUiPublic, putUiPublicPutStatus } from '@/api/uitest/public'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import PublicVariableEditor from './components/PublicVariableEditor.vue'
   import { createConditionItems, tableColumns as baseTableColumns, TABLE_SCROLL_X } from './config'
   import ApiInfoBoundCases from '@/views/apitest/info/components/ApiInfoBoundCases.vue'
-  import { useCaseReferenceCounts } from '@/hooks/useCaseReferenceCounts'
+  import { useCaseReferenceCounts } from '@/hooks/execution/useCaseReferenceCounts'
   import { getUiPublicReferenceCounts, getUiPublicReferenceCases } from '@/api/uitest/public'
   import {
     COMMON_ENV_VALUE,
@@ -258,7 +253,7 @@ import { variableTagFilter } from '@/components/business/variable-tags'
     enumsLoading = ref(false),
     enumsError = ref('')
   const environmentOptions = computed(() => [
-    { key: COMMON_ENV_VALUE, title: '环境通用' },
+    { value: COMMON_ENV_VALUE, label: '环境通用' },
     ...environments.value,
   ])
   const statusIds = ref(new Set<string>()),

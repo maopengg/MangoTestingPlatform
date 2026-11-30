@@ -62,6 +62,7 @@ def register_case_tools(mcp):
         """创建 UI case 主体。负责人未传时使用当前 MCP 用户；生产巡检/生产回归标签不允许任何数据库操作。
 
         front_public/front_auth_config 只传 ID 数组，表示本 case 显式选择的 UiPublic/UiAuthConfig；执行时与默认开启项合并为加载范围。
+        scenario_tags：常规验证可多选并搭配生产巡检或生产回归，两种生产标签互斥；稳定性监测、临时验证、性能测试、效果评测须单独选择。
         parametrize 内参数项和 front_custom 均可传 test_envs 环境 ID 数组；字段缺失、null 或 [] 表示环境通用。
         """
         if case_people_id is None:
@@ -78,6 +79,8 @@ def register_case_tools(mcp):
     @mcp.tool()
     def update_ui_case(case_id: int, fields: dict) -> dict:
         """更新 UI case 主体。fields 使用 UiCase 字段名。
+
+        scenario_tags：常规验证可多选并搭配生产巡检或生产回归，两种生产标签互斥；稳定性监测、临时验证、性能测试、效果评测须单独选择。
 
         发布流转时 fields 只能包含 publication_status：unpublished → prepublished → published。
         提交预发布和通过发布均要求用例执行通过；仅产品负责人可通过发布或退回 unpublished。

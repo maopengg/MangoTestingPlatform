@@ -17,7 +17,7 @@
         <template #search>
           <ApiResourceSearchFilters
             :items="headerConditionItems"
-            :field-names="fieldNames"
+
             :enum-store="enumStore"
             :user-list="userOptions"
             :users-loading="userOptionsLoading"
@@ -100,8 +100,7 @@
                     size="small"
                   >
                     {{
-                      enumStore.environment_type.find((item) => String(item.key) === String(env))
-                        ?.title || '-'
+                      enumStore.environment_type.find((item) => String(item.value) === String(env))?.label || '-'
                     }}
                   </a-tag>
                 </a-space>
@@ -110,8 +109,8 @@
                 <a-tag :color="enumStore.colors[record.type]" size="small"
                   >{{
                     enumStore.api_public_type.find(
-                      (option) => String(option.key) === String(record.type)
-                    )?.title || '-'
+                      (option) => String(option.value) === String(record.type)
+                    )?.label || '-'
                   }}
                 </a-tag>
               </template>
@@ -170,13 +169,13 @@
 </template>
 
 <script lang="ts" setup>
-import { reportLoadError } from '@/utils/load-error'
-import VariableTagWorkbench from '@/components/business/VariableTagWorkbench.vue'
-import VariableTagCell from '@/components/business/VariableTagCell.vue'
-import VariableTagBatchDialog from '@/components/business/VariableTagBatchDialog.vue'
-import { variableTagFilter } from '@/components/business/variable-tags'
+import { reportLoadError } from '@/utils/request/load-error'
+import VariableTagWorkbench from '@/components/business/variables/VariableTagWorkbench.vue'
+import VariableTagCell from '@/components/business/variables/VariableTagCell.vue'
+import VariableTagBatchDialog from '@/components/business/variables/VariableTagBatchDialog.vue'
+import { variableTagFilter } from '@/components/business/variables/variable-tags'
 import ApiInfoBoundCases from '@/views/apitest/info/components/ApiInfoBoundCases.vue'
-import { useCaseReferenceCounts } from '@/hooks/useCaseReferenceCounts'
+import { useCaseReferenceCounts } from '@/hooks/execution/useCaseReferenceCounts'
 import { getApiPublicReferenceCounts, getApiPublicReferenceCases } from '@/api/apitest/public'
 
   import {
@@ -189,11 +188,10 @@ import { getApiPublicReferenceCounts, getApiPublicReferenceCases } from '@/api/a
     ref,
   } from 'vue'
   import { Message, Modal } from '@arco-design/web-vue'
-  import { formatProjectProductPath, getOptionId } from '@/utils/business-format'
-  import { usePagination, useRowKey, useRowSelection, useTable } from '@/hooks/table'
-  import { useLatestRequest } from '@/hooks/use-latest-request'
-  import { getFormItems } from '@/utils/datacleaning'
-  import { fieldNames } from '@/setting'
+  import { formatProjectProductPath, getOptionId } from '@/utils/formatting/business-format'
+  import { usePagination, useRowKey, useRowSelection, useTable } from '@/hooks/table/table'
+  import { useLatestRequest } from '@/hooks/request/use-latest-request'
+  import { getFormItems } from '@/utils/forms/values'
   import {
     tableColumns as baseTableColumns,
     createConditionItems,
@@ -202,13 +200,13 @@ import { getApiPublicReferenceCounts, getApiPublicReferenceCases } from '@/api/a
     enabledSearchOptions,
   } from './config'
   import { normalizeEnvironmentList } from './form'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
-  import ApiResourceSearchFilters from '@/components/business/ApiResourceSearchFilters.vue'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
+  import ApiResourceSearchFilters from '@/components/business/apitest/ApiResourceSearchFilters.vue'
   import PublicVariableEditor from './components/PublicVariableEditor.vue'
   import { deleteApiPublic, getApiPublic, putApiPublicPutStatus } from '@/api/apitest/public'
   import { useEnum } from '@/store/modules/get-enum'
   import { getUserName } from '@/api/user/user'
-  import type { NavigationCreateSource } from '@/utils/navigation-create-defaults'
+  import type { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
   import type { PublicRecord, PublicUserOption } from './types'
   const navigationCreateRef = ref<NavigationCreateSource | null>(null),
     editorRef = ref<InstanceType<typeof PublicVariableEditor>>()
@@ -249,7 +247,7 @@ import { getApiPublicReferenceCounts, getApiPublicReferenceCases } from '@/api/a
   const statusUpdatingIds = reactive(new Set<number>()),
     deletingIds = reactive(new Set<string>())
   const environmentOptions = computed(() => [
-    { key: COMMON_ENV_VALUE, title: '环境通用' },
+    { value: COMMON_ENV_VALUE, label: '环境通用' },
     ...enumStore.environment_type,
   ])
   let pageActive = true,

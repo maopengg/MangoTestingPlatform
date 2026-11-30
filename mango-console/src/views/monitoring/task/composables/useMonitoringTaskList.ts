@@ -1,5 +1,5 @@
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { getMonitoringTask } from '@/api/monitoring/task'
 import { monitoringTaskQuery, readMonitoringTaskPage } from '../task-records'

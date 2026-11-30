@@ -151,13 +151,23 @@ class ScheduleFireService:
             return None, False
 
     @classmethod
-    def mark_failed(cls, fire_id: int, error_message: str, node_name: str | None = None):
+    def mark_failed(cls, fire_id: int, error_message: str, node_name: str | None = None,
+                    extra_data: dict | None = None):
+        metadata = {'extra_data': cls._merge_extra_data(fire_id, extra_data)} if extra_data is not None else {}
         ScheduleFire.objects.filter(id=fire_id).update(
             status=ScheduleFireStatusEnum.FAIL.value,
             error_message=error_message,
             dispatcher_node=node_name,
             update_time=timezone.now(),
+            **metadata,
         )
+
+    @classmethod
+    def record_system_job_result(cls, fire_id: int, node_name: str, result: dict | None):
+        if result and result.get('incomplete_reason'):
+            cls.mark_failed(fire_id, result['incomplete_reason'], node_name, extra_data=result)
+        else:
+            cls.mark_success(fire_id, node_name, extra_data=result)
 
     @classmethod
     def mark_skipped(cls, fire_id: int, reason: str, node_name: str | None = None):
@@ -176,8 +186,11 @@ class ScheduleFireService:
             'update_time': timezone.now(),
         }
         if extra_data is not None:
-            fire = ScheduleFire.objects.filter(id=fire_id).only('extra_data').first()
-            current_extra_data = fire.extra_data if fire and isinstance(fire.extra_data, dict) else {}
-            current_extra_data.update(extra_data)
-            update_data['extra_data'] = current_extra_data
+            update_data['extra_data'] = cls._merge_extra_data(fire_id, extra_data)
         ScheduleFire.objects.filter(id=fire_id).update(**update_data)
+
+    @staticmethod
+    def _merge_extra_data(fire_id: int, extra_data: dict) -> dict:
+        fire = ScheduleFire.objects.filter(id=fire_id).only('extra_data').first()
+        current = fire.extra_data if fire and isinstance(fire.extra_data, dict) else {}
+        return {**current, **extra_data}

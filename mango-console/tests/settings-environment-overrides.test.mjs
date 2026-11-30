@@ -5,7 +5,7 @@ import test from 'node:test'
 import { parse, compileScript, compileTemplate, compileStyleAsync } from '@vue/compiler-sfc'
 import { harness, flush } from './helpers/case-details-harness.mjs'
 const base = path.resolve('src/views/system/settings')
-const options = () => [{ key: 0, title: 'Zero' }, { key: 1, title: 'One' }]
+const options = () => [{ value: 0, label: 'Zero' }, { value: 1, label: 'One' }]
 function setup(props = {}) {
   return harness('EnvironmentNameOverrides', 'rows,modelError,addRow,removeRow,commit,optionsFor', { base, props: { modelValue: {}, options: options(), loading: false, ...props } })
 }
@@ -34,7 +34,7 @@ test('deleting one saved override preserves incomplete drafts and unrelated save
 })
 test('option scalar types refresh without replacing local rows; loading blocks mutations', async t => {
   const h = setup({ modelValue: { 0: 'Zero' } }); t.after(h.close); const row = h.rows.value[0]
-  h.props.options = options().map(option => ({ ...option, key: String(option.key) })); await flush(); assert.equal(h.rows.value[0], row); assert.equal(row.environment, '0')
+  h.props.options = options().map(option => ({ ...option, value: String(option.value) })); await flush(); assert.equal(h.rows.value[0], row); assert.equal(row.environment, '0')
   h.props.loading = true; h.removeRow(row.id); h.addRow(); h.commit(); assert.equal(h.rows.value.length, 1); assert.equal(h.events.length, 0)
 })
 test('environment editor script, template and styles compile', async () => {

@@ -131,7 +131,7 @@
 
 <script lang="ts" setup>
   import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
-  import { scaleDensityPixels } from '@/hooks/useDisplayDensity'
+  import { scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
   import { createGanttScale, ganttBarGeometry, ganttCalendarDay, ganttTodayOffset } from '../gantt'
   import type { GanttZoom } from '../gantt'
   import type { IterationGanttData, IterationGanttItem } from '../types'
@@ -222,7 +222,7 @@
   )
   const normalizedStatusOptions = computed(() => {
     const options = props.statusOptions
-      .map((item) => ({ value: Number(item.key), label: item.title }))
+      .map((item) => ({ value: Number(item.value), label: item.label }))
       .filter((item) => Number.isFinite(item.value) && item.label)
     return options.length ? options : fallbackStatusOptions
   })

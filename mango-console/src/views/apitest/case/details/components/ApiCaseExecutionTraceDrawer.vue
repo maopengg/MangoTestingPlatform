@@ -12,8 +12,8 @@
             <span>状态</span>
             <a-tag :color="statusColor(state.trace.status)" size="small">
               {{ state.trace.status === 3 && state.trace.execution_phase === 'automatic_recovery'
-                ? enumStore.report_execution_phase[state.trace.execution_phase]?.title || '自动恢复中'
-                : enumStore.task_status?.[state.trace.status]?.title || statusText(state.trace.status) }}
+                ? enumStore.report_execution_phase?.find(option => option.value === state.trace?.execution_phase)?.label || '自动恢复中'
+                : enumStore.task_status?.[state.trace.status]?.label || statusText(state.trace.status) }}
             </a-tag>
           </div>
           <div>
@@ -25,7 +25,7 @@
           <div>
             <span>执行环境</span>
             <strong>{{ state.trace.test_env == null ? '历史记录未标注环境'
-              : enumStore.environment_type?.[state.trace.test_env]?.title || state.trace.test_env }}</strong>
+              : enumStore.environment_type?.[state.trace.test_env]?.label || state.trace.test_env }}</strong>
           </div>
           <div v-if="state.trace.test_suite_id">
             <span>执行报告</span>
@@ -111,8 +111,8 @@
   import { computed, reactive, watch, onBeforeUnmount, onDeactivated } from 'vue'
   import { createCaseRequestScope } from '../request-scope'
   import { Message } from '@arco-design/web-vue'
-  import { getSystemTestSuiteDetailsExecutionTrace } from '@/api/system/test_sute_details'
-  import { scaleDensityPixels } from '@/hooks/useDisplayDensity'
+  import { getSystemTestSuiteDetailsExecutionTrace } from '@/api/system/reports/test-suite-details'
+  import { scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
   import { useEnum } from '@/store/modules/get-enum'
   import type { ApiCaseExecutionTraceQuery, CaseTrace, CaseTraceNode } from '../types'
 

@@ -92,7 +92,7 @@
                     :disabled="saving"
                     :model-value="getParamEnvironmentValue(items)"
                     :options="environmentOptions"
-                    :field-names="fieldNames"
+
                     multiple
                     placeholder="请选择被测环境"
                     @change="(value) => changeParamEnvironment(items, value)"
@@ -175,16 +175,25 @@
   </a-drawer>
 </template>
 
-<script setup>
-  import { computed, ref, watch } from 'vue'
-  import { fieldNames } from '@/setting'
+<script setup lang="ts">
+  import { computed, ref, watch, type PropType } from 'vue'
   import { useEnum } from '@/store/modules/get-enum'
   import {
     COMMON_ENV_VALUE,
     normalizeEnvironmentSelectChange,
     normalizeEnvironmentValues,
     toEnvironmentSelectValue,
-  } from '@/utils/environment-scope'
+  } from '@/utils/environment/environment-scope'
+
+  interface ParameterRow {
+    key: string
+    value: string | null
+    test_envs?: number[]
+  }
+  interface ParameterSuite {
+    name: string
+    parametrize: ParameterRow[]
+  }
 
   const props = defineProps({
     visible: {
@@ -192,7 +201,7 @@
       default: false,
     },
     initialData: {
-      type: Array,
+      type: Array as PropType<ParameterSuite[]>,
       default: () => [],
     },
     saving: { type: Boolean, default: false },
@@ -205,10 +214,10 @@
   const emit = defineEmits(['ok', 'cancel', 'update:initialData'])
 
   const enumStore = useEnum()
-  const parametrizeData = ref([])
+  const parametrizeData = ref<ParameterSuite[]>([])
   const showEnvironment = computed(() => props.showEnvironment)
   const environmentOptions = computed(() => [
-    { key: COMMON_ENV_VALUE, title: '环境通用' },
+    { value: COMMON_ENV_VALUE, label: '环境通用' },
     ...enumStore.environment_type,
   ])
 
@@ -232,43 +241,43 @@
     })
   }
 
-  const addParametrizeRow = (item) => {
+  const addParametrizeRow = (item: ParameterSuite) => {
     if (props.saving) return
     item.parametrize.push({ key: '', value: '', test_envs: [] })
   }
-  const removeTestSuite = (index) => {
+  const removeTestSuite = (index: number) => {
     if (props.saving) return
     parametrizeData.value.splice(index, 1)
   }
 
-  const removeParametrizeRow = (item, index) => {
+  const removeParametrizeRow = (item: ParameterSuite, index: number) => {
     if (props.saving) return
     item.parametrize.splice(index, 1)
   }
 
-  const changeValueType = (item, value) => {
+  const changeValueType = (item: ParameterRow, value: unknown) => {
     if (props.saving) return
     item.value = value === 'null' ? null : ''
     handleParamChange()
   }
 
-  const getParamEnvironmentValue = (item) => toEnvironmentSelectValue(item?.test_envs)
+  const getParamEnvironmentValue = (item: ParameterRow) => toEnvironmentSelectValue(item?.test_envs)
 
-  const getTextTitle = (value) => {
+  const getTextTitle = (value: unknown) => {
     if (value === undefined || value === null) return ''
     return String(value)
   }
 
-  const getParamEnvironmentTitle = (item) => {
-    const values = normalizeEnvironmentValues(toEnvironmentSelectValue(item?.test_envs))
+  const getParamEnvironmentTitle = (item: ParameterRow) => {
+    const values: Array<string | number> = normalizeEnvironmentValues(toEnvironmentSelectValue(item?.test_envs))
     if (!values.length || values.includes(COMMON_ENV_VALUE)) return '环境通用'
     const optionMap = new Map(
-      environmentOptions.value.map((option) => [String(option.key), option.title])
+      environmentOptions.value.map((option) => [String(option.value), option.label])
     )
     return values.map((value) => optionMap.get(String(value)) || value).join('、')
   }
 
-  const changeParamEnvironment = (item, value) => {
+  const changeParamEnvironment = (item: ParameterRow, value: unknown) => {
     if (props.saving) return
     item.test_envs = normalizeEnvironmentValues(normalizeEnvironmentSelectChange(value))
     handleParamChange()
@@ -286,7 +295,7 @@
     emit('update:initialData', JSON.parse(JSON.stringify(parametrizeData.value)))
   }
 
-  const hasParamValue = (param) => Boolean(param.key)
+  const hasParamValue = (param: ParameterRow) => Boolean(param.key)
 
   const handleOk = () => {
     if (props.saving) return

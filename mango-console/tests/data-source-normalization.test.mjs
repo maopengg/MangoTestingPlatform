@@ -132,7 +132,7 @@ test('type/category changes reset supported extra config and default ports', () 
   try {
     s.open()
     assert.equal(
-      s.sourceTypeOptions.value.some((item) => item.key === 3),
+      s.sourceTypeOptions.value.some((item) => item.value === 3),
       false
     )
     s.draft.source_category = 1

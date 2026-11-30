@@ -59,7 +59,7 @@ export async function mountException(options = {}) {
       if (name === '@/store/modules/permission') return { default: () => permission }
       if (name.endsWith('.png')) return { default: name }
       if (name.endsWith('.vue')) return { default: loadComponent(path.join(path.dirname(file), name)) }
-      { if (['@/utils/load-error', '@/utils/api-response'].includes(name)) return loadFeedbackModule(name); throw Error(`Unexpected dependency ${name}`) }
+      { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(name)) return loadFeedbackModule(name); throw Error(`Unexpected dependency ${name}`) }
     }
     const component = run(script.content, resolve).default
     component.render = run(compileTemplate({ source: descriptor.template.content, filename: file, id: file,
@@ -90,7 +90,7 @@ export async function mountException(options = {}) {
       '@/store/modules/user': { default: () => user },
       '@/store/modules/permission': { default: () => permission },
       '@/store/modules/get-enum': { useEnum: () => ({ getEnum: async () => { enumReads.push(true) } }) },
-      '..': { default: router }, '@/utils/socket': { connectWebSocket: () => assert.fail('Unexpected socket') },
+      '..': { default: router }, '@/utils/connection/socket': { connectWebSocket: () => assert.fail('Unexpected socket') },
     }
     assert.ok(name in deps, name)
     return deps[name]

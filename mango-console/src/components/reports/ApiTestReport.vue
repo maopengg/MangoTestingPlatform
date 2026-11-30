@@ -225,7 +225,7 @@
 <script lang="ts" setup>
   import { computed, ref, watch } from 'vue'
   import AssertionResult from '@/components/feedback/AssertionResult.vue'
-  import { useScenarioCurl } from '@/hooks/useScenarioCurl'
+  import { useScenarioCurl } from '@/hooks/apitest/useScenarioCurl'
   import { apiReport, responseCorrelationIds } from './api-report'
 
   type EvidenceSection = {

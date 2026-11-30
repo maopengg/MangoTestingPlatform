@@ -20,7 +20,7 @@ from src.apps.auto_api.schemas.resource_cleanup import (
     ApiResourceChildMapping, ApiResourceChildCorrection,
     ApiResourceMutationAttempt, ApiResourceVersionTransition,
     ApiResourceRejectionRecovery, ApiResourceRejectionEvidence,
-    ApiResourceRecoveryEvidence,
+    ApiResourceRecoveryEvidence, ApiRedisCleanupRule, parse_resource_proof,
 )
 from src.apps.auto_api.services.resource_cleanup.resource_cleanup_io import ApiResourceCleanupIO as IO
 from src.apps.data_factory.services.datasource.elasticsearch import ElasticsearchDatasourceService as ES
@@ -72,8 +72,9 @@ class ApiResourceCleanupService:
                 value=(DatasourceInfrastructureService.validation_reason(error),)) from error
         if parsed.rules:
             from src.apps.data_factory.selectors.querysets import DataFactoryQuerySelector
-            ids = {value for rule in parsed.rules for value in
-                   (rule.sql_datasource_alias_id, rule.es_datasource_alias_id)}
+            ids = {value for rule in parsed.rules for value in (
+                (rule.redis_datasource_alias_id,) if isinstance(rule, ApiRedisCleanupRule)
+                else (rule.sql_datasource_alias_id, rule.es_datasource_alias_id))}
             aliases = DataFactoryQuerySelector.resource_cleanup_aliases(ids, product_id)
             if aliases.count() != len(ids):
                 raise AutoApiError(API_RESOURCE_CONFIG_INVALID, value=('逻辑数据源必须全部属于当前产品',))
@@ -92,7 +93,7 @@ class ApiResourceCleanupService:
             if step is None or step.api_info_id != rule.api_info_id:
                 raise AutoApiError(API_RESOURCE_CONFIG_INVALID,
                                    value=('触发步骤及创建接口必须属于当前Case，不能使用恢复步骤',))
-            for update in rule.version_updates:
+            for update in getattr(rule, 'version_updates', []):
                 changed = by_key.get(update.trigger_step_key)
                 if changed is None or changed.api_info_id != update.api_info_id:
                     raise AutoApiError(API_RESOURCE_CONFIG_INVALID,
@@ -120,7 +121,7 @@ class ApiResourceCleanupService:
         if query.update(**changes) != 1:
             IO.fail(f'资源 {record.id} 的清理持有者已变化，当前操作已停止')
         record.proof = changes['proof']
-        proof.cleanup_history = ApiResourceProof.model_validate(merged).cleanup_history
+        proof.cleanup_history = parse_resource_proof(record.rule, merged).cleanup_history
         for key, value in changes.items():
             setattr(record, key, value)
 
@@ -163,13 +164,13 @@ class ApiResourceCleanupService:
 
     @classmethod
     @contextmanager
-    def claim(cls, record):
+    def claim(cls, record, *, force=False):
         name = f'mango:api-resource:{record.id}'
         if not acquire_mysql_lock(name, timeout=0):
             IO.fail(f'资源 {record.id} 正由其他进程清理，请查询当前状态')
         try:
             record.refresh_from_db()
-            if record.status == State.CLEANED.value:
+            if record.status == State.CLEANED.value and not force:
                 yield False
                 return
             token = uuid4().hex
@@ -209,6 +210,11 @@ class ApiResourceCleanupService:
     @classmethod
     def cleanup(cls, record, *, clock=None, pause=None, identity_mapping=None, operator_id=None, child_mapping=None,
                 rejection_recovery=None):
+        if record.rule.get('resource_type') == 'redis':
+            from src.apps.auto_api.services.resource_cleanup.redis_cleanup import ApiRedisResourceCleanupService
+            if identity_mapping is not None or child_mapping or rejection_recovery is not None:
+                IO.fail('Redis清理不接受ES映射、附属表更正或历史拒绝恢复参数')
+            return ApiRedisResourceCleanupService.cleanup(record, clock=clock, pause=pause)
         from src.apps.data_factory.services.governance.datasource_wait import DatasourceWaitService
         from src.apps.data_factory.services.governance.infrastructure import DatasourceInfrastructureService
         from src.apps.task_center.services.execution.cooperative_executor import cooperative_sleep
@@ -562,7 +568,7 @@ class ApiResourceExecutionManager:
     def activate(self, step_id, parameter_id, *, retries=1, scenarios=1):
         self.step_id, self.parameter_id = step_id, parameter_id
         for rule in self.rules:
-            if any(update.trigger_step_key == f'step-{step_id}' for update in rule.version_updates):
+            if any(update.trigger_step_key == f'step-{step_id}' for update in getattr(rule, 'version_updates', [])):
                 if retries > 1 or scenarios != 1:
                     raise AutoApiError(API_RESOURCE_CONFIG_INVALID,
                         value=('资源版本变更步骤必须为单场景且关闭失败重试',))
@@ -570,6 +576,8 @@ class ApiResourceExecutionManager:
                 if retries > 1 or scenarios != 1:
                     raise AutoApiError(API_RESOURCE_CONFIG_INVALID,
                                        value=('创建资源步骤必须为单场景并关闭失败重试，防止重复写入',))
+                if isinstance(rule, ApiRedisCleanupRule):
+                    continue
                 if rule.name_source_key:
                     if rule.name_source_key not in self.markers:
                         IO.fail('名称来源必须是本轮已执行的前序资源')
@@ -578,7 +586,18 @@ class ApiResourceExecutionManager:
                 self.setup.test_data.set_cache('api_resource_' + rule.key, marker)
 
     def before_request(self, request, api_info_id, env):
+        from src.apps.auto_api.services.resource_cleanup.redis_cleanup import ApiRedisResourceCleanupService
+        records = [ApiRedisResourceCleanupService.prepare(self, rule, request, env) for rule in self.rules
+                   if isinstance(rule, ApiRedisCleanupRule) and rule.api_info_id == api_info_id
+                   and rule.trigger_step_key == f'step-{self.step_id}']
+        original = self.before_sql_request(request, api_info_id, env)
+        for record in records:
+            ApiRedisResourceCleanupService.mark_sent(record)
+        return ([original] if original is not None else []) + records if records else original
+
+    def before_sql_request(self, request, api_info_id, env):
         matching = [rule for rule in self.rules if rule.api_info_id == api_info_id
+                    and not isinstance(rule, ApiRedisCleanupRule)
                     and rule.trigger_step_key == f'step-{self.step_id}']
         if not matching:
             return self.before_version_update(request, api_info_id, env)
@@ -641,6 +660,14 @@ class ApiResourceExecutionManager:
         return record
 
     def after_response(self, record, response):
+        if isinstance(record, list):
+            for value in record:
+                self.after_response(value, response)
+            return
+        if record is not None and not isinstance(record, ApiResourceMutationAttempt) and record.rule.get('resource_type') == 'redis':
+            from src.apps.auto_api.services.resource_cleanup.redis_cleanup import ApiRedisResourceCleanupService
+            ApiRedisResourceCleanupService.capture(record)
+            return
         if record is None:
             return
         if isinstance(record, ApiResourceMutationAttempt):
@@ -668,7 +695,7 @@ class ApiResourceExecutionManager:
 
     def before_version_update(self, request, api_info_id, env):
         from urllib.parse import urlsplit, unquote
-        candidates = [(rule, update) for rule in self.rules for update in rule.version_updates
+        candidates = [(rule, update) for rule in self.rules for update in getattr(rule, 'version_updates', [])
                       if update.trigger_step_key == f'step-{self.step_id}' and update.api_info_id == api_info_id]
         if not candidates:
             return None
@@ -782,6 +809,17 @@ class ApiResourceCleanupRetryService:
         if record is None:
             raise AutoApiError(RESOURCE_ACCESS_DENIED)
         cls.require_execution_ended(record)
+        if record.rule.get('resource_type') == 'redis':
+            if identity_mapping is not None or child_mapping or rejection_recovery is not None:
+                IO.fail('Redis资源只能使用原规则和原目标重试，不接受ES或SQL映射更正')
+            from src.apps.auto_api.services.resource_cleanup.redis_cleanup import ApiRedisResourceCleanupService
+            check = ApiRedisResourceCleanupService.preview(record)
+            if not preview:
+                record.cleanup_operator_id = user.id
+                ApiRedisResourceCleanupService.cleanup(record, force=True)
+                record.refresh_from_db()
+            return {**ApiResourceCleanupSelector.summary(record), **(check if preview else {'pre_cleanup': check}), 'preview': preview,
+                    'replays_business_request': False, 'uses_original_snapshot': True}
         if rejection_recovery is not None:
             try:
                 rejection_recovery = ApiResourceRejectionRecovery.model_validate(rejection_recovery).model_dump()

@@ -20,7 +20,7 @@ test('field validation preserves false and zero but rejects an empty selector ar
 
 test('shared node fields emit owned copies and keep inherited or disabled fields unchanged', t => {
   const item = { key: 'example', value: ['before'], type: 'input' }
-  const h = liveHarness({ filename: path.resolve('src/components/business/UiStepNodeConfigForm.vue'), bindings: 'setValue', props: { items: [item], isItemDisabled: () => false, isItemInherited: () => false } }); t.after(h.cleanup)
+  const h = liveHarness({ filename: path.resolve('src/components/business/uitest/steps/UiStepNodeConfigForm.vue'), bindings: 'setValue', props: { items: [item], isItemDisabled: () => false, isItemInherited: () => false } }); t.after(h.cleanup)
   const next = ['after']; h.setValue(item, next); next.push('mutation')
   assert.deepEqual(item.value, ['before']); assert.deepEqual(h.events[0], ['update-field', 'example', ['after']])
   h.props.isItemDisabled = () => true; h.setValue(item, 'ignored'); assert.equal(h.events.length, 2)

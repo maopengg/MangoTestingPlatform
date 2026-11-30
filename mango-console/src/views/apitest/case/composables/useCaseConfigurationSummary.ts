@@ -1,6 +1,6 @@
 import { onScopeDispose, ref } from 'vue'
 import { getApiCaseConfigurationSummary } from '@/api/apitest/case'
-import type { ApiCaseConfigurationSummary } from '@/types/api-test/case'
+import type { ApiCaseConfigurationSummary } from '@/types/apitest/case'
 
 export function useCaseConfigurationSummary() {
   const summaries = ref<Record<number, ApiCaseConfigurationSummary>>({})

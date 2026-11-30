@@ -17,7 +17,7 @@ function setup(overrides = {}, editor = false) {
   const user = vue.reactive({ userId: 1, roleId: 1, token: 'example-test-token', selected_environment: 1 })
   const api = {
     getFunctionalIterations: async () => ({ data: [row()], totalSize: 41 }),
-    getUserName: async () => ({ data: [{ key: 4, title: 'Example owner' }] }),
+    getUserName: async () => ({ data: [{ value: 4, label: 'Example owner' }] }),
     postFunctionalIteration: async () => ({ data: { id: 2 } }),
     putFunctionalIteration: async body => ({ data: { id: body.id } }),
     deleteFunctionalIteration: async () => ({ code: 200 }), ...overrides.api,
@@ -31,8 +31,8 @@ function setup(overrides = {}, editor = false) {
         vue: { ...vue, onMounted: fn => hooks.mount.push(fn), onDeactivated: fn => hooks.stop.push(fn), onActivated: fn => hooks.activate.push(fn), onBeforeUnmount: fn => hooks.unmount.push(fn) },
         'vue-router': { useRoute: () => route, useRouter: () => ({ push: overrides.push || (async () => {}) }) },
         '@/store/modules/user': { default: () => user },
-        '@/store/modules/get-enum': { useEnum: () => ({ colors: {}, functional_test_iteration_status: [{ key: 0, title: 'Not started' }], getEnum: overrides.getEnum || (async () => {}) }) },
-        '@/hooks/table': { usePagination: (callback) => vue.reactive({ page: 1, pageSize: 20, pageCount: 0, onChange: callback, setTotalSize(total) { this.pageCount = total } }) },
+        '@/store/modules/get-enum': { useEnum: () => ({ colors: {}, functional_test_iteration_status: [{ value: 0, label: 'Not started' }], getEnum: overrides.getEnum || (async () => {}) }) },
+        '@/hooks/table/table': { usePagination: (callback) => vue.reactive({ page: 1, pageSize: 20, pageCount: 0, onChange: callback, setTotalSize(total) { this.pageCount = total } }) },
         '@arco-design/web-vue': { Message: Object.fromEntries(['success', 'error', 'warning'].map(key => [key, text => messages.push([key, text])])), Modal: { warning(config) { const handle = { closed: false, close() { handle.closed = true } }; dialogs.push({ config, handle }); return handle } } },
       },
     })
@@ -45,8 +45,8 @@ test('list, user and enum reads are independent, including failed or slow option
     const loading = f.loadAll(); await settle()
     assert.equal(f.rows.value.length, 1); assert.equal(f.pagination.pageCount, 41); assert.equal(f.loading.value, false)
     assert.equal(f.usersRegion.loading.value, true); assert.equal(f.enumsRegion.error.value, true)
-    slow.resolve({ data: [{ key: 4, title: 'Owner' }] }); await loading
-    assert.equal(f.userOptions.value[0].title, 'Owner')
+    slow.resolve({ data: [{ value: 4, label: 'Owner' }] }); await loading
+    assert.equal(f.userOptions.value[0].label, 'Owner')
   } finally { f.cleanup() }
 })
 test('search serializes multi-selection, preserves zero status and pagination uses the applied query', async () => {
@@ -156,7 +156,7 @@ test('editor cancel, reopen, owner fallback and new form do not mutate source or
   const f = setup({}, true)
   try {
     const source = row({ extra: 'metadata' }); f.open(source); f.form.name = 'Edited'
-    assert.equal(source.name, 'Example sprint'); assert.deepEqual(f.ownerOptions.value, [{ key: 4, title: 'Example owner' }])
+    assert.equal(source.name, 'Example sprint'); assert.deepEqual(f.ownerOptions.value, [{ value: 4, label: 'Example owner' }])
     f.reset(); f.open(null, 10); assert.equal(f.form.name, ''); assert.equal(f.form.project_product, 10); assert.equal(f.form.owner, null)
     assert.equal('extra' in f.form, false); assert.deepEqual(f.ownerOptions.value, [])
   } finally { f.cleanup() }

@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import type { NotificationLevel } from '@/types/notification-level.generated'
 
 export interface NotificationMessageItem {
   title: string
@@ -15,6 +16,8 @@ export interface NotificationMessageItem {
   statusText?: string
   errorMessage?: string
   durationSeconds?: number | null
+  eventId?: string
+  level?: NotificationLevel
 }
 
 export const useNotificationMessage = defineStore('get-notification-message', {
@@ -23,6 +26,7 @@ export const useNotificationMessage = defineStore('get-notification-message', {
       messageContentList: [] as NotificationMessageItem[],
       messageUnreadCount: 0,
       todoPendingCount: 0,
+      subject: '',
     }
   },
   getters: {
@@ -38,22 +42,23 @@ export const useNotificationMessage = defineStore('get-notification-message', {
       code: number,
       detail: Partial<NotificationMessageItem> = {}
     ) {
-      const failed = Number(code) !== 200
+      if (detail.eventId && this.messageContentList.some(item => item.eventId === detail.eventId)) return
+      const failed = detail.level ? detail.level === 'error' : Number(code) !== 200
       const isTaskResult = detail.kind === 'task_result'
       this.messageContentList.unshift({
         title,
         description,
-        status: failed ? 0 : 1,
         code,
         read: !(failed || isTaskResult),
         ...detail,
+        status: detail.level === 'info' || detail.level === 'warning' ? 2 : failed ? 0 : 1,
       })
       if (this.messageContentList.length > 200) {
         const removedItems = this.messageContentList.splice(200)
         const removedUnreadItems = removedItems.filter((item) => item.read === false).length
         this.messageUnreadCount = Math.max(0, this.messageUnreadCount - removedUnreadItems)
       }
-      if (failed || isTaskResult) this.messageUnreadCount += 1
+      if (this.messageContentList[0].read === false) this.messageUnreadCount += 1
     },
     markAllMessagesRead() {
       this.messageUnreadCount = 0

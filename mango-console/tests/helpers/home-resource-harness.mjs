@@ -52,10 +52,10 @@ export function resourcePanel(name, options = {}) {
   }
   const modules = {
     vue: vueModule, 'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user },
-    '@/utils': { getNowDate: () => now },
+    '@/utils/date': { getNowDate: () => now },
     '@/store/modules/platform-branding': { default: () => vue.reactive({ englishName: 'ExamplePlatform' }) },
     '@/views/index/composables/use-home-menu-icon': { useHomeMenuIcon: () => ({ resolveMenuIcon: (_path, fallback) => fallback }) },
-    '@/hooks/useDisplayDensity': { displayDensityScale: vue.ref(1), scaleDensityPixels: value => value },
+    '@/hooks/app/useDisplayDensity': { displayDensityScale: vue.ref(1), scaleDensityPixels: value => value },
     '@/api/axios.config': { baseURL: 'https://example.com/api' },
     '@arco-design/web-vue/es/icon': new Proxy({}, { get: (_target, key) => ({ name: key }) }),
     '@arco-design/web-vue': {
@@ -85,7 +85,7 @@ export function resourcePanel(name, options = {}) {
     if (id in modules) return modules[id]
     if (id.startsWith('@/api/')) return api
     if (id.startsWith('.')) return load(path.resolve(directory, id) + '.ts')
-    { if (['@/utils/load-error', '@/utils/api-response'].includes(id)) return loadFeedbackModule(id); throw Error(`Unknown dependency ${id}`) }
+    { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(id)) return loadFeedbackModule(id); throw Error(`Unknown dependency ${id}`) }
   }
   function compile(source, lang = 'ts') { return ts.transpileModule(source, { fileName: lang === 'tsx' ? 'component.tsx' : 'component.ts', compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React, jsxFactory: 'h' }, transformers: { before: [transformer] } }).outputText }
   function load(filename) {

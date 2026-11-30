@@ -10,7 +10,7 @@ export interface FineTuningTask {
   case_types: number[]
   owner_name: string
 }
-export interface FineTuningOption { key: number | string; title: string }
+export interface FineTuningOption { value: number | string; label: string }
 
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('Invalid task fine tuning object')

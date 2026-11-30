@@ -15,7 +15,7 @@ const row = (values = {}) => ({ id: 0, name: 'Example', username: 'example@examp
   requires_email_login_migration: false, ip: null, last_login_time: null, update_time: '2026-11-09 10:00:00', update_user: null, ...values })
 function actual(filename, dependencies) {
   const exports = {}, source = ts.transpileModule(readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
-  new Function('exports', 'require', source)(exports, name => { if (name in dependencies) return dependencies[name]; { if (['@/utils/load-error', '@/utils/api-response'].includes(name)) return loadFeedbackModule(name); throw Error('Unexpected dependency ' + name) } })
+  new Function('exports', 'require', source)(exports, name => { if (name in dependencies) return dependencies[name]; { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(name)) return loadFeedbackModule(name); throw Error('Unexpected dependency ' + name) } })
   return exports
 }
 function dialog() { return { shown: 0, closed: 0, loading: false, show() { this.shown++; return Promise.resolve(true) }, close() { this.closed++; this.loading = false; return Promise.resolve(false) }, setConfirmLoading(value) { this.loading = value } } }
@@ -28,13 +28,13 @@ function setup(overrides = {}, child = false) {
     initPermissionRoute: (...args) => overrides.routes?.(...args) ?? Promise.resolve() })
   const api = Object.fromEntries(['getUserInfo', 'putUserInfo', 'registerUser', 'deleteUserInfo', 'resetUserPassword', 'resetUserApiKey', 'getUserAllRole', 'getUserDepartmentName'].map(name => [name, (...args) => {
     calls.push([name, ...args]); if (overrides[name]) return overrides[name](...args)
-    return Promise.resolve(name === 'getUserInfo' ? ok([row()]) : name === 'getUserAllRole' || name === 'getUserDepartmentName' ? ok([{ key: 0, title: 'Example' }]) : ok())
+    return Promise.resolve(name === 'getUserInfo' ? ok([row()]) : name === 'getUserAllRole' || name === 'getUserDepartmentName' ? ok([{ value: 0, label: 'Example' }]) : ok())
   }]))
   const modal = { confirm(options) { const handle = { options, closed: false, close() { this.closed = true } }; confirms.push(handle); return handle }, warning(options) { return this.confirm(options) } }
   const modules = { vue: { ...vue, onMounted: f => callbacks.mount.push(f), onActivated: f => callbacks.activate.push(f), onDeactivated: f => callbacks.deactivate.push(f), onBeforeUnmount: f => callbacks.unmount.push(f) },
     'vue-router': { useRoute: () => route, useRouter: () => ({ push: async value => navigations.push(value), replace: async value => navigations.push(value) }) },
     '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission },
-    '@/hooks/table': actual('src/hooks/table.ts', { vue }), '@/hooks/use-latest-request': actual('src/hooks/use-latest-request.ts', {}),
+    '@/hooks/table/table': actual('src/hooks/table/table.ts', { vue }), '@/hooks/request/use-latest-request': actual('src/hooks/request/use-latest-request.ts', {}),
     '@arco-design/web-vue': { Modal: modal, Message: Object.fromEntries(['success', 'warning', 'error'].map(name => [name, value => messages.push([name, value])])) } }
   const names = child ? 'draft,record,visible,saving,roles,departments,roleOptions,departmentOptions,roleLoading,departmentLoading,roleError,departmentError,saveError,dialog,openRegister,openEdit,closeEditor,loadRoles,loadDepartments,save,emailSettings'
     : 'rows,listLoading,listError,conditionItems,pagination,selectedRowKeys,editor,editorSaving,identityKey,passwordTarget,passwordError,resetPasswordDialogRef,rowOperation,routeRefreshing,routeRefreshError,writeBusy,doRefresh,onSearch,onResetSearch,onRegisterUser,onUpdate,onResetPassword,onResetPasswordConfirm,closePassword,onDelete,onResetApiKey,onSuperAdminChange,onUserSaved,onEditorBusy,onEditorCommitted,refreshOwnRoutes,goToEmailConfig'
@@ -70,10 +70,10 @@ test('drafts and whitelist payloads preserve role zero, are independent, and kee
   assert.match(m.validateUserDraft({ ...draft, username: 'legacy' }), /邮箱/)
 })
 test('options are finite and selected unavailable roles/departments retain readable names without duplicates', t => {
-  const h = setup(); t.after(h.close); const m = h.load('user-records.ts'), options = m.parseUserOptions(ok([{ key: 0, title: 'Example', extra: 'omit' }]))
-  assert.deepEqual(options, [{ key: 0, title: 'Example' }]); assert.throws(() => m.parseUserOptions(ok([{ key: false, title: 'bad' }])))
+  const h = setup(); t.after(h.close); const m = h.load('user-records.ts'), options = m.parseUserOptions(ok([{ value: 0, label: 'Example', extra: 'omit' }]))
+  assert.deepEqual(options, [{ value: 0, label: 'Example' }]); assert.throws(() => m.parseUserOptions(ok([{ value: false, label: 'bad' }])))
   const merged = m.mergeUserOptions(options, [{ id: '0', name: 'Same' }, { id: 3, name: 'Unavailable' }]); assert.equal(merged.length, 2)
-  merged[0].title = 'Change'; assert.equal(options[0].title, 'Example')
+  merged[0].label = 'Change'; assert.equal(options[0].label, 'Example')
 })
 test('search instances reset independently, ID separators share global normalization and query omits empty/unrelated values', t => {
   const h = setup(); t.after(h.close); const m = h.load('user-records.ts'), config = h.load('config.ts'), a = config.createConditionItems(), b = config.createConditionItems()
@@ -84,7 +84,7 @@ test('search instances reset independently, ID separators share global normaliza
 test('editor opens a copy, preserves selected option labels and clears draft on cancel/reopen', async t => {
   const h = setup({}, true); t.after(h.close); const input = row(); h.openEdit(input); await flush()
   h.draft.name = 'Changed'; h.draft.department_ids.push(3); assert.equal(input.name, 'Example'); assert.deepEqual(input.department_ids, [0, 2])
-  assert.equal(h.roleOptions.value[0].key, 0); assert.equal(h.departmentOptions.value.find(item => item.key === 2).title, 'Other')
+  assert.equal(h.roleOptions.value[0].value, 0); assert.equal(h.departmentOptions.value.find(item => item.value === 2).label, 'Other')
   h.closeEditor(); h.openRegister(); assert.equal(h.record.value, null); assert.equal(h.draft.role, null); assert.deepEqual(h.draft.department_ids, []); assert.equal(h.draft.is_super_admin, false)
 })
 test('editor registration has fixed payload and physical duplicate lock, and never submits a password', async t => {
@@ -110,15 +110,15 @@ test('cancel during editor save keeps physical lock and late success does not cl
 })
 test('role and department reads load independently, fail/retry, and ignore old-open responses', async t => {
   const role = deferred(), department = deferred(); let count = 0
-  const h = setup({ getUserAllRole: () => role.promise, getUserDepartmentName: () => ++count === 1 ? department.promise : Promise.resolve(ok([{ key: 3, title: 'New' }])) }, true); t.after(h.close)
+  const h = setup({ getUserAllRole: () => role.promise, getUserDepartmentName: () => ++count === 1 ? department.promise : Promise.resolve(ok([{ value: 3, label: 'New' }])) }, true); t.after(h.close)
   h.openEdit(row()); const same = h.loadDepartments(); assert.equal(h.loadDepartments(), same); await flush()
-  role.resolve(ok([{ key: 0, title: 'Role' }])); await flush(); assert.equal(h.roleLoading.value, false); assert.equal(h.departmentLoading.value, true)
+  role.resolve(ok([{ value: 0, label: 'Role' }])); await flush(); assert.equal(h.roleLoading.value, false); assert.equal(h.departmentLoading.value, true)
   department.reject(Error('offline')); await same; assert.match(h.departmentError.value, /重试/); await h.loadDepartments(); assert.equal(h.departmentError.value, '')
   h.closeEditor(); h.openRegister(); await flush(); assert.deepEqual(h.departments.value, [])
 })
 test('editor context change invalidates in-flight options and clears sensitive form data', async t => {
   const options = deferred(), h = setup({ getUserAllRole: () => options.promise }, true); t.after(h.close)
-  h.openEdit(row()); await flush(); h.props.contextKey = 'other'; await flush(); options.resolve(ok([{ key: 4, title: 'Old' }])); await flush()
+  h.openEdit(row()); await flush(); h.props.contextKey = 'other'; await flush(); options.resolve(ok([{ value: 4, label: 'Old' }])); await flush()
   assert.equal(h.visible.value, false); assert.equal(h.draft.username, ''); assert.deepEqual(h.roles.value, []); assert.equal(h.roleLoading.value, false)
 })
 test('list requests coalesce, search resets page and old responses cannot override current filters', async t => {

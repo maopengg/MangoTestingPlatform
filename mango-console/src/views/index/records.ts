@@ -1,4 +1,4 @@
-import { normalizeEmptyListTotal } from '@/utils/api-response'
+import { normalizeEmptyListTotal } from '@/utils/request/api-response'
 import { reportStatusLabels } from './config'
 import type { HomeReportCounts, HomeReportSummary, ProjectQualityItem, UpcomingTaskRecord, RiskTodoItem, RiskCleanupDetail, StatisticsData, HomeExecutionTrend, HomeActivitySnapshot } from './types'
 

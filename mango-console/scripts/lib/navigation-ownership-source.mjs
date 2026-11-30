@@ -62,7 +62,7 @@ export function ownershipFormattingSource(
         (statement) =>
           ts.isImportDeclaration(statement) &&
           ts.isStringLiteral(statement.moduleSpecifier) &&
-          statement.moduleSpecifier.text === '@/utils/business-format'
+          statement.moduleSpecifier.text === '@/utils/formatting/business-format'
       )
       if (!imports.length) continue
       const declared = new Set(

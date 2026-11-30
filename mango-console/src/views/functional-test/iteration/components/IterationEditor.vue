@@ -10,8 +10,8 @@
     @cancel="reset"
   >
     <MangoRequestFeedback v-if="saveError" :message="&quot;保存失败，输入已保留，请重试。&quot;" />
-    
-    
+
+
     <a-form class="mango-simple-form" :model="form" layout="horizontal" auto-label-width :disabled="saving">
       <a-grid class="mango-simple-form-fields" :cols="2" :col-gap="16">
         <a-grid-item class="mango-simple-form-fields"
@@ -31,7 +31,7 @@
             ><a-select
               v-model="form.owner"
               :options="ownerOptions"
-              :field-names="fieldNames"
+
               :loading="usersLoading"
               allow-search /></a-form-item
         ></a-grid-item>
@@ -48,7 +48,7 @@
             ><a-select
               v-model="form.status"
               :options="statusOptions"
-              :field-names="fieldNames"
+
               :loading="enumsLoading" /></a-form-item
         ></a-grid-item>
         <a-grid-item class="mango-simple-form-fields" :span="2"
@@ -62,11 +62,11 @@
   </a-modal>
 </template>
 <script setup lang="ts">
-import { requestFailureMessage } from '@/utils/load-error'
+import { requestFailureMessage } from '@/utils/request/load-error'
 
   import { computed, onActivated, onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
   import { postFunctionalIteration, putFunctionalIteration } from '@/api/functional-test'
   import { iterationObject, iterationRecordId } from '../presentation'
   import { createIterationForm, iterationSavePayload } from '../list-form'
@@ -86,7 +86,6 @@ import { requestFailureMessage } from '@/utils/load-error'
     (event: 'retry-users'): void
     (event: 'retry-enums'): void
   }>()
-  const fieldNames = { value: 'key', label: 'title' }
   const visible = ref(false),
     saving = ref(false),
     saveError = ref(false)
@@ -96,7 +95,7 @@ import { requestFailureMessage } from '@/utils/load-error'
   const form: IterationForm = reactive(createIterationForm())
   const ownerOptions = computed(() =>
     originalOwner.value &&
-    !props.users.some((item) => String(item.key) === String(originalOwner.value?.key))
+    !props.users.some((item) => String(item.value) === String(originalOwner.value?.value))
       ? [...props.users, originalOwner.value]
       : props.users
   )
@@ -117,7 +116,7 @@ import { requestFailureMessage } from '@/utils/load-error'
     if (!active || saving.value) return
     reset()
     recordId.value = record?.id ?? null
-    originalOwner.value = record?.owner ? { key: record.owner.id, title: record.owner.name } : null
+    originalOwner.value = record?.owner ? { value: record.owner.id, label: record.owner.name } : null
     Object.assign(form, createIterationForm(record, productId))
     visible.value = true
   }

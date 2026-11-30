@@ -80,10 +80,10 @@ test('result search keeps original numeric statuses and uses one pending-test op
   const { resolveApiCaseSearchOptions } = load('../src/views/apitest/case/api-case-search-filter-options.ts', {
     '../search-filter-options': shared,
   })
-  const original = [{ key: 0, title: '失败' }, { key: 1, title: '通过' }, { key: 2, title: '待开始' }]
+  const original = [{ value: 0, label: '失败' }, { value: 1, label: '通过' }, { value: 2, label: '待开始' }]
   assert.deepEqual(resolveApiCaseSearchOptions({key:'status'}, [], {task_status:original}),
-    [{key:0,title:'失败'},{key:1,title:'通过'},{key:2,title:'待测试'}])
-  assert.equal(original[2].title, '待开始')
+    [{value:0,label:'失败'},{value:1,label:'通过'},{value:2,label:'待测试'}])
+  assert.equal(original[2].label, '待开始')
   assert.doesNotMatch(page, /'待验证'|'未执行'/)
   assert.match(page, /<a-tag v-else[^>]*>待测试<\/a-tag>/)
 })

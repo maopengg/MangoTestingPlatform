@@ -14,7 +14,7 @@
   import { Message } from '@arco-design/web-vue'
   import ParametrizeDrawer from '@/components/forms/ParametrizeDrawer.vue'
   import { putApiCase } from '@/api/apitest/case'
-  import { cloneLosslessJson } from '@/utils/lossless-json'
+  import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
   import type { CaseListRow, CaseParametrizeSuite } from '../types'
   const emit = defineEmits<{ (event: 'saved'): void }>()
   const visible = ref(false),

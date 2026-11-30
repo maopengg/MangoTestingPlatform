@@ -1,5 +1,3 @@
-import { fieldNames } from '@/setting'
-
 export const UI_CASE_RESULT_SOCKET_EVENTS = [
   'u_page_steps',
   'u_page_step_node_progress',
@@ -8,14 +6,14 @@ export const UI_CASE_RESULT_SOCKET_EVENTS = [
 ] as const
 
 export function createUiCaseVariableFields(
-  environmentOptions: Array<{ key: string | number; title: string }>,
+  environmentOptions: Array<{ value: string | number; label: string }>,
   getEnvironment: (item: unknown) => unknown,
   setEnvironment: (value: unknown, item: unknown) => void
 ) {
   return [
     {
       field: 'test_envs', label: '适用环境', type: 'select' as const,
-      placeholder: '请选择被测环境', options: environmentOptions, fieldNames,
+      placeholder: '请选择被测环境', options: environmentOptions,
       multiple: true, className: 'mango-env-select',
       containerClassName: 'mango-case-custom-env-field',
       getValue: getEnvironment, setValue: setEnvironment,

@@ -17,7 +17,7 @@
               ><a-select
                 v-model="filters.scope_type"
                 :options="scopeOptions"
-                :field-names="fieldNames"
+
                 :loading="enumsLoading"
                 multiple
                 :max-tag-count="1"
@@ -37,7 +37,7 @@
               ><a-select
                 v-model="filters.status"
                 :options="statusOptions"
-                :field-names="fieldNames"
+
                 :loading="enumsLoading"
                 multiple
                 :max-tag-count="1"
@@ -54,9 +54,9 @@
           </a-space></template
         >
         <div class="mango-plan-page__table">
-          
-          
-          
+
+
+
           <MangoRequestFeedback v-if="navigationError" :message="&quot;计划详情打开失败，请重新点击进入用例。&quot;" />
           <a-table
             class="mango-native-scroll-table"
@@ -155,7 +155,7 @@
   />
 </template>
 <script lang="ts" setup>
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import {
     computed,
     nextTick,
@@ -174,14 +174,14 @@
   import TableHeader from '@/components/table/TableHeader.vue'
   import TableFooter from '@/components/table/TableFooter.vue'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
   import { useEnum } from '@/store/modules/get-enum'
   import useUserStore from '@/store/modules/user'
-  import { usePagination } from '@/hooks/table'
+  import { usePagination } from '@/hooks/table/table'
   import { getUserName } from '@/api/user/user'
-  import { formatProjectProductPath } from '@/utils/business-format'
+  import { formatProjectProductPath } from '@/utils/formatting/business-format'
   import { deleteFunctionalPlan, getFunctionalPlans } from '@/api/functional-test'
-  import type { NavigationCreateSource } from '@/utils/navigation-create-defaults'
+  import type { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
   import PlanEditor from './components/PlanEditor.vue'
   import { planColumns } from './config'
   import { planList, planObject } from './presentation'
@@ -194,9 +194,8 @@
     route = useRoute(),
     enumStore = useEnum(),
     user = useUserStore()
-  const fieldNames = { value: 'key', label: 'title' }
   const rows = shallowRef<PlanListRow[]>([])
-  const userOptions = shallowRef<Array<{ key: number | string; title: string }>>([])
+  const userOptions = shallowRef<Array<{ value: number | string; label: string }>>([])
   const scopeOptions = computed(() => enumStore.functional_test_plan_scope_type || []),
     statusOptions = computed(() => enumStore.functional_test_plan_status || [])
   const loading = ref(false),
@@ -273,11 +272,11 @@
       userOptions.value = planList(data).map((value) => {
         const item = planObject(value)
         if (
-          (typeof item.key !== 'number' && typeof item.key !== 'string') ||
-          typeof item.title !== 'string'
+          (typeof item.value !== 'number' && typeof item.value !== 'string') ||
+          typeof item.label !== 'string'
         )
           throw Error('用户选项格式错误')
-        return { key: item.key, title: item.title }
+        return { value: item.value, label: item.label }
       })
       return true
     } catch (loadFailure1) {
@@ -422,8 +421,8 @@
           : null,
     })
   }
-  const enumTitle = (options: Array<{ key: number | string; title: string }>, value: number) =>
-    options.find((item) => Number(item.key) === value)?.title || '-'
+  const enumTitle = (options: Array<{ value: number | string; label: string }>, value: number) =>
+    options.find((item) => Number(item.value) === value)?.label || '-'
   const formatRate = (value: number) => `${value.toFixed(2).replace(/\.00$/, '')}%`
   const resultSummary = (stats: PlanListRow['execution_stats']) =>
     `通过 ${stats.passed}，失败 ${stats.failed}，阻塞 ${stats.blocked}，跳过 ${stats.skipped}`

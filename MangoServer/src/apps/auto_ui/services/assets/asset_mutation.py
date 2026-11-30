@@ -15,6 +15,7 @@ from src.common.exceptions import SAVE_VALIDATION_FAILED
 from src.common.utils.environment_scope import sync_test_env_attrs
 from src.common.utils.variable_tags import normalize_variable_tags
 from src.common.database.variable_tags import update_variable_tags
+from src.apps.auto_api.schemas.case_schema import validate_scenario_tag_list
 
 
 class UiAssetMutationService:
@@ -37,6 +38,8 @@ class UiAssetMutationService:
 
     @staticmethod
     def create_case(payload: dict) -> dict:
+        if 'scenario_tags' in payload:
+            payload = {**payload, 'scenario_tags': validate_scenario_tag_list(payload['scenario_tags'])}
         if 'publication_status' in payload:
             raise AutoUiError(UI_CASE_PUBLICATION_INVALID_TRANSITION)
         ProductModuleService.validate_crud_binding(UiCase, payload)
@@ -44,6 +47,8 @@ class UiAssetMutationService:
 
     @staticmethod
     def update_case(case_id: int, payload: dict) -> dict:
+        if 'scenario_tags' in payload:
+            payload = {**payload, 'scenario_tags': validate_scenario_tag_list(payload['scenario_tags'])}
         if 'publication_status' in payload:
             raise AutoUiError(UI_CASE_PUBLICATION_INVALID_TRANSITION)
         instance = UiCase.objects.get(id=case_id)

@@ -6,7 +6,12 @@ import test from 'node:test'
 import ts from 'typescript'
 
 const require = createRequire(import.meta.url)
-const source = readFileSync('src/utils/id-search.ts', 'utf8')
+const source = readFileSync('src/components/table/config/id-search.ts', 'utf8')
+const normalizationSource = readFileSync('src/utils/search/id-search.ts', 'utf8')
+const normalization = {}
+runInNewContext(ts.transpileModule(normalizationSource, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+}).outputText, { exports: normalization })
 const exports = {}
 const warnings = []
 runInNewContext(ts.transpileModule(source, {
@@ -14,10 +19,12 @@ runInNewContext(ts.transpileModule(source, {
 }).outputText, {
   exports,
   require(name) {
+    if (name === '@/utils/search/id-search') return normalization
     if (name === '@arco-design/web-vue') return { Message: { warning: value => warnings.push(value) } }
     return require(name)
   },
 })
+Object.assign(exports, normalization)
 
 test('ID input accepts comma separated values and intermediate trailing comma', () => {
   const input = exports.createIdSearchValue()

@@ -1,9 +1,9 @@
 import { FormItem } from '@/types/components'
-import { enableMultiSelectSearch } from '@/utils/search-condition'
-import { createIdSearchValue } from '@/utils/id-search'
+import { enableMultiSelectSearch } from '@/utils/search/search-condition'
+import { createIdSearchValue } from '@/components/table/config/id-search'
 import { reactive, ref } from 'vue'
-import { useTableIndexColumn, useTableColumn } from '@/hooks/table'
-import { updateTimeColumn, updateUserColumn } from '@/utils/update-user'
+import { useTableIndexColumn, useTableColumn } from '@/hooks/table/table'
+import { updateTimeColumn, updateUserColumn } from '@/components/table/config/update-user'
 
 type TaskField = Omit<FormItem, 'key'> & { key: string }
 export const binaryStatusOptions = [{ label: '已开启', value: 1 }, { label: '已关闭', value: 0 }]
@@ -11,12 +11,12 @@ export const noticeStatusOptions = [{ label: '通知', value: 1 }, { label: '不
 export const taskGroupSyncStatusOptions = [{ label: '已同步', value: 'synced' }, { label: '待同步', value: 'pending' }, { label: '同步失败', value: 'failed' }]
 export function taskStatusOptions(notice = false) {
   return [
-    { key: 1, title: notice ? '通知' : '已开启', value: 1, label: notice ? '通知' : '已开启' },
-    { key: 0, title: notice ? '不通知' : '已关闭', value: 0, label: notice ? '不通知' : '已关闭' },
+    { value: 1, label: notice ? '通知' : '已开启' },
+    { value: 0, label: notice ? '不通知' : '已关闭' },
   ]
 }
 export function taskGroupFilterOption(id: string | number, name: string) {
-  return { key: id, title: name, value: id, label: name }
+  return { value: id, label: name }
 }
 export function createConditionItems(): TaskField[] {
 const fields: Array<Omit<TaskField, 'disabled'>> = [

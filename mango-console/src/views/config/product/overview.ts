@@ -1,4 +1,5 @@
-import type { ProductRecord, ProductOption } from './types'
+import type { ProjectApiOption } from '@/api/option-response'
+import type { ProductRecord } from './types'
 import type { FormItem } from '@/types/components'
 export interface ProductGroup {
   id: string
@@ -8,15 +9,15 @@ export interface ProductGroup {
 }
 
 export function productEditorProjectOptions(
-  options: ProductOption[],
+  options: ProjectApiOption[],
   currentProject?: { id: number | string; name: string } | null
 ) {
   if (currentProject?.id == null) return options
-  const matched = options.some((option) => String(option.key) === String(currentProject.id))
-  if (!matched) return [...options, { key: currentProject.id, title: currentProject.name }]
+  const matched = options.some((option) => String(option.value) === String(currentProject.id))
+  if (!matched) return [...options, { value: currentProject.id, label: currentProject.name }]
   return options.map((option) =>
-    String(option.key) === String(currentProject.id)
-      ? { ...option, key: currentProject.id }
+    String(option.value) === String(currentProject.id)
+      ? { ...option, value: currentProject.id }
       : option
   )
 }
@@ -47,16 +48,16 @@ export async function loadAllProducts(
 
 export function groupProducts(
   products: ProductRecord[],
-  projects: ProductOption[],
+  projects: ProjectApiOption[],
   conditions: FormItem[]
 ): ProductGroup[] {
   const groups = new Map<string, ProductGroup>()
   projects
-    .filter((project) => project.key != null)
+    .filter((project) => project.value != null)
     .forEach((project) => {
-      groups.set(String(project.key), {
-        id: String(project.key),
-        name: project.title,
+      groups.set(String(project.value), {
+        id: String(project.value),
+        name: project.label,
         products: [],
         total: 0,
       })

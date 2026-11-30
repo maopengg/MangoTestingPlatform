@@ -1,7 +1,7 @@
 import { reactive } from 'vue'
 import type { FormItem } from '@/types/components'
-import { useTableColumn } from '@/hooks/table'
-import { enableMultiSelectSearch } from '@/utils/search-condition'
+import { useTableColumn } from '@/hooks/table/table'
+import { enableMultiSelectSearch } from '@/utils/search/search-condition'
 import { fireSourceTypeOptions, fireStatusOptions } from '@/views/system/fire-record/config'
 
 export const tableScrollX = 2200

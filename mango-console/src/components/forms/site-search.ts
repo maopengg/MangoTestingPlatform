@@ -1,4 +1,8 @@
-import type { RouteRecordRaw } from 'vue-router'
+interface SearchMenuRoute {
+  path: string
+  meta?: { title?: unknown; hidden?: unknown }
+  children?: readonly SearchMenuRoute[]
+}
 
 export interface SearchSource {
   key: string
@@ -49,7 +53,7 @@ export const searchSources: SearchSource[] = [
 ]
 
 export function collectSearchMenus(
-  routes: RouteRecordRaw[],
+  routes: readonly SearchMenuRoute[],
   parent = '',
   ancestors: string[] = []
 ): { title: string; path: string; context: string }[] {

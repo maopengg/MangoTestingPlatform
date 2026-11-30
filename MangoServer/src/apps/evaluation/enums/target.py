@@ -10,5 +10,5 @@ class EvaluationTargetTypeEnum(BaseEnum):
     STATIC = ("static", "静态输出")
 
     @classmethod
-    def get_option(cls, k="key", v="title"):
-        return [item for item in super().get_option(k, v) if item[k] in (cls.API_INFO.value, cls.SCRIPT.value)]
+    def get_option(cls):
+        return [item for item in super().get_option() if item['value'] in (cls.API_INFO.value, cls.SCRIPT.value)]

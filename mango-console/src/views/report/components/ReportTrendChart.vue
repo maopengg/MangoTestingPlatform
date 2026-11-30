@@ -1,6 +1,6 @@
 <script lang="ts" setup>
   import { computed, ref } from 'vue'
-  import { scaleDensityPixels } from '@/hooks/useDisplayDensity'
+  import { scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
   import EffectivenessChart from '../effectiveness/components/EffectivenessChart.vue'
   import { chartHtml, chartPoints } from '../effectiveness/chart-boundary'
   import { parseReportTrendItems } from '../report-list'

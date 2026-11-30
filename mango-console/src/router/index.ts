@@ -1,4 +1,4 @@
-import { mapTwoLevelRouter } from '@/store/help'
+import { mapTwoLevelRouter } from '@/store/modules/help'
 import { App } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { constantRoutes, defaultPathRoute } from './routes/constants'

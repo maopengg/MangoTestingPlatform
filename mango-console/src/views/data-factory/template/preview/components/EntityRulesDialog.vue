@@ -77,7 +77,7 @@
   </a-modal>
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
@@ -141,8 +141,8 @@ import { reportLoadError } from '@/utils/load-error'
   function generatorTypeTitle(value?: string | number) {
     return (
       enumStore.data_factory_generator_type?.find(
-        (item: { key: string | number; title: string }) => String(item.key) === String(value)
-      )?.title ?? String(value ?? '-')
+        (item) => String(item.value) === String(value)
+      )?.label ?? String(value ?? '-')
     )
   }
   defineExpose({ open, close })

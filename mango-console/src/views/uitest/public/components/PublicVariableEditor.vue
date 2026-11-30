@@ -14,7 +14,7 @@
     @cancel="close"
   >
     <MangoRequestFeedback v-if="error" :message="(error)" />
-    
+
     <a-form auto-label-width :model="draft" layout="horizontal" class="mango-public-editor mango-simple-form">
       <div class="mango-public-editor__fields mango-simple-form-fields">
         <a-form-item label="项目/产品" class="mango-form-item__require mango-simple-form-item">
@@ -31,7 +31,7 @@
             :options="typeOptions"
             :loading="optionsLoading"
             :disabled="saving || optionsLoading"
-            :field-names="fieldNames"
+
             allow-clear
             @update:model-value="onTypeChange"
             placeholder="请选择变量类型"
@@ -43,7 +43,7 @@
             :disabled="saving || optionsLoading"
             :loading="optionsLoading"
             :options="environmentOptions"
-            :field-names="fieldNames"
+
             multiple
             :max-tag-count="1"
             allow-clear
@@ -71,8 +71,7 @@
             v-model="draft.datasource_alias"
             :disabled="saving || aliasesLoading"
             :loading="aliasesLoading"
-            :options="aliasOptions"
-            :field-names="{ value: 'id', label: 'name' }"
+            :options="aliasOptions.map(item => ({ ...item, value: item.id, label: item.name }))"
             allow-clear
             allow-search
             placeholder="请选择逻辑数据库"
@@ -82,7 +81,7 @@
           >
         </div>
       </a-form-item>
-      
+
       <a-form-item
         :label="draft.type === 2 ? '自定义代码' : 'value'"
         class="mango-form-item__require mango-simple-form-item"
@@ -106,15 +105,14 @@
   </a-modal>
 </template>
 <script setup lang="ts">
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
-import VariableTagSelect from '@/components/business/VariableTagSelect.vue'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
+import VariableTagSelect from '@/components/business/variables/VariableTagSelect.vue'
 import { getUiPublic } from '@/api/uitest/public'
 
   import { computed, reactive, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import { fieldNames } from '@/setting'
-  import { useLiveWorkbenchScope } from '@/hooks/use-live-workbench-scope'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
+  import { useLiveWorkbenchScope } from '@/hooks/uitest/use-live-workbench-scope'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
   import CodeEditor from '@/components/editors/CodeEditor.vue'
   import { getDataFactoryDatasourceAlias } from '@/api/data-factory'
   import { postUiPublic, putUiPublic } from '@/api/uitest/public'
@@ -153,7 +151,7 @@ import { getUiPublic } from '@/api/uitest/public'
     aliasesLoading = ref(false),
     aliasesFailed = ref(false)
   const environmentOptions = computed(() => [
-    { key: COMMON_ENV_VALUE, title: '环境通用' },
+    { value: COMMON_ENV_VALUE, label: '环境通用' },
     ...props.environments,
   ])
   let session = 0,

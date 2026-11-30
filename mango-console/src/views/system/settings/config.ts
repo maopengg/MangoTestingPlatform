@@ -13,16 +13,16 @@ export const API_TRANSIENT_RETRY_HELP =
 
 type DefaultAssertionOption = { value: string; label: string; children?: DefaultAssertionOption[] }
 
-export function buildDefaultAssertionOptions(options: { key: string | number; title: string }[]): DefaultAssertionOption[] {
+export function buildDefaultAssertionOptions(options: { value: string | number; label: string }[]): DefaultAssertionOption[] {
   const groups = new Map<string, DefaultAssertionOption>()
   for (const option of options) {
-    const separator = option.title.indexOf(' · ')
-    const protocol = separator < 0 ? '其他' : option.title.slice(0, separator)
-    const label = separator < 0 ? option.title : option.title.slice(separator + 3)
+    const separator = option.label.indexOf(' · ')
+    const protocol = separator < 0 ? '其他' : option.label.slice(0, separator)
+    const label = separator < 0 ? option.label : option.label.slice(separator + 3)
     if (!groups.has(protocol)) {
       groups.set(protocol, { value: `protocol:${protocol}`, label: protocol, children: [] })
     }
-    groups.get(protocol)!.children!.push({ value: String(option.key), label })
+    groups.get(protocol)!.children!.push({ value: String(option.value), label })
   }
   return [...groups.values()]
 }

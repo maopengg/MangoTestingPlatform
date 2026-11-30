@@ -1,5 +1,5 @@
-import { getOptionId } from '@/utils/business-format'
-import { normalizeIdSearchParams } from '@/utils/id-search'
+import { getOptionId } from '@/utils/formatting/business-format'
+import { normalizeIdSearchParams } from '@/utils/search/id-search'
 import type { MockFilters } from './types'
 
 export function buildMockQuery(filters: MockFilters, page: number, pageSize: number) {

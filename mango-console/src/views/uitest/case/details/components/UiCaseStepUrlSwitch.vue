@@ -6,7 +6,7 @@
 </template>
 
 <script setup lang="ts">
-import { requestFailureMessage } from '@/utils/load-error'
+import { requestFailureMessage } from '@/utils/request/load-error'
 
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -14,7 +14,7 @@ import { Message } from '@arco-design/web-vue'
 import useUserStore from '@/store/modules/user'
 import usePermissionStore from '@/store/modules/permission'
 import { putUiCaseStepsDetailed } from '@/api/uitest/case-steps-detailed'
-import { requiredUiCaseAssetId, uiCaseAssetResponse } from '@/components/business/ui-case-step-create'
+import { requiredUiCaseAssetId, uiCaseAssetResponse } from '@/components/business/uitest/steps/ui-case-step-create'
 
 const props = defineProps<{ caseId: number | string; recordId: number | string; value: unknown }>()
 const emit = defineEmits<{ (event: 'saved', value: { caseId: number | string; recordId: number | string; value: 0 | 1 }): void }>()

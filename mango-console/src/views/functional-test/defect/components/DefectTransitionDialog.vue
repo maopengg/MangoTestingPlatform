@@ -9,8 +9,8 @@
     :on-before-cancel="canCancel"
     @cancel="reset"
   >
-    
-    
+
+
     <MangoRequestFeedback v-if="saveError" :message="&quot;流转失败，输入已保留，请重试。&quot;" />
     <a-form auto-label-width class="mango-simple-form" :model="form" layout="horizontal" :disabled="saving">
       <a-form-item class="mango-simple-form-item" label="目标状态" required
@@ -21,7 +21,7 @@
           v-model="form.assignee"
           :options="users"
           :loading="usersLoading"
-          :field-names="fieldNames"
+
           allow-search
       /></a-form-item>
       <template v-if="form.status === 3 || form.status === 4">
@@ -30,7 +30,7 @@
             v-model="form.resolution"
             :loading="enumsLoading"
             :options="resolutionOptions"
-            :field-names="fieldNames"
+
         /></a-form-item>
         <a-form-item class="mango-simple-form-item" label="解决说明"><a-textarea v-model="form.resolution_note" /></a-form-item>
       </template>
@@ -39,7 +39,7 @@
 </template>
 
 <script setup lang="ts">
-import { requestFailureMessage } from '@/utils/load-error'
+import { requestFailureMessage } from '@/utils/request/load-error'
 
   import { computed, onActivated, onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
@@ -68,7 +68,6 @@ import { requestFailureMessage } from '@/utils/load-error'
     (event: 'retry-enums'): void
   }>()
   const enumStore = useEnum()
-  const fieldNames = { value: 'key', label: 'title' }
   const visible = ref(false),
     saving = ref(false),
     saveError = ref(false)
@@ -85,7 +84,7 @@ import { requestFailureMessage } from '@/utils/load-error'
       (value) => ({
         value,
         label:
-          enumStore.functional_test_defect_status?.find((item) => item.key === value)?.title ?? '-',
+          enumStore.functional_test_defect_status?.find((item) => item.value === value)?.label ?? '-',
       })
     )
   )

@@ -7,11 +7,11 @@ const booleanLabels: Record<string, [string, string]> = {
 }
 
 const booleanOptions = [
-  { key: 0, title: '否' },
-  { key: 1, title: '是' },
+  { value: 0, label: '否' },
+  { value: 1, label: '是' },
 ]
 const typeOptions = ['integer', 'decimal', 'string', 'boolean', 'datetime', 'date', 'json', 'enum']
-  .map((key) => ({ key, title: key }))
+  .map((key) => ({ value: key, label: key }))
 
 export function getFieldTag(record: DataFactoryFieldRule, field: string) {
   if (booleanLabels[field]) {

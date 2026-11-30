@@ -10,7 +10,7 @@
           ><a-select
             v-model="draft.test_env"
             :options="enumStore.environment_type"
-            :field-names="fieldNames"
+
             placeholder="请选择目标环境"
         /></a-form-item>
         <a-form-item class="mango-simple-form-item"
@@ -77,12 +77,11 @@
 </template>
 
 <script setup lang="ts">
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import { computed, nextTick, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
   import type { FormInstance } from '@arco-design/web-vue'
   import { executePerfScenario, preflightPerfScenario } from '@/api/perf'
-  import { fieldNames } from '@/setting'
   import { useEnum } from '@/store/modules/get-enum'
   import { createScenarioExecutionDraft } from '../config'
   import { executionDraftError, executionPayload, executionSelectionReady, readExecutionRunId, readExecutorPreflight } from '../execution'

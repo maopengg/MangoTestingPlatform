@@ -1,5 +1,5 @@
-import { useTableIndexColumn, useTableColumn } from '@/hooks/table'
-import { createIdSearchValue } from '@/utils/id-search'
+import { useTableIndexColumn, useTableColumn } from '@/hooks/table/table'
+import { createIdSearchValue } from '@/components/table/config/id-search'
 import type { MockFilters } from './types'
 import { reactive } from 'vue'
 

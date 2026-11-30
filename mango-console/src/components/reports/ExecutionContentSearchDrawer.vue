@@ -22,7 +22,7 @@
       </a-space>
       <div v-if="task" class="mango-content-search-summary" aria-live="polite">
         <a-spin v-if="running" :size="14" />
-        <strong>{{ enums.execution_content_search_status.find(item => item.key === task?.status)?.title || statuses[task.status] }}</strong>
+        <strong>{{ enums.execution_content_search_status.find(item => item.value === task?.status)?.label || statuses[task.status] }}</strong>
         <span>已处理 {{ task.scanned }} 条执行记录 · 命中 {{ task.count }} 条 · 覆盖缺口 {{ task.skipped }} 条 · 累计读取 {{ (task.read_bytes / 1048576).toFixed(2) }}MiB</span>
         <span v-if="task.message" data-feedback-kind="execution-result">{{ task.message }}</span>
       </div>
@@ -70,16 +70,16 @@ import { computed, onBeforeUnmount, onDeactivated, reactive, ref, watch } from '
 import dayjs from 'dayjs'
 import { Message } from '@arco-design/web-vue'
 import BaseSidePanel from '@/components/overlays/BaseSidePanel.vue'
-import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
+import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
 import MangoTableActions from '@/components/table/MangoTableActions.vue'
 import { useEnum } from '@/store/modules/get-enum'
 import useUserStore from '@/store/modules/user'
 import usePermissionStore from '@/store/modules/permission'
-import { usePagePolling } from '@/hooks/use-page-polling'
-import { reportLoadError, runLoadRequest } from '@/utils/load-error'
-import { parseContentSearch, highlightSearchText } from '@/utils/execution-content-search'
-import { startContentSearch, getContentSearch, cancelContentSearch } from '@/api/system/execution_content_search'
-import type { ContentSearchKind, ContentSearchHit, ContentSearchTask } from '@/api/system/execution_content_search'
+import { usePagePolling } from '@/hooks/request/use-page-polling'
+import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
+import { parseContentSearch, highlightSearchText } from '@/components/reports/execution-content-search'
+import { startContentSearch, getContentSearch, cancelContentSearch } from '@/api/system/reports/execution-content-search'
+import type { ContentSearchKind, ContentSearchHit, ContentSearchTask } from '@/api/system/reports/execution-content-search'
 
 const props = defineProps<{ kind: ContentSearchKind; onOpen: (hit: ContentSearchHit) => unknown | Promise<unknown> }>()
 const visible = ref(false), starting = ref(false), reading = ref(false), cancelling = ref(false), optionsLoading = ref(false)
@@ -90,7 +90,7 @@ const draft = reactive<{ product: string | number | Array<string | number> | nul
 })
 const running = computed(() => task.value?.status === 'running')
 const busy = computed(() => starting.value || running.value || cancelling.value)
-const environments = computed(() => enums.environment_type.map(option => ({ value: Number(option.key), label: option.title })))
+const environments = computed(() => enums.environment_type.map(option => ({ value: Number(option.value), label: option.label })))
 const statuses = { running: '检索中', completed: '检索完成', partial: '检索不完整', cancelled: '已取消', failed: '检索失败' }
 const targetNames: Record<string, string> = { api_case: 'API 用例', api_info: 'API 接口', ui_case: 'UI 用例', ui_page_step: 'UI 步骤', pytest_case: 'Pytest 用例', data_factory: '数据工厂' }
 let version = 0

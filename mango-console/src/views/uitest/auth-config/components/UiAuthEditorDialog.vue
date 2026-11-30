@@ -1,7 +1,7 @@
 <template>
   <a-modal modal-class="mango-simple-form-modal" v-model:visible="editorVisible" :title="editingId === null ? '新增授权' : '编辑授权'" :width="560" :mask-closable="false" :ok-loading="saving" :on-before-ok="onSubmit" @cancel="close">
       <MangoRequestFeedback v-if="saveError" :message="(saveError)" />
-      
+
       <MangoRequestFeedback v-for="item in optionErrors" :key="item.key" :message="(item.error)"><a-button size="small" :loading="item.loading" @click="item.retry">重试加载</a-button></MangoRequestFeedback>
       <a-form auto-label-width ref="formRef" :model="form" layout="horizontal" class="mango-ui-auth-editor mango-simple-form" :disabled="locked">
         <a-form-item label="项目/产品" class="mango-form-item__require mango-simple-form-item">
@@ -15,11 +15,10 @@
         >
           <a-select :disabled="locked"
             v-model="form.test_env"
-            :field-names="fieldNames"
             :options="environmentOptions" :loading="enumsLoading"
             allow-clear
             placeholder="请选择被测环境"
-            value-key="key" data-testid="qa-views-uitest-auth-config-select-请选择绑定环境"
+ data-testid="qa-views-uitest-auth-config-select-请选择绑定环境"
           />
         </a-form-item>
         <a-form-item label="授权名称" class="mango-form-item__require mango-simple-form-item">
@@ -28,16 +27,15 @@
         <a-form-item label="授权方式" class="mango-form-item__require mango-simple-form-item">
           <a-select :disabled="locked"
             v-model="form.auth_type"
-            :field-names="fieldNames"
             :options="enabledAuthTypeOptions" :loading="enumsLoading"
             placeholder="请选择授权方式"
-            value-key="key" @change="onAuthTypeChange" data-testid="qa-views-uitest-auth-config-select-请选择授权方式-2"
+ @change="onAuthTypeChange" data-testid="qa-views-uitest-auth-config-select-请选择授权方式-2"
           />
         </a-form-item>
         <a-form-item v-if="form.auth_type === 3" label="页面步骤" class="mango-form-item__require mango-simple-form-item">
           <a-select :disabled="locked"
             v-model="form.page_step"
-            :options="pageStepOptions" :loading="pageStepsLoading" :field-names="fieldNames"
+            :options="pageStepOptions" :loading="pageStepsLoading"
             allow-clear
             allow-search
             placeholder="请选择登录页面步骤" data-testid="qa-views-uitest-auth-config-select-请选择登录页面步骤"
@@ -46,7 +44,7 @@
         <a-form-item v-if="form.auth_type === 2" label="登录接口" class="mango-form-item__require mango-simple-form-item">
           <a-select :disabled="locked"
             v-model="form.api_info"
-            :options="apiInfoOptions" :field-names="fieldNames"
+            :options="apiInfoOptions"
             :loading="apiInfoLoading"
             allow-clear
             allow-search
@@ -65,15 +63,13 @@
         <a-form-item class="mango-simple-form-item" v-if="form.auth_type !== 3" label="刷新方式">
           <a-select :disabled="locked"
             v-model="form.refresh_mode"
-            :field-names="fieldNames"
             :options="refreshModeOptions" @change="onRefreshModeChange"
-            value-key="key"
           />
         </a-form-item>
         <a-form-item v-if="form.auth_type === 2 && form.refresh_mode === 1" label="定时策略" class="mango-form-item__require mango-simple-form-item">
           <a-select :disabled="locked"
             v-model="form.time_task"
-            :options="timeTaskOptions" :loading="timeTaskLoading" :field-names="fieldNames"
+            :options="timeTaskOptions" :loading="timeTaskLoading"
             allow-clear
             allow-search
             placeholder="请选择定时策略" data-testid="qa-views-uitest-auth-config-select-请选择定时策略"
@@ -82,7 +78,7 @@
         <a-form-item v-if="form.auth_type !== 3 && form.refresh_mode === 2" label="通知组" class="mango-form-item__require mango-simple-form-item">
           <a-select :disabled="locked"
             v-model="form.notice_group"
-            :options="noticeOptions" :loading="noticesLoading" :field-names="fieldNames"
+            :options="noticeOptions" :loading="noticesLoading"
             allow-clear
             allow-search
             placeholder="请选择到期提醒通知组" data-testid="qa-views-uitest-auth-config-select-请选择到期提醒通知组"
@@ -105,7 +101,7 @@
 </template>
 
 <script setup lang="ts">
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import type { FormInstance } from '@arco-design/web-vue'
@@ -113,13 +109,12 @@ import { useRoute } from 'vue-router'
 import useUserStore from '@/store/modules/user'
 import usePermissionStore from '@/store/modules/permission'
 import { useEnum } from '@/store/modules/get-enum'
-import { fieldNames } from '@/setting'
-import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
+import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
 import MangoJsonEditDrawer from '@/components/editors/MangoJsonEditDrawer.vue'
 import { getUiSteps } from '@/api/uitest/page-steps'
 import { getApiInfoOptions } from '@/api/apitest/info'
-import { getSystemTimingList } from '@/api/system/time'
-import { getSystemNoticeName } from '@/api/system/notice_group'
+import { getSystemTimingList } from '@/api/system/operations/time'
+import { getSystemNoticeName } from '@/api/system/resources/notice-group'
 import { postUiAuthConfig, putUiAuthConfig } from '@/api/uitest/auth-config'
 import { createUiAuthDraft, createUiAuthJsonDraft, readUiAuthDraft, readUiAuthJsonDraft, readUiAuthOptions, selectedUiAuthOptions, uiAuthId, requiredUiAuthId, uiAuthObject, uiAuthResponse, uiAuthPayload, validateUiAuthDraft, parseUiAuthJson, type UiAuthId, type UiAuthOption, type UiAuthJsonDraft } from '../auth-editor-records'
 import { useAuthEditorOption } from '../composables/useAuthEditorOption'
@@ -143,8 +138,8 @@ const apiInfoOptions = computed(() => selectedUiAuthOptions(apis.options.value, 
 const timeTaskOptions = computed(() => selectedUiAuthOptions(timings.options.value, form.time_task, fallbackTimings.value))
 const noticeOptions = computed(() => selectedUiAuthOptions(notices.options.value, form.notice_group, fallbackNotices.value))
 const environmentOptions = computed(() => readUiAuthOptions(enumStore.environment_type ?? []))
-const enabledAuthTypeOptions = computed(() => readUiAuthOptions(enumStore.ui_auth_type ?? []).filter(option => Number(option.key) !== 4))
-const refreshModeOptions = computed(() => readUiAuthOptions(enumStore.ui_auth_refresh_mode ?? []).filter(option => form.auth_type === 2 || Number(option.key) !== 1))
+const enabledAuthTypeOptions = computed(() => readUiAuthOptions(enumStore.ui_auth_type ?? []).filter(option => Number(option.value) !== 4))
+const refreshModeOptions = computed(() => readUiAuthOptions(enumStore.ui_auth_refresh_mode ?? []).filter(option => form.auth_type === 2 || Number(option.value) !== 1))
 const locked = computed(() => saving.value || jsonVisible.value)
 const productSelection = computed({ get: () => form.project_product, set: (value: unknown) => { if (!locked.value) form.project_product = uiAuthId(value) } })
 const optionErrors = computed(() => [
@@ -182,7 +177,7 @@ function loadApiInfoList() {
   return apis.load(async () => {
     const items: unknown = await getApiInfoOptions(product, current)
     if (!Array.isArray(items)) throw Error('Invalid login API options')
-    return { code: 200, data: items.map(value => { const row = uiAuthObject(value); return { key: requiredUiAuthId(row.id), title: `${typeof row.name === 'string' ? row.name : ''}${typeof row.url === 'string' && row.url ? ` / ${row.url}` : ''}` } }) }
+    return { code: 200, data: items.map(value => { const row = uiAuthObject(value); return { value: requiredUiAuthId(row.id), label: `${typeof row.name === 'string' ? row.name : ''}${typeof row.url === 'string' && row.url ? ` / ${row.url}` : ''}` } }) }
   })
 }
 function loadTimeTaskList() { if (editorVisible.value && available()) return timings.load(getSystemTimingList) }
@@ -220,7 +215,7 @@ async function openEdit(value: unknown) {
     editingId.value = requiredUiAuthId(row.id); Object.assign(form, draft); Object.assign(json, configs)
     const fallback = (value: unknown) => value !== null && typeof value === 'object' ? readUiAuthOptions([value]) : []
     fallbackPages.value = fallback(row.page_step); fallbackTimings.value = fallback(row.time_task); fallbackNotices.value = fallback(row.notice_group)
-    fallbackApis.value = draft.api_info === null ? [] : [{ key: draft.api_info, title: `ID ${draft.api_info}` }]
+    fallbackApis.value = draft.api_info === null ? [] : [{ value: draft.api_info, label: `ID ${draft.api_info}` }]
     editorVisible.value = true; await loadOptions()
   } catch { close(); Message.error('授权配置格式异常，请刷新后重试') }
 }

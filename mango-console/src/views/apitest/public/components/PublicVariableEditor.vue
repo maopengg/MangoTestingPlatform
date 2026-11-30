@@ -28,7 +28,7 @@
             :model-value="draft.type"
             :disabled="saving"
             :options="enumStore.api_public_type"
-            :field-names="fieldNames"
+
             allow-clear
             @update:model-value="onTypeChange"
             placeholder="请选择变量类型"
@@ -39,7 +39,7 @@
             :model-value="draft.test_envs"
             :disabled="saving"
             :options="environmentOptions"
-            :field-names="fieldNames"
+
             multiple
             :max-tag-count="1"
             allow-clear
@@ -67,8 +67,7 @@
             v-model="draft.datasource_alias"
             :disabled="saving || aliasesLoading"
             :loading="aliasesLoading"
-            :options="aliasOptions"
-            :field-names="{ value: 'id', label: 'name' }"
+            :options="aliasOptions.map(item => ({ ...item, value: item.id, label: item.name }))"
             allow-clear
             allow-search
             placeholder="请选择逻辑数据库"
@@ -78,7 +77,7 @@
           >
         </div>
       </a-form-item>
-      
+
       <a-form-item
         :label="draft.type === 2 ? '自定义代码' : 'value'"
         class="mango-form-item__require mango-simple-form-item"
@@ -102,16 +101,15 @@
   </a-modal>
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
-import VariableTagSelect from '@/components/business/VariableTagSelect.vue'
+import { reportLoadError } from '@/utils/request/load-error'
+import VariableTagSelect from '@/components/business/variables/VariableTagSelect.vue'
 import { getApiPublic } from '@/api/apitest/public'
 
   import { computed, onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import { fieldNames } from '@/setting'
   import { useEnum } from '@/store/modules/get-enum'
-  import { getOptionId } from '@/utils/business-format'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
+  import { getOptionId } from '@/utils/formatting/business-format'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
   import CodeEditor from '@/components/editors/CodeEditor.vue'
   import { getDataFactoryDatasourceAlias } from '@/api/data-factory'
   import { postApiPublic, putApiPublic } from '@/api/apitest/public'
@@ -133,7 +131,7 @@ import { getApiPublic } from '@/api/apitest/public'
     aliasesLoading = ref(false),
     aliasesFailed = ref(false)
   const environmentOptions = computed(() => [
-    { key: COMMON_ENV_VALUE, title: '环境通用' },
+    { value: COMMON_ENV_VALUE, label: '环境通用' },
     ...enumStore.environment_type,
   ])
   let session = 0,

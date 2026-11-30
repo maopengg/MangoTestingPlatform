@@ -13,7 +13,7 @@ function setup(props = {}) {
     base: path.resolve('src/components/overlays'), filename: path.resolve('src/components/overlays/TestExecutionModal.vue'),
     props: { platformLimit: 4, ...props }, modules: {
       vue: { ...vue, onDeactivated: fn => deactivated.push(fn) },
-      '@/store/modules/get-enum': { useEnum: () => ({ environment_type: [{ key: 0, title: 'Zero' }, { key: '2', title: 'Two' }], colors: {} }) },
+      '@/store/modules/get-enum': { useEnum: () => ({ environment_type: [{ value: 0, label: 'Zero' }, { value: '2', label: 'Two' }], colors: {} }) },
     },
   })
   h.modalRef.value = { show: () => { calls.push('show'); return Promise.resolve(true) }, close: () => { calls.push('close'); return Promise.resolve(false) }, setConfirmLoading: value => calls.push(['loading', value]) }

@@ -6,7 +6,7 @@ import test from 'node:test'
 const root = path.resolve(import.meta.dirname, '../../..')
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8')
 
-const workbenchSource = read('src/components/business/ProjectProductNavigationWorkbench.vue')
+const workbenchSource = read('src/components/business/navigation/ProjectProductNavigationWorkbench.vue')
 const tableBodySource = read('src/components/table/TableBody.vue')
 const tableTabsSource = read('src/components/table/TableTabs.vue')
 const globalStyleSource = read('src/styles/index.css')

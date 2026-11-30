@@ -1,4 +1,4 @@
-import { routeLiveId } from '@/components/business/ui-live-workbench'
+import { routeLiveId } from '@/components/business/uitest/workbench/ui-live-workbench'
 
 export function liveWorkbenchRoute(query: Record<string, unknown>) {
   return {

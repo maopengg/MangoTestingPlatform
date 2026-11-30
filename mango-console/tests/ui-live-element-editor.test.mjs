@@ -6,7 +6,7 @@ import { liveHarness, models, lossless } from './helpers/ui-live-workbench-harne
 
 const setup = api => liveHarness({ component: 'UiElementEditPanel', bindings: 'openEdit,openEditById,openCreate,form,visible,save,saving,saveError,readError,loading,runIdentityCheck,identityCheck,buildPayload', api })
 test('element draft maps only editable fields, preserving zero IDs and independent event values', () => {
-  const { readElementEditor } = loadModule('src/components/business/ui-element-editor.ts', { '@/utils/lossless-json': lossless, './ui-live-workbench': models })
+  const { readElementEditor } = loadModule('src/components/business/uitest/elements/ui-element-editor.ts', { '@/utils/serialization/lossless-json': lossless, '@/components/business/uitest/workbench/ui-live-workbench': models })
   const record = { id: 0, page: { id: 0 }, name: 'Example', category: 'Example', exp: 0, expected_event: { ope_key: 'example', ope_value: [{ f: 'x', v: { flag: false, count: 0, value: null } }] }, extra: 'not-editable' }
   const draft = readElementEditor(record); draft.expected_event.ope_value[0].v.count = 2
   assert.equal(draft.id, 0); assert.equal(draft.page, 0); assert.equal(draft.exp, 0); assert.equal(draft.extra, undefined); assert.equal(record.expected_event.ope_value[0].v.count, 0)

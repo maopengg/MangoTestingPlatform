@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { parse, compileScript, compileTemplate } from '@vue/compiler-sfc'
+import { parse, compileScript, compileTemplate, compileStyle } from '@vue/compiler-sfc'
 import postcss from 'postcss'
 import ts from 'typescript'
 
@@ -14,11 +14,11 @@ const { descriptor } = parse(source, { filename })
 const css = postcss.parse(descriptor.styles[0].content)
 function properties(selector) {
   const result = {}
-  css.walkRules(selector, (rule) =>
-    rule.walkDecls((decl) => {
+  css.walkRules((rule) => {
+    if (rule.selectors.includes(selector)) rule.walkDecls((decl) => {
       result[decl.prop] = decl.value
     })
-  )
+  })
   return result
 }
 
@@ -66,15 +66,62 @@ test('right pane keeps tab navigation fixed and long content reachable', () => {
   assert.equal(tabs.flex, '1')
   assert.equal(tabs['min-height'], '0')
   assert.equal(tabs['flex-direction'], 'column')
-  const content = properties(':deep(.arco-tabs-content)')
+  const content = properties('.mango-datasource-detail-tabs :deep(.arco-tabs-content)')
   assert.equal(content['overflow-y'], 'auto')
   assert.equal(content['min-height'], '0')
+})
+
+test('table discovery fills the tab height so its pagination stays inside the workbench', () => {
+  for (const selector of [':deep(.arco-tabs-content-list)', ':deep(.arco-tabs-content-item-active)', ':deep(.arco-tabs-pane)']) {
+    assert.equal(properties('.mango-datasource-detail-tabs ' + selector).height, '100%')
+    assert.equal(properties('.mango-datasource-detail-tabs ' + selector)['min-height'], '0')
+  }
+  assert.equal(properties('.mango-datasource-detail-tabs :deep(.mango-datasource-tables-tab .arco-tabs-pane)').overflow, 'hidden')
+})
+
+test('scoped tab rules compile to reachable Arco descendants without nested scope selectors', () => {
+  const compiled = compileStyle({ source: descriptor.styles[0].content, id: 'data-v-pagination', scoped: true })
+  assert.deepEqual(compiled.errors, [])
+  assert.match(compiled.code, /\.mango-datasource-detail-tabs\[data-v-pagination\] \.arco-tabs-content\s*\{/)
+  assert.match(compiled.code, /\.mango-datasource-detail-tabs\[data-v-pagination\] \.arco-tabs-pane\s*\{/)
+})
+
+const tablesSource = readFileSync(new URL(
+  '../../../../../src/views/config/product/datasource/components/ProductDataSourceTables.vue', import.meta.url
+), 'utf8')
+const { descriptor: tablesDescriptor } = parse(tablesSource)
+const tablesCss = postcss.parse(tablesDescriptor.styles[0].content)
+function tableProperties(selector) {
+  const result = {}
+  tablesCss.walkRules(selector, rule => rule.walkDecls(decl => { result[decl.prop] = decl.value }))
+  return result
+}
+
+test('visible pagination component sits outside the bounded table viewport', () => {
+  assert.match(tablesDescriptor.template.content, /:data="pagedTables"/)
+  assert.match(tablesDescriptor.template.content, /:scroll="\{ x: 700, y: '100%' \}"/)
+  assert.match(tablesDescriptor.template.content, /<\/a-table>\s*<\/div>\s*<TableFooter[\s\S]*?class="mango-product-tables-pagination"[\s\S]*?:pagination="pagination"/)
+  assert.equal(tableProperties('.mango-product-tables')['flex-direction'], 'column')
+  assert.equal(tableProperties('.mango-product-tables').height, 'calc(100% - var(--m-page-gap))')
+  for (const selector of ['.mango-product-tables-grid', '.mango-product-tables-viewport']) {
+    assert.equal(tableProperties(selector).flex, '1')
+    assert.equal(tableProperties(selector)['min-height'], '0')
+  }
+  assert.equal(tableProperties('.mango-product-tables-pagination').flex, 'none')
+})
+
+test('schema drawer uses content height instead of a fixed inner scroll area', () => {
+  const schemaTable = tablesDescriptor.template.content.match(/<a-table\s+[^>]*:columns="schemaColumns"[^>]*>/)[0]
+  assert.match(schemaTable, /class="mango-product-schema-table"/)
+  assert.match(schemaTable, /:scroll="\{ x: 850 \}"/)
+  assert.doesNotMatch(schemaTable, /mango-native-scroll-table|\by:\s*480/)
+  assert.match(tablesDescriptor.template.content, /<\/a-table>\s*<div class="mango-source-results">/)
 })
 
 test('table discovery tab is hidden for unsupported source types and falls back to bindings', () => {
   assert.match(
     descriptor.template.content,
-    /<a-tab-pane v-if="supportsDatasourceTables" key="tables"/
+    /<a-tab-pane\s+v-if="supportsDatasourceTables"\s+key="tables"/
   )
   assert.match(source, /const datasource = selectedDatasource.value/)
   assert.match(source, /selectedId.value = record.id/)

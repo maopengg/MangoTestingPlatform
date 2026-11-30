@@ -151,11 +151,10 @@
                   <div class="mango-scene-item-content">
                     <a-select
                       v-model="item.child_template"
-                      :options="sceneSelectOptions"
+                      :options="sceneSelectOptions.map(item => ({ ...item, value: item.id, label: item.name }))"
                       :loading="sceneOptionsLoading"
                       :disabled="sceneEditLocked"
                       :filter-option="false"
-                      :field-names="{ value: 'id', label: 'name' }"
                       allow-search
                       allow-clear
                       placeholder="选择关联模板"
@@ -268,7 +267,7 @@
 </template>
 
 <script lang="ts" setup>
-  import { reportLoadError } from '@/utils/load-error'
+  import { reportLoadError } from '@/utils/request/load-error'
   import JsonDisplay from '@/components/display/JsonDisplay.vue'
 
   import DataFactoryDependencyPreview from '@/components/DataFactory/DataFactoryDependencyPreview.vue'
@@ -295,7 +294,7 @@
   import { useTemplateScope } from '../composables/useTemplateScope'
   import DebugResultDialog from './components/DebugResultDialog.vue'
   import PostUpdatesDialog from './components/PostUpdatesDialog.vue'
-  import VariableReferencePanel from '@/components/business/VariableReferencePanel.vue'
+  import VariableReferencePanel from '@/components/business/variables/VariableReferencePanel.vue'
   import MangoJsonEditDrawer from '@/components/editors/MangoJsonEditDrawer.vue'
   import {
     getDataFactoryField,
@@ -306,7 +305,7 @@
   } from '@/api/data-factory'
   import { useEnum } from '@/store/modules/get-enum'
   import useUserStore from '@/store/modules/user'
-  import { usePageData } from '@/store/page-data'
+  import { usePageData } from '@/store/modules/page-data'
   import { Message, Modal } from '@arco-design/web-vue'
   import { computed, onMounted, reactive, ref, watch, shallowRef, Ref } from 'vue'
   import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'

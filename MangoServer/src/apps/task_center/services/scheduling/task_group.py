@@ -523,8 +523,8 @@ class ScheduledTaskGroupService:
             queryset = queryset.filter(project_product_id__in=project_product_ids)
         return [
             {
-                'key': group.id,
-                'title': group.name,
+                'value': group.id,
+                'label': group.name,
                 'project_product_id': group.project_product_id,
                 'project_product_name': group.project_product.name,
                 'project_name': group.project_product.project.name,

@@ -1,6 +1,14 @@
+@import './feedback-levels.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+.mango-clipboard-copy-field {
+  position: fixed;
+  opacity: 0;
+  pointer-events: none;
+}
 
 :root {
   --m-ui-scale: 1;
@@ -1669,44 +1677,6 @@ body {
   opacity: 0.9 !important;
 }
 
-.mango-table-sticky-scrollbar-active .arco-scrollbar-track-direction-horizontal {
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.mango-table-sticky-scrollbar {
-  position: fixed;
-  display: none;
-  height: 8px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  background: var(--m-surface);
-  scrollbar-color: var(--m-scrollbar-thumb) transparent;
-  scrollbar-width: thin;
-}
-
-.mango-table-sticky-scrollbar::-webkit-scrollbar {
-  width: 0;
-  height: 6px;
-}
-
-.mango-table-sticky-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.mango-table-sticky-scrollbar::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: var(--m-scrollbar-thumb);
-}
-
-.mango-table-sticky-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: var(--m-scrollbar-thumb-hover);
-}
-
-.mango-table-sticky-scrollbar__spacer {
-  height: 1px;
-}
-
 .mango-tabs-nav-only .arco-tabs-content {
   padding-top: 1px;
 }
@@ -2209,6 +2179,13 @@ body {
   background: var(--m-overlay-bg);
   color: var(--m-text-2);
   box-shadow: var(--m-shadow);
+}
+
+.arco-notification-list-top-left,
+.arco-notification-list-top-right {
+  top: calc(43px + var(--m-overlay-viewport-gap));
+  max-height: calc(100dvh - 43px - 2 * var(--m-overlay-viewport-gap));
+  overflow-y: auto;
 }
 
 .arco-notification {

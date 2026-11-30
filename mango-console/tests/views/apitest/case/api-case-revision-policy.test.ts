@@ -2,11 +2,11 @@ import {
   getApiCaseRevisionLabel,
   getApiCaseRevisionStats,
   toApiCaseExecutionVersion,
-} from '../../../../src/utils/api-case-revision'
+} from '../../../../src/views/apitest/case/utils/api-case-revision'
 import type {
   ApiCaseRevisionDetail,
   ApiCaseRevisionListItem,
-} from '../../../../src/types/api-test/case-version'
+} from '../../../../src/types/apitest/case-version'
 
 function assertEqual(actual: unknown, expected: unknown, message: string) {
   const actualJson = JSON.stringify(actual)

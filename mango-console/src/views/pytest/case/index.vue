@@ -44,7 +44,7 @@
                 allow-clear @clear="autoSearch.schedule" />
               <a-select v-else-if="item.type === 'select'" v-model="item.value" :multiple="item.multiple"
                 :max-tag-count="item.multiple ? 1 : undefined" :options="searchOptions(item.key)"
-                :field-names="fieldNames" :placeholder="item.placeholder" :loading="item.key === 'case_people' && userLoading" allow-clear allow-search
+ :placeholder="item.placeholder" :loading="item.key === 'case_people' && userLoading" allow-clear allow-search
                 @change="autoSearch.schedule" />
             </a-form-item>
             <a-button v-if="userFailed" type="text" size="small" :loading="userLoading" @click="loadUsers">重试</a-button>
@@ -73,7 +73,7 @@
           </aside>
           <section class="mango-pytest-source-panel">
             <a-button v-if="metadataLoading" type="text" size="small" loading disabled>加载用例信息</a-button>
-            
+
             <div v-if="selectedExplorerRecord" class="mango-pytest-source-panel__header">
               <div class="mango-pytest-source-panel__identity">
                 <div class="mango-pytest-source-panel__title-row">
@@ -106,7 +106,7 @@
                       :color="enumStore.status_colors[selectedExplorerRecord.status]"
                       size="small"
                     >
-                      结果：{{ enumStore.task_status[selectedExplorerRecord.status]?.title || '-' }}
+                      结果：{{ enumStore.task_status[selectedExplorerRecord.status]?.label || '-' }}
                     </a-tag>
                     <a-tag :color="selectedExplorerRecord.publication_status === 'published' ? 'green' : selectedExplorerRecord.publication_status === 'prepublished' ? 'orange' : 'gray'" size="small">
                       {{ getEnumTitle(enumStore.pytest_case_publication_status, selectedExplorerRecord.publication_status) }}
@@ -254,7 +254,7 @@
             <a-button v-else-if="methodsFailed" type="text" size="small" @click="source.loadMethods">重试</a-button>
             <a-button v-if="sourceFiles.feature.loading" type="text" size="small" loading disabled>检查 Feature 文件</a-button>
             <a-button v-else-if="sourceFiles.feature.failed" type="text" size="small" @click="source.loadFile('feature')">重试</a-button>
-            
+
             <mango-panel-spin :loading="explorerSourceLoading" class="mango-pytest-source-panel__body">
               <CodeEditor
                 v-if="selectedExplorerFileNode && currentFile.snapshot && !currentFile.failed"
@@ -304,27 +304,26 @@
 </template>
 
 <script lang="ts" setup>
-  import { useDebouncedSearch } from '@/hooks/useDebouncedSearch'
+  import { useDebouncedSearch } from '@/hooks/table/useDebouncedSearch'
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, watch } from 'vue'
   import { useRoute } from 'vue-router'
   import { Message, Modal } from '@arco-design/web-vue'
-  import { usePagePolling, isPendingExecution, type PollingContext } from '@/hooks/use-page-polling'
+  import { usePagePolling, isPendingExecution, type PollingContext } from '@/hooks/request/use-page-polling'
   import { getPytestCase, getPytestCaseDirectoryTree, getPytestCaseTest, deletePytestCase, putPytestCasePublication } from '@/api/pytest/case'
   import { getUserName } from '@/api/user/user'
-  import { fieldNames } from '@/setting'
   import { useEnum } from '@/store/modules/get-enum'
   import { useProject } from '@/store/modules/get-project'
   import useUserStore from '@/store/modules/user'
   import type { ProductModuleOption } from '@/store/modules/project-options'
   import CodeEditor from '@/components/editors/CodeEditor.vue'
-  import CasePublicationReviewModal from '@/components/business/CasePublicationReviewModal.vue'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
-  import { flattenProjectProducts } from '@/components/business/project-product-filter'
-  import ExecutionResultHistoryDrawer from '@/components/business/ExecutionResultHistoryDrawer.vue'
-  import { formatModulePath } from '@/utils/business-format'
+  import CasePublicationReviewModal from '@/components/business/publication/CasePublicationReviewModal.vue'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
+  import { flattenProjectProducts } from '@/components/business/navigation/project-product-filter'
+  import ExecutionResultHistoryDrawer from '@/components/business/execution/ExecutionResultHistoryDrawer.vue'
+  import { formatModulePath } from '@/utils/formatting/business-format'
   import PytestCaseDirectoryTree from './components/PytestCaseDirectoryTree.vue'
   import PytestExecutionResultDetail from './components/PytestExecutionResultDetail.vue'
   import PytestCaseBatchEditor from './components/PytestCaseBatchEditor.vue'
@@ -378,7 +377,7 @@ import { reportLoadError } from '@/utils/load-error'
   const assetStatusColor = computed(() => Number(selectedExplorerRecord.value?.asset_status) === 1 ? 'green' : [2, 3, 4].includes(Number(selectedExplorerRecord.value?.asset_status)) ? 'gray' : 'arcoblue')
   const currentProjectProductLabel = computed(() => sidebarProjectProductId.value === null ? '全部项目' : flattenProjectProducts(projectInfo.projectProduct).find(item => String(item.projectProductId) === String(sidebarProjectProductId.value))?.title || `产品 ${sidebarProjectProductId.value}`)
   function findModuleLabel(nodes: ProductModuleOption[], id: BatchOptionId): string | null {
-    for (const node of nodes) { if (String(node.key) === String(id)) return node.title; const child = findModuleLabel(node.children || [], id); if (child) return child }
+    for (const node of nodes) { if (String(node.value) === String(id)) return node.label; const child = findModuleLabel(node.children || [], id); if (child) return child }
     return null
   }
   const currentModuleLabel = computed(() => sidebarSelectedModuleId.value === null ? '全部模块' : findModuleLabel(projectInfo.allProductModuleTreeCache.data, sidebarSelectedModuleId.value) || `模块 ${sidebarSelectedModuleId.value}`)

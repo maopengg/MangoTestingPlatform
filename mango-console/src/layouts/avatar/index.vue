@@ -30,7 +30,7 @@
   import { IconCaretDown } from '@arco-design/web-vue/es/icon'
   import useUserStore from '@/store/modules/user'
   import { useRouter } from 'vue-router'
-  import { disconnectWebSocket } from '@/utils/socket'
+  import { disconnectWebSocket } from '@/utils/connection/socket'
 
   // 导入联系作者组件
   import ContactAuthor from '@/views/index/components/ContactAuthor.vue'

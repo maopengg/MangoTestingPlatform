@@ -47,9 +47,12 @@ class TestApiInfo:
             log.api.debug(f'API执行报错：{error}')
             raise error
         finally:
-            self.test_setup.close_grpc_channels()
-            self.test_setup.close_mcp_sessions()
-            self.test_setup.close_db_connections()
+            try:
+                self.test_setup.close_downloads()
+            finally:
+                self.test_setup.close_grpc_channels()
+                self.test_setup.close_mcp_sessions()
+                self.test_setup.close_db_connections()
 
     def save_api_info(self, api_info: ApiInfo, response: ApiExecutionResponse):
         res = response.model_dump()

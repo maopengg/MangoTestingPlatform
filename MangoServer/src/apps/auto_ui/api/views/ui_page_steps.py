@@ -139,7 +139,7 @@ class PageStepsViews(ViewSet):
         """
         queryset = self.model.objects.filter(page=request.query_params.get('page_id'))
         res = PageStepsCRUD().filter_queryset_by_data_scope(request, queryset).values_list('id', 'name')
-        return ResponseData.success(RESPONSE_MSG_0087, [{'key': _id, 'title': name} for _id, name in res])
+        return ResponseData.success(RESPONSE_MSG_0087, [{'value': _id, 'label': name} for _id, name in res])
 
     @action(methods=['GET'], detail=False)
     @error_response('ui')

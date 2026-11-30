@@ -18,7 +18,7 @@ export function setup(overrides = {}) {
   const user = vue.reactive({ userId: 1, roleId: 2, token: 'example-session', selected_environment: 0 }), permission = vue.reactive({ permissionKeys: ['timing.system_jobs:read'] })
   const modules = { vue: { ...vue, onMounted: f => callbacks.mount.push(f), onActivated: f => callbacks.activate.push(f), onDeactivated: f => callbacks.deactivate.push(f), onBeforeUnmount: f => callbacks.unmount.push(f) },
     'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission },
-    '@/api/system/tasks': { getSystemTaskSystemJobs: query => { reads.push(structuredClone(query)); return overrides.read?.(query) ?? Promise.resolve(ok([row()])) },
+    '@/api/system/scheduling/tasks': { getSystemTaskSystemJobs: query => { reads.push(structuredClone(query)); return overrides.read?.(query) ?? Promise.resolve(ok([row()])) },
       postSystemTaskSystemJobTrigger: key => { writes.push(key); return overrides.trigger?.(key) ?? Promise.resolve(ok({ fire_id: 0, status: 3 })) } },
     '@arco-design/web-vue': { Message: Object.fromEntries(['success', 'error', 'warning'].map(name => [name, value => messages.push([name, value])])),
       Modal: { confirm(options) { const handle = { options, closed: false, close() { this.closed = true } }; confirms.push(handle); return handle } } } }
@@ -30,7 +30,7 @@ export function setup(overrides = {}) {
       if (name in modules) return modules[name]
       if (name.startsWith('.')) return load(path.resolve(path.dirname(file), name) + '.ts')
       if (name.startsWith('@/')) return load(path.resolve('src', name.slice(2)) + '.ts')
-      { if (['@/utils/load-error', '@/utils/api-response'].includes(name)) return loadFeedbackModule(name); throw Error('Unexpected dependency ' + name) }
+      { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(name)) return loadFeedbackModule(name); throw Error('Unexpected dependency ' + name) }
     })
     return exports
   }

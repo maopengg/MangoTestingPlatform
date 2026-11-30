@@ -1,5 +1,5 @@
-import { normalizeEmptyListTotal } from '@/utils/api-response'
-import { normalizeIdSearchParams } from '@/utils/id-search'
+import { normalizeEmptyListTotal } from '@/utils/request/api-response'
+import { normalizeIdSearchParams } from '@/utils/search/id-search'
 
 export type StrategyId = string | number
 export interface StrategyRecord {
@@ -12,7 +12,7 @@ export interface StrategyRecord {
 }
 export interface StrategyDraft { name: string; cron: string }
 export interface StrategyPayload extends StrategyDraft { trigger_type: 'cron'; id?: StrategyId }
-export interface StrategyUserOption { key: StrategyId; title: string }
+export interface StrategyUserOption { value: StrategyId; label: string }
 
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('Invalid timing strategy object')
@@ -56,9 +56,9 @@ export function parseStrategyUsers(value: unknown): StrategyUserOption[] {
   if (!Array.isArray(result.data)) throw Error('Invalid timing strategy users')
   const options = result.data.map(value => {
     const row = object(value)
-    return { key: id(row.key), title: text(row.title) }
+    return { value: id(row.value), label: text(row.label) }
   })
-  if (new Set(options.map(item => String(item.key))).size !== options.length) throw Error('Duplicate timing strategy user')
+  if (new Set(options.map(item => String(item.value))).size !== options.length) throw Error('Duplicate timing strategy user')
   return options
 }
 export function createStrategyDraft(row: StrategyRecord | null = null): StrategyDraft { return { name: row?.name ?? '', cron: row?.cron ?? '' } }

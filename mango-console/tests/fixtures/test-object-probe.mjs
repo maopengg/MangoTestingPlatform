@@ -4,7 +4,7 @@ import Arco, { Modal } from '@arco-design/web-vue'
 import '@arco-design/web-vue/dist/arco.css'
 import '../../src/styles/index.css'
 import source from '../../src/views/config/test-object/components/TestConnectionDialog.vue?raw'
-import { applyDisplayDensity, scaleDensityLength } from '../../src/hooks/useDisplayDensity'
+import { applyDisplayDensity, scaleDensityLength } from '../../src/hooks/app/useDisplayDensity'
 
 applyDisplayDensity('auto')
 const style = document.createElement('style')

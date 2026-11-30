@@ -462,6 +462,13 @@ class ModuleCoverageScanMixin:
             payload,
             current,
         )
+        # 扫描允许保留未匹配接口，但显式绑定修正不能用空目标创建增量快照。
+        if target is None or binding_status != ModuleCoverageApiInfoBindingStatus.BOUND:
+            raise AutoApiError(QUALITY_COVERAGE_INVALID,
+                               value=(binding_reason or "未找到有效的ApiInfo绑定目标",))
+        if api_info_revision_id is not None and target_revision is None:
+            raise AutoApiError(QUALITY_COVERAGE_INVALID,
+                               value=("api_info_revision_id 不属于指定 ApiInfo",))
         same_binding = (
                 current.api_info_id == target.id
                 and (

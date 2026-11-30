@@ -1,4 +1,4 @@
-import { cloneLosslessJson } from '@/utils/lossless-json'
+import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
 import { exampleParameterValues } from './config'
 import type { MethodItem, MethodParameter, MethodTypeGroup } from './types'
 

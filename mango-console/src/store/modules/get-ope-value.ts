@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
-import { getSystemCacheDataKeyValue } from '@/api/system/cache_data'
-import { mergeUiMethodCatalog } from '@/utils/assertion-catalog'
+import { getSystemCacheDataKeyValue } from '@/api/system/operations/cache-data'
+import { mergeUiMethodCatalog } from '@/utils/assertion/assertion-catalog'
 
 // 参数配置项类型
 interface ParameterItem {

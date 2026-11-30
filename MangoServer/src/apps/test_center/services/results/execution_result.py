@@ -21,6 +21,7 @@ from src.apps.test_center.models import ExecutionResult, TestSuite, TestSuiteDet
 from src.apps.test_center.selectors.execution_result import ExecutionResultAccessSelector
 from src.apps.test_center.services.results.result_file import ExecutionResultFileService
 from src.common.logging import log
+from src.common.logging.diagnostics import safe_exception_diagnostics
 from src.common.storage import build_public_file_url, delete_current_storage_file, iter_current_storage_files
 
 
@@ -361,23 +362,23 @@ class ExecutionResultService:
                 total=Sum('result_size'),
             )['total'] or 0,
             'source_type_options': [
-                {'key': key, 'title': title}
+                {'value': key, 'label': title}
                 for key, title in cls.SOURCE_TYPE_NAMES.items()
             ],
             'target_type_options': [
-                {'key': key, 'title': title}
+                {'value': key, 'label': title}
                 for key, title in cls.TARGET_TYPE_NAMES.items()
             ],
-            'status_options': TaskEnum.get_option(),
+            'status_options': TaskEnum.get_option(k='value', v='label'),
             'test_env_options': EnvironmentEnum.get_option(),
             'result_state_options': [
-                {'key': 'available', 'title': '结果可用'},
-                {'key': 'cleaned', 'title': '已清理'},
-                {'key': 'empty', 'title': '无完整结果'},
+                {'value': 'available', 'label': '结果可用'},
+                {'value': 'cleaned', 'label': '已清理'},
+                {'value': 'empty', 'label': '无完整结果'},
             ],
             'is_latest_options': [
-                {'key': 'true', 'title': '最新结果'},
-                {'key': 'false', 'title': '历史结果'},
+                {'value': 'true', 'label': '最新结果'},
+                {'value': 'false', 'label': '历史结果'},
             ],
         }
 
@@ -682,34 +683,48 @@ class ExecutionResultService:
     @classmethod
     def clear_expired_result_data(cls, retention_days: int | None = None) -> int:
         retention_days = retention_days or cls.retention_days()
+        return cls._cleanup_expired_result_rows(retention_days)['updated_count']
+
+    @classmethod
+    def _cleanup_expired_result_rows(cls, retention_days: int) -> dict[str, int]:
         cutoff_time = timezone.now() - timedelta(days=retention_days)
         queryset = ExecutionResult.objects.filter(
             cls.result_payload_filter(),
             create_time__lt=cutoff_time,
             result_cleaned=False,
         )
-        updated = 0
+        updated = deleted = failed = 0
         now = timezone.now()
         for item in queryset.distinct().iterator(chunk_size=200):
             if item.result_object_key:
                 try:
                     default_storage.delete(item.result_object_key)
-                except Exception:
-                    log.system.exception(f'执行结果文件删除失败，保留待重试状态：result_id={item.id}')
+                except Exception as error:
+                    failed += 1
+                    _, frames = safe_exception_diagnostics(error)
+                    log.system.error(
+                        '执行结果关联文件删除失败，保留待重试状态：result_id=%s type=%s traceback=%s',
+                        item.id, type(error).__name__, frames,
+                    )
                     continue
+                deleted += 1
             item.result_data = None
             item.result_cleaned = True
             item.result_cleaned_at = now
             item.save(update_fields=['result_data', 'result_cleaned', 'result_cleaned_at', 'update_time'])
             updated += 1
-        return updated
+        return {
+            'updated_count': updated,
+            'linked_deleted_file_count': deleted,
+            'linked_failed_file_count': failed,
+        }
 
     @classmethod
     def cleanup_expired(cls, retention_days: int | None = None) -> dict:
         retention_days = retention_days or cls.retention_days()
         return {
             'retention_days': retention_days,
-            'updated_count': cls.clear_expired_result_data(retention_days),
+            **cls._cleanup_expired_result_rows(retention_days),
             **cls.cleanup_expired_storage_files(retention_days),
         }
 

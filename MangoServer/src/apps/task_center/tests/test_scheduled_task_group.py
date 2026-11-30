@@ -190,5 +190,5 @@ class ScheduledTaskGroupServiceTests(TestCase):
         options = ScheduledTaskGroupService.options([self.product.id])
 
         self.assertEqual(len(options), 1)
-        self.assertEqual(options[0]['title'], '测试回归')
+        self.assertEqual(options[0]['label'], '测试回归')
         self.assertEqual(options[0]['project_product_id'], self.product.id)

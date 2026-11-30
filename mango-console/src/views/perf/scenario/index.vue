@@ -105,23 +105,23 @@
 </template>
 
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { Message, Modal } from '@arco-design/web-vue'
   import { onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import ScenarioCreateDialog from './components/ScenarioCreateDialog.vue'
   import useUserStore from '@/store/modules/user'
-  import { usePagination } from '@/hooks/table'
-  import { formatModulePath, formatProjectProductPath } from '@/utils/business-format'
+  import { usePagination } from '@/hooks/table/table'
+  import { formatModulePath, formatProjectProductPath } from '@/utils/formatting/business-format'
   import { deletePerfScenario, getPerfScenarios, updatePerfScenario } from '@/api/perf'
   import { loadTypeOptions, scenarioColumns, scenarioScrollX } from './config'
   import { selectionId } from './create'
   import { copyScenarioFilters, createScenarioFilters, readScenarioRows, scenarioQuery, scenarioSuccess } from './list'
   import type { ScenarioRow } from './list'
-  import type { NavigationCreateSource } from '@/utils/navigation-create-defaults'
+  import type { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
 
   const route = useRoute(), router = useRouter(), user = useUserStore()
   const navigationCreateRef = ref<NavigationCreateSource | null>(null)

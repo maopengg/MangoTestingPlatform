@@ -1,5 +1,6 @@
 <template>
   <TableBody
+    data-onboarding="case-details"
     ref="tableBody"
     :embedded="props.embedded"
     :show-embedded-header="props.embedded"
@@ -320,7 +321,7 @@
                             </strong>
                           </div>
                           <a-tag :color="enumStore.status_colors[record.status]" size="small">
-                            {{ enumStore.task_status[record.status]?.title || '-' }}
+                            {{ enumStore.task_status[record.status]?.label || '-' }}
                           </a-tag>
                         </div>
 
@@ -603,18 +604,18 @@
 
 </template>
 <script lang="ts" setup>
-  import { scaleDensityPixels } from '@/hooks/useDisplayDensity'
-  import { usePagePolling, isPendingExecution, type PollingContext } from '@/hooks/use-page-polling'
+  import { scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
+  import { usePagePolling, isPendingExecution, type PollingContext } from '@/hooks/request/use-page-polling'
   import { computed, nextTick, onMounted, onUnmounted, onDeactivated, reactive, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
   import { IconDesktop } from '@arco-design/web-vue/es/icon'
 
   import { useRoute } from 'vue-router'
-  import { usePageData } from '@/store/page-data'
+  import { usePageData } from '@/store/modules/page-data'
   import { createUiCaseVariableFields } from './config'
   import { useCaseStepList } from './composables/useCaseStepList'
   import type { CaseStepRow } from './step-list'
-  import { formatModulePath } from '@/utils/business-format'
+  import { formatModulePath } from '@/utils/formatting/business-format'
   import { useCaseExecution } from './composables/useCaseExecution'
   import type { CaseExecutionLaunch, CaseExecutionTask } from './case-execution'
   import { useCaseStepExecution } from './composables/useCaseStepExecution'
@@ -629,31 +630,31 @@
   import KeyValueList from '@/components/forms/KeyValueList.vue'
   import DataSourceOperationList from '@/components/forms/DataSourceOperationList.vue'
   import DataFactoryCaseConfigPanel from '@/components/DataFactory/CaseConfigPanel.vue'
-  import UiCaseStepCreateDialog from '@/components/business/UiCaseStepCreateDialog.vue'
+  import UiCaseStepCreateDialog from '@/components/business/uitest/steps/UiCaseStepCreateDialog.vue'
   import UiCaseStepRetryEditor from './components/UiCaseStepRetryEditor.vue'
   import UiCaseStepUrlSwitch from './components/UiCaseStepUrlSwitch.vue'
   import { useCaseStepStructure } from './composables/useCaseStepStructure'
   import { useUiCaseConfiguration } from './composables/useUiCaseConfiguration'
   import { useCaseConfigurationOptions } from './composables/useCaseConfigurationOptions'
   import { bootstrapUiCaseContextId, firstUiCaseContextId } from './case-configuration'
-  import { uiCaseAssetObject, type UiCaseAssetId } from '@/components/business/ui-case-step-create'
+  import { uiCaseAssetObject, type UiCaseAssetId } from '@/components/business/uitest/steps/ui-case-step-create'
   import type { CaseStepStructureChange } from './step-structure'
-  import UiLiveStreamPanel from '@/components/business/UiLiveStreamPanel.vue'
-  import VariableReferencePanel from '@/components/business/VariableReferencePanel.vue'
-  import ExecutionResultHistoryDrawer from '@/components/business/ExecutionResultHistoryDrawer.vue'
+  import UiLiveStreamPanel from '@/components/business/uitest/workbench/UiLiveStreamPanel.vue'
+  import VariableReferencePanel from '@/components/business/variables/VariableReferencePanel.vue'
+  import ExecutionResultHistoryDrawer from '@/components/business/execution/ExecutionResultHistoryDrawer.vue'
   import BaseSidePanel from '@/components/overlays/BaseSidePanel.vue'
   import JsonDisplay from '@/components/display/JsonDisplay.vue'
   import TipMessage from '@/components/feedback/TipMessage.vue'
   import UiCaseExecutionResult from '@/components/reports/UiCaseExecutionResult.vue'
   import PageStepsDetails from '@/views/uitest/page-steps/details/index.vue'
   import type { FactoryConfigSummary } from '@/components/DataFactory/case-config-record'
-  import type { UiCaseFrontCustomItem, UiCaseFrontSqlItem, UiCasePosteriorSqlItem } from '@/types/ui-test/case'
+  import type { UiCaseFrontCustomItem, UiCaseFrontSqlItem, UiCasePosteriorSqlItem } from '@/types/uitest/case'
   import {
     COMMON_ENV_VALUE,
     normalizeEnvironmentSelectChange,
     normalizeEnvironmentValues,
     toEnvironmentSelectValue,
-  } from '@/utils/environment-scope'
+  } from '@/utils/environment/environment-scope'
 
   const userStore = useUserStore()
   const enumStore = useEnum()
@@ -701,13 +702,10 @@
   ].filter(item => item.resource.error.value).map(item => ({ label: item.label, message: item.resource.error.value, loading: item.resource.loading.value, retry: () => item.resource.load() })))
 
   const sqlEnvironmentOptions = computed(() =>
-    (enumStore.environment_type || []).map((item: { title: string; key: number | string }) => ({
-      label: item.title,
-      value: item.key,
-    }))
+    enumStore.environment_type
   )
   const caseVariableEnvironmentOptions = computed(() => [
-    { key: COMMON_ENV_VALUE, title: '环境通用' },
+    { value: COMMON_ENV_VALUE, label: '环境通用' },
     ...enumStore.environment_type,
   ])
   const caseVariableFields = computed(() => createUiCaseVariableFields(
@@ -932,8 +930,8 @@
   function getEnumTitle(options: unknown, value: unknown, fallback = '-') {
     if (value === null || value === undefined || value === '') return fallback
     if (!Array.isArray(options)) return fallback
-    const item = options.find(item => item && typeof item === 'object' && !Array.isArray(item) && String(uiCaseAssetObject(item).key) === String(value))
-    const title = item ? uiCaseAssetObject(item).title : null
+    const item = options.find(item => item && typeof item === 'object' && !Array.isArray(item) && String(uiCaseAssetObject(item).value) === String(value))
+    const title = item ? uiCaseAssetObject(item).label : null
     return typeof title === 'string' ? title : fallback
   }
 

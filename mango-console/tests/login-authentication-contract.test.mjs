@@ -21,9 +21,10 @@ test('login response mapping excludes extra fields and preserves nullable guest 
 test('authentication adapters preserve endpoints and explicitly map credentials', async () => {
   const exports = {}, calls = []
   const source = readFileSync('src/api/user/authentication.ts', 'utf8')
-  new Function('exports', 'require', compile(source))(exports, name => name === '@/api/http'
-    ? { post: async options => { calls.push(options); return { code: 200 } } }
-    : { login: '/login', register: '/register' })
+  new Function('exports', 'require', compile(source))(exports, name => {
+    assert.equal(name, '@/api/http')
+    return { post: async options => { calls.push(options); return { code: 200 } } }
+  })
   await exports.loginAccount('person@example.com', 'fixture-digest')
   await exports.registerAccount('Example', 'person@example.com')
   await exports.resetAccountPassword('person@example.com')
@@ -39,9 +40,12 @@ function menuHarness() {
   const read = source.slice(source.indexOf('    async getRoutes('), source.indexOf('    clearPermissionRoute('))
   const init = source.slice(source.indexOf('    async initPermissionRoute('), source.indexOf('    isEmptyPermissionRoute('))
   const pending = deferred(), registered = [], removed = [], old = [{ path: '/old' }]
-  const actions = new Function('post', 'getMenuListByRoleId', 'generatorRoutes', 'mapTwoLevelRouter', 'findRootPathRoute', 'router', 'constantRoutes', 'removed',
+  const actions = new Function('post', 'generatorRoutes', 'mapTwoLevelRouter', 'findRootPathRoute', 'router', 'constantRoutes', 'removed',
     `let removePermissionRoutes = [() => removed.push('old')]; ${compile(`const actions = {${read}${init}}`)}; return actions`
-  )(() => pending.promise, '/menu', value => value, value => value, () => '/index/home', { addRoute: route => { registered.push(route); return () => {} } }, [], removed)
+  )(options => {
+    assert.deepEqual(options, { url: '/menu', data: {} })
+    return pending.promise
+  }, value => value, value => value, () => '/index/home', { addRoute: route => { registered.push(route); return () => {} } }, [], removed)
   const state = { ...actions, permissionRoutes: old, permissionKeys: ['old:read'], isSuperAdmin: false, homePath: '/old' }
   return { pending, registered, removed, state, old }
 }

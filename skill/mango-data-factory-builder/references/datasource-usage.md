@@ -6,9 +6,14 @@
 | --- | --- | --- |
 | MySQL／其他 SQL | 实体、模板构造 SQL 数据；自增/数据库生成列跳过，输出插入后真实值 | SQL 行删除不等于 ES、Redis 或文件已清理 |
 | ES 派生文档 | 业务异步同步产生；工厂用 cleanup_resources，API 创建用 Case resource_cleanup | 平台不会自动创建索引、模拟业务同步，也没有独立 ES 工厂模板 |
-| Redis | 按当前工具 Schema 做获准查询，或正式 Case 已保存的受支持操作 | 数据源有执行审计不等于已有工厂 Redis 自动清理；不能猜键、清空库或扫描前缀批删 |
+| Redis | 查询仍只读；Case 副作用用当前 `resource_cleanup` Schema 的 Redis 规则，关联本轮工厂明细或已登记API资源，精确清理key/hash field | 不等于独立Redis工厂或工厂模板自动清理；不能猜键、清空库或扫描前缀批删 |
 
 查询能力不构成写入授权；不使用脚本、临时 Case 或 Redis/ES 工具绕过 MCP SQL 直查禁令。资源由 API 创建时，读取 API Case Skill 的资源清理教程，不伪造工厂执行记录。
+
+Case Redis规则须读取当前`get_api_case_resource_cleanup_schema`，核对部署版本后配置；使用真实工厂明细别名、
+执行缓存键、身份/租户字段和实际请求路径，不填历史执行ID或猜测对象ID。登记前目标须不存在，同一hash
+其他field不纳入清理。只保存值指纹，值变化拒删；失败或中断只恢复原台账，不重跑业务请求。教程见
+[API资源清理](../../mango-api-case-builder/references/api-created-resource-cleanup.md#redis-side-effects)。
 
 ## 三种身份、两种语法
 

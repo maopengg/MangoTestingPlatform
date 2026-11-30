@@ -1,4 +1,4 @@
-import { cloneLosslessJson } from '@/utils/lossless-json'
+import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
 import type { DataFactoryOutputConfig } from '@/types/data-factory'
 
 export type FactoryConfigId = number | string

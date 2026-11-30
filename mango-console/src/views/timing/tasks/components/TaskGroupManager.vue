@@ -203,8 +203,8 @@
 </template>
 
 <script lang="ts" setup>
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
-import { scaleDensityPixels } from '@/hooks/useDisplayDensity'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
+import { scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
 import { onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Message, Modal } from '@arco-design/web-vue'
@@ -216,9 +216,9 @@ import ExecutionSceneTagGrid from '@/components/display/ExecutionSceneTagGrid.vu
 import { useEnum } from '@/store/modules/get-enum'
 import useUserStore from '@/store/modules/user'
 import usePermissionStore from '@/store/modules/permission'
-import { usePagination } from '@/hooks/table'
-import { deleteScheduledTaskGroup, getScheduledTaskGroupDetail, updateScheduledTaskGroup, triggerScheduledTaskGroup, getLatestTaskGroupExecutions, resendTaskGroupNotice } from '@/api/system/tasks'
-import { formatProjectProductPath } from '@/utils/business-format'
+import { usePagination } from '@/hooks/table/table'
+import { deleteScheduledTaskGroup, getScheduledTaskGroupDetail, updateScheduledTaskGroup, triggerScheduledTaskGroup, getLatestTaskGroupExecutions, resendTaskGroupNotice } from '@/api/system/scheduling/tasks'
+import { formatProjectProductPath } from '@/utils/formatting/business-format'
 import { readTaskEditorOptions, taskEditorResponse, type TaskEditorId } from '../task-editor-records'
 import { taskListId } from '../task-list-records'
 import { readTaskGroupEditorDetail, taskGroupPayload } from '../task-group-editor-records'
@@ -248,7 +248,7 @@ const busy = (id: TaskEditorId) => pendingGroups.has(String(id))
 function acquire(id: TaskEditorId) { if (busy(id)) return false; pendingGroups.add(String(id)); return true }
 function release(id: TaskEditorId) { pendingGroups.delete(String(id)) }
 function optionTitle(options: unknown, value: TaskEditorId) {
-  try { return readTaskEditorOptions(options ?? []).find(item => String(item.key) === String(value))?.title ?? String(value) }
+  try { return readTaskEditorOptions(options ?? []).find(item => String(item.value) === String(value))?.label ?? String(value) }
   catch { return String(value) }
 }
 function load() { return list.load() }

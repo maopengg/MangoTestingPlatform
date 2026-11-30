@@ -20,9 +20,9 @@ function setup(read = async id => detail(id)) {
     base, props: { contextKey: 'fixture-account-a' },
     modules: {
       vue: { ...vue, onBeforeUnmount: fn => hooks.push(fn), onDeactivated: fn => hooks.push(fn) },
-      '@/api/system/execution_result': { getExecutionResultDetailResolved: id => { calls.push(id); return read(id) } },
-      '@/utils/load-error': { reportLoadError: (...args) => messages.push(args) },
-      '@/hooks/table': { useTable: () => ({ indexColumn: { key: 'index' } }), useTableColumn: v => v },
+      '@/api/system/reports/execution-result': { getExecutionResultDetailResolved: id => { calls.push(id); return read(id) } },
+      '@/utils/request/load-error': { reportLoadError: (...args) => messages.push(args) },
+      '@/hooks/table/table': { useTable: () => ({ indexColumn: { key: 'index' } }), useTableColumn: v => v },
     },
   })
   return { ...h, calls, messages, hooks, destroy() { hooks.forEach(fn => fn()); h.close() } }
@@ -113,7 +113,7 @@ test('storage read rejection shows feedback and can be retried', async () => {
 
 function loadApi(dependencies) {
   const exports = {}
-  const code = ts.transpileModule(readFileSync('src/api/system/execution_result.ts', 'utf8'), {
+  const code = ts.transpileModule(readFileSync('src/api/system/reports/execution-result.ts', 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
   }).outputText
   new Function('exports', 'require', code)(exports, name => dependencies[name])

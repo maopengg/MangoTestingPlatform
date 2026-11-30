@@ -8,6 +8,8 @@ import re
 from functools import wraps
 from typing import Any
 
+from sqlalchemy.dialects.mysql import BIT as MySQLBit
+
 from src.apps.data_factory.enums import DataFactoryGeneratorTypeEnum
 from src.apps.data_factory.exceptions import (
     DATA_FACTORY_DISCOVER_REQUIRED,
@@ -241,6 +243,9 @@ class DataFactoryDiscover:
         name = column["name"]
         label = column.get("comment") or name
         db_type = str(column["type"])
+        # SQLAlchemy 将 MySQL BIT(n) 统一打印为 BIT，必须保留位宽，不能把多比特值当布尔值。
+        if isinstance(column["type"], MySQLBit):
+            db_type = f'BIT({column["type"].length or 1})'
         platform_type = cls.normalize_type(db_type)
         enum_options = cls.extract_enum_options(db_type, label, platform_type)
         enum_values = [item["value"] for item in enum_options]
@@ -346,6 +351,8 @@ class DataFactoryDiscover:
     @staticmethod
     def normalize_type(db_type: str) -> str:
         upper = db_type.upper()
+        if re.fullmatch(r'BIT\s*\(\s*1\s*\)', upper.strip()):
+            return "boolean"
         if any(item in upper for item in ["BIGINT", "INTEGER", "INT", "SMALLINT"]):
             return "integer"
         if any(item in upper for item in ["DECIMAL", "NUMERIC", "FLOAT", "DOUBLE", "REAL"]):

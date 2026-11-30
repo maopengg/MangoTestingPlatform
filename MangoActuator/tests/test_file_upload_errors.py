@@ -6,7 +6,7 @@ from unittest.mock import ANY, AsyncMock, patch
 
 import httpx
 
-from src.network.http.apis.base import ApiError as HttpApiError
+from src.network.http.apis.base import ApiError as HttpApiError, BaseHttpClient
 from src.network.http.apis.system import SystemApi
 
 
@@ -16,7 +16,7 @@ class FileUploadErrorTest(unittest.IsolatedAsyncioTestCase):
         with tempfile.NamedTemporaryFile(suffix='.jpg', delete=False) as file_obj:
             file_obj.write(b'picture')
             self.file_path = file_obj.name
-        self.client = SimpleNamespace(post=AsyncMock())
+        self.client = SimpleNamespace(post=AsyncMock(), timeout=15)
         self.api = SystemApi(
             self.client,
             SimpleNamespace(get_headers=lambda: {'Authorization': 'masked'}),
@@ -47,6 +47,13 @@ class FileUploadErrorTest(unittest.IsolatedAsyncioTestCase):
 
         self.assertFalse(result.success)
         self.assertEqual(result.error_type, 'invalid_response')
+
+    async def test_http_client_exposes_configured_upload_timeout(self):
+        client = BaseHttpClient(base_url='https://platform.example.com/api/', timeout=27)
+        try:
+            self.assertEqual(client.timeout, 27)
+        finally:
+            await client.close()
 
     async def test_connection_error_is_retried_and_classified(self):
         request = httpx.Request('POST', 'http://platform.example/api/system/file')

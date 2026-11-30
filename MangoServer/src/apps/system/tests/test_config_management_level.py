@@ -7,6 +7,17 @@ from src.apps.system.services.configuration.system_config import API_WORKER_DESI
 
 
 class ConfigManagementLevelTests(SimpleTestCase):
+    def test_api_trace_retention_has_separate_registered_defaults(self):
+        definitions = {item.key: item for item in SYSTEM_CONFIG_REGISTRY}
+        success = definitions['API_CASE_TRACE_SUCCESS_RETENTION_DAYS']
+        failure = definitions['API_CASE_TRACE_RETENTION_DAYS']
+        self.assertEqual(success.default_value, 15)
+        self.assertEqual(failure.default_value, 30)
+        self.assertIn('成功/跳过', success.describe)
+        self.assertIn('失败', failure.describe)
+        self.assertEqual(success.group, 'retention')
+        self.assertEqual(failure.group, 'retention')
+
     def test_model_persists_supported_management_levels(self):
         field = CacheData._meta.get_field("management_level")
 

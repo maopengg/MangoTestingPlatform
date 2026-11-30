@@ -25,33 +25,25 @@
   </div>
   <Setting ref="settingRef" />
   <SearchContent ref="searchContentRef" />
+  <MangoOnboardingHost />
 </template>
 
 <script lang="ts">
   import { defineComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-  import useEmit from '@/hooks/useEmit'
-  import { AxiosResponse } from 'axios'
-  import UserTokenExpiredInterceptor from '@/api/interceptors/UserTokenExpiredInterceptor'
-  import useAxios from '@/hooks/useAxios'
+  import useEmit from '@/hooks/app/useEmit'
   import useAppConfigStore from '@/store/modules/app-config'
-  import { applyDisplayDensity } from '@/hooks/useDisplayDensity'
+  import { applyDisplayDensity } from '@/hooks/app/useDisplayDensity'
   import { DeviceType } from '@/store/types'
-  import CustomRequestInterceptor from '@/api/interceptors/CustomRequestInterceptor'
+  import MangoOnboardingHost from '@/components/overlays/MangoOnboardingHost.vue'
 
   export default defineComponent({
     name: 'Layout',
+    components: { MangoOnboardingHost },
     setup() {
       const settingRef = ref()
       const searchContentRef = ref()
       const appStore = useAppConfigStore()
       const emitter = useEmit()
-      const axios = useAxios()
-      axios.interceptors.request.use((config) => {
-        return CustomRequestInterceptor(config)
-      })
-      axios.interceptors.response.use((response: AxiosResponse): AxiosResponse => {
-        return UserTokenExpiredInterceptor(response)
-      })
       emitter?.on('show-setting', () => {
         settingRef.value?.openDrawer()
       })

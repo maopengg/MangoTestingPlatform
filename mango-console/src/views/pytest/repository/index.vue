@@ -252,7 +252,7 @@
 </template>
 
 <script lang="ts" setup>
-import { reportLoadError, runLoadRequest } from '@/utils/load-error'
+import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
 
   import {
     computed,
@@ -298,7 +298,7 @@ import { reportLoadError, runLoadRequest } from '@/utils/load-error'
   import CodeEditor from '@/components/editors/CodeEditor.vue'
   import useAppConfigStore from '@/store/modules/app-config'
   import useUserStore from '@/store/modules/user'
-  import { usePagePolling } from '@/hooks/use-page-polling'
+  import { usePagePolling } from '@/hooks/request/use-page-polling'
 
   interface TreeCache {
     revision: string

@@ -13,9 +13,9 @@ function setup(read, { initialLoading = false, initialRows = [{id:'9007199254740
   const user=Vue.reactive({userId:1,roleId:1,token:'fixture'}), feedback=[],cleanups=[], activations=[], deactivations=[]
   let closes=0
   const modules={vue:{...Vue,onBeforeUnmount:fn=>cleanups.push(fn),onDeactivated:fn=>deactivations.push(fn),onActivated:fn=>activations.push(fn)},
-    '@/store/modules/user':{default:()=>user},'@/utils/load-error':{reportLoadError:error=>feedback.push(error)}}
+    '@/store/modules/user':{default:()=>user},'@/utils/request/load-error':{reportLoadError:error=>feedback.push(error)}}
   const exports={}
-  const code=ts.transpileModule(readFileSync('src/hooks/useCaseReferenceCounts.ts','utf8'),{
+  const code=ts.transpileModule(readFileSync('src/hooks/execution/useCaseReferenceCounts.ts','utf8'),{
     compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
   }).outputText
   new Function('exports','require',code)(exports,id=>modules[id])
@@ -161,7 +161,7 @@ test('reference drawer paginates, supports UI and ignores responses after closin
   const state=harness('ApiInfoBoundCases','open,pagination,rows,loading,casePanel,openCase,close',{
     base:path.resolve('src/views/apitest/info'),props:{referenceMode:true,domain:'ui',readCases:(id,page,pageSize)=>{
       const pending=deferred();requests.push({id,page,pageSize,pending});return pending.promise}},
-    modules:{'@/store/modules/user':{default:()=>user},'@/hooks/table':loadTableHooks()},
+    modules:{'@/store/modules/user':{default:()=>user},'@/hooks/table/table':loadTableHooks()},
   })
   const first=state.open({id:7,name:'Variable'})
   assert.deepEqual([requests[0].id,requests[0].page,requests[0].pageSize],[7,1,20])
@@ -177,7 +177,7 @@ test('reference page size is sent to the server and reopening restores the defau
   const state=harness('ApiInfoBoundCases','open,pagination,rows,loading,close',{
     base:path.resolve('src/views/apitest/info'),props:{referenceMode:true,readCases:async(id,page,pageSize)=>{
       requests.push({id,page,pageSize});return {data:[{case_id:page,case_name:'Example'}],totalSize:57}}},
-    modules:{'@/store/modules/user':{default:()=>({})},'@/hooks/table':loadTableHooks()},
+    modules:{'@/store/modules/user':{default:()=>({})},'@/hooks/table/table':loadTableHooks()},
   })
   await state.open({id:7,name:'Variable'})
   state.pagination.page=1;state.pagination.pageSize=50;await state.pagination.onChange()
@@ -193,7 +193,7 @@ test('unpaginated bound cases use local pages without refetching the same snapsh
   const all=Array.from({length:45},(_,index)=>({case_id:index+1,case_name:'Example'}))
   const state=harness('ApiInfoBoundCases','open,pagination,rows,loading',{
     base:path.resolve('src/views/apitest/info'),api:{getApiInfoBoundCases:async()=>{reads++;return {data:all}}},
-    modules:{'@/store/modules/user':{default:()=>({})},'@/hooks/table':loadTableHooks()},
+    modules:{'@/store/modules/user':{default:()=>({})},'@/hooks/table/table':loadTableHooks()},
   })
   await state.open({id:7,name:'API'})
   assert.equal(state.rows.value.length,20);assert.equal(state.pagination.pageCount,45)

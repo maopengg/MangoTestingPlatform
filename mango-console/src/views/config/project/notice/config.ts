@@ -1,6 +1,6 @@
 import type { NoticeDraft } from './types'
-import { useTableIndexColumn, useTableColumn } from '@/hooks/table'
-import { updateTimeColumn, updateUserColumn } from '@/utils/update-user'
+import { useTableIndexColumn, useTableColumn } from '@/hooks/table/table'
+import { updateTimeColumn, updateUserColumn } from '@/components/table/config/update-user'
 type NoticeField = {
   label: string
   required: boolean

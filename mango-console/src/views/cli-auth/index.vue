@@ -14,13 +14,13 @@
 </template>
 
 <script setup lang="ts">
-import { requestFailureMessage } from '@/utils/load-error'
+import { requestFailureMessage } from '@/utils/request/load-error'
 
   import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { authorizeCli } from '@/api/cli-auth'
   import useUserStore from '@/store/modules/user'
-  import { scaleDensityPixels } from '@/hooks/useDisplayDensity'
+  import { scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
   import { authorizationMessages, authorizationStatusText } from './config'
   import {
     authorizationErrorMessage,

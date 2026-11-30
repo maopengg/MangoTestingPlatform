@@ -1,8 +1,8 @@
 
-import { reportLoadError, runLoadRequest } from '@/utils/load-error'
+import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
 import { ref } from 'vue'
 import { getPerfRunMetrics } from '@/api/perf'
-import type { PollingContext } from '@/hooks/use-page-polling'
+import type { PollingContext } from '@/hooks/request/use-page-polling'
 import { readRunMetricPage } from '../records'
 import { mergeRunMetricPoints } from '../metrics'
 import type { RunMetricPage, RunMetricWindow } from '../types'

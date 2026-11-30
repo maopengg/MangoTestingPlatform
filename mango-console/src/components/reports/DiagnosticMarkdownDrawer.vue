@@ -77,7 +77,7 @@
 </template>
 
 <script lang="ts" setup>
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
@@ -85,8 +85,8 @@ import { reportLoadError } from '@/utils/load-error'
   import { IconClose } from '@arco-design/web-vue/es/icon'
   import { MdCatalog, MdPreview } from 'md-editor-v3'
   import 'md-editor-v3/lib/preview.css'
-  import { getSystemTaskDiagnosticMarkdown } from '@/api/system/tasks'
-  import { getSystemTestSuiteDiagnosticMarkdown } from '@/api/system/test_suite'
+  import { getSystemTaskDiagnosticMarkdown } from '@/api/system/scheduling/tasks'
+  import { getSystemTestSuiteDiagnosticMarkdown } from '@/api/system/reports/test-suite'
   import useAppConfigStore from '@/store/modules/app-config'
   import { useUserStoreContext } from '@/store/modules/user'
   import { diagnosticTargetId, isMissingDiagnostic, parseDiagnosticDocument, type DiagnosticDocument } from './diagnostic-markdown'

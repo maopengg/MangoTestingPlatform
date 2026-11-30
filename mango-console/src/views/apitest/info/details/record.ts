@@ -1,4 +1,4 @@
-import { cloneLosslessJson } from '@/utils/lossless-json'
+import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
 import type { ApiInfoId, ApiInfoRecord } from './types'
 
 export function normalizeApiInfoRecord(

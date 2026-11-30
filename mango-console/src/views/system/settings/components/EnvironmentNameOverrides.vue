@@ -36,8 +36,8 @@
   import { ref, toRaw, watch } from 'vue'
 
   interface EnvironmentOption {
-    key: number | string
-    title: string
+    value: number | string
+    label: string
   }
   interface OverrideRow {
     id: number
@@ -68,22 +68,22 @@
       }
       modelError.value = ''
       rows.value = Object.entries(value as Record<string, string>).map(([environment, name]) => ({
-        id: nextId++, environment: props.options.find(option => String(option.key) === environment)?.key ?? environment, name,
+        id: nextId++, environment: props.options.find(option => String(option.value) === environment)?.value ?? environment, name,
       }))
     },
     { immediate: true }
   )
   watch(() => props.options, options => {
     for (const row of rows.value) {
-      row.environment = options.find(option => String(option.key) === String(row.environment))?.key ?? row.environment
+      row.environment = options.find(option => String(option.value) === String(row.environment))?.value ?? row.environment
     }
   })
 
   const optionsFor = (row: OverrideRow) => props.options.map((option) => ({
-    value: option.key,
-    label: option.title,
+    value: option.value,
+    label: option.label,
     disabled: rows.value.some((other) =>
-      other.id !== row.id && String(other.environment) === String(option.key)
+      other.id !== row.id && String(other.environment) === String(option.value)
     ),
   }))
   const addRow = () => {
@@ -95,7 +95,7 @@
     String(row.environment) !== '' &&
     Boolean(row.name.trim()) && row.name.trim().length <= 32
   const isComplete = (row: OverrideRow) => hasValue(row) &&
-    props.options.some(option => String(option.key) === String(row.environment))
+    props.options.some(option => String(option.value) === String(row.environment))
   const publish = (completeRows: OverrideRow[]) => {
     if (new Set(completeRows.map(row => String(row.environment))).size !== completeRows.length) return
     const value = Object.fromEntries(completeRows.map((row) => [String(row.environment), row.name.trim()]))

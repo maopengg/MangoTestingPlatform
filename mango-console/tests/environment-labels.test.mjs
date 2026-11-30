@@ -22,7 +22,7 @@ test('environment field labels no longer use the ambiguous two-character label',
 
 test('renamed environment labels preserve Vue template compilation', () => {
   for (const filename of [
-    'src/components/business/UiElementAiHealPanel.vue',
+    'src/components/business/uitest/elements/UiElementAiHealPanel.vue',
     'src/components/forms/ParametrizeDrawer.vue',
     'src/views/apitest/case/details/index.vue',
     'src/views/gray/repository/index.vue',

@@ -121,7 +121,7 @@
   </div>
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import EvaluationDrawer from './EvaluationDrawer.vue'
   import { computed, ref } from 'vue'

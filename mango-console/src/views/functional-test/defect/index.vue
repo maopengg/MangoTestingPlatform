@@ -23,7 +23,7 @@
                 v-model="filters.status"
                 :loading="enumsLoading"
                 :options="statusOptions"
-                :field-names="fieldNames"
+
                 allow-clear
             /></a-form-item>
             <a-form-item label="严重程度"
@@ -31,7 +31,7 @@
                 v-model="filters.severity"
                 :loading="enumsLoading"
                 :options="severityOptions"
-                :field-names="fieldNames"
+
                 allow-clear
             /></a-form-item>
             <a-form-item label="优先级"
@@ -39,7 +39,7 @@
                 v-model="filters.priority"
                 :loading="enumsLoading"
                 :options="priorityOptions"
-                :field-names="fieldNames"
+
                 allow-clear
             /></a-form-item>
             <a-form-item label="缺陷类型"
@@ -47,7 +47,7 @@
                 v-model="filters.defect_type"
                 :loading="enumsLoading"
                 :options="typeOptions"
-                :field-names="fieldNames"
+
                 allow-clear
             /></a-form-item>
             <a-form-item label="缺陷来源"
@@ -55,7 +55,7 @@
                 v-model="filters.source_type"
                 :loading="enumsLoading"
                 :options="sourceOptions"
-                :field-names="fieldNames"
+
                 allow-clear
             /></a-form-item>
             <a-form-item label="经办人"
@@ -63,7 +63,7 @@
                 v-model="filters.assignee"
                 :loading="usersLoading"
                 :options="userOptions"
-                :field-names="fieldNames"
+
                 allow-search
                 allow-clear
             /></a-form-item>
@@ -72,7 +72,7 @@
                 v-model="filters.reporter"
                 :loading="usersLoading"
                 :options="userOptions"
-                :field-names="fieldNames"
+
                 allow-search
                 allow-clear
             /></a-form-item>
@@ -134,11 +134,11 @@
           </a-space>
         </template>
         <div class="mango-defect-page__feedback">
-          
-          
-          
-          
-          
+
+
+
+
+
           <MangoRequestFeedback v-if="mutationError" :message="(mutationError)" />
           <a-alert v-if="columnStorageError" type="warning"
             >列设置暂未保存。<a-button size="mini" @click="saveColumns">重试保存</a-button></a-alert
@@ -222,7 +222,7 @@
                 class="mango-defect-page__quick-select"
                 :model-value="record.assignee?.id"
                 :options="userOptions"
-                :field-names="fieldNames"
+
                 allow-search
                 allow-clear
                 :loading="rowBusy.get(record.id)?.kind === 'assignee'"
@@ -312,9 +312,9 @@
 </template>
 
 <script lang="ts" setup>
-  import { useDebouncedSearch } from '@/hooks/useDebouncedSearch'
+  import { useDebouncedSearch } from '@/hooks/table/useDebouncedSearch'
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import {
     computed,
@@ -333,11 +333,11 @@ import { reportLoadError } from '@/utils/load-error'
   import TableFooter from '@/components/table/TableFooter.vue'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
-  import { usePagination } from '@/hooks/table'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
+  import { usePagination } from '@/hooks/table/table'
   import { useEnum } from '@/store/modules/get-enum'
   import { getUserName } from '@/api/user/user'
-  import { formatModulePath, formatProjectProductPath } from '@/utils/business-format'
+  import { formatModulePath, formatProjectProductPath } from '@/utils/formatting/business-format'
   import {
     getFunctionalDefectStats,
     getFunctionalDefects,
@@ -380,7 +380,7 @@ import { reportLoadError } from '@/utils/load-error'
     DefectTransitionHandle,
     DefectUserOption,
   } from './types'
-  import type { NavigationCreateSource } from '@/utils/navigation-create-defaults'
+  import type { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
 
   const navigationCreateRef = ref<NavigationCreateSource | null>(null)
   const editorDrawer = ref<DefectEditorHandle | null>(null),
@@ -424,16 +424,15 @@ import { reportLoadError } from '@/utils/load-error'
   const appliedFilters = ref(snapshotDefectFilters(filters))
   const navigationProjectProduct = computed(() => defectId(appliedFilters.value.project_product)),
     navigationModule = computed(() => defectId(appliedFilters.value.module))
-  const fieldNames = { value: 'key', label: 'title' }
   const sourceOptions = computed(() => enumStore.functional_test_defect_source ?? [])
   const typeOptions = computed(() => enumStore.functional_test_defect_type ?? [])
   const severityOptions = computed(() => enumStore.functional_test_defect_severity ?? [])
   const priorityOptions = computed(() => enumStore.functional_test_defect_priority ?? [])
   const statusOptions = computed(() => enumStore.functional_test_defect_status ?? [])
-  const enumTitle = (options: Array<{ key: string | number; title: string }>, value: unknown) =>
-    options.find((item) => item.key === value)?.title ?? '-'
-  const enumSelectOptions = (options: Array<{ key: string | number; title: string }>) =>
-    options.map((item) => ({ value: item.key, label: item.title }))
+  const enumTitle = (options: Array<{ value: string | number; label: string }>, value: unknown) =>
+    options.find((item) => item.value === value)?.label ?? '-'
+  const enumSelectOptions = (options: Array<{ value: string | number; label: string }>) =>
+    options.map((item) => ({ value: item.value, label: item.label }))
   const enumToneClass = (kind: string, value: number) => `is-${kind}-${value}`
   const configuredColumns = ref<DefectColumn[]>(restoreDefectColumns([])),
     columnStorageError = ref(false)

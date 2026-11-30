@@ -4,7 +4,7 @@ import test from 'node:test'
 import ts from 'typescript'
 import * as vue from 'vue'
 
-const source = readFileSync(new URL('../src/hooks/use-project-locked-row-selection.ts', import.meta.url), 'utf8')
+const source = readFileSync(new URL('../src/hooks/apitest/use-project-locked-row-selection.ts', import.meta.url), 'utf8')
 const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText
@@ -15,7 +15,7 @@ function setup(t, initialRows, options) {
   new Function('exports', 'require', compiled)(exports, name => {
     if (name === 'vue') return vue
     if (name === '@arco-design/web-vue') return { Message: { warning: message => messages.push(message) } }
-    if (name === '@/hooks/table') return { useRowSelection: () => ({ selectedRowKeys: vue.ref([]), showCheckedAll: vue.ref(true) }) }
+    if (name === '@/hooks/table/table') return { useRowSelection: () => ({ selectedRowKeys: vue.ref([]), showCheckedAll: vue.ref(true) }) }
     throw new Error(`Unexpected import ${name}`)
   })
   const scope = vue.effectScope()

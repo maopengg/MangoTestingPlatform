@@ -17,7 +17,7 @@
         <template #search>
           <ApiResourceSearchFilters
             :items="headerConditionItems"
-            :field-names="fieldNames"
+
             :enum-store="enumStore"
             :user-list="userOptions"
             @search="onSearchRefresh"
@@ -75,14 +75,14 @@
                 <a-tag :color="enumStore.colors[record.test_env]" size="small">
                   {{
                     enumStore.environment_type.find(
-                      (item) => String(item.key) === String(record.test_env)
-                    )?.title
+                      (item) => String(item.value) === String(record.test_env)
+                    )?.label
                   }}
                 </a-tag>
               </template>
               <template v-else-if="item.key === 'auth_type'" #cell="{ record }">
                 <a-tag :color="enumStore.colors[record.auth_type]" size="small">
-                  {{ enumStore.api_auth_type[record.auth_type]?.title }}
+                  {{ enumStore.api_auth_type[record.auth_type]?.label }}
                 </a-tag>
               </template>
               <template v-else-if="item.key === 'auth_source'" #cell="{ record }">
@@ -97,7 +97,7 @@
               </template>
               <template v-else-if="item.key === 'refresh_mode'" #cell="{ record }">
                 <a-tag :color="enumStore.colors[record.refresh_mode]" size="small">
-                  {{ enumStore.api_auth_refresh_mode[record.refresh_mode]?.title }}
+                  {{ enumStore.api_auth_refresh_mode[record.refresh_mode]?.label }}
                 </a-tag>
               </template>
               <template v-else-if="item.key === 'time_task'" #cell="{ record }">
@@ -109,7 +109,7 @@
               </template>
               <template v-else-if="item.key === 'last_refresh_status'" #cell="{ record }">
                 <a-tag :color="authRefreshStatusColor(record.last_refresh_status)" size="small">
-                  {{ enumStore.api_auth_refresh_status[record.last_refresh_status]?.title }}
+                  {{ enumStore.api_auth_refresh_status[record.last_refresh_status]?.label }}
                 </a-tag>
               </template>
               <template v-else-if="item.key === 'status'" #cell="{ record }">
@@ -176,15 +176,14 @@
   } from 'vue'
   import { useRoute } from 'vue-router'
   import { Message, Modal } from '@arco-design/web-vue'
-  import { formatProjectProductPath, getOptionId } from '@/utils/business-format'
-  import { AUTH_REFRESH_STATUS_COLORS, getStatusTagColor } from '@/utils/status-color'
-  import { usePagination, useRowKey, useRowSelection, useTable } from '@/hooks/table'
-  import { useLatestRequest } from '@/hooks/use-latest-request'
-  import { getFormItems } from '@/utils/datacleaning'
-  import { fieldNames } from '@/setting'
+  import { formatProjectProductPath, getOptionId } from '@/utils/formatting/business-format'
+  import { AUTH_REFRESH_STATUS_COLORS, getStatusTagColor } from '@/utils/formatting/status-color'
+  import { usePagination, useRowKey, useRowSelection, useTable } from '@/hooks/table/table'
+  import { useLatestRequest } from '@/hooks/request/use-latest-request'
+  import { getFormItems } from '@/utils/forms/values'
   import { useEnum } from '@/store/modules/get-enum'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
-  import ApiResourceSearchFilters from '@/components/business/ApiResourceSearchFilters.vue'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
+  import ApiResourceSearchFilters from '@/components/business/apitest/ApiResourceSearchFilters.vue'
   import { getUserName } from '@/api/user/user'
   import {
     getApiAuthConfig,
@@ -192,7 +191,7 @@
     postApiAuthConfigClear,
     putApiAuthConfigStatus,
   } from '@/api/apitest/auth-config'
-  import type { NavigationCreateSource } from '@/utils/navigation-create-defaults'
+  import type { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
   import { createConditionItems, tableColumns, tableScrollX } from './config'
   import type { AuthRecord, AuthEditorHandle, AuthCacheHandle, AuthCodeHandle } from './types'
   import AuthConfigEditor from './components/AuthConfigEditor.vue'
@@ -203,7 +202,7 @@
   const editorRef = ref<AuthEditorHandle | null>(null)
   const codePanelRef = ref<AuthCodeHandle | null>(null)
   const cacheDrawerRef = ref<AuthCacheHandle | null>(null)
-  const userOptions = ref<Array<{ key: number; title: string }>>([])
+  const userOptions = ref<Array<{ value: number | string; label: string }>>([])
   const clearingIds = reactive(new Set<number>())
   const statusUpdatingIds = new Set<number>()
   const enumStore = useEnum()

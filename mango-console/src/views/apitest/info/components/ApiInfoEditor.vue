@@ -47,7 +47,6 @@
           <a-select
             v-else-if="item.key === 'method'"
             v-model="item.value"
-            :field-names="fieldNames"
             :options="methodOptions"
             :placeholder="item.placeholder"
             allow-clear
@@ -83,17 +82,16 @@
   </a-modal>
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, reactive, ref, onBeforeUnmount, onDeactivated } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import { fieldNames } from '@/setting'
   import { useEnum } from '@/store/modules/get-enum'
   import { getApiInfo, postApiInfo, putApiInfo, postApiImportUrl } from '@/api/apitest/info'
-  import { getOptionId } from '@/utils/business-format'
-  import { cloneLosslessJson } from '@/utils/lossless-json'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
-  import ProductModuleSelect from '@/components/business/ProductModuleSelect.vue'
+  import { getOptionId } from '@/utils/formatting/business-format'
+  import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
+  import ProductModuleSelect from '@/components/business/navigation/ProductModuleSelect.vue'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
   import {
     apiProtocolCreateOptions,
@@ -142,10 +140,10 @@ import { reportLoadError } from '@/utils/load-error'
       target = protocolMethodValues[protocol]
     const options = enumStore.method || []
     if (target !== undefined) {
-      const matches = options.filter((item) => Number(item.key) === target)
-      return matches.length ? matches : [{ key: target, title: protocolMethodTitles[protocol] }]
+      const matches = options.filter((item) => Number(item.value) === target)
+      return matches.length ? matches : [{ value: target, label: protocolMethodTitles[protocol] }]
     }
-    return options.filter((item) => Number(item.key) >= 0 && Number(item.key) <= 6)
+    return options.filter((item) => Number(item.value) >= 0 && Number(item.value) <= 6)
   })
   function syncProtocol() {
     const protocol = normalizeProtocolType(draft.protocol_type),
@@ -153,7 +151,7 @@ import { reportLoadError } from '@/utils/load-error'
     if (target !== undefined) draft.method = target
     else if (
       draft.method == null ||
-        !methodOptions.value.some((item) => Number(item.key) === Number(draft.method))
+        !methodOptions.value.some((item) => Number(item.value) === Number(draft.method))
     )
       draft.method = null
     if (protocol === 'websocket') draft.body_type = 'json'

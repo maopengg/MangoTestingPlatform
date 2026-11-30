@@ -40,7 +40,7 @@ export function prebundleHeavyDependencies(bundle = esbuild.build) {
       const result = await bundle({
         absWorkingDir: config.root,
         entryPoints: {
-          'univer-sheets': path.resolve(config.root, 'src/plugins/univer-sheets.js'),
+          'univer-sheets': path.resolve(config.root, 'src/plugins/univer-sheets.ts'),
           ...packages,
         },
         outdir: path.resolve(config.root, '.mango-heavy-output'),
@@ -81,7 +81,7 @@ export function prebundleHeavyDependencies(bundle = esbuild.build) {
     },
     resolveId(id) {
       if (id.startsWith(virtualPrefix)) return id
-      if (id === '@/plugins/univer-sheets' || id.replace(/\\/g, '/').replace(/\.js$/, '').endsWith('/src/plugins/univer-sheets')) return `${virtualPrefix}univer-sheets`
+      if (id === '@/plugins/univer-sheets' || id.replace(/\\/g, '/').replace(/\.(?:ts|js)$/, '').endsWith('/src/plugins/univer-sheets')) return `${virtualPrefix}univer-sheets`
       const entry = Object.entries(packages).find(([, source]) => source === id)
       if (entry) return virtualPrefix + entry[0]
       // 部署前缀是浏览器 URL，不能让 Rollup 当作文件系统绝对路径重新相对化。

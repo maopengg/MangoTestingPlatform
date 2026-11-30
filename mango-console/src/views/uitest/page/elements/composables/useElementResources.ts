@@ -1,9 +1,9 @@
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 import { ref, type Ref } from 'vue'
 import { getUiPage } from '@/api/uitest/page'
 import { getUiElement, getUiElementCategory } from '@/api/uitest/element'
-import { liveError, type LiveId } from '@/components/business/ui-live-workbench'
+import { liveError, type LiveId } from '@/components/business/uitest/workbench/ui-live-workbench'
 import { elementResponse, readElementPage, readElementList, readElementCategories, type ElementPage, type ElementRow, type ElementCategory, type ElementScope } from '../element-records'
 
 export function useElementResources(options: { scope: ElementScope; pageId: () => LiveId | null; category: () => string; pagination: { page: number; pageSize: number; setTotalSize: (count: number) => void }; loading: Ref<boolean>; clearSelection: () => void }) {

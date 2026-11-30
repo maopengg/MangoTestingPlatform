@@ -5,8 +5,8 @@ import * as jsonc from 'jsonc-parser'
 import path from 'node:path'
 import { loadModule } from './helpers/auth-config-harness.mjs'
 import { deferred, flush, harness } from './helpers/case-details-harness.mjs'
-const lossless = loadModule('src/utils/lossless-json.ts', { 'jsonc-parser': jsonc })
-const dto = loadModule('src/components/DataFactory/case-config-record.ts', { '@/utils/lossless-json': lossless })
+const lossless = loadModule('src/utils/serialization/lossless-json.ts', { 'jsonc-parser': jsonc })
+const dto = loadModule('src/components/DataFactory/case-config-record.ts', { '@/utils/serialization/lossless-json': lossless })
 const long = '90071992547409930000'
 const row = (changes = {}) => ({ id: 0, source_type: 2, source_id: 0, name: 'Example', template: { id: long, name: 'Example template', project_product: { id: 0, name: 'Example product' }, entity: { id: 0, name: 'Example entity', table_name: 'example_table', datasource_alias: 0 }, module: 0, output_config: [{ field: 'id', key: 'example_id' }] }, sort: 0, status: 1, stage: 0, cleanup_strategy: 0, field_overrides: { example: { generator_type: 1, generator_config: { value: 0 } } }, ...changes })
 const response = (...rows) => ({ code: 200, data: rows })
@@ -112,7 +112,7 @@ function panel(overrides = {}) {
     filename: path.resolve('src/components/DataFactory/CaseConfigPanel.vue'), props: { caseId: 0, sourceType: 2, projectProductId: 0 },
     api: { getDataFactoryCaseConfig: async () => response(row()), getDataFactoryDatasourceAlias: async () => response(), getDataFactoryTemplate: async () => response(), postDataFactoryCaseConfig: (...args) => { calls.push(['post', ...args]); return overrides.write?.(...args) ?? Promise.resolve({ code: 200 }) }, putDataFactoryCaseConfig: (...args) => { calls.push(['put', ...args]); return overrides.write?.(...args) ?? Promise.resolve({ code: 200 }) }, deleteDataFactoryCaseConfig: (...args) => { calls.push(['delete', ...args]); return Promise.resolve({ code: 200 }) } },
     Modal: { confirm: value => { const entry = { ...value, closed: false }; modal.push(entry); return { close: () => entry.closed = true } } },
-    modules: { 'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission }, '@/utils/lossless-json': lossless },
+    modules: { 'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission }, '@/utils/serialization/lossless-json': lossless },
   })
   return { ...h, calls, modal, user, cleanup() { h.close(); globalThis.document = previous; globalThis.window = previousWindow } }
 }

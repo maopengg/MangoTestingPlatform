@@ -1,8 +1,9 @@
 import { defineStore } from 'pinia'
-import { getSystemEnum, getSystemEnumShare } from '@/api/system/system'
+import { getSystemEnum, getSystemEnumShare } from '@/api/system/operations/system'
+import { readExecutionSceneConstraints, type ExecutionSceneConstraints } from '@/components/business/execution/execution-scene-policy'
+import { readApiOptions, type ApiOption } from '@/api/option-response'
 
-type EnumOption = { key: number | string; title: string }
-type StateValueType = EnumOption[]
+type StateValueType = ApiOption[]
 
 const ENUM_KEYS = [
   'execution_content_search_kind',
@@ -124,6 +125,7 @@ const ENUM_KEYS = [
 type EnumKey = (typeof ENUM_KEYS)[number]
 type EnumState = Record<EnumKey, StateValueType> & {
   enumVersion: string
+  execution_scene_constraints: ExecutionSceneConstraints | null
   data_source_type_category: Record<number, number>
   assertion_result_display_max_length: number
   colors: string[]
@@ -138,6 +140,7 @@ function createEnumState(): EnumState {
   return {
     ...enumValues,
     enumVersion: '',
+    execution_scene_constraints: null,
     data_source_type_category: {},
     assertion_result_display_max_length: 0,
     // 红色与绿色仅用于失败、成功等结果状态，业务分类使用独立配色池。
@@ -176,6 +179,7 @@ export const useEnum = defineStore('get-enum', {
   actions: {
     hasEnumData() {
       return (
+        this.execution_scene_constraints !== null &&
         Array.isArray(this.method) &&
         Array.isArray(this.module_coverage_policy) &&
         this.module_coverage_policy.length > 0 &&
@@ -206,10 +210,9 @@ export const useEnum = defineStore('get-enum', {
       )
     },
     setEnumData(data: Record<string, unknown>) {
-      ENUM_KEYS.forEach((key) => {
-        const value = data[key]
-        this[key] = Array.isArray(value) ? (value as EnumOption[]) : []
-      })
+      const options = ENUM_KEYS.map((key) => [key, readApiOptions(data[key] ?? [])] as const)
+      this.execution_scene_constraints = readExecutionSceneConstraints(data.execution_scene_constraints)
+      options.forEach(([key, rows]) => { this[key] = rows })
       const categoryMap = data.data_source_type_category
       this.data_source_type_category =
         categoryMap && typeof categoryMap === 'object'
@@ -258,7 +261,7 @@ export const useEnum = defineStore('get-enum', {
     enable: true,
     resetToState: true,
     option: {
-      key: 'get-enum-v2',
+      key: 'get-enum-v4',
     },
   },
 })

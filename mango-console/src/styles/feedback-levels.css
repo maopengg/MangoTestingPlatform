@@ -1,0 +1,10 @@
+.mango-feedback-level--neutral { --m-feedback-accent: var(--m-muted); }
+.mango-feedback-level--info { --m-feedback-accent: var(--m-primary); }
+.mango-feedback-level--success { --m-feedback-accent: var(--m-success); }
+.mango-feedback-level--warning { --m-feedback-accent: var(--m-warning); }
+.mango-feedback-level--error { --m-feedback-accent: var(--m-danger); }
+[class*='mango-feedback-level--'] {
+  --m-feedback-bg: color-mix(in srgb, var(--m-surface-soft) 90%, var(--m-feedback-accent));
+  --m-feedback-hover-bg: color-mix(in srgb, var(--m-surface-soft) 84%, var(--m-feedback-accent));
+  --m-feedback-ink: color-mix(in srgb, var(--m-feedback-accent) 65%, var(--m-text));
+}

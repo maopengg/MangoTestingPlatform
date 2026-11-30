@@ -1,13 +1,13 @@
 import type { FormItem } from '@/types/components'
-import { enableMultiSelectSearch } from '@/utils/search-condition'
-import { createIdSearchValue } from '@/utils/id-search'
+import { enableMultiSelectSearch } from '@/utils/search/search-condition'
+import { createIdSearchValue } from '@/components/table/config/id-search'
 import { reactive, ref } from 'vue'
-import { useTableIndexColumn, useTableColumn } from '@/hooks/table'
-import { createUpdateUserCondition, updateUserColumn } from '@/utils/update-user'
+import { useTableIndexColumn, useTableColumn } from '@/hooks/table/table'
+import { createUpdateUserCondition, updateUserColumn } from '@/components/table/config/update-user'
 
 export const enabledSearchOptions = [
-  { key: 1, title: '开启' },
-  { key: 0, title: '关闭' },
+  { value: 1, label: '开启' },
+  { value: 0, label: '关闭' },
 ]
 
 export function createConditionItems(): FormItem[] {

@@ -1,4 +1,4 @@
-import { requiredUiCaseAssetId, uiCaseAssetObject, uiCaseAssetResponse, type UiCaseAssetId } from '@/components/business/ui-case-step-create'
+import { requiredUiCaseAssetId, uiCaseAssetObject, uiCaseAssetResponse, type UiCaseAssetId } from '@/components/business/uitest/steps/ui-case-step-create'
 
 const statuses = ['waiting_executor', 'pending', 'claimed', 'running', 'success', 'failed', 'interrupted', 'cancelled', 'timeout'] as const
 export interface CaseExecutionTask {

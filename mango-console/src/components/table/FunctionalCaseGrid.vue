@@ -71,7 +71,7 @@
 </template>
 
 <script lang="ts" setup>
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import {
     computed,
@@ -85,7 +85,7 @@ import { reportLoadError } from '@/utils/load-error'
   } from 'vue'
   import { Message } from '@arco-design/web-vue'
   import { createFunctionalSheet } from '@/plugins/univer-sheets'
-  import { scaleDensityPixels } from '@/hooks/useDisplayDensity'
+  import { scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
   import { useFunctionalGridOptions } from './composables/useFunctionalGridOptions'
   import type { RelationListOption } from './composables/useFunctionalGridOptions'
   import draggable from 'vuedraggable'

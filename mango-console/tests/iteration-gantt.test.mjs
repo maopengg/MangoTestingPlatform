@@ -13,7 +13,7 @@ function setup(props = {}) {
   const hooks = { mount: [], stop: [], activate: [], unmount: [] }, density = vue.ref(1)
   const f = harness('UserScheduleGantt', 'zoom,keyword,ownerFilter,statusFilter,groups,summary,ownerOptions,normalizedStatusOptions,scale,units,timelineWidth,gridStyle,trackStyle,todayOffset,barGeometry,barStyle,openItem,unscheduledText,leftRef,timelineRef,timelineGutter,syncVertical', {
     base, props: { data: data(), contextKey: 'A', ...props },
-    modules: { vue: { ...vue, onMounted: fn => hooks.mount.push(fn), onDeactivated: fn => hooks.stop.push(fn), onActivated: fn => hooks.activate.push(fn), onBeforeUnmount: fn => hooks.unmount.push(fn) }, '@/hooks/useDisplayDensity': { scaleDensityPixels: value => value * density.value } },
+    modules: { vue: { ...vue, onMounted: fn => hooks.mount.push(fn), onDeactivated: fn => hooks.stop.push(fn), onActivated: fn => hooks.activate.push(fn), onBeforeUnmount: fn => hooks.unmount.push(fn) }, '@/hooks/app/useDisplayDensity': { scaleDensityPixels: value => value * density.value } },
   })
   return { ...f, hooks, density, math: f.load('gantt.ts'), cleanup: () => { hooks.unmount.forEach(fn => fn()); f.close() } }
 }

@@ -1,6 +1,6 @@
-import { cloneLosslessJson, stringifyLosslessJson } from '@/utils/lossless-json'
-import { requiredUiCaseAssetId, uiCaseAssetId, uiCaseAssetObject, uiCaseAssetResponse, type UiCaseAssetId } from '@/components/business/ui-case-step-create'
-import type { UiCaseFrontCustomItem, UiCaseFrontSqlItem, UiCasePosteriorSqlItem } from '@/types/ui-test/case'
+import { cloneLosslessJson, stringifyLosslessJson } from '@/utils/serialization/lossless-json'
+import { requiredUiCaseAssetId, uiCaseAssetId, uiCaseAssetObject, uiCaseAssetResponse, type UiCaseAssetId } from '@/components/business/uitest/steps/ui-case-step-create'
+import type { UiCaseFrontCustomItem, UiCaseFrontSqlItem, UiCasePosteriorSqlItem } from '@/types/uitest/case'
 
 export interface UiCaseConfiguration {
   front_custom: UiCaseFrontCustomItem[]

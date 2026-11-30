@@ -45,7 +45,7 @@
       </a-space>
     </header>
     <a-alert data-feedback-kind="validation" v-if="suiteId === null" type="error">需求版本 ID 无效，请返回列表重新打开。</a-alert>
-    
+
     <MangoRequestFeedback v-if="navigationError" :message="&quot;跳转失败，请再次点击对应操作重试。&quot;" />
     <MangoRequestFeedback v-if="transitionError" :message="&quot;状态更新失败，请重试。&quot;"><a-button
         size="mini"
@@ -76,7 +76,7 @@
       <a-tabs v-model:active-key="activeTab">
         <a-tab-pane key="detail" title="详细信息">
           <div class="mango-requirement-detail__options">
-            
+
           </div>
           <MangoPanelSpin :loading="loading.suite" class="mango-requirement-detail__form-panel">
             <section class="mango-section-card">
@@ -98,7 +98,7 @@
                       v-model="requirementForm.requirement_category"
                       :disabled="controlsBlocked || !suite?.requirement"
                       :options="requirementCategoryOptions"
-                      :field-names="fieldNames"
+
                       @change="saver.saveRequirement"
                   /></a-form-item>
                   <a-form-item label="问题类型"
@@ -106,7 +106,7 @@
                       v-model="requirementForm.issue_type"
                       :disabled="controlsBlocked || !suite?.requirement"
                       :options="issueTypeOptions"
-                      :field-names="fieldNames"
+
                       @change="saver.saveRequirement"
                   /></a-form-item>
                   <a-form-item label="PM"
@@ -115,7 +115,7 @@
                       :disabled="controlsBlocked || !suite?.requirement"
                       :options="userOptions"
                       :loading="loading.users"
-                      :field-names="fieldNames"
+
                       allow-search
                       @change="saver.saveRequirement"
                   /></a-form-item>
@@ -124,7 +124,7 @@
                       v-model="form.development_owner"
                       :options="userOptions"
                       :loading="loading.users"
-                      :field-names="fieldNames"
+
                       allow-search
                       allow-clear
                       @change="saveSuiteField('development_owner')"
@@ -134,7 +134,7 @@
                       v-model="form.owner"
                       :options="userOptions"
                       :loading="loading.users"
-                      :field-names="fieldNames"
+
                       allow-search
                       @change="saveSuiteField('owner')"
                   /></a-form-item>
@@ -143,7 +143,6 @@
                       v-model="form.delivery_team"
                       :options="departmentOptions"
                       :loading="loading.departments"
-                      :field-names="departmentFieldNames"
                       allow-search
                       allow-clear
                       @change="saveSuiteField('delivery_team')"
@@ -235,7 +234,7 @@
                 ></a-space
               >
             </div>
-            
+
             <MangoRequestFeedback v-if="unbindError" :message="&quot;取消关联失败，请再次点击对应操作重试。&quot;" />
             <a-table
               :data="cases"
@@ -278,7 +277,7 @@
         </a-tab-pane>
         <a-tab-pane key="plans" :title="'测试计划（' + plans.length + '）'">
           <section class="mango-section-card">
-            
+
             <a-table
               :data="plans"
               :columns="planColumns"
@@ -322,7 +321,7 @@
                 >新增缺陷</a-button
               ></div
             >
-            
+
             <a-table
               :data="defects"
               :columns="defectColumns"
@@ -346,7 +345,7 @@
         </a-tab-pane>
         <a-tab-pane key="resources" :title="'相关文档（' + resources.length + '）'">
           <section class="mango-section-card">
-            
+
             <a-list :data="resources" :loading="loading.resources">
               <template #item="{ item }"
                 ><a-list-item
@@ -380,7 +379,7 @@
   </main>
 </template>
 <script setup lang="ts">
-import { requestFailureMessage } from '@/utils/load-error'
+import { requestFailureMessage } from '@/utils/request/load-error'
 
   import {
     computed,
@@ -470,7 +469,7 @@ import { requestFailureMessage } from '@/utils/load-error'
     plans = shallowRef<RequirementPlan[]>([]),
     defects = shallowRef<RequirementDefect[]>([]),
     resources = shallowRef<RequirementResource[]>([])
-  const users = shallowRef<Array<{ key: number | string; title: string }>>([])
+  const users = shallowRef<Array<{ value: number | string; label: string }>>([])
   const departments = shallowRef<Array<{ id: number; name: string }>>([])
   const iterations = shallowRef<Array<{ value: number; label: string }>>([])
   type Region =
@@ -582,16 +581,14 @@ import { requestFailureMessage } from '@/utils/load-error'
           saveState.value
         ]
   )
-  const fieldNames = { value: 'key', label: 'title' },
-    departmentFieldNames = { value: 'id', label: 'name' }
   const priorityOptions = computed(() => enumStore.case_level || []),
     planStatusOptions = computed(() => enumStore.functional_test_plan_status || [])
   const defectStatusOptions = computed(() => enumStore.functional_test_defect_status || []),
     defectSeverityOptions = computed(() => enumStore.functional_test_defect_severity || [])
   const enumTitle = (
-    options: Array<{ key: number | string; title: string }>,
+    options: Array<{ value: number | string; label: string }>,
     value: number | null
-  ) => options.find((item) => Number(item.key) === value)?.title || '-'
+  ) => options.find((item) => Number(item.value) === value)?.label || '-'
   const categoryTitle = computed(() =>
     enumTitle(requirementCategoryOptions, requirementForm.requirement_category)
   )
@@ -619,15 +616,16 @@ import { requestFailureMessage } from '@/utils/load-error'
       [suite.value?.requirement?.form.owner, ''],
     ] as const
     for (const [id, name] of fallback)
-      if (id && !next.some((item) => Number(item.key) === id))
-        next.push({ key: id, title: name || 'ID ' + id })
+      if (id && !next.some((item) => Number(item.value) === id))
+        next.push({ value: id, label: name || 'ID ' + id })
     return next
   })
   const departmentOptions = computed(() => {
     const id = suite.value?.form.delivery_team
-    return id && !departments.value.some((item) => item.id === id)
+    const options = id && !departments.value.some((item) => item.id === id)
       ? [...departments.value, { id, name: suite.value?.teamName || 'ID ' + id }]
       : departments.value
+    return options.map((item) => ({ value: item.id, label: item.name }))
   })
   const iterationOptions = computed(() => {
     const id = suite.value?.form.iteration_ref
@@ -760,11 +758,11 @@ import { requestFailureMessage } from '@/utils/load-error'
       (value) => {
         const row = requirementObject(value)
         if (
-          (typeof row.key !== 'number' && typeof row.key !== 'string') ||
-          typeof row.title !== 'string'
+          (typeof row.value !== 'number' && typeof row.value !== 'string') ||
+          typeof row.label !== 'string'
         )
           throw Error('用户选项格式错误')
-        return { key: row.key, title: row.title }
+        return { value: row.value, label: row.label }
       },
       users
     )

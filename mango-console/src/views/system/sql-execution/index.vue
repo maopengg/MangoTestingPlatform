@@ -22,7 +22,6 @@
               <a-select
                 v-else-if="item.type === 'select'"
                 v-model="item.value"
-                :field-names="fieldNames"
                 :options="selectOptions(String(item.key))"
                 :loading="optionsLoading"
                 :multiple="item.multiple"
@@ -30,7 +29,6 @@
                 :placeholder="item.placeholder"
                 allow-clear
                 allow-search
-                value-key="key"
                 @change="onSearch"
               />
               <a-range-picker
@@ -47,8 +45,8 @@
     </template>
 
     <template #default>
-      
-      
+
+
       <a-table
         :scroll="{ x: tableScrollX }"
         :bordered="false"
@@ -180,26 +178,25 @@
 </template>
 
 <script lang="ts" setup>
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { onMounted, onActivated, onDeactivated, onBeforeUnmount, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
   import { Message } from '@arco-design/web-vue'
-  import { fieldNames } from '@/setting'
-  import { usePagination, useRowKey } from '@/hooks/table'
-  import { useLatestRequest } from '@/hooks/use-latest-request'
-  import { getFormItems } from '@/utils/datacleaning'
-  import { getSqlExecutionList, getSqlExecutionOptions } from '@/api/system/sql_execution'
-  import type { SqlExecutionQuery } from '@/api/system/sql_execution'
+  import { usePagination, useRowKey } from '@/hooks/table/table'
+  import { useLatestRequest } from '@/hooks/request/use-latest-request'
+  import { getFormItems } from '@/utils/forms/values'
+  import { getSqlExecutionList, getSqlExecutionOptions } from '@/api/system/resources/sql-execution'
+  import type { SqlExecutionQuery } from '@/api/system/resources/sql-execution'
   import BaseSidePanel from '@/components/overlays/BaseSidePanel.vue'
   import ExecutionContentSearchDrawer from '@/components/reports/ExecutionContentSearchDrawer.vue'
-  import type { ContentSearchHit } from '@/api/system/execution_content_search'
+  import type { ContentSearchHit } from '@/api/system/reports/execution-content-search'
   import JsonDisplay from '@/components/display/JsonDisplay.vue'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import { useEnum } from '@/store/modules/get-enum'
   import useUserStore from '@/store/modules/user'
   import usePermissionStore from '@/store/modules/permission'
-  import { getEnumTagColor } from '@/utils/business-format'
+  import { getEnumTagColor } from '@/utils/formatting/business-format'
   import { createConditionItems, tableColumns, tableScrollX, SQL_EXECUTION_OPTION_KEYS, SQL_STATUS_TITLES, SQL_STATUS_COLORS } from './config'
   import { auditSourceValue, emptyAuditOptions, parseAuditOptions, parseExecutionList, copyExecutionRecord, executionQuery } from './execution-records'
   import type { AuditOptions, SqlExecutionRecord } from './execution-records'
@@ -241,10 +238,10 @@ import { reportLoadError } from '@/utils/load-error'
     return optionKey ? options.value[optionKey] : []
   }
   function optionTitle(key: string, value: string | number | null) {
-    return selectOptions(key).find(item => String(item.key) === String(value))?.title ?? value ?? '-'
+    return selectOptions(key).find(item => String(item.value) === String(value))?.label ?? value ?? '-'
   }
   function optionTagColor(key: string, value: string | number | null) {
-    return getEnumTagColor(selectOptions(key).map(item => ({ key: String(item.key), title: item.title })), value, enumStore.colors)
+    return getEnumTagColor(selectOptions(key).map(item => ({ value: String(item.value) })), value, enumStore.colors)
   }
   const buildQuery = () => executionQuery(getFormItems(conditionItems))
 

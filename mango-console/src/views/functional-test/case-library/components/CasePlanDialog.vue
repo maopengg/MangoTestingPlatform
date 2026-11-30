@@ -11,7 +11,7 @@
     :on-before-ok="save"
   >
     <MangoRequestFeedback v-if="saveError" :message="&quot;加入失败，选择已保留，请重试。&quot;" />
-    
+
     <a-form auto-label-width class="mango-simple-form" :model="joinForm" layout="horizontal" :disabled="saving">
       <a-form-item class="mango-simple-form-item" label="测试计划" required>
         <a-select
@@ -40,8 +40,8 @@
       >计划已创建（ID {{ createdPlanId }}），用例尚未加入。再次提交只重试加入操作。</a-alert
     >
     <MangoRequestFeedback v-else-if="saveError" :message="&quot;创建失败，输入已保留，请重试。&quot;" />
-    
-    
+
+
     <a-form auto-label-width class="mango-simple-form" :model="form" layout="horizontal" :disabled="saving || createdPlanId !== null">
       <div class="mango-case-plan__fields mango-simple-form-fields">
         <div class="mango-case-plan__wide mango-simple-form-fields">
@@ -64,7 +64,7 @@
             <a-select
               v-model="form.scope_type"
               :options="enumStore.functional_test_plan_scope_type"
-              :field-names="fieldNames"
+
               @change="onScopeChange"
             />
           </a-form-item>
@@ -101,7 +101,7 @@
             <a-select
               v-model="form.owner"
               :options="users"
-              :field-names="fieldNames"
+
               allow-search
             />
           </a-form-item>
@@ -129,7 +129,7 @@
             <a-select
               v-model="form.status"
               :options="enumStore.functional_test_plan_status"
-              :field-names="fieldNames"
+
             />
           </a-form-item>
         </div>
@@ -144,10 +144,10 @@
 </template>
 
 <script setup lang="ts">
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import { onActivated, onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
   import { useEnum } from '@/store/modules/get-enum'
   import {
     addFunctionalPlanCases,
@@ -156,7 +156,7 @@
     getFunctionalIterations,
     postFunctionalPlan,
   } from '@/api/functional-test'
-  import type { NavigationCreateSelection } from '@/utils/navigation-create-defaults'
+  import type { NavigationCreateSelection } from '@/components/business/navigation/navigation-create-defaults'
   import { caseProductId } from '../form'
   import { createLibraryPlanForm, libraryPlanPayload } from '../plan-form'
   import type { CasePlanSubject, CaseUserOption, PlanChoice, PlanChoiceRecord } from '../types'
@@ -167,7 +167,6 @@
     defaults: NavigationCreateSelection
   }>()
   const enumStore = useEnum()
-  const fieldNames = { value: 'key', label: 'title' }
   const mode = ref<'create' | 'join' | null>(null)
   const visible = ref(false),
     saving = ref(false),

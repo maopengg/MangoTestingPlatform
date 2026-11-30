@@ -1,9 +1,9 @@
 import type { EntityRecord, StatusLog } from './types'
 export function enumTitle(
-  options: Array<{ key: string | number; title: string }> = [],
+  options: Array<{ value: string | number; label: string }> = [],
   value: unknown
 ) {
-  return options.find((item) => Number(item.key) === Number(value))?.title || String(value ?? '-')
+  return options.find((item) => Number(item.value) === Number(value))?.label || String(value ?? '-')
 }
 export function statusSourceColor(value: unknown) {
   const colors: Record<number, string> = {
@@ -26,10 +26,10 @@ export const formatStatusReference = (record: StatusLog) =>
     : record.source_record_type
 export function statusTooltip(
   record: EntityRecord,
-  options: Array<{ key: string | number; title: string }>
+  options: Array<{ value: string | number; label: string }>
 ) {
   const source =
-    options.find((item) => Number(item.key) === Number(record.status_change_source))?.title ||
+    options.find((item) => Number(item.value) === Number(record.status_change_source))?.label ||
     '历史来源未知'
   return `来源：${source}；原因：${
     record.status_change_reason || '未记录原因'

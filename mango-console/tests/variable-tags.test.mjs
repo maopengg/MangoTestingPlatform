@@ -5,7 +5,7 @@ import { reactive } from 'vue'
 import { readFileSync } from 'node:fs'
 import { parse, compileScript, compileTemplate } from '@vue/compiler-sfc'
 import { harness, deferred, flush } from './helpers/case-details-harness.mjs'
-const base=path.resolve('src/components/business')
+const base=path.resolve('src/components/business/variables')
 const summary=(name='a')=>({data:{total:3,untagged:1,items:[{name,count:2}]}})
 function tagHarness(name, bindings, overrides={}) {
   const user=reactive({userId:1,roleId:1,token:'fixture'})
@@ -159,11 +159,11 @@ test('variable tags reuse execution scene layout and stable global palette color
     modules:{'@/store/modules/get-enum':{useEnum:()=>({colors:['blue','gold','green','purple']})}},
   })
   assert.deepEqual(h.names.value,['文昂租户','事件回调'])
-  const before=new Map(h.options.value.map((option,index)=>[option.key,h.colors.value[index]]))
+  const before=new Map(h.options.value.map((option,index)=>[option.value,h.colors.value[index]]))
   h.props.tags=['其他分类','事件回调','文昂租户']
   h.options.value.forEach((option,index)=>{
     assert.ok(['blue','gold','green','purple'].includes(h.colors.value[index]))
-    if(before.has(option.key)) assert.equal(h.colors.value[index],before.get(option.key))
+    if(before.has(option.value)) assert.equal(h.colors.value[index],before.get(option.value))
   })
   const source=readFileSync(`${base}/VariableTagCell.vue`,'utf8')
   assert.match(source,/<ExecutionSceneTagGrid/)

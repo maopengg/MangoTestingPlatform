@@ -58,8 +58,8 @@
     IconNotification as NotificationsIcon,
   } from '@arco-design/web-vue/es/icon'
   import { useFullscreen } from '@vueuse/core'
-  import { useRouteRefresh } from '@/hooks/use-route-refresh'
-  import useEmit from '@/hooks/useEmit'
+  import { useRouteRefresh } from '@/hooks/app/use-route-refresh'
+  import useEmit from '@/hooks/app/useEmit'
   import useAppConfigStore from '@/store/modules/app-config'
   import { useNotificationMessage } from '@/store/modules/notification-message'
   import { getSystemWorkbenchTodos } from '@/api/system'

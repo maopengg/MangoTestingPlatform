@@ -1,5 +1,5 @@
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 import { onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import useUserStore from '@/store/modules/user'
@@ -7,7 +7,7 @@ import usePermissionStore from '@/store/modules/permission'
 import { getUiPublic } from '@/api/uitest/public'
 import { getUiAuthConfig } from '@/api/uitest/auth-config'
 import { getDataFactoryDatasourceAlias } from '@/api/data-factory'
-import { requiredUiCaseAssetId, type UiCaseAssetId } from '@/components/business/ui-case-step-create'
+import { requiredUiCaseAssetId, type UiCaseAssetId } from '@/components/business/uitest/steps/ui-case-step-create'
 import { readUiCaseAuthChoices, readUiCaseDatasourceChoices, readUiCasePublicChoices } from '../configuration-options'
 
 export function useCaseConfigurationOptions(productId: () => unknown) {

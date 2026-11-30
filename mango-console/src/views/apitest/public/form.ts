@@ -1,4 +1,4 @@
-import { getOptionId } from '@/utils/business-format'
+import { getOptionId } from '@/utils/formatting/business-format'
 import type { PublicDraft, PublicEntityId, PublicEnvironment, PublicRecord } from './types'
 import { COMMON_ENV_VALUE, codeVariableExample } from './config'
 export function normalizeEnvironmentList(value: unknown): PublicEnvironment[] {

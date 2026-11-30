@@ -39,9 +39,9 @@ export function monitoringHarness(overrides = {}) {
     vue: { ...vue, onMounted: fn => hooks.mounted.push(fn), onActivated: fn => hooks.activated.push(fn), onDeactivated: fn => hooks.deactivated.push(fn), onBeforeUnmount: fn => hooks.unmounted.push(fn) },
     'vue-router': { useRoute: () => route },
     '@/store/modules/user': { default: () => user },
-    '@/store/modules/get-enum': { useEnum: () => ({ monitoring_task_status: [{ key: 5, title: '启动中' }, { key: 0, title: '待执行' }, { key: 1, title: '运行中' }, { key: 2, title: '已停止' }], environment_type: [] }) },
+    '@/store/modules/get-enum': { useEnum: () => ({ monitoring_task_status: [{ value: 5, label: '启动中' }, { value: 0, label: '待执行' }, { value: 1, label: '运行中' }, { value: 2, label: '已停止' }], environment_type: [] }) },
     '@/api/monitoring/task': api,
-    '@/hooks/useDisplayDensity': { scaleDensityPixels: value => value * (overrides.density || 1) },
+    '@/hooks/app/useDisplayDensity': { scaleDensityPixels: value => value * (overrides.density || 1) },
     '@arco-design/web-vue': {
       Message: Object.fromEntries(['success', 'error', 'warning', 'info'].map(key => [key, value => messages.push([key, value])])),
       Modal: { confirm(options) { const dialog = { options, closed: false, close() { this.closed = true; options.onClose?.() } }; dialogs.push(dialog); return dialog } },
@@ -59,7 +59,7 @@ export function monitoringHarness(overrides = {}) {
     if (id.endsWith('.vue')) return {}
     if (id.startsWith('@/')) return load(path.resolve('src', id.slice(2)) + '.ts')
     if (id.startsWith('.')) return load(path.resolve(dir, id) + '.ts')
-    { if (['@/utils/load-error', '@/utils/api-response'].includes(id)) return loadFeedbackModule(id); throw Error('Unexpected dependency: ' + id) }
+    { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(id)) return loadFeedbackModule(id); throw Error('Unexpected dependency: ' + id) }
   }
   function execute(source, filename, bindings = '') {
     return new Function('exports', 'require', 'defineExpose', ...Object.keys(globals), compile(source) + bindings)(

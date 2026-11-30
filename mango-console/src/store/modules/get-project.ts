@@ -1,5 +1,5 @@
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 import { defineStore } from 'pinia'
 import { effectScope, toRaw, watch } from 'vue'
 import useUserStore from './user'
@@ -11,9 +11,9 @@ import {
   getProjectPytestName,
   getUserProjectAll,
   getUserProjectProductName,
-} from '@/api/system/project'
-import { getUserModuleTree } from '@/api/system/module'
-import { invalidateModuleDirectoryCache, moduleDirectoryExpiresAt } from '@/api/system/module-directory-cache'
+} from '@/api/system/projects/project'
+import { getUserModuleTree } from '@/api/system/projects/module'
+import { invalidateModuleDirectoryCache, moduleDirectoryExpiresAt } from '@/api/system/projects/module-directory-cache'
 
 const ALL_PRODUCT_MODULE_TREE_CACHE_TIMEOUT = 60 * 5 * 1000
 const PROJECT_OPTIONS_CACHE_TIMEOUT = 60 * 5 * 1000

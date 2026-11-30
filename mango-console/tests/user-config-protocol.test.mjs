@@ -53,8 +53,8 @@ function environmentSetup(write) {
       '@/store/modules/get-enum': {
         useEnum: () => ({
           environment_type: [
-            { key: 0, title: '开发环境' },
-            { key: 1, title: '预发环境' },
+            { value: 0, label: '开发环境' },
+            { value: 1, label: '预发环境' },
           ],
         }),
       },

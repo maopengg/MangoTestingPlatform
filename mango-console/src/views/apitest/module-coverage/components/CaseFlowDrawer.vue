@@ -239,19 +239,19 @@
 </template>
 
 <script lang="ts" setup>
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import { computed, nextTick, onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
   import { Message } from '@arco-design/web-vue'
   import { toBlob } from 'html-to-image'
   import { useEnum } from '@/store/modules/get-enum'
-  import { formatModulePath } from '@/utils/business-format'
+  import { formatModulePath } from '@/utils/formatting/business-format'
   import {
     getCoverageCaseDetail,
     getCoverageCaseFlow,
     getCoverageInterfaceDetail,
   } from '@/api/apitest/module-coverage'
-  import { scaleDensityPixels } from '@/hooks/useDisplayDensity'
+  import { scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
   import type { CoverageRecord, CoveragePayload, CodeEvidence } from '../types'
   import { methodTagColor } from '../config'
 
@@ -697,10 +697,10 @@
   }
 
   function enumLabel(
-    options: Array<{ key: string | number; title: string }>,
+    options: Array<{ value: string | number; label: string }>,
     value?: string | number
   ) {
-    return options.find((item) => String(item.key) === String(value))?.title || '-'
+    return options.find((item) => String(item.value) === String(value))?.label || '-'
   }
 
   function scenarioLayerLabel(value?: number) {

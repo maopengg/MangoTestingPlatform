@@ -277,7 +277,7 @@
   <ApiInfoRuntimeParametersModal ref="runtimeParametersRef" />
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, nextTick, onBeforeUnmount, onActivated, onDeactivated, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
@@ -287,13 +287,13 @@ import { reportLoadError } from '@/utils/load-error'
   import {
     getExecutionResultDetailResolved,
     getExecutionResultLatestResolved,
-  } from '@/api/system/execution_result'
+  } from '@/api/system/reports/execution-result'
   import useUserStore from '@/store/modules/user'
   import { useEnum } from '@/store/modules/get-enum'
-  import { getOptionId } from '@/utils/business-format'
-  import { cloneLosslessJson, stringifyLosslessJson } from '@/utils/lossless-json'
-  import ApiInfoRuntimeParametersModal from '@/components/business/ApiInfoRuntimeParametersModal.vue'
-  import VariableReferencePanel from '@/components/business/VariableReferencePanel.vue'
+  import { getOptionId } from '@/utils/formatting/business-format'
+  import { cloneLosslessJson, stringifyLosslessJson } from '@/utils/serialization/lossless-json'
+  import ApiInfoRuntimeParametersModal from '@/components/business/apitest/ApiInfoRuntimeParametersModal.vue'
+  import VariableReferencePanel from '@/components/business/variables/VariableReferencePanel.vue'
   import KeyValueList from '@/components/forms/KeyValueList.vue'
   import TipMessage from '@/components/feedback/TipMessage.vue'
   import CodeEditor from '@/components/editors/CodeEditor.vue'
@@ -384,7 +384,7 @@ import { reportLoadError } from '@/utils/load-error'
   const projectProductId = computed(() => getOptionId(apiRecord.value.project_product) || '')
   const methodOptions = computed(() =>
     enumStore.method?.length
-      ? enumStore.method.map((item) => ({ label: item.title, value: item.key }))
+      ? enumStore.method.map((item) => ({ label: item.label, value: item.value }))
       : fallbackMethodOptions
   )
   const executionVersionTitle = computed(() =>

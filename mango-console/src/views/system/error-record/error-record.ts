@@ -1,5 +1,5 @@
-import { normalizeEmptyListTotal } from '@/utils/api-response'
-import type { SystemErrorRecordQuery } from '@/api/system/error-record'
+import { normalizeEmptyListTotal } from '@/utils/request/api-response'
+import type { SystemErrorRecordQuery } from '@/api/system/operations/error-record'
 import type { ErrorRecordCondition } from './config'
 
 export interface ErrorRecordRow {

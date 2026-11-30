@@ -52,6 +52,7 @@ class ScheduleRunner:
         self.cleanup_thread_limit = 0
         self.datasource_recovery_thread = None
         self.maintenance_thread = None
+        self.trace_cleanup_thread = None
 
     @system_error_guard(
         source=SystemErrorEventSource.SCHEDULER,
@@ -241,6 +242,9 @@ class ScheduleRunner:
         maintenance = getattr(self, 'maintenance_thread', None)
         if maintenance is not None and maintenance.is_alive() and maintenance is not threading.current_thread():
             maintenance.join()
+        trace_cleanup = self.trace_cleanup_thread
+        if trace_cleanup and trace_cleanup.is_alive() and trace_cleanup is not threading.current_thread():
+            trace_cleanup.join()
         recovery = getattr(self, 'datasource_recovery_thread', None)
         if recovery is not None and recovery.is_alive() and recovery is not threading.current_thread():
             recovery.join()
@@ -357,28 +361,48 @@ class ScheduleRunner:
                 break
             if not self.is_due(cron, planned_at):
                 continue
+            is_trace_cleanup = job_name == 'clean_api_case_execution_traces'
+            if is_trace_cleanup and self.trace_cleanup_thread and self.trace_cleanup_thread.is_alive():
+                continue
             fire, created = fire_creator(job_name=job_name, planned_at=planned_at, node_name=self.node_name)
             if not created:
                 continue
-            try:
-                handler_kwargs = (
-                    {'schedule_fire_id': fire.id}
-                    if job_name == 'scan_data_factory_entity_field_updates'
-                    else {}
+            if is_trace_cleanup:
+                # 夜间积压清理可能跨越多个调度周期，不占用串行维护消费者。
+                self.trace_cleanup_thread = threading.Thread(
+                    target=self._run_trace_cleanup, args=(job_name, fire.id, handler, planned_at),
+                    name=f'scheduler-trace-cleanup-{self.node_name}', daemon=True,
                 )
-                result = handler(**handler_kwargs)
-                ScheduleFireService.mark_success(
-                    fire.id,
-                    self.node_name,
-                    extra_data=result if isinstance(result, dict) else None,
-                )
-            except Exception as error:
-                code, frames = safe_exception_diagnostics(error)
-                log.system.error('系统维护任务失败：job=%s fire=%s type=%s database_code=%s traceback=%s',
-                                 job_name, fire.id, type(error).__name__, code, frames)
-                ScheduleFireService.mark_failed(
-                    fire.id, f'系统维护任务失败：{job_name}，异常类型 {type(error).__name__}，错误码 {code}', self.node_name,
-                )
+                try:
+                    self.trace_cleanup_thread.start()
+                except RuntimeError:
+                    ScheduleFireService.mark_failed(fire.id, '无法启动执行链路清理线程', self.node_name)
+                continue
+            handler_kwargs = {'schedule_fire_id': fire.id} if job_name == 'scan_data_factory_entity_field_updates' else {}
+            self._execute_system_job(job_name, fire.id, handler, **handler_kwargs)
+
+    def _run_trace_cleanup(self, job_name, fire_id, handler, planned_at):
+        from django.db import connections
+
+        try:
+            self._execute_system_job(job_name, fire_id, handler, planned_at=planned_at,
+                                     stop_requested=self.stop_event.is_set)
+        finally:
+            connections.close_all()
+
+    def _execute_system_job(self, job_name, fire_id, handler, **handler_kwargs):
+        try:
+            result = handler(**handler_kwargs)
+            ScheduleFireService.record_system_job_result(
+                fire_id, self.node_name, result if isinstance(result, dict) else None,
+            )
+        except Exception as error:
+            code, frames = safe_exception_diagnostics(error)
+            log.system.error('系统维护任务失败：job=%s fire=%s type=%s database_code=%s traceback=%s',
+                             job_name, fire_id, type(error).__name__, code, frames)
+            ScheduleFireService.mark_failed(
+                fire_id, f'系统维护任务失败：{job_name}，异常类型 {type(error).__name__}，错误码 {code}', self.node_name,
+            )
 
     @staticmethod
     def refresh_api_auth(timing_strategy_id: int):

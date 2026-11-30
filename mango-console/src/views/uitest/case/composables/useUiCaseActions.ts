@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { Message, Modal } from '@arco-design/web-vue'
 import { deleteUiCase, getUiCaseRun, postUiCaseCopy, putUiCasePublication, postUiRunCaseBatch } from '@/api/uitest/case'
-import { requiredUiCaseAssetId, uiCaseAssetId, uiCaseAssetResponse } from '@/components/business/ui-case-step-create'
+import { requiredUiCaseAssetId, uiCaseAssetId, uiCaseAssetResponse } from '@/components/business/uitest/steps/ui-case-step-create'
 import type { CaseId, PublicationStatus, UiCaseRow } from '../case-list-records'
 type Action = 'delete' | 'copy' | 'run' | 'batch-run' | 'publication' | 'batch-publication'
 export function useUiCaseActions(options: {

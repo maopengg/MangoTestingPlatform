@@ -37,6 +37,7 @@ from src.exceptions import ERROR_MSG_0001, ERROR_MSG_0005, ERROR_MSG_0010, ERROR
 from mangotools.contracts import ApiRecordingContract
 from mangoautomation.models import PageStepsResultModel, PageStepsModel
 from src.network import ActuatorApiEventEnum, ActuatorUiEventEnum, socket_conn, HTTP
+from src.services.notifications.policy import execution_notification_level
 from src.services.runtime.session import AutomationSessionManager
 from src.services.data_source_execution import (
     UiDataSourceExecutionCallback,
@@ -827,6 +828,7 @@ class PageSteps:
             await socket_conn.async_send(
                 msg=f'UI-步骤【{self.page_steps_model.name}】实时结果已更新',
                 code=200 if progress_model.status else 300,
+                level=execution_notification_level(progress_model.status) if force else execution_notification_level(TaskEnum.PROCEED.value),
                 is_notice=ClientTypeEnum.WEB,
                 func_name=ActuatorUiEventEnum.PAGE_STEPS.value,
                 func_args=progress_model,

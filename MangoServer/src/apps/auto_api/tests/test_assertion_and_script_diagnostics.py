@@ -6,6 +6,7 @@ from django.test import SimpleTestCase
 from src.apps.auto_api.exceptions import AutoApiError
 from src.apps.auto_api.schemas.execution import ApiExecutionResponse
 from src.apps.auto_api.services.execution.base.api_base_test_setup import APIBaseTestSetup
+from src.apps.auto_api.services.execution.base.assertion_diagnostics import describe_json_consistency
 from src.apps.auto_api.services.execution.base.case_parameter import CaseParameter
 
 
@@ -22,6 +23,51 @@ class AssertionAndScriptDiagnosticsTests(SimpleTestCase):
                                     ass_text_all=None, ass_schema=None)
         setup = SimpleNamespace(test_data=data, test_object=None)
         return CaseParameter(setup, parameter, SimpleNamespace(is_schema=0, ass_schema=None), 0)
+
+    def test_json_consistency_requires_private_and_normal_keys(self):
+        for key in ('__probe', '__probe__', 'probe'):
+            for nested in (False, True):
+                with self.subTest(key=key, nested=nested):
+                    actual, expected = {}, {key: True}
+                    if nested:
+                        actual, expected = {'data': actual}, {'data': expected}
+                    difference = describe_json_consistency(actual, expected)
+                    self.assertIsNotNone(difference)
+                    self.assertIn(key, difference)
+
+    def test_json_consistency_checks_private_values_and_types(self):
+        for actual_value in (False, 'true', 0):
+            with self.subTest(actual_value=actual_value):
+                difference = describe_json_consistency(
+                    {'data': {'__probe': actual_value}}, {'data': {'__probe': True}},
+                )
+                self.assertIsNotNone(difference)
+                self.assertIn('$.data.__probe', difference)
+
+    def test_json_consistency_checks_private_keys_in_arrays(self):
+        for item in ({}, {'__probe': False}):
+            with self.subTest(item=item):
+                self.assertIsNotNone(describe_json_consistency(
+                    {'data': [item]}, {'data': [{'__probe': True}]},
+                ))
+
+    def test_json_consistency_preserves_subset_and_unordered_array_behavior(self):
+        self.assertIsNone(describe_json_consistency(
+            {'data': [{'__probe': 2, 'extra': True}, {'__probe': 1}], 'extra': 'value'},
+            {'data': [{'__probe': 1}, {'__probe': 2}]},
+        ))
+
+    def test_json_consistency_private_mismatch_marks_execution_failed(self):
+        evaluator = self.evaluator([])
+        evaluator.parameter.ass_json_all = {'code': 200, '__probe': True}
+        results, status, message = evaluator.verify_all_assertions(
+            ApiExecutionResponse(code=200, time=0.1, headers={}, json={'code': 200}, text='{}'),
+        )
+        self.assertEqual(status, 0)
+        self.assertIn('__probe', message)
+        assertion = next(result for result in results if result.source_type == 'json_all')
+        self.assertEqual(assertion.status, 0)
+        self.assertIn('__probe', assertion.ass_msg)
 
     def test_invalid_and_missing_jsonpath_continue_independent_assertions(self):
         for expression in ('$.missing', '$.data['):

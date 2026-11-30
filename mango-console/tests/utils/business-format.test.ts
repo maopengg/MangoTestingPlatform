@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { formatProjectProductPath } from '../../src/utils/business-format.ts'
+import { formatProjectProductPath } from '../../src/utils/formatting/business-format.ts'
 
 test('项目产品路径包含项目名称和产品名称', () => {
   assert.equal(

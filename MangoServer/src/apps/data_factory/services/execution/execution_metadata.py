@@ -105,9 +105,9 @@ class DataFactoryExecutionMetadata:
 
     @staticmethod
     def definition_signature(ddl):
-        # 自增计数随本次 INSERT 变化，不是表结构变更；只剔除表选项中的计数。
-        pattern = r'''('(?:''|[^'\\]|\\.)*'|"(?:""|[^"\\]|\\.)*"|`(?:``|[^`])*`)|\bAUTO_INCREMENT=\d+'''
-        return re.sub(pattern, lambda match: match.group(0) if match.group(1) else 'AUTO_INCREMENT=?',
+        # MySQL/TiDB 分配器计数随 INSERT 变化；保留 AUTO_RANDOM 定义及引号内的原始内容。
+        pattern = r'''('(?:''|[^'\\]|\\.)*'|"(?:""|[^"\\]|\\.)*"|`(?:``|[^`])*`)|\b(AUTO_INCREMENT|AUTO_RANDOM_BASE)\s*=\s*\d+'''
+        return re.sub(pattern, lambda match: match.group(0) if match.group(1) else f'{match.group(2).upper()}=?',
                       ddl, flags=re.IGNORECASE)
 
     @classmethod

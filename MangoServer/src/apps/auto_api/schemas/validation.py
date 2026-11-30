@@ -2,6 +2,7 @@
 from typing import Any
 
 from src.apps.auto_api.enums.case import ApiCaseScenarioTagEnum
+from src.apps.auto_api.services.api_case.scene_rules import ExecutionScenePolicy
 
 
 class ApiCaseValidationService:
@@ -35,7 +36,7 @@ class ApiCaseValidationService:
         invalid = [tag for tag in tags if not isinstance(tag, str) or tag not in allowed]
         if invalid:
             return f"scenario_tags 包含不支持的标签：{invalid}。"
-        return None
+        return ExecutionScenePolicy.conflict_message(tags)
 
     @classmethod
     def validate_sql_rows_datasource_alias(cls, rows: Any, field_name: str) -> str | None:

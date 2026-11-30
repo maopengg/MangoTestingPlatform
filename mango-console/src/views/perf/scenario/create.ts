@@ -1,4 +1,4 @@
-import type { NavigationCreateSelection } from '@/utils/navigation-create-defaults'
+import type { NavigationCreateSelection } from '@/components/business/navigation/navigation-create-defaults'
 
 export type ScenarioLoadType = 'concurrency' | 'arrival_rate' | 'iteration_rate'
 export type ScenarioProductSelection = string | number | (string | number)[] | null

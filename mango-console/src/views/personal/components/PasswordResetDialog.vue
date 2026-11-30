@@ -17,7 +17,7 @@
   import { onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
   import { resetOwnPassword } from '@/api/user/user'
-  import { reportLoadError } from '@/utils/load-error'
+  import { reportLoadError } from '@/utils/request/load-error'
   import { successResponse } from '../records'
 
   const props = defineProps<{ username: string; requiresEmailMigration: boolean; contextVersion: number; isContextCurrent: (version: number) => boolean }>()

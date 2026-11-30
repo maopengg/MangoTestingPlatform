@@ -17,13 +17,13 @@ function setup(options = {}) {
   const route = vue.reactive({ path: '/system/runtime-center/index', fullPath: '/system/runtime-center/index' })
   const user = vue.reactive({ userId: 1, roleId: 1, token: 'fixture', selected_environment: 0 }), permission = vue.reactive({ permissionKeys: [] })
   const latest = {}
-  new Function('exports', ts.transpileModule(readFileSync('src/hooks/use-latest-request.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(latest)
+  new Function('exports', ts.transpileModule(readFileSync('src/hooks/request/use-latest-request.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(latest)
   const h = harness('index', 'summary,services,diagnostics,sourceLoading,errors,summaryCards,diagnosticSummary,configurationDiagnostics,openingLogId,refreshOverview,openLog', {
     base, transformSource: source => source.replace(/import\.meta\.env\.VITE_APP_LOG_PLATFORM_URL/g, JSON.stringify(options.logUrl || '')),
     api: { getRuntimeOverview() { calls.push('overview'); return options.read?.() ?? Promise.resolve(ok()) } }, modules: {
       vue: { ...vue, onMounted: f => callbacks.mount.push(f), onActivated: f => callbacks.activate.push(f), onDeactivated: f => callbacks.deactivate.push(f), onBeforeUnmount: f => callbacks.unmount.push(f) },
       'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission },
-      '@/hooks/use-latest-request': latest, '@/hooks/table': { useTableColumn: value => value },
+      '@/hooks/request/use-latest-request': latest, '@/hooks/table/table': { useTableColumn: value => value },
       '@arco-design/web-vue': { Message: Object.fromEntries(['success', 'error', 'warning'].map(kind => [kind, value => messages.push([kind, value])])) },
     },
   })

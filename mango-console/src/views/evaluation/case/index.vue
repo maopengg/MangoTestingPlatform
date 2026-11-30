@@ -156,20 +156,20 @@
   <CaseEditor ref="editor" @saved="load" />
 </template>
 <script setup lang="ts">
-  import { useDebouncedSearch } from '@/hooks/useDebouncedSearch'
+  import { useDebouncedSearch } from '@/hooks/table/useDebouncedSearch'
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, reactive, ref } from 'vue'
   import { useRouter } from 'vue-router'
   import { Message, Modal } from '@arco-design/web-vue'
   import type { ModalReturn } from '@arco-design/web-vue'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
   import {
     formatModulePath,
     formatProjectProductPath,
     getEnumTagColor,
-  } from '@/utils/business-format'
+  } from '@/utils/formatting/business-format'
   import { useEnum } from '@/store/modules/get-enum'
   import useUserStore from '@/store/modules/user'
   import {

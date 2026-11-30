@@ -166,8 +166,8 @@ class ApiTestCaseLifecycleMixin:
             from src.apps.auto_api.services.resource_cleanup.resource_cleanup import ApiResourceCleanupService, ApiResourceExecutionManager
             rules = ApiResourceCleanupService.validate_config(
                 self.api_case.resource_cleanup, self.api_case.project_product_id)
-            from src.apps.auto_api.schemas.resource_cleanup import ApiResourceCleanupRule
-            ApiResourceCleanupService.validate_steps([ApiResourceCleanupRule.model_validate(rule) for rule in rules],
+            from src.apps.auto_api.schemas.resource_cleanup import ApiResourceCleanupRules
+            ApiResourceCleanupService.validate_steps(ApiResourceCleanupRules.model_validate({'rules': rules}).rules,
                                                      list(self.get_case_detailed_queryset(self.api_case.id, None)))
             self.resource_cleanup_manager = ApiResourceExecutionManager(self.api_case, trace, self.test_setup, rules)
             self.test_setup.resource_cleanup_manager = self.resource_cleanup_manager

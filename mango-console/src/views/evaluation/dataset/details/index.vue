@@ -341,16 +341,16 @@
 </template>
 
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, reactive, ref } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { Message, Modal } from '@arco-design/web-vue'
   import BaseSidePanel from '@/components/overlays/BaseSidePanel.vue'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
-  import { cloneLosslessJson } from '@/utils/lossless-json'
+  import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
   import { useEnum } from '@/store/modules/get-enum'
-  import { getEnumTagColor } from '@/utils/business-format'
+  import { getEnumTagColor } from '@/utils/formatting/business-format'
   import type { ModalDialogType } from '@/types/components'
   import {
     acknowledgeDatasetQuality,

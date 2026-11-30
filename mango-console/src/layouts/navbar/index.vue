@@ -2,8 +2,10 @@
   <a-card :body-style="{ padding: 0 }" :bordered="false">
     <div class="mango-nav-bar-wrapper">
       <Humburger />
-      <Breadcrumb v-if="appStore.deviceType !== 'mobile'" />
-      <div style="flex: 1"></div>
+      <div v-if="appStore.deviceType !== 'mobile'" class="mango-nav-breadcrumb">
+        <Breadcrumb />
+      </div>
+      <RealtimeFeedbackStatus />
       <div class="mango-right-wrapper">
         <ActionItems />
       </div>
@@ -22,10 +24,11 @@
   import { defineComponent } from 'vue'
   import TestEnvironment from '@/layouts/avatar/testing-environment.vue'
   import VAWavatar from '@/layouts/avatar/index.vue'
+  import RealtimeFeedbackStatus from '@/components/feedback/RealtimeFeedbackStatus.vue'
 
   export default defineComponent({
     name: 'NavBar',
-    components: { VAWavatar, TestEnvironment },
+    components: { VAWavatar, TestEnvironment, RealtimeFeedbackStatus },
     setup() {
       const appStore = useAppConfigStore()
       return {
@@ -48,6 +51,12 @@
     border-bottom: 1px solid var(--m-layout-header-border);
     background: var(--m-layout-header-bg);
 
+    .mango-nav-breadcrumb {
+      flex: 0 1 clamp(200px, 20vw, 300px);
+      min-width: 0;
+      overflow: hidden;
+    }
+
     .mango-avatar-wrapper {
       padding-right: 18px;
       margin-left: 9px;
@@ -55,6 +64,7 @@
 
     .mango-right-wrapper {
       height: 100%;
+      flex-shrink: 0;
     }
   }
 </style>

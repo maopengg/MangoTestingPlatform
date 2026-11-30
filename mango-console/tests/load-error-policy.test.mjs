@@ -6,7 +6,7 @@ import ts from 'typescript'
 import { loadModule } from './helpers/auth-config-harness.mjs'
 import { harness } from './helpers/case-details-harness.mjs'
 
-const normalize = loadModule('src/utils/api-response.ts').normalizeEmptyListTotal
+const normalize = loadModule('src/utils/request/api-response.ts').normalizeEmptyListTotal
 
 test('only successful empty arrays with an absent total receive zero, without mutating the response', () => {
   for (const totalSize of [undefined, null]) {
@@ -23,7 +23,7 @@ test('only successful empty arrays with an absent total receive zero, without mu
 
 test('request errors are notified once and silent request creation cannot leak into concurrent manual requests', async () => {
   const messages = [], requests = []
-  const feedback = loadModule('src/utils/load-error.ts', { '@arco-design/web-vue': { Message: { error: message => messages.push(message) } } })
+  const feedback = loadModule('src/utils/request/load-error.ts', { '@arco-design/web-vue': { Message: { error: message => messages.push(message) } } })
   const business = loadModule('src/api/errors.ts')
   const request = { get: async (url, config) => {
     requests.push({ url, config })
@@ -32,8 +32,8 @@ test('request errors are notified once and silent request creation cannot leak i
   const api = loadModule('src/api/http.ts', {
     './axios.config': { default: request }, './errors': business,
     './auth-expired': { isAuthExpiredResponse: () => false, handleAuthExpired() {} },
-    '@/utils/load-error': feedback, '@/utils/api-response': { normalizeEmptyListTotal: normalize },
-    '@/utils/lossless-json': { containsLosslessJsonNumber: () => false },
+    '@/utils/request/load-error': feedback, '@/utils/request/api-response': { normalizeEmptyListTotal: normalize },
+    '@/utils/serialization/lossless-json': { containsLosslessJsonNumber: () => false },
   })
   const quiet = feedback.runLoadRequest(true, () => api.get({ url: '/quiet' })).catch(error => { feedback.reportLoadError(error); return error })
   const manual = api.get({ url: '/manual' }).catch(error => { feedback.reportLoadError(error); return error })

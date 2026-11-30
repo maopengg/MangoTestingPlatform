@@ -3,6 +3,7 @@ import path from 'node:path'
 import test from 'node:test'
 import * as vue from 'vue'
 import { harness, deferred, flush } from './helpers/case-details-harness.mjs'
+import { loadModule } from './helpers/auth-config-harness.mjs'
 
 const success = (data) => ({ code: 200, data })
 const item = (key = 'selected_environment', extra = {}) => ({
@@ -23,13 +24,14 @@ function setup(api = {}) {
     writes = [],
     messages = []
   let preferencesReloaded = 0
+  let guideResets = 0
   const preferences = vue.reactive({ saving: false, dirty: false,
     reload: async () => { preferencesReloaded++ } })
   const documentBefore = globalThis.document
   globalThis.document = Object.assign(new EventTarget(), { hidden: false })
   const h = harness(
     'UserConfigPanel',
-    'items,loading,failed,clearingKey,loadData,confirmClear,configActions',
+    'items,loading,failed,clearingKey,loadData,confirmClear,configActions,displayValue',
     {
       base: path.resolve('src/views/personal'),
       modules: {
@@ -42,11 +44,13 @@ function setup(api = {}) {
         },
         'vue-router': { useRoute: () => route },
         '@/store/modules/user': { default: () => user },
+        '@/store/modules/user-onboarding': { default: () => ({ reset: () => { guideResets++ } }) },
+        '@/components/overlays/onboarding/config': loadModule('src/components/overlays/onboarding/config.ts'),
         '@/store/modules/user-preferences': {
           default: () => preferences,
         },
         '@/store/modules/get-enum': {
-          useEnum: () => ({ environment_type: [{ key: 0, title: '开发环境' }] }),
+          useEnum: () => ({ environment_type: [{ value: 0, label: '开发环境' }] }),
         },
         '@/api/user/user': {
           getUserConfig: () => (api.read ? api.read() : Promise.resolve(success([item()]))),
@@ -77,6 +81,7 @@ function setup(api = {}) {
     writes,
     messages,
     reloads: () => preferencesReloaded,
+    guideResets: () => guideResets,
     destroy() {
       hooks.unmounted.forEach((fn) => fn())
       h.close()
@@ -99,6 +104,45 @@ test('personal configuration parses a flat list and preserves false/zero/null va
   assert.equal(h.items.value[1].value, false)
   assert.equal(h.configActions(h.items.value[1])[0].disabled, false)
   assert.equal(h.configActions(h.items.value[2])[0].disabled, false)
+  h.destroy()
+})
+
+test('notification subscription config is hidden without changing stored values or other rows', async () => {
+  const hidden = item('notification_subscriptions', { value_type: 'json', value: { version: 1, disabled: ['report_result'] } })
+  const source = [item(), hidden, item('interface', { value_type: 'json', value: {} })]
+  const h = setup({ read: async () => success(source) })
+  try {
+    await flush()
+    assert.deepEqual(h.items.value.map(row => row.key), ['selected_environment', 'interface'])
+    assert.equal(source.length, 3)
+    assert.deepEqual(source[1].value, { version: 1, disabled: ['report_result'] })
+    h.confirmClear(hidden)
+    assert.equal(h.confirmations.length, 0)
+    assert.equal(h.writes.length, 0)
+    await h.loadData()
+    assert.equal(h.items.value.some(row => row.key === 'notification_subscriptions'), false)
+  } finally { h.destroy() }
+})
+
+test('clearing the guide deletes the row and re-arms automatic presentation', async () => {
+  let cleared = false
+  const h = setup({
+    read: async () => success(cleared ? [] : [item('first_login_guide_home', { value_type: 'json' })]),
+    write: async () => { cleared = true; return success({ count: 1 }) },
+  })
+  await flush()
+  h.confirmClear(h.items.value[0])
+  assert.equal(await h.confirmations[0].options.onBeforeOk(), true)
+  assert.equal(h.items.value.length, 0)
+  assert.equal(h.guideResets(), 1)
+  h.destroy()
+})
+
+test('guide booleans display as shown or not shown instead of JSON', async () => {
+  const h = setup({ read: async () => success([item('first_login_guide_home', { value_type: 'boolean', value: true })]) })
+  await flush()
+  assert.equal(h.displayValue(h.items.value[0]), '已展示')
+  assert.equal(h.displayValue({ ...h.items.value[0], value: false }), '未展示')
   h.destroy()
 })
 

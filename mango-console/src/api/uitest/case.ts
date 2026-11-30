@@ -1,5 +1,5 @@
 import { deleted, get, post, put } from '@/api/http'
-import type { UiCasePayload } from '@/types/ui-test/case'
+import type { UiCasePayload } from '@/types/uitest/case'
 
 export function getUiCase(data: Record<string, unknown>) {
   return get({

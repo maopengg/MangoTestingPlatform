@@ -7,7 +7,7 @@ import { deferred, flush } from './helpers/case-details-harness.mjs'
 import { uiAuthBase, uiAuthRecord } from './helpers/ui-auth-editor-harness.mjs'
 import { setupUiAuthList, authListResponse } from './helpers/ui-auth-list-harness.mjs'
 import { taskResponse } from './helpers/ui-auth-task-harness.mjs'
-import * as taskStorage from '../src/utils/executor-task-observer.mjs'
+import * as taskStorage from '../src/hooks/uitest/support/executor-task-observer.ts'
 
 test('finite list records retain display/editor fields, isolate JSON and keep zero/long IDs', t => {
   const h = setupUiAuthList(); t.after(h.close); const dto = h.load('auth-list-records.ts'), source = uiAuthRecord({ update_user: { id: 0, username: 'Example' } })
@@ -40,10 +40,10 @@ test('same-query reads coalesce, while new filters supersede old responses and o
 })
 test('metadata and list network errors can be retried independently without discarding valid other regions', async t => {
   let listFailure = true, usersFailure = true, enumsFailure = true
-  const h = setupUiAuthList({ getUiAuthConfig: async () => { if (listFailure) throw Error('network'); return authListResponse() }, getUserName: async () => { if (usersFailure) throw Error('network'); return { code: 200, data: [{ key: 0, title: 'Recovered user' }] } }, getEnum: async () => { if (enumsFailure) throw Error('network') } }); t.after(h.close)
+  const h = setupUiAuthList({ getUiAuthConfig: async () => { if (listFailure) throw Error('network'); return authListResponse() }, getUserName: async () => { if (usersFailure) throw Error('network'); return { code: 200, data: [{ value: 0, label: 'Recovered user' }] } }, getEnum: async () => { if (enumsFailure) throw Error('network') } }); t.after(h.close)
   await h.mount(); assert.match(h.listError.value, /失败/); assert.match(h.usersError.value, /失败/); assert.match(h.enumsError.value, /失败/)
   listFailure = false; await h.doRefresh(); assert.equal(h.rows.value.length, 1); assert.match(h.usersError.value, /失败/)
-  usersFailure = false; await h.loadUsers(); assert.equal(h.userOptions.value[0].key, 0); assert.equal(h.usersError.value, ''); assert.match(h.enumsError.value, /失败/)
+  usersFailure = false; await h.loadUsers(); assert.equal(h.userOptions.value[0].value, 0); assert.equal(h.usersError.value, ''); assert.match(h.enumsError.value, /失败/)
   enumsFailure = false; await h.loadEnums(); assert.equal(h.enumsError.value, ''); assert.equal(h.rows.value.length, 1)
 })
 test('pagination failure releases loading, preserves rows and can be retried', async t => {

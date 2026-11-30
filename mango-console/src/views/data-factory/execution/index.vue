@@ -30,42 +30,36 @@
               <template v-else-if="item.type === 'select' && item.key === 'stage'">
                 <a-select
                   v-model="item.value"
-                  :field-names="enumFieldNames"
                   :options="enumStore.data_factory_execution_stage"
                   :placeholder="item.placeholder"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onSearch"
                 />
               </template>
               <template v-else-if="item.type === 'select' && item.key === 'status'">
                 <a-select
                   v-model="item.value"
-                  :field-names="enumFieldNames"
                   :options="enumStore.data_factory_execution_status"
                   :placeholder="item.placeholder"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onSearch"
                 />
               </template>
               <template v-else-if="item.type === 'select' && item.key === 'cleanup_status'">
                 <a-select
                   v-model="item.value"
-                  :field-names="enumFieldNames"
                   :options="enumStore.data_factory_cleanup_status"
                   :placeholder="item.placeholder"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onSearch"
                 />
               </template>
@@ -164,7 +158,7 @@
   <ExecutionDetailDrawer ref="detailRef" />
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, onMounted, ref, reactive, watch } from 'vue'
   import { useRoute } from 'vue-router'
@@ -174,19 +168,19 @@ import { reportLoadError } from '@/utils/load-error'
     postDataFactoryExecutionCleanup,
     postDataFactoryExecutionBatchCleanup,
   } from '@/api/data-factory'
-  import { usePagination } from '@/hooks/table'
+  import { usePagination } from '@/hooks/table/table'
   import { useEnum } from '@/store/modules/get-enum'
-  import { getFormItems } from '@/utils/datacleaning'
-  import { formatProjectProductPath, formatModulePath, getOptionId } from '@/utils/business-format'
-  import { DATA_FACTORY_CLEANUP_STATUS_COLORS, getStatusTagColor } from '@/utils/status-color'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
+  import { getFormItems } from '@/utils/forms/values'
+  import { formatProjectProductPath, formatModulePath, getOptionId } from '@/utils/formatting/business-format'
+  import { DATA_FACTORY_CLEANUP_STATUS_COLORS, getStatusTagColor } from '@/utils/formatting/status-color'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import ExecutionDetailDrawer from './components/ExecutionDetailDrawer.vue'
   import {
     createConditionItems,
     executionTableColumns,
     executionScrollX,
-    enumFieldNames,
+
   } from './config'
   import { canCleanup, enumTitle, formatSourceMeta } from './display'
   import { useExecutionScope } from './composables/useExecutionScope'

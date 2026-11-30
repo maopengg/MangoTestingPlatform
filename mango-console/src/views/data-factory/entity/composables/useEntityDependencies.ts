@@ -1,16 +1,14 @@
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 import { ref } from 'vue'
-import { getUserModuleName } from '@/api/system/module'
+import { getUserModuleName } from '@/api/system/projects/module'
 import { getDataFactoryEntity, getDataFactoryField } from '@/api/data-factory'
-import { formatModulePath } from '@/utils/business-format'
+import { formatModulePath } from '@/utils/formatting/business-format'
 import { optionId } from '../form'
 import type { DependencyOption, EntityRecord, FieldRow, FieldRecord, Id } from '../types'
 interface ModuleOption {
-  id?: Id
-  key?: Id
-  name?: string
-  title?: string
+  value: Id
+  label: string
   full_path?: string
 }
 export function useEntityDependencies() {
@@ -98,9 +96,9 @@ export function useEntityDependencies() {
       const response = await getUserModuleName(product)
       if (current !== version) return
       options.value = (response.data || []).map((module: ModuleOption) => ({
-        label: formatModulePath({ ...module, name: module.name || module.title || String(module.id ?? module.key ?? '') }),
-        value: `module:${module.key ?? module.id}`,
-        raw_id: module.key ?? module.id ?? '',
+        label: formatModulePath({ ...module, name: module.label }),
+        value: `module:${module.value}`,
+        raw_id: module.value,
         level: 'module',
         isLeaf: false,
       }))

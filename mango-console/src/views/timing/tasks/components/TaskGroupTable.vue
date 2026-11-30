@@ -50,7 +50,6 @@
                   multiple
                   allow-search
                   :max-tag-count="1"
-                  :field-names="fieldNames"
                   :options="timingOptions"
                   placeholder="请选择定时策略"
                   @change="queueSave(record)"
@@ -64,7 +63,6 @@
                   multiple
                   allow-search
                   :max-tag-count="1"
-                  :field-names="fieldNames"
                   :options="environmentOptions"
                   placeholder="请选择测试环境"
                   @change="onEnvironmentChange(record)"
@@ -78,7 +76,6 @@
                   multiple
                   allow-clear
                   :max-tag-count="1"
-                  :field-names="fieldNames"
                   :options="caseTypeOptions"
                   placeholder="留空表示全部类型"
                   @change="onCaseTypeChange(record)"
@@ -92,7 +89,6 @@
                   multiple
                   allow-clear
                   :max-tag-count="1"
-                  :field-names="fieldNames"
                   :options="scenesForEnvironments(record.test_envs)"
                   placeholder="请选择执行场景"
                   @change="queueSave(record)"
@@ -116,7 +112,6 @@
                 <a-select
                   v-model="record.case_people"
                   allow-search
-                  :field-names="fieldNames"
                   :options="userOptions"
                   placeholder="请选择负责人"
                   @change="queueSave(record)"
@@ -195,26 +190,26 @@
 <script lang="ts" setup>
   import { computed, ref, watch } from 'vue'
   import { Message, Modal } from '@arco-design/web-vue'
-  import { usePagination } from '@/hooks/table'
-  import { fieldNames } from '@/setting'
+  import { usePagination } from '@/hooks/table/table'
   import { useEnum } from '@/store/modules/get-enum'
-  import { getSystemTimingList } from '@/api/system/time'
-  import { getSystemNoticeName } from '@/api/system/notice_group'
+  import type { ApiOption } from '@/api/option-response'
+  import { getSystemTimingList } from '@/api/system/operations/time'
+  import { getSystemNoticeName } from '@/api/system/resources/notice-group'
   import { getUserName } from '@/api/user/user'
-  import ProductModuleSelect from '@/components/business/ProductModuleSelect.vue'
+  import ProductModuleSelect from '@/components/business/navigation/ProductModuleSelect.vue'
   import {
     deleteSystemTaskGroup,
     getSystemTaskModuleConfig,
     postSystemTaskGroups,
     putSystemTaskGroup,
-  } from '@/api/system/tasks'
+  } from '@/api/system/scheduling/tasks'
 
   const props = defineProps<{ projectProductId: number | null; filters: Record<string, any> }>()
   const enumStore = useEnum()
   const loading = ref(false)
   const rows = ref<any[]>([])
   const modules = ref<any[]>([])
-  const timingOptions = ref<any[]>([])
+  const timingOptions = ref<ApiOption[]>([])
   const userOptions = ref<any[]>([])
   const noticeOptions = ref<any[]>([])
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -229,7 +224,7 @@
   const caseTypeOptions = computed(() =>
     (enumStore.test_case_type || []).map((item: any) => ({
       ...item,
-      disabled: [3, 4].includes(Number(item.key)),
+      disabled: [3, 4].includes(Number(item.value)),
     }))
   )
   const sceneOptions = computed(() =>
@@ -240,7 +235,7 @@
           'effectiveness_test',
           'temporary_validation',
           'performance_test',
-        ].includes(String(item.key))
+        ].includes(String(item.value))
     )
   )
   const filteredRows = computed(() =>
@@ -518,14 +513,14 @@
     const hasOther = envs.some((item) => item !== 2)
     if (hasProd && hasOther) return sceneOptions.value
     return sceneOptions.value.filter((item: any) => {
-      const scene = String(item.key)
+      const scene = String(item.value)
       if (hasProd) return productionScenes.includes(scene)
       return scene !== 'stability_monitoring'
     })
   }
   function onEnvironmentChange(row: any) {
     const allowed = new Set(
-      scenesForEnvironments(row.test_envs).map((item: any) => String(item.key))
+      scenesForEnvironments(row.test_envs).map((item: any) => String(item.value))
     )
     row.execution_scenes = row.execution_scenes.filter((item: any) => allowed.has(String(item)))
     queueSave(row)

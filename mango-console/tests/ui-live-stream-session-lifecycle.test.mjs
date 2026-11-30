@@ -23,7 +23,7 @@ function setup(overrides = {}) {
   }
   const user = vue.reactive({ userId: 1, roleId: 2, userName: 'example-user', token: 'example-session', selected_environment: 0 }), permission = vue.reactive({ permissionKeys: ['ui.case:read'] }), route = vue.reactive({ path: '/uitest/case/details', fullPath: '/uitest/case/details?id=0' })
   const h = harness('index', 'connect,disconnect,restart,streamId,connecting,connected,errorMessage,frameUrl,readyTicket,controlLoading,pageLoading,sendWorkspaceCommand,refreshPages,controlling', {
-    filename: path.resolve('src/components/business/UiLiveStreamPanel.vue'), props: { visible: true, executionType: 'ui_case', executionId: 0, readOnly: true, actuatorUsername: 'example-actuator', ...overrides.props },
+    filename: path.resolve('src/components/business/uitest/workbench/UiLiveStreamPanel.vue'), props: { visible: true, executionType: 'ui_case', executionId: 0, readOnly: true, actuatorUsername: 'example-actuator', ...overrides.props },
     modules: {
       vue: { ...vue, onMounted: fn => callbacks.mount.push(fn), onActivated: fn => callbacks.activate.push(fn), onDeactivated: fn => callbacks.deactivate.push(fn), onBeforeUnmount: fn => callbacks.unmount.push(fn) },
       'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission }, '@arco-design/web-vue/es/icon': {},

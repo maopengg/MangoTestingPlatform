@@ -40,13 +40,13 @@ npm run responsive:audit
 
 ## 屏幕与显示密度兼容
 
-- 全站只使用 `src/hooks/useDisplayDensity.ts` 的显示密度方案。自动模式以 CSS 视口宽度为依据连续缩放：`1900px → 1`、`2560px → 1.15`、`3840px → 1.35`，超过 4K 保持 `1.35`；不得通过 `screen.width`、设备物理分辨率或 `devicePixelRatio` 再判断 2K/4K。
+- 全站只使用 `src/hooks/app/useDisplayDensity.ts` 的显示密度方案。自动模式以 CSS 视口宽度为依据连续缩放：`1900px → 1`、`2560px → 1.15`、`3840px → 1.35`，超过 4K 保持 `1.35`；不得通过 `screen.width`、设备物理分辨率或 `devicePixelRatio` 再判断 2K/4K。
 - 应用启动和视口变化时由全局逻辑调用 `applyDisplayDensity`，页面和组件不得各自监听窗口并修改根字号，也不得自行维护另一套屏幕档位。
 - 普通 CSS/LESS 固定尺寸必须写在 `<style>`、公共样式或 class 中，交由 `scripts/postcss-fluid-rem.cjs` 自动从 `px` 转为 `rem`。模板中的 `style="width: 100px"`、`:style="{ width: '100px' }"` 等内联固定尺寸禁止使用，因为它们不会经过 PostCSS。
 - 允许保留 `1px` 及以下的边框和像素级绘制尺寸；百分比、`fr`、`minmax()`、`clamp()`、容器查询等响应式尺寸按实际布局使用。
 - JavaScript/TypeScript 中会影响 DOM 布局的数值尺寸必须使用 `scaleDensityPixels`；可能是数字或 `px` 字符串的通用属性使用 `scaleDensityLength`。典型场景包括动态网格最小宽度、时间轴单位宽度、树层级缩进、DOM 内画布尺寸和由代码生成的内联位置。
 - `getBoundingClientRect()`、`clientWidth`、`scrollWidth`、指针坐标、服务端返回的实际截图坐标等已经处于当前 CSS 像素坐标系，禁止再次乘以显示密度。只有“设计尺寸常量”需要缩放，避免双重缩放。
-- `a-table` / `a-table-column` 的 `columns[].width`、列 `width` 和 `scroll.x/scroll.y`，`a-modal`、`a-drawer` 的 `width`，以及 `a-avatar` 的数值 `size`，由 `src/layouts/index.ts` 的全局适配组件统一缩放。业务页面继续填写设计基准尺寸，不得手工乘 `displayDensityScale`，也不得绕开全局组件直接引入并渲染 Arco 原始组件。
+- `a-table` / `a-table-column` 的 `columns[].width`、列 `width` 和 `scroll.x/scroll.y`，`a-modal`、`a-drawer` 的 `width`，以及 `a-avatar` 的数值 `size`，由 `src/layouts/adapters/density-components.ts` 的全局适配组件统一缩放，并由 `src/layouts/index.ts` 安装。业务页面继续填写设计基准尺寸，不得手工乘 `displayDensityScale`，也不得绕开全局组件直接引入并渲染 Arco 原始组件。
 - 表格表头字段名保持单行；长数据列使用 `ellipsis + tooltip`，通过 `scroll.x` 承接宽内容，不得为了塞进 4K 页面而缩窄列宽或让中文逐字换行。表格滚动仍遵守本文件“表格”章节的边界规则。
 - Modal、Drawer、Popover、下拉面板和其他浮层的内容必须保留合理的视口边界；自定义浮层如果最终不经过全局 `a-modal` / `a-drawer`，其 JS 宽高必须显式使用密度工具，CSS 宽高必须放入样式块。
 - 图表、SVG、Canvas、流程图和甘特图需要区分“DOM 展示尺寸”与“内部坐标系”：与字体、节点盒子和页面布局对齐的尺寸必须同步密度；纯数据坐标、缩放矩阵和导出原始分辨率不得盲目缩放。密度变化后需要重排的组件监听 `mango-density-change` 或复用现有 `resize` / `ResizeObserver` 链路。
@@ -179,8 +179,19 @@ npm run responsive:audit
 - 同一内容区域的父子遮罩必须互斥；父级 loading 生效时，子级表格/面板遮罩使用 `!parentLoading && childLoading`，不同区域与按钮的 loading 保持独立。修改后执行 `npm run loading:audit`，分支互斥例外须在审计脚本中说明。
 - 需要内容层承载高度、padding、Flex 或滚动的 loading 面板使用 `MangoPanelSpin`；布局只作用于自身或直接内容层，例如 `.mango-panel-spin :deep(> .mango-panel-spin__content)`。当前 Arco Spin 没有 `.arco-spin-children` 节点，不得依赖该选择器，也不得无差别修改后代内容层，避免影响内部表格、编辑器及浮层。
 
+## 接口类型与历史补齐
+
+- 新增或修改前端功能必须遵循 [接口 TypeScript 类型与历史补齐规范](docs/接口TypeScript类型与历史补齐规范.md)，同步补齐当前功能及所属弹窗、抽屉直接依赖的历史接口入参、响应、API 函数和调用方类型，不能以“只改 UI”或“旧接口未修改”为由跳过。
+- 接口契约放对应 `src/api/<业务>/` 或其 `types/`，页面私有状态留在页面目录；API 不反向依赖页面类型。核对真实后端契约，接入明确的请求泛型与返回类型，不继续依赖公共请求层默认 `any`，不以断言替代类型补齐。
+- 验收时列出涉及接口、类型文件、调用方和验证结果；相关历史接口仍缺类型时，不得仅凭布局完成、文件改成 TS 或构建通过标记任务全部完成。
+
 ## 代码约束
 
+- 新增和修改的代码优先使用明确类型，避免新增显式或隐式 `any`。优先依靠正确的类型推导，跨模块契约、接口入参/响应、表格行、表单、组件 props/emits 和公共函数使用可追踪的业务类型或泛型，不要求给已能准确推导的局部变量重复标注。
+- 未知外部数据、JSON 解析结果和异常对象先按 `unknown` 处理，通过类型守卫、Schema 或字段校验收窄后使用；动态字典使用明确值类型，不能用 `Record<string, any>` 兜底。
+- 不以 `as any`、`as unknown as ...`、`@ts-ignore`、`@ts-nocheck` 或关闭检查掩盖业务类型错误。第三方库确无可用类型且暂时无法补齐时，例外只限最小适配边界，须就近注释具体缺口和原因，并向业务层提供明确类型，不能扩散到页面和组件契约。
+- 历史 `any` 在维护相关逻辑时逐步收紧，不机械替换为 `unknown` 后再强制断言，也不借类型补齐重写无关业务；第三方依赖和生成文件的类型问题应在来源或适配层处理。
+- 源码分类遵循 [源码目录组织规范](docs/源码目录组织规范.md)。公共 hooks、业务组件必须放入职责分类；迁移同时更新测试、审计脚本和文档，并执行 `npm run structure:audit`，不保留旧路径转发。
 - 手工编辑优先使用 `apply_patch`。
 - 不重构无关代码，不回滚用户已有改动。
 - 注释只写复杂逻辑的必要说明。

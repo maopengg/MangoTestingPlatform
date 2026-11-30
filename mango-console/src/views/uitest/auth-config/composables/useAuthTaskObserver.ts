@@ -1,10 +1,10 @@
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 import { reactive, ref } from 'vue'
 import { Message } from '@arco-design/web-vue'
-import { getExecutorTask } from '@/api/system/executor-task'
+import { getExecutorTask } from '@/api/system/execution/executor-task'
 import { postUiAuthConfigAutoStart, postUiAuthConfigAutoCapture } from '@/api/uitest/auth-config'
-import { loadExecutorTaskObservation, saveExecutorTaskObservation, clearExecutorTaskObservation } from '@/utils/executor-task-observer.mjs'
+import { loadExecutorTaskObservation, saveExecutorTaskObservation, clearExecutorTaskObservation } from '@/hooks/uitest/support/executor-task-observer'
 import { requiredUiAuthId, uiAuthResponse, type UiAuthId } from '../auth-editor-records'
 import { authTaskBusiness, authTaskScope, authTaskTimeout, readAuthSubmission, readAuthTask, readAuthObservation, type UiAuthTaskAction } from '../auth-task-records'
 

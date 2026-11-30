@@ -26,7 +26,7 @@
       >
         <template #priority="{ record }">
           <a-tag :color="priorityColors?.[record.priority]">{{
-            priorityOptions.find((item) => Number(item.key) === record.priority)?.title || '-'
+            priorityOptions.find((item) => Number(item.value) === record.priority)?.label || '-'
           }}</a-tag>
         </template>
       </a-table>
@@ -34,7 +34,7 @@
   </a-modal>
 </template>
 <script setup lang="ts">
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import { onActivated, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
   import { bindFunctionalRequirementCases, getManualCase } from '@/api/functional-test'
@@ -47,7 +47,7 @@
     productId: number | null
     available: boolean
     boundIds: number[]
-    priorityOptions: Array<{ key: number | string; title: string }>
+    priorityOptions: Array<{ value: number | string; label: string }>
     priorityColors?: Record<number, string>
   }>()
   const emit = defineEmits<{ (event: 'changed', requirementId: number): void }>()

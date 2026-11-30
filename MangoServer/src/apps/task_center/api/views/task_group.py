@@ -204,7 +204,8 @@ class ScheduledTaskGroupViews(ViewSet):
     @error_response('system')
     def delete(self, request: Request):
         """删除定时任务组"""
-        group_id = self._required_id(request.data.get('id'), '任务组ID')
+        raw_id = request.query_params.get('id') if 'id' in request.query_params else request.data.get('id')
+        group_id = self._required_id(raw_id, '任务组ID')
         self._group(request, group_id)
         ScheduledTaskGroupService.delete(group_id)
         return ResponseData.success(RESPONSE_MSG_0035)

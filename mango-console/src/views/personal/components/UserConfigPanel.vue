@@ -1,7 +1,7 @@
 <template>
-  <section class="mango-section-card mango-personal-config" :aria-busy="loading">
+  <section class="mango-personal-config" :aria-busy="loading">
     <div class="mango-personal-config__header">
-      <h2 class="mango-section-heading">个人配置</h2>
+      <h2 class="mango-section-heading">用户配置</h2>
     </div>
 
     <a-table
@@ -13,7 +13,7 @@
       row-key="key"
     >
       <template #value_type="{ record }">
-        <a-tag size="small">{{ userConfigValueTypes[record.value_type] }}</a-tag>
+        <a-tag size="small" :color="enumStore.colors[Object.keys(userConfigValueTypes).indexOf(record.value_type)]">{{ userConfigValueTypes[record.value_type] }}</a-tag>
       </template>
       <template #display_value="{ record }">
         <span
@@ -37,7 +37,7 @@
 </template>
 
 <script lang="ts" setup>
-  import { reportLoadError } from '@/utils/load-error'
+  import { reportLoadError } from '@/utils/request/load-error'
 
   import {
     onActivated,
@@ -54,6 +54,8 @@
   import { clearUserConfig, getUserConfig } from '@/api/user/user'
   import useUserStore from '@/store/modules/user'
   import useUserPreferencesStore from '@/store/modules/user-preferences'
+  import useUserOnboardingStore from '@/store/modules/user-onboarding'
+  import { isGuideConfigKey } from '@/components/overlays/onboarding/config'
   import { useEnum } from '@/store/modules/get-enum'
   import { userConfigColumns, userConfigScrollX, userConfigValueTypes } from '../config'
   import type { UserConfigItem } from '../types'
@@ -61,11 +63,13 @@
 
   const userStore = useUserStore()
   const preferencesStore = useUserPreferencesStore()
+  const onboardingStore = useUserOnboardingStore()
   const enumStore = useEnum()
   function displayValue(item: UserConfigItem): string {
+    if (isGuideConfigKey(item.key) && typeof item.value === 'boolean') return item.value ? '已展示' : '未展示'
     if (item.value_type === 'environment') {
-      const environment = enumStore.environment_type.find((value) => value.key === item.value)
-      if (environment) return String(environment.title)
+      const environment = enumStore.environment_type.find((value) => value.value === item.value)
+      if (environment) return String(environment.label)
     }
     return formatDisplayValue(item.value)
   }
@@ -118,7 +122,7 @@
         if (!current()) return
         const response = await getUserConfig()
         if (!current()) return
-        items.value = readUserConfigItems(response)
+        items.value = readUserConfigItems(response).filter(item => item.key !== 'notification_subscriptions')
         needsRead = false
       } catch (loadFailure0) {
         if (current())
@@ -145,7 +149,7 @@
     const key = item.key
     confirmation = Modal.confirm({
       title: `清除“${item.name}”`,
-      content: '清除后，相关功能会恢复默认设置或需要重新选择。',
+      content: '清除将删除整条配置，相关功能恢复默认设置或需要重新选择；清除引导后，再次进入对应功能时会重新展示。',
       okText: '清除',
       cancelText: '取消',
       okButtonProps: { status: 'danger' },
@@ -159,6 +163,8 @@
         try {
           const count = clearedConfigCount(await clearUserConfig({ key }))
           if (!current()) return false
+          items.value = items.value.filter((entry) => entry.key !== key)
+          if (isGuideConfigKey(key)) onboardingStore.reset()
           // 清除环境会使本页上下文失效；随后按新环境重新读取，不沿用旧请求。
           if (count > 0 && key === 'selected_environment') userStore.selected_environment = null
           if (count > 0 && key === 'interface') await preferencesStore.reload()
@@ -243,8 +249,10 @@
 
 <style lang="less" scoped>
   .mango-personal-config {
+    flex: 1;
     min-width: 0;
     margin-top: 0;
+    padding: var(--m-card-padding);
   }
 
   .mango-personal-config__header {

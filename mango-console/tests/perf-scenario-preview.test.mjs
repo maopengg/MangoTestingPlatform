@@ -43,7 +43,7 @@ function setup(overrides = {}) {
     new Function('exports', 'require', source)(exports, id => {
       if (id in modules) return modules[id]
       if (id.startsWith('.')) return load(path.resolve(path.dirname(filename), id) + '.ts')
-      { if (['@/utils/load-error', '@/utils/api-response'].includes(id)) return loadFeedbackModule(id); throw new Error(`Unmocked module: ${id}`) }
+      { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(id)) return loadFeedbackModule(id); throw new Error(`Unmocked module: ${id}`) }
     })
     return exports
   }

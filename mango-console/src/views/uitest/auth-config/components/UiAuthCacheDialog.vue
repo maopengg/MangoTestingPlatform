@@ -9,7 +9,7 @@
 </template>
 
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
 import { onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { Message } from '@arco-design/web-vue'
@@ -18,7 +18,7 @@ import useUserStore from '@/store/modules/user'
 import usePermissionStore from '@/store/modules/permission'
 import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
 import { getUiAuthConfigCache } from '@/api/uitest/auth-config'
-import { useLatestRequest } from '@/hooks/use-latest-request'
+import { useLatestRequest } from '@/hooks/request/use-latest-request'
 import { requiredUiAuthId, uiAuthObject, uiAuthResponse, type UiAuthId } from '../auth-editor-records'
 
 const route = useRoute(), user = useUserStore(), permission = usePermissionStore(), pagePath = route.path

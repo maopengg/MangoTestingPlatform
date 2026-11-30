@@ -24,7 +24,7 @@ function setup(component = 'index', api = {}, initialProps = {}) {
   globalThis.window = { localStorage: { removeItem() {} }, location: { reload() { reloads++ } } }
   user.logout = async () => { logouts++; if (api.logout) return api.logout(user); user.userId = 0; user.token = '' }
   let context = 0
-  const exposed = component === 'index' ? 'profile,loading,failed,loggingOut,passwordDialog,resetPasswordDialog,contextVersion,isContextCurrent,loadProfile,openPassword,openResetPassword,handlePasswordChanged,handlePasswordReset' :
+  const exposed = component === 'index' ? 'activeSection,selectSection,profile,loading,failed,loggingOut,passwordDialog,resetPasswordDialog,contextVersion,isContextCurrent,loadProfile,openPassword,openResetPassword,handlePasswordChanged,handlePasswordReset' :
     component === 'PasswordChangeDialog' ? 'draft,visible,submitting,formRef,visibleFields,open,closeDialog:close,confirm' :
     component === 'PasswordResetDialog' ? 'visible,submitting,open,closeDialog:close,confirm' :
     ''
@@ -51,6 +51,22 @@ function setup(component = 'index', api = {}, initialProps = {}) {
   }
 }
 const fillPassword = h => Object.assign(h.draft, { password: 'FixtureOld#9', email: 'new@example.com', new_password: 'FixtureNew#9', confirm_password: 'FixtureNew#9' })
+
+test('personal navigation switches only local panels and closes open password dialogs', () => {
+  const h = setup(), closed = []
+  h.passwordDialog.value = { close: () => closed.push('change') }
+  h.resetPasswordDialog.value = { close: () => closed.push('reset') }
+  assert.equal(h.activeSection.value, 'profile')
+  h.selectSection('config')
+  assert.equal(h.activeSection.value, 'config')
+  assert.deepEqual(closed, ['change', 'reset'])
+  h.selectSection('unknown')
+  assert.equal(h.activeSection.value, 'config')
+  h.selectSection('profile')
+  assert.equal(h.activeSection.value, 'profile')
+  assert.equal(h.reads.length, 0)
+  h.close()
+})
 
 test('profile response is finite, detached and owned by the requested user; wrong and malformed data fail', () => {
   const h = setup(), input = profile(1, { extra: 'ignored' }), parsed = h.boundary.readPersonalProfile(input, 1)

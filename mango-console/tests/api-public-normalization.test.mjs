@@ -16,7 +16,7 @@ function latest() {
   const out = {}
   new Function(
     'exports',
-    ts.transpileModule(readFileSync('src/hooks/use-latest-request.ts', 'utf8'), {
+    ts.transpileModule(readFileSync('src/hooks/request/use-latest-request.ts', 'utf8'), {
       compilerOptions: { module: ts.ModuleKind.CommonJS },
     }).outputText
   )(out)
@@ -79,8 +79,8 @@ function page(api = {}, lifecycle = null) {
               },
             }
           : {}),
-        '@/hooks/use-latest-request': latest(),
-        '@/hooks/table': {
+        '@/hooks/request/use-latest-request': latest(),
+        '@/hooks/table/table': {
           ...columns,
           useTable: () => table,
           usePagination: () => pagination,
@@ -106,7 +106,7 @@ function editor(api = {}) {
       base,
       api,
       modules: {
-        '@/hooks/table': columns,
+        '@/hooks/table/table': columns,
         '@/store/modules/get-enum': {
           useEnum: () => ({ environment_type: [], api_public_type: [], colors: [] }),
         },
@@ -137,7 +137,7 @@ test('global variables entry, editor and shared search compile', () => {
   for (const filename of [
     base + '/index.vue',
     base + '/components/PublicVariableEditor.vue',
-    path.resolve('src/components/business/ApiResourceSearchFilters.vue'),
+    path.resolve('src/components/business/apitest/ApiResourceSearchFilters.vue'),
   ]) {
     const { descriptor, errors } = parse(readFileSync(filename, 'utf8'))
     assert.deepEqual(errors, [])

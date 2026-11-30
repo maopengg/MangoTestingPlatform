@@ -44,22 +44,22 @@ export function setupProduct(name, bindings, api = {}, props = {}, filename) {
   const enums = {
     colors: {},
     data_source_category: [
-      { key: 0, title: 'DB' },
-      { key: 1, title: 'Cache' },
-      { key: 2, title: 'Search' },
+      { value: 0, label: 'DB' },
+      { value: 1, label: 'Cache' },
+      { value: 2, label: 'Search' },
     ],
     data_source_type: [
-      { key: 0, title: 'MySQL' },
-      { key: 1, title: 'PostgreSQL' },
-      { key: 2, title: 'SQLite' },
-      { key: 10, title: 'Redis' },
-      { key: 20, title: 'Elasticsearch' },
+      { value: 0, label: 'MySQL' },
+      { value: 1, label: 'PostgreSQL' },
+      { value: 2, label: 'SQLite' },
+      { value: 10, label: 'Redis' },
+      { value: 20, label: 'Elasticsearch' },
     ],
     data_source_type_category: { 0: 0, 1: 0, 2: 0, 10: 1, 20: 2 },
     environment_type: [
-      { key: 0, title: 'Test' },
-      { key: 1, title: 'Stage' },
-      { key: 2, title: 'Production' },
+      { value: 0, label: 'Test' },
+      { value: 1, label: 'Stage' },
+      { value: 2, label: 'Production' },
     ],
     getEnum: async () => {},
   }
@@ -79,7 +79,7 @@ export function setupProduct(name, bindings, api = {}, props = {}, filename) {
       'vue-router': { useRoute: () => route },
       '@/store/modules/user': { default: () => user },
       '@/store/modules/get-enum': { useEnum: () => enums },
-      '@/hooks/table': {
+      '@/hooks/table/table': {
         usePagination: (callback, loading) =>
           vue.reactive({
             page: 1,

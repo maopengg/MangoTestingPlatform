@@ -2,7 +2,7 @@ import { onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Message, Modal } from '@arco-design/web-vue'
 import { useUserStoreContext } from '@/store/modules/user'
-import { getSystemTestSuiteDetailsRetry } from '@/api/system/test_sute_details'
+import { getSystemTestSuiteDetailsRetry } from '@/api/system/reports/test-suite-details'
 import { reportIdentifier, reportPayload } from '../report-overview'
 
 interface RetryOptions {

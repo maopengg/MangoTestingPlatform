@@ -380,8 +380,8 @@
 
 <script lang="ts" setup>
   import { computed, defineComponent, h, ref, watch, type PropType } from 'vue'
-  import { stringifyLosslessJson } from '@/utils/lossless-json'
-  import { parseApiCaseRevisionPayload } from '@/types/api-test/case-revision-payload'
+  import { stringifyLosslessJson } from '@/utils/serialization/lossless-json'
+  import { parseApiCaseRevisionPayload } from '@/types/apitest/case-revision-payload'
 
   type SnapshotRecord = Record<string, any>
   type SnapshotSection = { key: string; title: string; value: unknown }

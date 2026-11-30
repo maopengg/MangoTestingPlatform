@@ -66,6 +66,8 @@ HTTP_PERMISSION_BOUNDARIES = {
     ('src.apps.user.api.views.user.MenuViews', 'menu', 'post'): HttpPermissionBoundaryEnum.BOOTSTRAP,
     ('src.apps.user.api.views.user.UserViews', 'clear_config', 'delete'): HttpPermissionBoundaryEnum.ACCOUNT,
     ('src.apps.user.api.views.user.UserViews', 'get_config', 'get'): HttpPermissionBoundaryEnum.ACCOUNT,
+    ('src.apps.user.api.views.user.UserViews', 'get_current_access', 'get'): HttpPermissionBoundaryEnum.ACCOUNT,
+    ('src.apps.user.api.views.user.UserViews', 'get_notification_subscriptions', 'get'): HttpPermissionBoundaryEnum.ACCOUNT,
     ('src.apps.user.api.views.user.UserViews', 'update_config', 'put'): HttpPermissionBoundaryEnum.ACCOUNT,
     ('src.apps.user.api.views.user.UserViews', 'get_current_api_key', 'get'): HttpPermissionBoundaryEnum.ACCOUNT,
     ('src.apps.user.api.views.user.UserViews', 'put_password', 'put'): HttpPermissionBoundaryEnum.ACCOUNT,

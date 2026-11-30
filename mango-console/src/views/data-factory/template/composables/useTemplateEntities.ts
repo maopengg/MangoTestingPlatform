@@ -1,5 +1,5 @@
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 import { ref } from 'vue'
 import { getDataFactoryEntity } from '@/api/data-factory'
 import { optionId, formatEntityLabel } from '../form'

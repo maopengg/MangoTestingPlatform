@@ -177,20 +177,20 @@
 </template>
 
 <script lang="ts" setup>
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, onMounted, onBeforeUnmount, onActivated, onDeactivated, reactive, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { Message } from '@arco-design/web-vue'
   import { IconCopy } from '@arco-design/web-vue/es/icon'
-  import { usePagination } from '@/hooks/table'
+  import { usePagination } from '@/hooks/table/table'
   import useUserStore from '@/store/modules/user'
   import usePermissionStore from '@/store/modules/permission'
-  import { getSystemErrorRecordList } from '@/api/system/error-record'
+  import { getSystemErrorRecordList } from '@/api/system/operations/error-record'
   import BaseSidePanel from '@/components/overlays/BaseSidePanel.vue'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import { useEnum } from '@/store/modules/get-enum'
-  import { getEnumTagColor } from '@/utils/business-format'
+  import { getEnumTagColor } from '@/utils/formatting/business-format'
   import { createConditionItems, sourceTagOptions, tableColumns, tableScrollX } from './config'
   import { buildErrorRecordQuery, resetErrorRecordConditions, parseErrorRecords, errorRecordDetail, errorRecordSourcePath, errorRecordLogUrl, errorRecordStatusColor } from './error-record'
   import type { ErrorRecordRow } from './error-record'

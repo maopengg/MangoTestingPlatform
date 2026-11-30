@@ -21,7 +21,7 @@ from src.apps.auto_ui.selectors.case_publication import UiCasePublicationSelecto
 from src.apps.auto_ui.services.execution.batch_execution import UiCaseBatchExecutionService
 from src.apps.auto_ui.services.execution.cases.test_case import TestCase
 from src.apps.system.enums import ClientNameEnum
-from src.apps.system.services.socket_link.connection_service import SocketConnectionService
+from src.apps.system.services.websocket.connection_service import SocketConnectionService
 from src.apps.user.services.authorization.permission import PermissionMenuService, ProjectProductScopeService
 from src.common.decorators.error_response import error_response
 from src.common.exceptions import MangoServerError

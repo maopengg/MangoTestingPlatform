@@ -17,6 +17,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.db import IntegrityError, InterfaceError, OperationalError, connections, transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from src.apps.data_factory.exceptions import (
@@ -76,14 +77,25 @@ class SqlExecutionAuditService:
     def cleanup_expired(cutoff_time):
         from src.apps.data_factory.services.recovery.permit_reconciliation import DatasourcePermitReconciliationService
         protected = DatasourcePermitReconciliationService.referenced_audit_ids()
+        # 缺少JSON键会返回SQL NULL；直接取反“未知且未解决”会连历史成功记录也排除。
         records = SqlExecutionRecord.objects.filter(create_time__lt=cutoff_time).exclude(
             status='running',
-        ).exclude(source_detail__outcome_unknown=True,
-                  source_detail__outcome_resolution__isnull=True).exclude(id__in=protected)
+        ).filter(
+            Q(source_detail__outcome_unknown__isnull=True)
+            | ~Q(source_detail__outcome_unknown=True)
+            | Q(source_detail__outcome_resolution__basis='owned_resource_verified')
+        ).exclude(id__in=protected)
         from src.apps.data_factory.services.sql.audit_request import DatasourceAuditRequestService
-        for record in records.filter(source_detail__request_claimed=True).only('request_id').iterator():
-            DatasourceAuditRequestService.retire(record.request_id)
-        return records.delete()[0]
+        deleted = 0
+        while True:
+            ids = list(records.order_by('id').values_list('id', flat=True)[:5000])
+            if not ids:
+                return deleted
+            batch = records.filter(id__gte=ids[0], id__lte=ids[-1])
+            for record in batch.filter(source_detail__request_claimed=True).only('request_id').iterator():
+                DatasourceAuditRequestService.retire(record.request_id)
+            # 独立小事务，避免大批历史正文及索引删除超过连接超时后整批回滚。
+            deleted += batch.delete()[0]
 
     @staticmethod
     def report_audit_failure(error, stage):

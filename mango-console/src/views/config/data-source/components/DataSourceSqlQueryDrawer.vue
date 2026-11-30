@@ -47,7 +47,7 @@
   import { Message } from '@arco-design/web-vue'
   import JsonDisplay from '@/components/display/JsonDisplay.vue'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
-  import { queryDataSourceDatabase } from '@/api/system/data_source'
+  import { queryDataSourceDatabase } from '@/api/system/resources/data-source'
   import { useSourceScope } from '../composables/useSourceScope'
   const props = defineProps<{
     visible: boolean

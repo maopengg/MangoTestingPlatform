@@ -106,9 +106,12 @@ class ApiTestCaseDebuggingMixin:
             step.error_message = message
             step.save(update_fields=['status', 'error_message'])
         finally:
-            self.test_setup.close_mcp_sessions()
-            self.test_setup.close_grpc_channels()
-            self.test_setup.close_db_connections()
+            try:
+                self.test_setup.close_downloads()
+            finally:
+                self.test_setup.close_mcp_sessions()
+                self.test_setup.close_grpc_channels()
+                self.test_setup.close_db_connections()
 
         trace_summary = {
             'status': self.api_case_result.status,

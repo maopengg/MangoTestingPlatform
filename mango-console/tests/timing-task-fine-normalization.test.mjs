@@ -10,8 +10,9 @@ import { deferred, harness } from './helpers/case-details-harness.mjs'
 
 const base = path.resolve('src/views/timing/tasks')
 function actual(file, dependencies = {}) {
+  if (!file.endsWith('/utils/search/id-search.ts')) dependencies['@/utils/search/id-search'] = actual('src/utils/search/id-search.ts')
   const exports = {}, source = ts.transpileModule(readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
-  new Function('exports', 'require', source)(exports, name => { if (name in dependencies) return dependencies[name]; { if (['@/utils/load-error', '@/utils/api-response'].includes(name)) return loadFeedbackModule(name); throw Error('Unexpected dependency ' + name) } })
+  new Function('exports', 'require', source)(exports, name => { if (name in dependencies) return dependencies[name]; { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(name)) return loadFeedbackModule(name); throw Error('Unexpected dependency ' + name) } })
   return exports
 }
 const fine = actual(path.join(base, 'fine-tuning.ts'))
@@ -22,7 +23,7 @@ function setup(api = async () => ({ code: 200 })) {
   const user = vue.reactive({ userId: 1, roleId: 2, token: 'example-session', selected_environment: 0 }), permission = vue.reactive({ permissionKeys: ['timing.tasks:change'] })
   const route = vue.reactive({ path: '/timing/tasks/index', fullPath: '/timing/tasks/index' })
   const h = harness('TaskFineTuningModal', 'dialog,task,form,saving,saveError,supportsApi,availableUsers,open,save,closeEditor:close', { base,
-    props: { userOptions: [{ key: 1, title: 'Another owner' }], retentionOptions: [{ key: 'all', title: '全部保留' }], platformLimit: 8 },
+    props: { userOptions: [{ value: 1, label: 'Another owner' }], retentionOptions: [{ value: 'all', label: '全部保留' }], platformLimit: 8 },
     api: { putSystemTasks: payload => { writes.push(payload); return api(payload) } },
     modules: { vue: { ...vue, onMounted: fn => callbacks.mount.push(fn), onActivated: fn => callbacks.activate.push(fn), onDeactivated: fn => callbacks.deactivate.push(fn), onBeforeUnmount: fn => callbacks.unmount.push(fn) },
       'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission },
@@ -40,8 +41,8 @@ function setup(api = async () => ({ code: 200 })) {
 test('task search and editor factories create independent values, options and ID normalization', () => {
   const config = actual(path.join(base, 'config.ts'), {
     vue, '@arco-design/web-vue': { Message: { error() {} } },
-    '@/utils/search-condition': actual('src/utils/search-condition.ts'), '@/utils/id-search': actual('src/utils/id-search.ts', { vue, '@arco-design/web-vue': { Message: { warning() {} } } }),
-    '@/utils/update-user': actual('src/utils/update-user.ts', { vue }), '@/hooks/table': actual('src/hooks/table.ts', { vue }),
+    '@/utils/search/search-condition': actual('src/utils/search/search-condition.ts'), '@/components/table/config/id-search': actual('src/components/table/config/id-search.ts', { vue, '@arco-design/web-vue': { Message: { warning() {} } } }),
+    '@/components/table/config/update-user': actual('src/components/table/config/update-user.ts', { vue }), '@/hooks/table/table': actual('src/hooks/table/table.ts', { vue }),
   })
   const editor = actual(path.join(base, 'task-editor-records.ts'))
   const first = config.createConditionItems(), second = config.createConditionItems(), a = editor.createTaskEditorDraft(), b = editor.createTaskEditorDraft()
@@ -50,7 +51,7 @@ test('task search and editor factories create independent values, options and ID
     const field = first.find(item => item.key === key); assert.equal(field.multiple, true); assert.equal(field.searchOperator, 'in')
     field.value.push(0); assert.deepEqual(second.find(item => item.key === key).value, []); field.reset(); assert.deepEqual(field.value, [])
   }
-  first.find(item => item.key === 'status').optionItems[0].title = 'Changed'; assert.equal(second.find(item => item.key === 'status').optionItems[0].title, '已开启')
+  first.find(item => item.key === 'status').optionItems[0].label = 'Changed'; assert.equal(second.find(item => item.key === 'status').optionItems[0].label, '已开启')
   for (const field of first) { field.value = field.multiple ? [0] : '1'; field.reset(); assert.deepEqual(field.value, field.multiple ? [] : '') }
   a.case_types.push(1); assert.deepEqual(b.case_types, [])
   assert.equal(config.tableColumns.find(column => column.key === 'actions').width, 160)
@@ -67,7 +68,7 @@ test('fine tuning DTOs copy only independent fields and finite summary, preservi
 test('open, cancel and reopen isolate draft from original task and preserve an unavailable selected owner label', t => {
   const h = setup(); t.after(h.close); const source = row()
   h.open(source); h.form.api_concurrency_limit = 5; source.name = 'Changed source'
-  assert.equal(h.task.value.name, 'Example task'); assert.equal(source.api_concurrency_limit, 2); assert.deepEqual(h.availableUsers.value[0], { key: 0, title: 'Example owner' })
+  assert.equal(h.task.value.name, 'Example task'); assert.equal(source.api_concurrency_limit, 2); assert.deepEqual(h.availableUsers.value[0], { value: 0, label: 'Example owner' })
   assert.equal(h.props.userOptions.length, 1); h.closeEditor(); assert.equal(h.task.value, null); assert.equal(h.form.case_people, null)
   h.open(row({ id: 2, api_concurrency_limit: null, case_people: { id: 1, name: 'Another owner' } })); assert.equal(h.form.api_concurrency_limit, null); assert.equal(h.form.case_people, 1)
 })
@@ -80,7 +81,7 @@ test('save submits only a fixed ID and independent changed fields, ignoring extr
 })
 test('selected owner uses the exact form value type without mutating shared options', t => {
   const h = setup(); t.after(h.close); h.open(row({ case_people: { id: '1', name: 'Another owner' } }))
-  assert.equal(h.availableUsers.value[0].key, '1'); assert.equal(h.props.userOptions[0].key, 1)
+  assert.equal(h.availableUsers.value[0].value, '1'); assert.equal(h.props.userOptions[0].value, 1)
 })
 test('invalid owner or changed concurrency returns local validation and releases dialog loading', async t => {
   const h = setup(); t.after(h.close); h.open(row()); h.shell.loading = true; h.form.case_people = null

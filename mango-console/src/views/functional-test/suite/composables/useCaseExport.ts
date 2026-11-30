@@ -59,7 +59,7 @@ export function useCaseExport(options: {
       }
       const enums = options.enums()
       const cloneOptions = (values: CaseExportEnums['priorities']) =>
-        values.map((item) => ({ key: item.key, title: item.title }))
+        values.map((item) => ({ value: item.value, label: item.label }))
       const enumSnapshot: CaseExportEnums = {
         testTypes: cloneOptions(enums.testTypes),
         priorities: cloneOptions(enums.priorities),

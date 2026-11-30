@@ -35,7 +35,7 @@
             }}</template>
             <template v-else-if="column.key === 'status'" #cell="{ record }"
               ><a-tag :color="enumStore.status_colors[record.status]" size="small">{{
-                enumStore.task_status[record.status]?.title || '-'
+                enumStore.task_status[record.status]?.label || '-'
               }}</a-tag></template
             >
             <template v-else-if="column.key === 'actions'" #cell="{ record }"
@@ -64,13 +64,13 @@
   </BaseSidePanel>
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, ref } from 'vue'
   import { getUiPageStepReferencedCases } from '@/api/uitest/page-steps'
-  import { useLiveWorkbenchScope } from '@/hooks/use-live-workbench-scope'
+  import { useLiveWorkbenchScope } from '@/hooks/uitest/use-live-workbench-scope'
   import { useEnum } from '@/store/modules/get-enum'
-  import { formatModulePath, formatProjectProductPath } from '@/utils/business-format'
+  import { formatModulePath, formatProjectProductPath } from '@/utils/formatting/business-format'
   import BaseSidePanel from '@/components/overlays/BaseSidePanel.vue'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import UiCaseDetails from '@/views/uitest/case/details/index.vue'

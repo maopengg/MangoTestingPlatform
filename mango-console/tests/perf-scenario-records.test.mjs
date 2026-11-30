@@ -6,7 +6,7 @@ import { deferred, flush, harness } from './helpers/case-details-harness.mjs'
 const base = path.resolve('src/views/perf/scenario/details')
 const envelope = data => ({ code: 200, data })
 const release = (patch = {}) => ({
-  release_id: 2, case_id: 7, name: 'Example case', title: 'Example case · Group / Module (V1)',
+  release_id: 2, case_id: 7, name: 'Example case', label: 'Example case · Group / Module (V1)',
   disabled: false, compatible: true, incompatible_reasons: [], version_label: 'V1', revision_no: 1,
   module_full_path: 'Group / Module', ignored: 'extra',
   steps: [{ key: 'step-1', name: 'Example request', api_info_id: 9, extractor_count: 0, check_count: 0, ignored: 'extra' }],

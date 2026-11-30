@@ -86,8 +86,8 @@ class ProductModuleViews(ViewSet):
     def _serialize_module_names(cls, queryset):
         return [
             {
-                'key': item.id,
-                'title': item.name,
+                'value': item.id,
+                'label': item.name,
                 'level': item.level,
                 'parent_id': item.parent_id,
                 'path': cls._module_path(item),
@@ -141,9 +141,9 @@ class ProductModuleViews(ViewSet):
         node_map = {
             item.id: {
                 'id': item.id,
-                'key': item.id,
                 'name': item.name,
-                'title': item.name,
+                'value': item.id,
+                'label': item.name,
                 'level': item.level or 1,
                 'sort': item.sort,
                 'parent_id': item.parent_id,

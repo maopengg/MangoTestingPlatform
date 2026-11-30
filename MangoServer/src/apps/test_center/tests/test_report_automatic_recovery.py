@@ -209,7 +209,7 @@ class ReportAutomaticRecoveryTests(SimpleTestCase):
         from src.apps.system.services.catalog.enum_catalog import EnumCatalogService
         from src.interfaces.mcp.tools.report.test_report import _report_status_options, _status_title
         options = EnumCatalogService.task_status_options()
-        self.assertEqual(_report_status_options(), [{'value': item['key'], 'label': item['title']} for item in options])
+        self.assertEqual(_report_status_options(), options)
         self.assertEqual(_status_title(6), _status_title(0))
 
     def test_unreadable_known_result_waits_and_never_requeues_business(self):

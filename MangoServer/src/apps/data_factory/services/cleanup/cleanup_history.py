@@ -92,6 +92,6 @@ class ResourceCleanupHistoryService:
             CleanupPersistenceService.write(lambda: cls.append_factory(item, entry))
         else:
             from src.apps.auto_api.services.resource_cleanup.resource_cleanup import ApiResourceCleanupService
-            from src.apps.auto_api.schemas.resource_cleanup import ApiResourceProof
-            ApiResourceCleanupService.persist(resource, ApiResourceProof.model_validate(resource.proof), _history_entry=entry)
+            from src.apps.auto_api.schemas.resource_cleanup import parse_resource_proof
+            ApiResourceCleanupService.persist(resource, parse_resource_proof(resource.rule, resource.proof), _history_entry=entry)
         return entry

@@ -30,11 +30,11 @@ export function parseRoles(value: unknown): RoleRow[] {
   if (!Array.isArray(result.data)) throw new Error('角色列表格式异常')
   const seen = new Set<string>()
   return result.data.map(value => {
-    const row = object(value), id = row.key
+    const row = object(value), id = row.value
     if (!(typeof id === 'number' && Number.isSafeInteger(id) && id >= 0) && !(typeof id === 'string' && /^\d+$/.test(id))) throw new Error('角色 ID 格式异常')
     if (seen.has(String(id))) throw new Error('角色 ID 重复')
     seen.add(String(id))
-    return { id: id as RoleId, name: text(row.title), description: text(row.description) }
+    return { id: id as RoleId, name: text(row.label), description: text(row.description) }
   }).sort((a, b) => Number(isGuestRole(b)) - Number(isGuestRole(a)))
 }
 export function parsePermissionKeys(value: unknown): string[] {

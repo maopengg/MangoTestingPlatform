@@ -88,7 +88,7 @@
                   </template>
                   <template v-else-if="item.key === 'auto_type'" #cell="{ record }">
                     <a-tag :color="enumStore.colors[record?.auto_type]" size="small">
-                      {{ enumStore.test_case_type[record?.auto_type]?.title || '-' }}
+                      {{ enumStore.test_case_type[record?.auto_type]?.label || '-' }}
                     </a-tag>
                   </template>
                   <template v-else-if="item.key === 'project_product'" #cell="{ record }">
@@ -156,7 +156,7 @@
               </div>
               <div>
                 <a-tag :color="enumStore.colors[selectedBinding.auto_type]" size="small">
-                  {{ enumStore.test_case_type[selectedBinding.auto_type]?.title || '-' }}
+                  {{ enumStore.test_case_type[selectedBinding.auto_type]?.label || '-' }}
                 </a-tag>
                 <span>{{ formatProjectProductPath(selectedBinding.project_product) }}</span>
               </div>
@@ -240,10 +240,10 @@
 </template>
 
 <script lang="ts" setup>
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
-  import { formatProjectProductPath } from '@/utils/business-format'
-  import { usePagination } from '@/hooks/table'
+  import { formatProjectProductPath } from '@/utils/formatting/business-format'
+  import { usePagination } from '@/hooks/table/table'
   import { Message, Modal } from '@arco-design/web-vue'
   import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
@@ -252,7 +252,7 @@ import { reportLoadError } from '@/utils/load-error'
   import { useEnum } from '@/store/modules/get-enum'
   import useUserStore from '@/store/modules/user'
   import { deletePytestProduct, getPytestProduct } from '@/api/pytest/product'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
   import PytestBindingEditor from './components/PytestBindingEditor.vue'
   import { checkBindingResponse, readBindingList } from './binding'
   import type { BindingRecord } from './binding'

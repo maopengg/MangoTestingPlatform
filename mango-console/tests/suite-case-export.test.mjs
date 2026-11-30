@@ -21,8 +21,8 @@ function fixture(fetch = async () => page([row(1)])) {
     query: { title: 'original', priority: 0, page: 8, pageSize: 20, empty: '', nil: null },
   })
   const enums = {
-    testTypes: [{ key: 0, title: 'API' }],
-    priorities: [{ key: 0, title: 'High' }],
+    testTypes: [{ value: 0, label: 'API' }],
+    priorities: [{ value: 0, label: 'High' }],
     layers: [],
     types: [],
     tags: [],
@@ -67,7 +67,7 @@ function fixture(fetch = async () => page([row(1)])) {
       if (id in modules) return modules[id]
       if (id.startsWith('@/')) return load(path.resolve('src', id.slice(2)) + '.ts')
       if (id.startsWith('.')) return load(path.resolve(path.dirname(filename), id) + '.ts')
-      { if (['@/utils/load-error', '@/utils/api-response'].includes(id)) return loadFeedbackModule(id); throw Error(`Unmocked dependency ${id}`) }
+      { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(id)) return loadFeedbackModule(id); throw Error(`Unmocked dependency ${id}`) }
     })
     return exports
   }

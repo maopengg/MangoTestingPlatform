@@ -7,18 +7,18 @@
             <a-form-item v-for="item of conditionItems" :key="item.key" :label="item.label">
               <a-input v-if="item.type === 'input'" v-model="item.value" :placeholder="item.placeholder" @blur="onSearch" />
               <a-select v-else-if="item.type === 'select'" v-model="item.value" :multiple="item.multiple"
-                :max-tag-count="item.multiple ? 1 : undefined" :field-names="fieldNames" :options="selectOptions(item.key)"
+                :max-tag-count="item.multiple ? 1 : undefined" :options="selectOptions(item.key)"
                 :loading="item.key === 'user' ? userOptionsLoading : item.key === 'source_type' ? sourceOptionsLoading : false"
                 :placeholder="item.placeholder" allow-clear allow-search @change="onSearch" />
             </a-form-item>
           </a-form>
-          
-          
+
+
         </template>
       </TableHeader>
     </template>
     <template #default>
-      
+
       <a-table :scroll="{ x: tableScrollX }" :bordered="false" :data="rows" :loading="listLoading" :pagination="false" :row-key="rowKey">
         <template #columns>
           <a-table-column v-for="item of tableColumns" :key="item.key" :align="item.align" :data-index="item.key"
@@ -37,21 +37,20 @@
 </template>
 
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
-  import { usePagination, useRowKey } from '@/hooks/table'
-  import { useLatestRequest } from '@/hooks/use-latest-request'
-  import { getFormItems } from '@/utils/datacleaning'
-  import { fieldNames } from '@/setting'
+  import { usePagination, useRowKey } from '@/hooks/table/table'
+  import { useLatestRequest } from '@/hooks/request/use-latest-request'
+  import { getFormItems } from '@/utils/forms/values'
   import { createConditionItems, requestMethodOptions, tableColumns, tableScrollX } from './config'
   import { getUserName } from '@/api/user/user'
   import { getUserLogs } from '@/api/user/user-logs'
   import { useEnum } from '@/store/modules/get-enum'
   import useUserStore from '@/store/modules/user'
   import usePermissionStore from '@/store/modules/permission'
-  import { getEnumTagColor } from '@/utils/business-format'
+  import { getEnumTagColor } from '@/utils/formatting/business-format'
   import { parseLogOptions, parseUserLogOptions, parseUserLogs, userLogQuery } from './log-records'
   import type { LogOption, UserLogQuery, UserLogRecord } from './log-records'
 
@@ -78,7 +77,7 @@ import { reportLoadError } from '@/utils/load-error'
   }
   function sourceTypeText(source: string | null): string {
     if (source === 'MCP') return 'MCP'
-    return sourceOptions.value.find(item => String(item.key) === String(source))?.title ?? (source || '-')
+    return sourceOptions.value.find(item => String(item.value) === String(source))?.label ?? (source || '-')
   }
   function sourceTypeColor(source: string | null): string {
     if (source === 'MCP') return 'purple'

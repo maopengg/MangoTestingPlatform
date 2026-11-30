@@ -140,7 +140,7 @@
   import { useRoute } from 'vue-router'
   import { useUserStoreContext } from '@/store/modules/user'
   import { useEnum } from '@/store/modules/get-enum'
-  import { useArtifactUrl } from '@/hooks/use-artifact-url'
+  import { useArtifactUrl } from '@/hooks/execution/use-artifact-url'
   import { useSelectValueStore } from '@/store/modules/get-ope-value'
   import UiStepRuntimeResult from '@/components/reports/UiStepRuntimeResult.vue'
   import BaseSidePanel from '@/components/overlays/BaseSidePanel.vue'
@@ -195,7 +195,7 @@
   ].filter(item => hasValue(item.data)))
   function operationLabel(item: UiRuntimeView): string {
     const label: unknown = useSelectValue.getSelectLabel(item.ope_key)
-    return typeof label === 'string' && label ? label : enumStore.element_ope?.find(option => option.key === item.type)?.title || '-'
+    return typeof label === 'string' && label ? label : enumStore.element_ope?.find(option => option.value === item.type)?.label || '-'
   }
   function stepName(item: UiRuntimeView): string {
     const label = operationLabel(item)

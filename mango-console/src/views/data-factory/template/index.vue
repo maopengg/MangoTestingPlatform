@@ -33,8 +33,7 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="{ value: 'id', label: 'display_name' }"
-                  :options="searchEntityOptions"
+                  :options="searchEntityOptions.map(item => ({ ...item, value: item.id, label: item.display_name }))"
                   :loading="entityLoading"
                   :filter-option="filterEntityOption"
                   :placeholder="item.placeholder"
@@ -48,12 +47,10 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="enumFieldNames"
                   :options="enumStore.data_factory_cleanup_strategy"
                   :placeholder="item.placeholder"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onSearch"
                 />
               </template>
@@ -62,12 +59,10 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="enumFieldNames"
                   :options="enumStore.data_factory_template_usage_scope"
                   :placeholder="item.placeholder"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onSearch"
                 />
               </template>
@@ -76,12 +71,10 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="enumFieldNames"
                   :options="statusOptions"
                   :placeholder="item.placeholder"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onSearch"
                 />
               </template>
@@ -90,12 +83,10 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="enumFieldNames"
                   :options="item.optionItems"
                   :placeholder="item.placeholder"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onSearch"
                 />
               </template>
@@ -201,7 +192,7 @@
   <TemplateEditor ref="editorRef" @saved="doRefresh" @saving-change="onSavingChange" />
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, onMounted, reactive, ref } from 'vue'
   import { useRouter } from 'vue-router'
@@ -213,21 +204,21 @@ import { reportLoadError } from '@/utils/load-error'
     putDataFactoryTemplateStatus,
   } from '@/api/data-factory'
   import { getUserName } from '@/api/user/user'
-  import { usePagination } from '@/hooks/table'
+  import { usePagination } from '@/hooks/table/table'
   import { useEnum } from '@/store/modules/get-enum'
-  import { usePageData } from '@/store/page-data'
-  import { getFormItems } from '@/utils/datacleaning'
-  import { setUpdateUserOptions } from '@/utils/update-user'
-  import { formatProjectProductPath, formatModulePath } from '@/utils/business-format'
-  import type { NavigationCreateSource } from '@/utils/navigation-create-defaults'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
+  import { usePageData } from '@/store/modules/page-data'
+  import { getFormItems } from '@/utils/forms/values'
+  import { setUpdateUserOptions } from '@/components/table/config/update-user'
+  import { formatProjectProductPath, formatModulePath } from '@/utils/formatting/business-format'
+  import type { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import TemplateEditor from './components/TemplateEditor.vue'
   import {
     createConditionItems,
     templateTableColumns,
     templateScrollX,
-    enumFieldNames,
+
     statusOptions,
   } from './config'
   import { optionId, enumTitle, filterEntityOption, formatEntityLabel } from './form'

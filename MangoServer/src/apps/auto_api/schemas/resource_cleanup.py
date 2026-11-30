@@ -1,5 +1,5 @@
 import re
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints, field_validator, model_validator
 
@@ -181,20 +181,67 @@ class ApiResourceCleanupRule(StrictSchema):
         return value
 
 
+class ApiRedisCleanupRule(StrictSchema):
+    resource_type: Literal['redis']
+    key: ResourceIdentifier
+    trigger_step_key: str = Field(pattern=r'^step-[1-9][0-9]*$')
+    api_info_id: int = Field(gt=0)
+    redis_datasource_alias_id: int = Field(gt=0)
+    tenant_cache_key: ResourceIdentifier
+    owner_execution_cache_key: str | None = Field(default=None, min_length=1, max_length=256)
+    owner_item_alias: str | None = Field(default=None, min_length=1, max_length=64,
+                                       description='原工厂执行明细的真实别名，允许模板中文名称；不能猜测或引用其他执行')
+    owner_resource_key: ResourceIdentifier | None = None
+    identity_field: ResourceIdentifier = 'id'
+    tenant_field: ResourceIdentifier = 'tenant_id'
+    request_identity_field: ResourceIdentifier = 'id'
+    request_identity_path: ResourcePath
+    request_tenant_path: ResourcePath = Field(description='实际请求的租户字段路径，如headers.tenant_id；必须与本轮归属租户相同')
+    key_template: str = Field(min_length=1, max_length=512, pattern=r'^[A-Za-z0-9_:{}.\-]+$')
+    hash_field_template: str | None = Field(default=None, min_length=1, max_length=256,
+                                           pattern=r'^[A-Za-z0-9_:{}.\-]+$')
+    observation_seconds: int = Field(default=15, ge=15, le=120)
+    poll_seconds: int = Field(default=1, ge=1, le=5)
+
+    @model_validator(mode='after')
+    def exact_owned_target(self):
+        if bool(self.owner_execution_cache_key) == bool(self.owner_resource_key):
+            raise ValueError('Redis清理须且只能引用本轮工厂执行或本轮已登记API资源')
+        if bool(self.owner_execution_cache_key) != bool(self.owner_item_alias):
+            raise ValueError('工厂归属必须同时配置执行缓存键和明细别名')
+        if not self.request_identity_path.startswith(('body.', 'params.')):
+            raise ValueError('Redis归属必须核对实际请求正文或查询参数中的本轮对象标识')
+        if not self.request_tenant_path.startswith(('headers.', 'body.', 'params.')):
+            raise ValueError('Redis归属必须显式核对实际请求的租户来源')
+        templates = [self.key_template, self.hash_field_template or '']
+        for template in templates:
+            rendered = re.sub(r'\{(?:tenant|id|request_id)\}', '', template)
+            if '{' in rendered or '}' in rendered:
+                raise ValueError('Redis目标只允许{tenant}、{id}和{request_id}占位符')
+        if not any('{id}' in template for template in templates):
+            raise ValueError('Redis精确key或hash field必须包含本轮所有权记录的{id}')
+        return self
+
+
 class ApiResourceCleanupRules(StrictSchema):
-    rules: list[ApiResourceCleanupRule] = Field(default_factory=list, max_length=10)
+    rules: list[ApiResourceCleanupRule | ApiRedisCleanupRule] = Field(default_factory=list, max_length=10)
 
     @model_validator(mode='after')
     def unique_rules(self):
         if len({rule.key for rule in self.rules}) != len(self.rules):
             raise ValueError('清理规则key不能重复')
-        if len({(rule.trigger_step_key, rule.api_info_id) for rule in self.rules}) != len(self.rules):
+        creation_rules = [rule for rule in self.rules if isinstance(rule, ApiResourceCleanupRule)]
+        if len({(rule.trigger_step_key, rule.api_info_id) for rule in creation_rules}) != len(creation_rules):
             raise ValueError('同一步骤的同一创建接口只能配置一条资源规则')
         by_key = {rule.key: rule for rule in self.rules}
         for rule in self.rules:
+            if isinstance(rule, ApiRedisCleanupRule):
+                if rule.owner_resource_key and not isinstance(by_key.get(rule.owner_resource_key), ApiResourceCleanupRule):
+                    raise ValueError('Redis只能引用同一Case已配置的SQL/API创建资源，不能引用Redis规则或外部资源')
+                continue
             if rule.name_source_key:
                 source = by_key.get(rule.name_source_key)
-                if source is None or any(getattr(source, key) != getattr(rule, key) for key in (
+                if not isinstance(source, ApiResourceCleanupRule) or any(getattr(source, key) != getattr(rule, key) for key in (
                     'sql_datasource_alias_id', 'es_datasource_alias_id', 'table', 'primary_key',
                     'business_id_field', 'document_id_field', 'version_field', 'tenant_field',
                     'creator_field', 'unique_field', 'tenant_cache_key', 'creator_cache_key', 'index_template')):
@@ -236,3 +283,32 @@ class ApiResourceProof(StrictSchema):
     child_corrections: list[ApiResourceChildCorrection] = Field(default_factory=list, max_length=10)
     version_transitions: list[ApiResourceVersionTransition] = Field(default_factory=list, max_length=50)
     rejection_evidence: ApiResourceRejectionEvidence | None = None
+
+
+class ApiRedisResourceProof(StrictSchema):
+    cleanup_history: list[CleanupHistoryEntry] = Field(default_factory=list)
+    target: ApiResourceTargetSnapshot
+    owner_source: Literal['factory', 'api_resource']
+    owner_id: int = Field(gt=0)
+    owner_item_id: int | None = Field(default=None, gt=0)
+    trace_id: int = Field(gt=0)
+    tenant: str
+    identity: str
+    request_identity: str
+    owner_digest: str = Field(pattern=r'^[a-f0-9]{64}$')
+    redis_key: str = Field(min_length=1, max_length=512)
+    hash_field: str | None = Field(default=None, min_length=1, max_length=256)
+    baseline_absent: Literal[True] = True
+    request_sent: bool = False
+    execution_owner: dict[str, str] = Field(default_factory=dict, max_length=2)
+    value_digest: str | None = Field(default=None, pattern=r'^[a-f0-9]{64}$')
+    delete_requested: bool = False
+    verified: bool = False
+    absent_samples: int = Field(default=0, ge=0)
+    verified_at: str | None = None
+    uncertain_request_ids: list[str] = Field(default_factory=list, max_length=64)
+
+
+def parse_resource_proof(rule, proof):
+    model = ApiRedisResourceProof if rule.get('resource_type') == 'redis' else ApiResourceProof
+    return model.model_validate(proof)

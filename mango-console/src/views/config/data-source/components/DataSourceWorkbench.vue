@@ -171,21 +171,21 @@
   />
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, reactive, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { Message } from '@arco-design/web-vue'
   import { useEnum } from '@/store/modules/get-enum'
-  import { getDataSourceBindings, getDataSourceDatabases } from '@/api/system/data_source'
+  import { getDataSourceBindings, getDataSourceDatabases } from '@/api/system/resources/data-source'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
   import TableFooter from '@/components/table/TableFooter.vue'
   import BaseSidePanel from '@/components/overlays/BaseSidePanel.vue'
   import ProductDataSourcePage from '@/views/config/product/datasource/index.vue'
   import DataSourceSqlQueryDrawer from './DataSourceSqlQueryDrawer.vue'
-  import { usePagination } from '@/hooks/table'
-  import { formatProjectProductPath } from '@/utils/business-format'
+  import { usePagination } from '@/hooks/table/table'
+  import { formatProjectProductPath } from '@/utils/formatting/business-format'
   import { bindingColumns, databaseColumns } from '../config'
   import { sourceConnectionName, sourceError } from '../form'
   import { useSourceScope } from '../composables/useSourceScope'
@@ -309,12 +309,12 @@ import { reportLoadError } from '@/utils/load-error'
   const connectionAddress = sourceConnectionName
   function typeName(value: number) {
     return (
-      enums.data_source_type?.find((item) => Number(item.key) === value)?.title || String(value)
+      enums.data_source_type?.find((item) => Number(item.value) === value)?.label || String(value)
     )
   }
   function environmentName(value: number) {
     return (
-      enums.environment_type?.find((item) => Number(item.key) === value)?.title || String(value)
+      enums.environment_type?.find((item) => Number(item.value) === value)?.label || String(value)
     )
   }
   async function selectSource(id: number) {

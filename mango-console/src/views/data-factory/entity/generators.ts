@@ -53,13 +53,13 @@ export function getGeneratorTypeOrder(value: number | string) {
   return index === -1 ? GENERATOR_TYPE_ORDER.length + Number(value) : index
 }
 
-export function getGeneratorTypeTitle(option: { key: number | string; title: string }) {
+export function getGeneratorTypeTitle(option: { value: number | string; label: string }) {
   const titleMap: Record<number, string> = {
     [GENERATOR_TYPE_RANDOM_STRING]: '随机字符串（长度8）',
     [GENERATOR_TYPE_RANDOM_INTEGER]: '随机整数（1-100）',
     [GENERATOR_TYPE_RANDOM_DECIMAL]: '随机小数（1-100，2位）',
   }
-  return titleMap[Number(option.key)] || option.title
+  return titleMap[Number(option.value)] || option.label
 }
 
 export function formatPreviewDisplayValue(record: FieldRow) {

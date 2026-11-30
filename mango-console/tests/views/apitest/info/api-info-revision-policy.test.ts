@@ -1,4 +1,4 @@
-import { getApiInfoRevisionLabel, getApiInfoRequestSnapshot } from '../../../../src/utils/api-info-revision'
+import { getApiInfoRevisionLabel, getApiInfoRequestSnapshot } from '../../../../src/views/apitest/info/utils/api-info-revision'
 
 function assertEqual(actual: unknown, expected: unknown, message: string) {
   const actualJson = JSON.stringify(actual)

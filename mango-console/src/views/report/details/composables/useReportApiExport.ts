@@ -6,7 +6,7 @@ import {
   postSystemTestSuiteDetailsApiExport,
   getSystemTestSuiteDetailsApiExportStatus,
   downloadSystemTestSuiteDetailsApiExport,
-} from '@/api/system/test_sute_details'
+} from '@/api/system/reports/test-suite-details'
 import { reportIdentifier } from '../report-overview'
 import { parseReportExportTask, reportExportBlob, saveReportExport, type ReportExportTask } from '../report-export'
 

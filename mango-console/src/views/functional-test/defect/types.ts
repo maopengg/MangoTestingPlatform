@@ -1,6 +1,6 @@
 export interface DefectUserOption {
-  key: string | number
-  title: string
+  value: string | number
+  label: string
 }
 
 export interface DefectActionSubject {

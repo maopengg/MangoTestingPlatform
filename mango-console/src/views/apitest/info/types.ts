@@ -45,8 +45,8 @@ export interface ApiInfoDraft {
   tool_name: string
 }
 export interface UserOption {
-  key: ApiEntityId
-  title: string
+  value: ApiEntityId
+  label: string
 }
 export interface BoundApiCase {
   case_id: ApiEntityId

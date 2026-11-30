@@ -80,8 +80,8 @@ class ProjectViews(ViewSet):
         @return:
         """
         items = self._allowed_project_queryset(request)
-        data = [{'title': i.name, 'key': i.pk} for i in items]
-        data.insert(0, {'title': '选择项目', 'key': None})
+        data = [{'label': i.name, 'value': i.pk} for i in items]
+        data.insert(0, {'label': '选择项目', 'value': None})
         return ResponseData.success(RESPONSE_MSG_0025, data)
 
     @action(methods=['GET'], detail=False)
@@ -92,8 +92,8 @@ class ProjectViews(ViewSet):
         该场景需要允许选择还没有任何产品的启用项目，用于创建项目下的第一个产品。
         """
         items = self._product_config_project_queryset(request)
-        data = [{'title': i.name, 'key': i.pk} for i in items]
-        data.insert(0, {'title': '选择项目', 'key': None})
+        data = [{'label': i.name, 'value': i.pk} for i in items]
+        data.insert(0, {'label': '选择项目', 'value': None})
         return ResponseData.success(RESPONSE_MSG_0025, data)
 
     @action(methods=['GET'], detail=False)

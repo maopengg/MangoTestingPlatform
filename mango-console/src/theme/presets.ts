@@ -1,6 +1,6 @@
 import { ThemeMode } from '@/store/types'
-import usePrimaryColor from '@/hooks/usePrimaryColor'
-import useTheme from '@/hooks/useTheme'
+import usePrimaryColor from '@/hooks/app/usePrimaryColor'
+import useTheme from '@/hooks/app/useTheme'
 
 export type ThemePresetId =
   | 'mango-blue'

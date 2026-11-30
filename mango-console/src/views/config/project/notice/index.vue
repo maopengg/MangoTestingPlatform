@@ -110,18 +110,18 @@
   />
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, onMounted, reactive, ref } from 'vue'
   import { useRoute } from 'vue-router'
-  import { usePageData } from '@/store/page-data'
-  import { usePagination } from '@/hooks/table'
+  import { usePageData } from '@/store/modules/page-data'
+  import { usePagination } from '@/hooks/table/table'
   import { Message, Modal } from '@arco-design/web-vue'
   import {
     deleteSystemNotice,
     getSystemNotice,
     getSystemNoticeTest,
-  } from '@/api/system/notice_group'
+  } from '@/api/system/resources/notice-group'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import NoticeGroupEditor from './components/NoticeGroupEditor.vue'
   import { tableColumns } from './config'

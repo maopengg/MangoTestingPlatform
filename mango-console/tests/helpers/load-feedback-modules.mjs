@@ -3,7 +3,7 @@ import ts from 'typescript'
 
 const modules = new Map()
 export function loadFeedbackModule(id) {
-  if (!['@/utils/load-error', '@/utils/api-response'].includes(id)) return undefined
+  if (!['@/utils/request/load-error', '@/utils/request/api-response'].includes(id)) return undefined
   if (modules.has(id)) return modules.get(id)
   const exports = {}
   const source = ts.transpileModule(readFileSync(`src/${id.slice(2)}.ts`, 'utf8'), {

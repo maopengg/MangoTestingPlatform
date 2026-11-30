@@ -40,8 +40,8 @@
             class="mango-system-settings__panel"
             @scroll.passive="handlePanelScroll"
           >
-            
-            
+
+
             <div class="mango-system-settings__level-filter">
               <div
                 class="mango-system-settings__level-options"
@@ -256,7 +256,7 @@
                             allow-clear
                             :max-tag-count="2"
                             :options="enumStore.api_transient_retry_condition"
-                            :field-names="{ value: 'key', label: 'title' }"
+
                             :disabled="itemSaving(item) || settingsLoading"
                             :loading="itemSaving(item) || enumsLoading"
                             placeholder="选择触发条件；留空表示不自动重试"
@@ -268,7 +268,7 @@
                             :model-value="environmentControlValue(item)"
                             @update:model-value="(value) => item.value = value"
                             :options="environmentOptions"
-                            :field-names="fieldNames"
+
                             :loading="itemSaving(item) || enumsLoading"
                             multiple
                             allow-clear
@@ -454,18 +454,17 @@
 </template>
 
 <script lang="ts" setup>
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, nextTick, onMounted, onActivated, onDeactivated, onBeforeUnmount, reactive, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
   import { Message, Modal } from '@arco-design/web-vue'
-  import { fieldNames } from '@/setting'
   import { useEnum } from '@/store/modules/get-enum'
   import usePlatformBrandingStore from '@/store/modules/platform-branding'
   import useUserStore from '@/store/modules/user'
   import usePermissionStore from '@/store/modules/permission'
-  import { useMenuIcon } from '@/hooks/useMenuIcon'
-  import { postSystemAiTest } from '@/api/system/ai'
+  import { useMenuIcon } from '@/hooks/app/useMenuIcon'
+  import { postSystemAiTest } from '@/api/system/operations/ai'
   import JsonDisplay from '@/components/display/JsonDisplay.vue'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
   import EnvironmentNameOverrides from './components/EnvironmentNameOverrides.vue'
@@ -483,8 +482,8 @@ import { reportLoadError } from '@/utils/load-error'
     postSystemEmailTest,
     postSystemRuntimeCacheClear,
     putSystemCacheData,
-  } from '@/api/system/cache_data'
-  import { postSystemMethodCacheRefresh, postSystemSetDebugLog } from '@/api/system/system'
+  } from '@/api/system/operations/cache-data'
+  import { postSystemMethodCacheRefresh, postSystemSetDebugLog } from '@/api/system/operations/system'
   import {
     API_DEFAULT_ASSERTION_CHECKS_KEY,
     API_DEFAULT_ASSERTION_HELP,

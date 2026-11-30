@@ -1,7 +1,7 @@
 import type { TableColumnData } from '@arco-design/web-vue'
 import type { FormItem } from '@/types/components'
-import { createUpdateUserCondition, updateUserColumn } from '@/utils/update-user'
-import { enableMultiSelectSearch } from '@/utils/search-condition'
+import { createUpdateUserCondition, updateUserColumn } from '@/components/table/config/update-user'
+import { enableMultiSelectSearch } from '@/utils/search/search-condition'
 
 export type SuiteSearchCondition = Omit<FormItem, 'key' | 'value'> & {
   key: 'requirement_name' | 'sync_status' | 'update_user'

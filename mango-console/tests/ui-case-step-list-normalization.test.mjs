@@ -6,8 +6,8 @@ import { parse, compileScript, compileTemplate } from '@vue/compiler-sfc'
 import { loadModule } from './helpers/auth-config-harness.mjs'
 import { deferred, flush, method } from './helpers/case-details-harness.mjs'
 
-const assets = loadModule('src/components/business/ui-case-step-create.ts')
-const dto = loadModule('src/views/uitest/case/details/step-list.ts', { '@/components/business/ui-case-step-create': assets })
+const assets = loadModule('src/components/business/uitest/steps/ui-case-step-create.ts')
+const dto = loadModule('src/views/uitest/case/details/step-list.ts', { '@/components/business/uitest/steps/ui-case-step-create': assets })
 const long = '90071992547409931234'
 const row = (id = 0, overrides = {}) => ({ id, case: { id: 0 }, page_step: { id: 0, name: 'Step', page: { id: 0, name: 'Page' }, module: { id: 0, name: 'Child', full_path: 'Parent/Child' }, project_product: { id: 0, name: 'Product', project: { id: 0, name: 'Project' }, ui_client_type: 0 } }, status: 2, switch_step_open_url: 0, case_data: [{ page_step_details_id: long, value: 'keep' }], error_retry: null, error_message: null, ...overrides })
 const response = (...rows) => ({ code: 200, data: rows.length ? rows : [row()] })
@@ -19,7 +19,7 @@ function setup(read = async id => response(row(0, { case: { id } }))) {
   const module = loadModule('src/views/uitest/case/details/composables/useCaseStepList.ts', {
     vue: { ...vue, onMounted: fn => callbacks.mount.push(fn), onActivated: fn => callbacks.activate.push(fn), onDeactivated: fn => callbacks.deactivate.push(fn), onBeforeUnmount: fn => callbacks.unmount.push(fn) },
     'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission },
-    '@/components/business/ui-case-step-create': assets, '../step-list': dto,
+    '@/components/business/uitest/steps/ui-case-step-create': assets, '../step-list': dto,
     '@/api/uitest/case-steps-detailed': { getUiCaseStepsDetailed: id => { reads.push(id); return read(id) } },
   })
   const scope = vue.effectScope(), h = scope.run(() => module.useCaseStepList({ caseId: () => state.caseId, running: () => state.running, loaded: current => loaded.push(current) }))
@@ -105,7 +105,7 @@ test('integrated parent compiles with canonical selected row and local read erro
 test('parent relation getters preserve zero and paths use the public full-path formatter', () => {
   const filename = 'src/views/uitest/case/details/index.vue', [value] = dto.readCaseStepRows(response(), 0)
   assert.equal(method('getPageStepId', {}, filename)(value), 0); assert.equal(method('getPageId', {}, filename)(value), 0)
-  const format = loadModule('src/utils/business-format.ts'), path = method('getCaseStepPath', { formatModulePath: format.formatModulePath }, filename)
+  const format = loadModule('src/utils/formatting/business-format.ts'), path = method('getCaseStepPath', { formatModulePath: format.formatModulePath }, filename)
   assert.equal(path(value), 'Project / Product / Parent/Child / Page'); assert.equal(method('getPageStepId', {}, filename)(null), '')
 })
 test('parent retries pending results silently and stops polling only after a successful current read', async () => {

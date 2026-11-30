@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { UserState } from '../types'
 import store from '../pinia'
-import { disconnectWebSocket } from '@/utils/socket'
+import { disconnectWebSocket } from '@/utils/connection/socket'
 
 import Avatar from '@/assets/img_avatar.gif'
 

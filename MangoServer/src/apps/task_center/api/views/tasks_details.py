@@ -317,8 +317,8 @@ class TasksDetailsViews(ViewSet):
             else:
                 publication_status = 'published'
             result.append({
-                'key': case_id,
-                'title': row.name,
+                'value': case_id,
+                'label': row.name,
                 'module': module_payload(row.module),
                 'publication_status': publication_status,
                 'current_revision_id': latest_revision.id if latest_revision else None,
@@ -421,7 +421,7 @@ class TasksDetailsViews(ViewSet):
             queryset = self._filter_json_any(queryset, 'scenario_tags', scenario_tags)
         queryset = self._candidate_queryset(queryset)
         return ResponseData.success(RESPONSE_MSG_0065, [
-            {'key': row.id, 'title': row.name, 'module': module_payload(row.module)}
+            {'value': row.id, 'label': row.name, 'module': module_payload(row.module)}
             for row in queryset
         ])
 

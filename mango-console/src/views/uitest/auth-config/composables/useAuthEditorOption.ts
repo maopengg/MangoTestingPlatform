@@ -1,7 +1,7 @@
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 import { ref, shallowRef } from 'vue'
-import { useLatestRequest } from '@/hooks/use-latest-request'
+import { useLatestRequest } from '@/hooks/request/use-latest-request'
 import { readUiAuthOptions, uiAuthResponse, type UiAuthOption } from '../auth-editor-records'
 
 export function useAuthEditorOption(capture: () => () => boolean, message: string) {

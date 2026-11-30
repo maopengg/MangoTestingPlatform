@@ -136,8 +136,8 @@ export function defectUserOptions(value: unknown): DefectUserOption[] {
   if (!Array.isArray(value)) throw Error('用户选项格式错误')
   return value.map((item) => {
     const row = defectFields(item),
-      key = defectId(row.key)
-    if (key === null || typeof row.title !== 'string') throw Error('用户选项格式错误')
-    return { key, title: row.title }
+      key = defectId(row.value)
+    if (key === null || typeof row.label !== 'string') throw Error('用户选项格式错误')
+    return { value: key, label: row.label }
   })
 }

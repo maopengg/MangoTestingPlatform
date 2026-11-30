@@ -24,15 +24,20 @@ function setup(settings = {}) {
       getSystemTestSuite: query => { calls.push(['list', query]); return settings.list ? settings.list(query) : Promise.resolve(reportPage()) },
       getSystemTestSuiteDetailsReport: query => { calls.push(['charts', query]); return settings.charts ? settings.charts(query) : Promise.resolve(chartPage(1)) },
       getSystemTasks: query => { calls.push(['tasks', query]); return settings.tasks ? settings.tasks(query) : Promise.resolve(response([{ id: 0, name: 'Example' }])) },
-      getScheduledTaskGroupOptions: product => { calls.push(['groups', product]); return settings.groups ? settings.groups(product) : Promise.resolve(response([{ key: 0, title: 'Example group' }])) },
-      getUserName: () => { calls.push(['users']); return settings.users ? settings.users() : Promise.resolve(response([{ key: 0, title: 'Example user' }])) },
+      getScheduledTaskGroupOptions: product => { calls.push(['groups', product]); return settings.groups ? settings.groups(product) : Promise.resolve(response([{ value: 0, label: 'Example group' }])) },
+      getUserName: () => { calls.push(['users']); return settings.users ? settings.users() : Promise.resolve(response([{ value: 0, label: 'Example user' }])) },
       getSystemTestSuiteDetailsExecutionOptions: () => { calls.push(['executionOptions']); return settings.executionOptions ? settings.executionOptions() : Promise.resolve(response({ api_platform_limit: 4 })) },
       getSystemTestSuiteDetailsAllRetry: (...args) => { calls.push(['retry', ...args]); return settings.retry ? settings.retry(...args) : Promise.resolve(response({})) },
       retryFailedReportCases: id => { calls.push(['retryFailed', id]); return settings.retryFailed ? settings.retryFailed(id) : Promise.resolve(response({ retry_count: 1 })) },
       postSystemTestSuiteStop: id => { calls.push(['stop', id]); return settings.stop ? settings.stop(id) : Promise.resolve(response({})) },
       getSystemNoticeName: id => { calls.push(['noticeOptions', id]); return settings.noticeOptions ? settings.noticeOptions(id) : Promise.resolve(response([{ value: 0, label: 'Zero' }])) },
       postSystemTestSuiteSendNotice: payload => { calls.push(['notice', payload]); return settings.notice ? settings.notice(payload) : Promise.resolve(response({})) },
-      get: config => config.data(),
+      get: config => {
+        const query = config.data()
+        if (config.url !== 'system/tasks/groups/options') return query
+        calls.push(['groupQuery', query])
+        return Promise.resolve(response([{ value: 0, label: 'Example group' }]))
+      },
     },
     modules: {
       vue: { ...vue, onMounted: fn => life.mount.push(fn), onActivated: fn => life.activate.push(fn), onDeactivated: fn => life.deactivate.push(fn), onBeforeUnmount: fn => life.unmount.push(fn) },
@@ -43,9 +48,9 @@ function setup(settings = {}) {
       'vue-router': { useRoute: () => route, useRouter: () => ({ push: query => navigations.push(query) }) },
       '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission },
       '@/store/modules/get-enum': { useEnum: () => ({ getEnum: () => settings.enums ? settings.enums() : Promise.resolve(), colors: {}, environment_type: [] }) },
-      '@/hooks/table': { useTable: () => table, useTableColumn: columns => columns, useRowKey: () => 'id' },
-      '@/hooks/use-page-polling': { usePagePolling: callback => { polling.callback = callback; return polling }, isPendingExecution: record => [2, 3].includes(record.status) },
-      '@/store/page-data': { usePageData: () => ({ setRecord() {} }) },
+      '@/hooks/table/table': { useTable: () => table, useTableColumn: columns => columns, useRowKey: () => 'id' },
+      '@/hooks/request/use-page-polling': { usePagePolling: callback => { polling.callback = callback; return polling }, isPendingExecution: record => [2, 3].includes(record.status) },
+      '@/store/modules/page-data': { usePageData: () => ({ setRecord() {} }) },
     },
   })
   let mounted = false, previous
@@ -260,7 +265,8 @@ test('有限模型拒绝坏响应，保留0/长ID、全路径、缺失通过率�
   assert.deepEqual(snapshot.execution_scenes, ['regression', 'data_validation', 0])
   const overview = m.parseReportOverview(response({ status_distribution: [{ status: 1, value: 3 }, { status: 0, value: -9 }], trend: [{ label: 'Example', pass_rate: false }] }))
   assert.equal(overview.counts.success, 3); assert.equal(overview.counts.fail, 0); assert.equal(overview.trend[0].pass_rate, null)
-  assert.deepEqual(m.parseReportOptions(response([{ key: 0, title: 'Zero' }, { id: false }, { key: '90071992547409931234', title: 'Long' }])), [{ value: 0, label: 'Zero' }, { value: '90071992547409931234', label: 'Long' }])
+  assert.deepEqual(m.parseReportOptions(response([{ value: 0, label: 'Zero' }, { key: 1, title: 'Old shape' }, { value: '90071992547409931234', label: 'Long' }])), [{ value: 0, label: 'Zero' }, { value: '90071992547409931234', label: 'Long' }])
+  assert.deepEqual(m.parseReportTaskOptions(response([{ id: 0, name: 'Task' }])), [{ value: 0, label: 'Task' }])
 })
 
 const completeRow = (h, overrides = {}) => h.load('report-list.ts').parseReportRow({ id: 0, status: 1, test_env: 0, execution_summary: { total: 2, fail: 1 }, ...overrides })
@@ -351,11 +357,15 @@ test('通知写入保留物理锁，后台失效后旧成功不提示/关闭新�
   assert.equal(h.calls.filter(item => item[0] === 'notice').length, 1)
 })
 
-test('API参数边界不丢0产品、不舍入大ID；报告重试和通知保持原路由与字段', t => {
+test('API参数边界不丢0产品、不舍入大ID；报告重试和通知保持原路由与字段', async t => {
   const h = setup(); t.after(h.close)
-  const tasks = h.load('../../api/system/tasks.ts'), notice = h.load('../../api/system/notice_group.ts'), retry = h.load('../../api/system/test_sute_details.ts')
-  assert.deepEqual(tasks.getScheduledTaskGroupOptions(0), { project_product_id: 0 })
-  assert.deepEqual(tasks.getScheduledTaskGroupOptions('90071992547409931234'), { project_product_id: '90071992547409931234' })
+  const tasks = h.load('../../api/system/scheduling/tasks.ts'), notice = h.load('../../api/system/resources/notice-group.ts'), retry = h.load('../../api/system/reports/test-suite-details.ts')
+  assert.equal((await tasks.getScheduledTaskGroupOptions(0)).data[0].value, 0)
+  await tasks.getScheduledTaskGroupOptions('90071992547409931234')
+  assert.deepEqual(h.calls.filter(([name]) => name === 'groupQuery'), [
+    ['groupQuery', { project_product_id: 0 }],
+    ['groupQuery', { project_product_id: '90071992547409931234' }],
+  ])
   assert.deepEqual(notice.getSystemNoticeName('90071992547409931234'), { project_product_id: '90071992547409931234' })
   assert.deepEqual(retry.getSystemTestSuiteDetailsAllRetry('90071992547409931234', 0, 2), { test_suite_id: '90071992547409931234', test_env: 0, api_concurrency_limit: 2, confirm_infrastructure_retry: false })
 })

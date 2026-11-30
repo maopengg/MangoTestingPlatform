@@ -31,7 +31,7 @@ test('list/users load independently, reject old search results and old finally c
   const first = deferred(), second = deferred(), users = deferred(); let reads = 0
   const h = uiCaseHarness({ api: { getUiCase: () => ++reads === 1 ? first.promise : second.promise, getUserName: () => users.promise } }); t.after(h.cleanup); await h.mount(); await flush()
   h.conditionItems.find(item => item.key === 'name').value = 'new'; const current = h.onSearchRefresh(); await flush(); first.resolve(caseResponse([caseRow({ name: 'old' })])); await flush(); assert.equal(h.list.loading.value, true); assert.equal(h.list.rows.value.length, 0)
-  second.resolve(caseResponse([caseRow({ name: 'new' })])); await current; assert.equal(h.list.rows.value[0].name, 'new'); assert.equal(h.list.loading.value, false); assert.equal(h.list.usersLoading.value, true); users.resolve({ code: 200, data: [{ key: 0, title: 'User' }] }); await flush(); assert.equal(h.list.users.value[0].key, 0)
+  second.resolve(caseResponse([caseRow({ name: 'new' })])); await current; assert.equal(h.list.rows.value[0].name, 'new'); assert.equal(h.list.loading.value, false); assert.equal(h.list.usersLoading.value, true); users.resolve({ code: 200, data: [{ value: 0, label: 'User' }] }); await flush(); assert.equal(h.list.users.value[0].value, 0)
 })
 test('list and users failures expose separate retries and out-of-range pages recover after deletion', async t => {
   let fail = true; const h = uiCaseHarness({ api: { getUiCase: async query => { if (fail) throw Error('network'); return caseResponse(query.page > 1 ? [] : [caseRow()], 1) }, getUserName: async () => { if (fail) throw Error('network'); return { code: 200, data: [] } } } }); t.after(h.cleanup); await h.mount(); await flush()

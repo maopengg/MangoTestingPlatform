@@ -1,5 +1,5 @@
 import { deleted, get, post } from '@/api/http'
-import type { CreateApiCaseRevisionPayload } from '@/types/api-test/case-version'
+import type { CreateApiCaseRevisionPayload } from '@/types/apitest/case-version'
 
 export function getApiCaseRevisionList(caseId: number | string) {
   return get({

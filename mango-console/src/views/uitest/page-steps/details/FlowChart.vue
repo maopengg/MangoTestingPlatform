@@ -324,10 +324,10 @@
     UiStepControl,
     UIEdge,
   } from '@/types/components'
-  import { readStepFlow, readStepConfig, type StepFlow as FlowData, type StepNode as UINode, type StepDetail, type StepResult, type StepNodeConfig } from '@/components/business/ui-page-step'
-  import { cloneLosslessJson } from '@/utils/lossless-json'
-  import { liveObject } from '@/components/business/ui-live-workbench'
-  import { useLiveWorkbenchScope } from '@/hooks/use-live-workbench-scope'
+  import { readStepFlow, readStepConfig, type StepFlow as FlowData, type StepNode as UINode, type StepDetail, type StepResult, type StepNodeConfig } from '@/components/business/uitest/steps/ui-page-step'
+  import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
+  import { liveObject } from '@/components/business/uitest/workbench/ui-live-workbench'
+  import { useLiveWorkbenchScope } from '@/hooks/uitest/use-live-workbench-scope'
   type Node = VueNode<{ uiType: number; label: string; config: StepNodeConfig; color: string }> & { dimensions?: { width: number; height: number } }
   import { useEnum } from '@/store/modules/get-enum'
   import { useSelectValueStore } from '@/store/modules/get-ope-value'
@@ -965,7 +965,7 @@
 
   function getElementExpText(value: unknown) {
     if (Array.isArray(value)) return value.map(getElementExpText).filter(Boolean).join(' / ')
-    return enumStore.element_exp?.find((item) => item.key === value)?.title || value || '-'
+    return enumStore.element_exp?.find((item) => item.value === value)?.label || value || '-'
   }
 
   function formatOperationValues(values: unknown) {

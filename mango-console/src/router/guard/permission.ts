@@ -2,7 +2,7 @@ import useUserStore from '@/store/modules/user'
 import usePermissionStore from '@/store/modules/permission'
 import { useEnum } from '@/store/modules/get-enum'
 import router from '..'
-import { connectWebSocket } from '@/utils/socket'
+import { connectWebSocket } from '@/utils/connection/socket'
 
 const whiteRoutes: string[] = [
   '/login',

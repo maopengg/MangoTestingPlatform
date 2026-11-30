@@ -29,7 +29,7 @@
 </template>
 
 <script lang="ts" setup>
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { ref } from 'vue'
   import { getCoverageCaseSnapshots } from '@/api/apitest/module-coverage'

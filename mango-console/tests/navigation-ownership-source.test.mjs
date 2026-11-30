@@ -3,7 +3,7 @@ import test from 'node:test'
 import { hasOwnershipFormatter, ownershipFormattingSource } from '../scripts/lib/navigation-ownership-source.mjs'
 
 const vue = usage => `<script setup lang="ts">import { normalizeRow as normalize } from './rows'; ${usage}</script>`
-const helper = `import { formatProjectProductPath, formatModulePath } from '@/utils/business-format';
+const helper = `import { formatProjectProductPath, formatModulePath } from '@/utils/formatting/business-format';
 export function normalizeRow(value: unknown) { const source = value; return { product: formatProjectProductPath(source.project_product), module: formatModulePath(source.module) } }`
 test('audit follows the used exported list normalizer and supports local import aliases', () => {
   const reads = []
@@ -20,7 +20,7 @@ test('unused imports and unrelated normalize configuration cannot satisfy the au
   }
 })
 test('missing exports, missing files and counterfeit formatter imports remain failures', () => {
-  for (const code of [helper.replace('export function', 'function'), helper.replace('@/utils/business-format', './fake')]) {
+  for (const code of [helper.replace('export function', 'function'), helper.replace('@/utils/formatting/business-format', './fake')]) {
     const source = ownershipFormattingSource('/fixture/page/index.vue', vue('useCaseLibraryList({normalize})'), () => code)
     assert.equal(hasOwnershipFormatter(source, 'module'), false)
   }

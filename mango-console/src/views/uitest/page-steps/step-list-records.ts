@@ -1,4 +1,4 @@
-import { normalizeEmptyListTotal } from '@/utils/api-response'
+import { normalizeEmptyListTotal } from '@/utils/request/api-response'
 export type StepListId = string | number
 export interface StepRelation {
   id: StepListId
@@ -19,8 +19,8 @@ export interface StepReference extends StepListRow {
   case_people: { name: string; username: string } | null
 }
 export interface StepOption {
-  key: StepListId
-  title: string
+  value: StepListId
+  label: string
 }
 export interface StepDraft {
   project_product: StepListId | StepListId[] | null
@@ -114,7 +114,7 @@ export function readStepOptions(value: unknown): StepOption[] {
   if (!Array.isArray(data)) throw Error('选项格式不正确')
   return data.map((value) => {
     const row = object(value)
-    return { key: requiredId(row.key), title: text(row.title) }
+    return { value: requiredId(row.value), label: text(row.label) }
   })
 }
 export function readStepReferences(value: unknown): StepReference[] {

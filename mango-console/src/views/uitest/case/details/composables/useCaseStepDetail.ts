@@ -1,11 +1,11 @@
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import useUserStore from '@/store/modules/user'
 import usePermissionStore from '@/store/modules/permission'
 import { getUiSteps } from '@/api/uitest/page-steps'
-import { uiCaseAssetResponse, type UiCaseAssetId } from '@/components/business/ui-case-step-create'
+import { uiCaseAssetResponse, type UiCaseAssetId } from '@/components/business/uitest/steps/ui-case-step-create'
 import { readCasePageStep, type CasePageStep, type CaseStepRow } from '../step-list'
 
 interface StepDetailTarget { pageStepsId: UiCaseAssetId; pageId: UiCaseAssetId; pageType: number }

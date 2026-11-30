@@ -47,14 +47,14 @@ function setup(api = {}) {
             },
           }),
         },
-        '@/store/page-data': {
+        '@/store/modules/page-data': {
           usePageData: () => ({
             setRecord(value) {
               navigation.record = value
             },
           }),
         },
-        '@/hooks/table': {
+        '@/hooks/table/table': {
           useTableIndexColumn: () => ({ key: 'index' }),
           useTableColumn: (rows) => rows,
           usePagination: (callback, loading) =>

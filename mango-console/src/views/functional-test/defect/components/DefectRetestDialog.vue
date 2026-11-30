@@ -10,8 +10,8 @@
     :on-before-cancel="canCancel"
     @cancel="reset"
   >
-    
-    
+
+
     <MangoRequestFeedback v-if="saveError" :message="&quot;创建失败，输入已保留，请重试。&quot;" />
     <a-alert v-if="navigationError" type="warning" class="mango-defect-retest__error"
       >计划 {{ createdPlanId }} 已创建，进入失败，请重试进入。</a-alert
@@ -27,7 +27,7 @@
               v-model="form.owner"
               :options="users"
               :loading="usersLoading"
-              :field-names="fieldNames"
+
               allow-search /></a-form-item
         ></a-grid-item>
         <a-grid-item class="mango-simple-form-fields"
@@ -47,7 +47,7 @@
 </template>
 
 <script setup lang="ts">
-import { requestFailureMessage } from '@/utils/load-error'
+import { requestFailureMessage } from '@/utils/request/load-error'
 
   import { onActivated, onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue'
   import { useRouter } from 'vue-router'
@@ -65,7 +65,6 @@ import { requestFailureMessage } from '@/utils/load-error'
   }>()
   const emit = defineEmits<{ (event: 'retry-users'): void; (event: 'retry-enums'): void }>()
   const router = useRouter()
-  const fieldNames = { value: 'key', label: 'title' }
   const visible = ref(false),
     saving = ref(false),
     saveError = ref(false),

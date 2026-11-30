@@ -1,4 +1,4 @@
-import { historyId, historyObject, historyResponse, historyText } from '../business/execution-history'
+import { historyId, historyObject, historyResponse, historyText } from '@/components/business/execution/execution-history'
 
 export interface FailureResultOption {
   id: string | number

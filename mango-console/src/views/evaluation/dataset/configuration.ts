@@ -1,4 +1,4 @@
-import { cloneLosslessJson } from '@/utils/lossless-json'
+import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
 import type { DatasetConfiguration, DatasetSchemaSnapshot } from './types'
 import type { ParameterSchema } from '../types'
 

@@ -39,7 +39,7 @@ test('role parser requires pure interface snapshots and protects default pages',
   const nodes = helper.toPermissionTree([{ permissionKey: 'help.variable', children: [] }])
   assert.equal(nodes[0].disabled, false)
   assert.equal(nodes[0].disableCheckbox, true)
-  const roles = helper.parseRoles(roleOk([{ key: 1, title: '普通角色' }, { key: 2, title: '游客' }]))
+  const roles = helper.parseRoles(roleOk([{ value: 1, label: '普通角色' }, { value: 2, label: '游客' }]))
   assert.equal(roles[0].name, '游客')
 })
 

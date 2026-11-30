@@ -84,7 +84,7 @@ function setup({ replace, realRouter } = {}) {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
     }).outputText
   )(exports, (id) => {
-    if (!(id in modules)) { if (['@/utils/load-error', '@/utils/api-response'].includes(id)) return loadFeedbackModule(id); throw Error('Unexpected dependency ' + id) }
+    if (!(id in modules)) { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(id)) return loadFeedbackModule(id); throw Error('Unexpected dependency ' + id) }
     return modules[id]
   })
   const scope = vue.effectScope(),

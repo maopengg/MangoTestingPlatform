@@ -1,6 +1,6 @@
 import type { TableColumnData } from '@arco-design/web-vue'
 import type { FormItem } from '@/types/components'
-import { enableMultiSelectSearch } from '@/utils/search-condition'
+import { enableMultiSelectSearch } from '@/utils/search/search-condition'
 import type { EfficiencyId, EfficiencyOption } from './overview'
 
 export type TaskOptionKey = 'task_ids' | 'task_group_ids'

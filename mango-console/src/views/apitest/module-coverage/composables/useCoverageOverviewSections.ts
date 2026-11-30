@@ -1,9 +1,9 @@
 import { onActivated, onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue'
 import { getCoverageInventory, getCoverageModuleProgress } from '@/api/apitest/module-coverage'
 import type { CoverageOverview, CoverageModuleOverview } from '@/api/apitest/module-coverage'
-import { usePagination } from '@/hooks/table'
-import { useDebouncedSearch } from '@/hooks/useDebouncedSearch'
-import { reportLoadError } from '@/utils/load-error'
+import { usePagination } from '@/hooks/table/table'
+import { useDebouncedSearch } from '@/hooks/table/useDebouncedSearch'
+import { reportLoadError } from '@/utils/request/load-error'
 
 export function useCoverageOverviewSections(
   scope: () => Record<string, unknown>,

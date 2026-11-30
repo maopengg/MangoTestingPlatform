@@ -5,8 +5,8 @@ from mangotools.enums import TaskEnum
 
 from src.apps.system.enums import ClientTypeEnum
 from src.apps.system.enums import ServerToolsCommandEnum
-from src.apps.system.services.socket_link.connection_service import SocketConnectionService
-from src.apps.system.services.socket_link.message_service import SocketMessageService
+from src.apps.system.services.websocket.connection_service import SocketConnectionService
+from src.apps.system.services.websocket.message_service import SocketMessageService
 from src.apps.test_center.exceptions import (
     SYSTEM_REPORT_REPORT_NOT_FOUND,
     SYSTEM_REPORT_REPORT_INVALID,

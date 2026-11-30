@@ -10,7 +10,7 @@ import { harness, deferred, flush } from './helpers/case-details-harness.mjs'
 const base=path.resolve('src/views/apitest/info/details')
 function actualLossless(){
  const exports={}
- new Function('exports','require',ts.transpileModule(readFileSync('src/utils/lossless-json.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(exports,createRequire(import.meta.url))
+ new Function('exports','require',ts.transpileModule(readFileSync('src/utils/serialization/lossless-json.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(exports,createRequire(import.meta.url))
  return exports
 }
 const lossless=actualLossless()
@@ -18,19 +18,19 @@ const record=(id=1)=>({id,name:'Example API',method:0,url:'/example',project_pro
 function page(api={},extras={}){
  return harness('index','apiRecord,currentApiInfoPayload,headersText,recordReady,configurationLoading,initialize,handleApiVersionSelect,persistApiInfo,waitForSaves,upDate,saveRequestMeta,savePosteriorFuncIfChanged,recordPosteriorFuncSnapshot,loadDefaultHeadersPreview,defaultHeadersText,isDefaultHeadersPreview,loadLatestExecutionResult,executionResult,resultLoading,onRunCase,caseRunning,runtimeParametersRef,deactivate,saveRequestBody,bodyEditorRef,removeExtraction',{
   base,props:{apiInfoId:1},api:{getApiInfo:async()=>({data:[record()]}),...api},
-  modules:{'vue-router':{useRoute:()=>({query:{id:'99'}})},'@/store/modules/user':{default:()=>({selected_environment:0})},'@/utils/lossless-json':lossless,...extras.modules},
+  modules:{'vue-router':{useRoute:()=>({query:{id:'99'}})},'@/store/modules/user':{default:()=>({selected_environment:0})},'@/utils/serialization/lossless-json':lossless,...extras.modules},
  })
 }
 function versions(api={},extras={}){
  return harness('ApiInfoVersionPanel','refresh,selectRevision,selectedKey,revisions,loading,selecting,createRevision,publishSelected,checkoutSelectedRevision,deleteSelectedRevision,publishedRevisionPayload,loadPublishedRevisionPayload,openCompareDrawer,compareDrawerVisible,resultHistoryVisible',{
   base,props:{apiInfoId:1,currentPayload:record(),...extras.props},api,
-  Modal:extras.Modal,modules:{'@/utils/lossless-json':lossless},
+  Modal:extras.Modal,modules:{'@/utils/serialization/lossless-json':lossless},
  })
 }
 const revision=id=>({id,api_info:1,revision_no:id,release:null})
 
 test('workbench, private panels, body editor and runtime parameters compile',()=>{
- for(const file of ['index.vue','components/ApiInfoVersionPanel.vue','components/ApiInfoResponsePanel.vue','../../components/ApiRequestBodyEditor.vue','../../../../components/business/ApiInfoRuntimeParametersModal.vue','../../../../components/business/VariableReferencePanel.vue','../../../../components/business/ApiVersionCompareDrawer.vue','../../../../components/business/ExecutionResultHistoryDrawer.vue']){
+ for(const file of ['index.vue','components/ApiInfoVersionPanel.vue','components/ApiInfoResponsePanel.vue','../../components/ApiRequestBodyEditor.vue','../../../../components/business/apitest/ApiInfoRuntimeParametersModal.vue','../../../../components/business/variables/VariableReferencePanel.vue','../../../../components/business/apitest/ApiVersionCompareDrawer.vue','../../../../components/business/execution/ExecutionResultHistoryDrawer.vue']){
   const filename=path.resolve(base,file),{descriptor,errors}=parse(readFileSync(filename,'utf8'))
   assert.deepEqual(errors,[],file)
   const script=compileScript(descriptor,{id:file})
@@ -184,7 +184,7 @@ test('checkout notifies the page to reload the new editing payload',async()=>{
 })
 
 test('runtime parameters cancel invalidates discovery and settles an already open prompt',async()=>{
- const pending=deferred(),state=harness('business/ApiInfoRuntimeParametersModal','prepare,cancel,rows,modal',{base:path.resolve('src'),api:{getApiInfoExecutionParameters:()=>pending.promise}})
+ const pending=deferred(),state=harness('business/apitest/ApiInfoRuntimeParametersModal','prepare,cancel,rows,modal',{base:path.resolve('src'),api:{getApiInfoExecutionParameters:()=>pending.promise}})
  state.modal.value={show(){},close(){}}
  const reading=state.prepare([{id:1}]);state.cancel()
  pending.resolve({data:{variables:['input']}})
@@ -206,7 +206,7 @@ test('shared body drafts isolate nested form arrays and retry identical data aft
  const source={fields:[{key:'input',value:'original'}]}
  const state=harness('ApiRequestBodyEditor','local,save,lastEmittedPayload,resetSaveState',{
   base:path.resolve('src/views/apitest'),props:{protocolType:'http',bodyType:'form',bodyConfig:source,readonly:false,saving:false},
-  modules:{'@/utils/lossless-json':lossless,'@/store/modules/get-project':{useProject:()=>({projectProduct:[],projectProductName:async()=>{}})}},
+  modules:{'@/utils/serialization/lossless-json':lossless,'@/store/modules/get-project':{useProject:()=>({projectProduct:[],projectProductName:async()=>{}})}},
  })
  await flush();state.local.body_config.fields[0].value='local';state.save()
  assert.equal(source.fields[0].value,'original')

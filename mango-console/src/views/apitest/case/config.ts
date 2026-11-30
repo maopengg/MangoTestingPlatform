@@ -1,10 +1,10 @@
 import { FormItem } from '@/types/components'
-import { enableMultiSelectSearch } from '@/utils/search-condition'
-import { createIdSearchValue } from '@/utils/id-search'
+import { enableMultiSelectSearch } from '@/utils/search/search-condition'
+import { createIdSearchValue } from '@/components/table/config/id-search'
 import { reactive, ref } from 'vue'
 import { Message } from '@arco-design/web-vue'
-import { useTableIndexColumn, useTableColumn } from '@/hooks/table'
-import { createUpdateUserCondition, updateUserColumn } from '@/utils/update-user'
+import { useTableIndexColumn, useTableColumn } from '@/hooks/table/table'
+import { createUpdateUserCondition, updateUserColumn } from '@/components/table/config/update-user'
 
 export const publicationTabs = [
   { key: 'all', title: '全部' },
@@ -14,8 +14,8 @@ export const publicationTabs = [
 ]
 
 const bindingSearchOptions = [
-  { key: 'bound', title: '已手动绑定', label: '已手动绑定', value: 'bound' },
-  { key: 'unbound', title: '未手动绑定', label: '未手动绑定', value: 'unbound' },
+  { value: 'bound', label: '已手动绑定' },
+  { value: 'unbound', label: '未手动绑定' },
 ]
 
 export function createConditionItems(): FormItem[] {

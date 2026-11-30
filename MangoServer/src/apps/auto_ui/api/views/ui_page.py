@@ -115,7 +115,7 @@ class PageViews(ViewSet):
             queryset = queryset.filter(project_product_id=project_product_id)
         queryset = PageCRUD().filter_queryset_by_data_scope(request, queryset)
         res = queryset.values_list('id', 'name')
-        data = [{'key': _id, 'title': name} for _id, name in res]
+        data = [{'value': _id, 'label': name} for _id, name in res]
         if data:
             return ResponseData.success(RESPONSE_MSG_0052, data)
 

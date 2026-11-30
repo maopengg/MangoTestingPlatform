@@ -44,7 +44,7 @@ function create(name, api = {}, extra = {}) {
         typeOptions: [],
       },
       api: {
-        getUserName: async () => ({ data: [{ key: 4, title: 'Owner' }] }),
+        getUserName: async () => ({ data: [{ value: 4, label: 'Owner' }] }),
         postManualCase: async () => ({ data: { id: 11, suite: 1 } }),
         putManualCase: async () => ({ data: { id: 11, suite: 1 } }),
         postManualAutomationBind: async (p) => ({ data: { id: 50, manual_case: p.case_id, ...p } }),
@@ -228,21 +228,21 @@ test('owner options failure retains original owner label and supports retry', as
   const e = editor({
     getUserName: async () => {
       if (++count === 1) throw Error('offline')
-      return { data: [{ key: 5, title: 'Other' }] }
+      return { data: [{ value: 5, label: 'Other' }] }
     },
   })
   e.open(record())
   await flush()
   assert.equal(e.usersError.value, true)
   assert.equal(e.usersLoading.value, false)
-  assert.deepEqual(e.ownerOptions.value, [{ key: 4, title: 'Owner' }])
+  assert.deepEqual(e.ownerOptions.value, [{ value: 4, label: 'Owner' }])
   await e.loadUsers()
   assert.equal(e.usersError.value, false)
-  assert.equal(e.ownerOptions.value.find((item) => item.key === 4).title, 'Owner')
+  assert.equal(e.ownerOptions.value.find((item) => item.value === 4).label, 'Owner')
   e.close()
 })
 test('malformed owner response is shown as read failure instead of empty success', async () => {
-  const e = editor({ getUserName: async () => ({ data: [{ key: 'bad', title: 'Bad' }] }) })
+  const e = editor({ getUserName: async () => ({ data: [{ value: 'bad', label: 'Bad' }] }) })
   e.open(record())
   await flush()
   assert.equal(e.usersError.value, true)
@@ -256,16 +256,16 @@ test('reopened editor ignores late owner options from previous target', async ()
   e.open(record())
   e.cancel()
   e.open(record({ id: 12, owner: { id: 5, name: 'New owner' } }))
-  second.resolve({ data: [{ key: 6, title: 'Latest' }] })
+  second.resolve({ data: [{ value: 6, label: 'Latest' }] })
   await flush()
-  first.resolve({ data: [{ key: 7, title: 'Old' }] })
+  first.resolve({ data: [{ value: 7, label: 'Old' }] })
   await flush()
   assert.equal(
-    e.ownerOptions.value.some((item) => item.key === 7),
+    e.ownerOptions.value.some((item) => item.value === 7),
     false
   )
   assert.equal(
-    e.ownerOptions.value.some((item) => item.key === 6),
+    e.ownerOptions.value.some((item) => item.value === 6),
     true
   )
   e.close()

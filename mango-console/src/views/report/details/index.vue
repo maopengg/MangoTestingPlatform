@@ -391,9 +391,9 @@
 </template>
 
 <script lang="ts" setup>
-import { runLoadRequest } from '@/utils/load-error'
+import { runLoadRequest } from '@/utils/request/load-error'
 
-  import { usePagePolling, isPendingExecution, type PollingContext } from '@/hooks/use-page-polling'
+  import { usePagePolling, isPendingExecution, type PollingContext } from '@/hooks/request/use-page-polling'
   import { createReportReadSession } from './report-read-session'
   import { caseStatusOptions } from './config'
   import { reportResultTarget, type ReportResultTarget } from './report-result'
@@ -417,12 +417,12 @@ import { runLoadRequest } from '@/utils/load-error'
     getSystemTestSuiteDetailsFailureReasonsShare,
     getSystemTestSuiteDetailsShare,
     getSystemTestSuiteDetailsSummaryShare,
-  } from '@/api/system/test_sute_details'
-  import { getSystemTestSuiteShare } from '@/api/system/test_suite'
+  } from '@/api/system/reports/test-suite-details'
+  import { getSystemTestSuiteShare } from '@/api/system/reports/test-suite'
   import { useEnum } from '@/store/modules/get-enum'
-  import { usePageData } from '@/store/page-data'
+  import { usePageData } from '@/store/modules/page-data'
   import { useUserStoreContext } from '@/store/modules/user'
-  import ExecutionResultHistoryDrawer from '@/components/business/ExecutionResultHistoryDrawer.vue'
+  import ExecutionResultHistoryDrawer from '@/components/business/execution/ExecutionResultHistoryDrawer.vue'
   import BaseSidePanel from '@/components/overlays/BaseSidePanel.vue'
   import ApiCaseDetails from '@/views/apitest/case/details/index.vue'
   import UiCaseDetails from '@/views/uitest/case/details/index.vue'
@@ -631,17 +631,17 @@ import { runLoadRequest } from '@/utils/load-error'
   }
 
   function statusText(status: number | null | undefined) {
-    return status == null ? '未知' : enumStore.task_status.find(item => Number(item.key) === status)?.title || '未知'
+    return status == null ? '未知' : enumStore.task_status.find(item => Number(item.value) === status)?.label || '未知'
   }
 
 
   function envText(env: number | null | undefined) {
-    return enumStore.environment_type.find((item) => String(item.key) === String(env))?.title || '-'
+    return enumStore.environment_type.find((item) => String(item.value) === String(env))?.label || '-'
   }
 
   function noticeText(status: number | null | undefined) {
     if (summary.value.blocked_count && !summary.value.fail_count) return '平台受阻，未发送常规报告'
-    return status == null ? '-' : enumStore.test_suite_notice.find(item => Number(item.key) === status)?.title || '-'
+    return status == null ? '-' : enumStore.test_suite_notice.find(item => Number(item.value) === status)?.label || '-'
   }
 
   function noticeColor(status: number | null | undefined) {

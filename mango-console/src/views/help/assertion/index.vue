@@ -150,7 +150,7 @@
 </template>
 
 <script lang="ts" setup>
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import {
     computed,
     nextTick,
@@ -167,9 +167,9 @@
   import TableBody from '@/components/table/TableBody.vue'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
   import MethodClassCard from './components/MethodClassCard.vue'
-  import { getSystemAssertionList, postSystemAssertionTest } from '@/api/system/system'
+  import { getSystemAssertionList, postSystemAssertionTest } from '@/api/system/operations/system'
   import AssertionGroupEditor from '@/components/forms/AssertionGroupEditor.vue'
-  import { stringifyLosslessJson } from '@/utils/lossless-json'
+  import { stringifyLosslessJson } from '@/utils/serialization/lossless-json'
   import { assertionMethodScopes } from './config'
   import {
     catalog,

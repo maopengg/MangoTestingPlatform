@@ -1,6 +1,6 @@
 <script lang="ts" setup>
   import { computed, ref, onActivated, onDeactivated, onMounted, onBeforeUnmount, watch } from 'vue'
-  import useEcharts from '@/hooks/useEcharts'
+  import useEcharts from '@/hooks/chart/useEcharts'
 
   // 定义 props
   const props = defineProps<{

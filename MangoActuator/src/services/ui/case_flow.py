@@ -11,7 +11,7 @@ import time
 import traceback
 import uuid
 
-from mangotools.enums import ClientTypeEnum
+from mangotools.enums import ClientTypeEnum, NotificationLevelEnum
 from mangotools.enums import TestCaseTypeEnum
 from mangotools.contracts import TaskPullRequest
 from mangoautomation.models import CaseModel
@@ -152,7 +152,7 @@ class CaseFlow:
             if rejected:
                 msg = f'UI本地执行队列拒绝入队 {len(rejected)} 条任务，请检查队列容量配置'
                 log.warning(f'{msg}，详情：{rejected[:3]}')
-                send_global_msg(msg)
+                send_global_msg(msg, level=NotificationLevelEnum.WARNING)
             ack_items = [
                 {'dispatch_id': item.get('dispatch_id'), 'status': 'accepted'}
                 for item in accepted
@@ -233,10 +233,11 @@ class CaseFlow:
         except ExecutionCaseQueueFull as error:
             msg = f'UI本地执行队列已满，任务【{case_model.name}】未入队，请稍后重试'
             log.warning(f'{msg}，详情：{error}')
-            send_global_msg(msg)
+            send_global_msg(msg, level=NotificationLevelEnum.WARNING)
             await socket_conn.async_send(
                 msg=msg,
                 code=300,
+                level=NotificationLevelEnum.WARNING,
                 is_notice=ClientTypeEnum.WEB,
                 user=case_model.send_user,
             )

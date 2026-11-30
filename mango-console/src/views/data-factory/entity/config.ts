@@ -1,17 +1,16 @@
-import { useTableIndexColumn, useTableColumn } from '@/hooks/table'
+import { useTableIndexColumn, useTableColumn } from '@/hooks/table/table'
 import { FormItem } from '@/types/components'
-import { createIdSearchValue } from '@/utils/id-search'
+import { createIdSearchValue } from '@/components/table/config/id-search'
 import { reactive, ref } from 'vue'
-import { createUpdateUserCondition, updateTimeColumn, updateUserColumn } from '@/utils/update-user'
-import { enableMultiSelectSearch } from '@/utils/search-condition'
+import { createUpdateUserCondition, updateTimeColumn, updateUserColumn } from '@/components/table/config/update-user'
+import { enableMultiSelectSearch } from '@/utils/search/search-condition'
 
 export const entityScrollX = 2340
-export const enumFieldNames = { value: 'key', label: 'title' }
 export const statusOptions = [
-  { key: 1, title: '启用' },
-  { key: 0, title: '禁用' },
+  { value: 1, label: '启用' },
+  { value: 0, label: '禁用' },
 ]
-export const sqlOperationOptions = [{ key: 2, title: 'SQL' }]
+export const sqlOperationOptions = [{ value: 2, label: 'SQL' }]
 
 export function createConditionItems() {
   const fields: Array<Omit<FormItem, 'disabled'>> = [

@@ -1,4 +1,4 @@
-import { useTableColumn, useTableIndexColumn } from '@/hooks/table'
+import { useTableColumn, useTableIndexColumn } from '@/hooks/table/table'
 
 export type CandidateExecutionVersion = 'published' | 'unpublished'
 

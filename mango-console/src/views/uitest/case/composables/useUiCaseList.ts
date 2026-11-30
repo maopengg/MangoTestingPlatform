@@ -1,5 +1,5 @@
 
-import { reportLoadError, runLoadRequest } from '@/utils/load-error'
+import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
 import { ref } from 'vue'
 import { getUiCase } from '@/api/uitest/case'
 import { getUserName } from '@/api/user/user'

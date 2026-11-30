@@ -12,8 +12,8 @@ function setup() {
   globalThis.document = { visibilityState: 'visible', addEventListener: (name, fn) => listeners.set(name, fn), removeEventListener: name => listeners.delete(name) }
   const runtime = { ...vue }
   for (const name of ['onMounted', 'onActivated', 'onDeactivated', 'onBeforeUnmount']) runtime[name] = fn => { hooks[name] = fn }
-  const { useDebouncedSearch } = loadModule('src/hooks/useDebouncedSearch.ts', {
-    vue: runtime, '@/utils/load-error': { reportLoadError: (_error, message) => errors.push(message) },
+  const { useDebouncedSearch } = loadModule('src/hooks/table/useDebouncedSearch.ts', {
+    vue: runtime, '@/utils/request/load-error': { reportLoadError: (_error, message) => errors.push(message) },
   })
   const values = vue.reactive({ name: '', statuses: [] }), enabled = vue.ref(true), scope = vue.effectScope()
   const search = scope.run(() => useDebouncedSearch(() => { requests.push(JSON.parse(JSON.stringify(values))); return 'queried' }, () => values, { enabled: () => enabled.value }))

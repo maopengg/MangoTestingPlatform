@@ -1,5 +1,5 @@
 <template>
-  <TableBody plain class="mango-detail-workbench-page">
+  <TableBody plain class="mango-detail-workbench-page" data-onboarding="ui-page-list">
     <template #header><TableHeader title="页面元素" /></template>
     <template #default>
       <ProjectProductNavigationWorkbench
@@ -28,13 +28,11 @@
                 v-model="item.value"
                 :multiple="item.multiple"
                 :max-tag-count="1"
-                :field-names="fieldNames"
                 :options="clientOptions"
                 :loading="enumsLoading"
                 :placeholder="item.placeholder"
                 allow-clear
                 allow-search
-                value-key="key"
                 @change="onSearch"
               />
               <a-select
@@ -42,13 +40,11 @@
                 v-model="item.value"
                 :multiple="item.multiple"
                 :max-tag-count="1"
-                :field-names="fieldNames"
                 :options="userOptions"
                 :loading="usersLoading"
                 :placeholder="item.placeholder"
                 allow-clear
                 allow-search
-                value-key="key"
                 @change="onSearch"
               />
             </a-form-item>
@@ -76,9 +72,9 @@
           </a-space>
         </template>
         <div class="mango-ui-page-body">
-          
-          
-          
+
+
+
           <MangoRequestFeedback v-if="actionError" :message="(actionError)" />
           <a-table
             class="mango-native-scroll-table mango-ui-page-table"
@@ -150,22 +146,21 @@
   <UiPageEditor ref="editorRef" @saved="onSaved" @busy-change="editingBusy = $event" />
 </template>
 <script setup lang="ts">
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import { computed, onMounted, ref, watch } from 'vue'
   import { useRouter } from 'vue-router'
   import { Message, Modal } from '@arco-design/web-vue'
   import { getUiPage, deleteUiPage } from '@/api/uitest/page'
   import { getUserName } from '@/api/user/user'
-  import { usePagination } from '@/hooks/table'
-  import { useLiveWorkbenchScope } from '@/hooks/use-live-workbench-scope'
+  import { usePagination } from '@/hooks/table/table'
+  import { useLiveWorkbenchScope } from '@/hooks/uitest/use-live-workbench-scope'
   import { useEnum } from '@/store/modules/get-enum'
-  import { usePageData } from '@/store/page-data'
+  import { usePageData } from '@/store/modules/page-data'
   import useUserStore from '@/store/modules/user'
   import usePermissionStore from '@/store/modules/permission'
-  import { getFormItems } from '@/utils/datacleaning'
-  import { formatModulePath, formatProjectProductPath } from '@/utils/business-format'
-  import { fieldNames } from '@/setting'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
+  import { getFormItems } from '@/utils/forms/values'
+  import { formatModulePath, formatProjectProductPath } from '@/utils/formatting/business-format'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import UiPageEditor from './components/UiPageEditor.vue'
   import { createConditionItems, tableColumns, TABLE_SCROLL_X } from './config'
@@ -352,8 +347,8 @@
       await enumStore.getEnum()
       if (valid() && request === enumsSequence)
         clientOptions.value = enumStore.drive_type.map((item) => ({
-          key: item.key,
-          title: item.title,
+          value: item.value,
+          label: item.label,
         }))
     } catch (loadFailure2) {
       if (valid() && request === enumsSequence) (reportLoadError(loadFailure2, "端类型选项加载失败，请重试", false), enumsError.value = '端类型选项加载失败，请重试')
@@ -364,8 +359,8 @@
   function clientTitle(row: UiPageRow) {
     return (
       clientOptions.value.find(
-        (item) => String(item.key) === String(row.project_product?.ui_client_type)
-      )?.title || '-'
+        (item) => String(item.value) === String(row.project_product?.ui_client_type)
+      )?.label || '-'
     )
   }
   function initialize() {

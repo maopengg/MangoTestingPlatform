@@ -20,14 +20,15 @@
           :disabled="saving || optionsLoading || failed"
           allow-search
           :options="options"
-          :field-names="{ value: 'key', label: 'title' }"
+
         />
       </a-form-item>
     </a-form>
   </a-modal>
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+  import type { ApiOption } from '@/api/option-response'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { reactive, ref } from 'vue'
   import { Message } from '@arco-design/web-vue'
@@ -43,7 +44,7 @@ import { reportLoadError } from '@/utils/load-error'
   const form = reactive<{ coverageCaseId: number; moduleId?: number; apiCaseId?: number }>({
     coverageCaseId: 0,
   })
-  const options = ref<Array<{ key: number; title: string }>>([])
+  const options = ref<ApiOption[]>([])
   let session = 0
   const { begin, current, close } = useCoveragePanelScope(visible, () => {
     optionsLoading.value = false

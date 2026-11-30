@@ -61,8 +61,8 @@ class RoleViews(ViewSet):
         items = Role.objects.only('id', 'name', 'description')
         data = []
         for i in items:
-            data.append({'title': i.name,
-                         'key': i.pk,
+            data.append({'label': i.name,
+                         'value': i.pk,
                          'description': i.description})
         return ResponseData.success(RESPONSE_MSG_0032, data)
 

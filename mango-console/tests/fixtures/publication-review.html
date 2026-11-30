@@ -10,15 +10,15 @@
       import Arco, { Table, Drawer } from '@arco-design/web-vue'
       import '@arco-design/web-vue/dist/arco.css'
       import '../../src/styles/index.css'
-      import source from '../../src/components/business/CasePublicationReviewModal.vue?raw'
+      import source from '../../src/components/business/publication/CasePublicationReviewModal.vue?raw'
       import BaseSidePanel from '../../src/components/overlays/BaseSidePanel.vue'
       import TableHeader from '../../src/components/table/TableHeader.vue'
       import MangoTableActions from '../../src/components/table/MangoTableActions.vue'
       import ExecutionSceneTagGrid from '../../src/components/display/ExecutionSceneTagGrid.vue'
       import CaseExecutionConfigurationTags from '../../src/components/display/CaseExecutionConfigurationTags.vue'
       import CaseExecutionConfigurationTitle from '../../src/components/display/CaseExecutionConfigurationTitle.vue'
-      import { reviewRequirements, reviewRequirementParts } from '../../src/utils/case-publication-review'
-      import { applyDisplayDensity, scaleDensityLength } from '../../src/hooks/useDisplayDensity'
+      import { reviewRequirements, reviewRequirementParts } from '../../src/components/business/publication/case-publication-review'
+      import { applyDisplayDensity, scaleDensityLength } from '../../src/hooks/app/useDisplayDensity'
 
       applyDisplayDensity('auto')
       const style = document.createElement('style')

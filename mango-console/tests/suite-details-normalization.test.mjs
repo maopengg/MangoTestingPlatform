@@ -95,7 +95,7 @@ function page(api = {}, options = {}) {
           status_colors: {},
         }),
       },
-      '@/hooks/table': {
+      '@/hooks/table/table': {
         usePagination: (callback) => {
           const state = vue.reactive({
             page: 1,
@@ -567,6 +567,6 @@ test('unmount invalidates pending request', async () => {
 test('enum fallback displays zero and search config has only real protocol fields', () => {
   const p = page()
   assert.equal(p.enumTitle([], 0), '0')
-  assert.equal(p.enumTitle([{ key: 0, title: 'Zero' }], '0'), 'Zero')
+  assert.equal(p.enumTitle([{ value: 0, label: 'Zero' }], '0'), 'Zero')
   p.close()
 })

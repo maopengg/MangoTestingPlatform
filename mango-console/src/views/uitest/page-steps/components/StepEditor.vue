@@ -13,7 +13,7 @@
     @cancel="close"
   >
     <MangoRequestFeedback v-if="error" :message="(error)" />
-    
+
     <a-form auto-label-width class="mango-simple-form" :model="draft" :disabled="saving" layout="horizontal">
       <a-form-item class="mango-simple-form-item" label="项目/产品" required
         ><ProjectProductSelect
@@ -34,7 +34,7 @@
         ><a-select
           v-model="draft.page"
           :options="pageOptions"
-          :field-names="fieldNames"
+
           :loading="pagesLoading"
           :disabled="draft.module === null || pagesLoading"
           placeholder="请选择所属页面"
@@ -48,15 +48,14 @@
   </a-modal>
 </template>
 <script setup lang="ts">
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import { reactive, ref } from 'vue'
   import { Message } from '@arco-design/web-vue'
   import { postUiSteps, putUiSteps } from '@/api/uitest/page-steps'
   import { getUiPageName } from '@/api/uitest/page'
-  import { fieldNames } from '@/setting'
-  import { useLiveWorkbenchScope } from '@/hooks/use-live-workbench-scope'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
-  import ProductModuleSelect from '@/components/business/ProductModuleSelect.vue'
+  import { useLiveWorkbenchScope } from '@/hooks/uitest/use-live-workbench-scope'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
+  import ProductModuleSelect from '@/components/business/navigation/ProductModuleSelect.vue'
   import {
     createStepDraft,
     readStepListRow,
@@ -138,7 +137,7 @@
     visible.value = true
     // Keep the selected label visible while its independent options are loading.
     void loadPages()
-    if (row?.page) pageOptions.value = [{ key: row.page.id, title: row.page.name }]
+    if (row?.page) pageOptions.value = [{ value: row.page.id, label: row.page.name }]
   }
   async function save(): Promise<boolean> {
     if (saving.value || !visible.value || !scope.available()) return false

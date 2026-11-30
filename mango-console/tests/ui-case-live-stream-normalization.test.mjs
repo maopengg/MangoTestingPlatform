@@ -4,8 +4,8 @@ import * as vue from 'vue'
 import { loadModule } from './helpers/auth-config-harness.mjs'
 import { deferred, flush } from './helpers/case-details-harness.mjs'
 
-const assets = loadModule('src/components/business/ui-case-step-create.ts')
-const dto = loadModule('src/views/uitest/case/details/live-actuators.ts', { '@/components/business/ui-case-step-create': assets })
+const assets = loadModule('src/components/business/uitest/steps/ui-case-step-create.ts')
+const dto = loadModule('src/views/uitest/case/details/live-actuators.ts', { '@/components/business/uitest/steps/ui-case-step-create': assets })
 const actuator = (changes = {}) => ({ username: 'example-actuator', name: 'Example', web_live_stream_supported: true, is_owner: true, is_full: false, active_user_count: 0, max_user_count: 5, users: [], ...changes })
 const response = (...rows) => ({ code: 200, data: { available_actuators: rows } })
 function setup(overrides = {}) {
@@ -18,8 +18,8 @@ function setup(overrides = {}) {
     vue: { ...vue, onMounted: fn => callbacks.mount.push(fn), onActivated: fn => callbacks.activate.push(fn), onDeactivated: fn => callbacks.deactivate.push(fn), onBeforeUnmount: fn => callbacks.unmount.push(fn) },
     'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission },
     '@arco-design/web-vue': { Message: Object.fromEntries(['success', 'warning'].map(kind => [kind, value => messages.push([kind, value])])) },
-    '@/api/system/socket_api': { getSystemSocketCurrentActuatorStatus: () => { reads.push(true); return overrides.read ? overrides.read() : Promise.resolve(response(actuator())) } },
-    '@/utils/minimum-loading': { waitForMinimumLoading: () => overrides.minimum?.() ?? Promise.resolve() }, '../live-actuators': dto,
+    '@/api/system/execution/socket-api': { getSystemSocketCurrentActuatorStatus: () => { reads.push(true); return overrides.read ? overrides.read() : Promise.resolve(response(actuator())) } },
+    '@/hooks/uitest/support/minimum-loading': { waitForMinimumLoading: () => overrides.minimum?.() ?? Promise.resolve() }, '../live-actuators': dto,
   })
   const scope = vue.effectScope(), h = scope.run(() => module.useCaseLiveStream({ caseId: () => state.id, busy: () => state.busy, executionActive: () => state.executing, shown: async current => { shown.push(current); await overrides.shown?.(current) } }))
   callbacks.mount.forEach(fn => fn())

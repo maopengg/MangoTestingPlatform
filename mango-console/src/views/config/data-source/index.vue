@@ -15,12 +15,12 @@
   <DataSourceEditor ref="editorRef" :options-loading="optionsLoading" @saved="doRefresh" />
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { h, onMounted, ref } from 'vue'
   import { Message, Modal, Notification } from '@arco-design/web-vue'
-  import { deleteSystemDataSource, getSystemDataSource } from '@/api/system/data_source'
-  import { postDataSourceExecution } from '@/api/data-source-execution'
+  import { deleteSystemDataSource, getSystemDataSource } from '@/api/system/resources/data-source'
+  import { postDataSourceExecution } from '@/api/data-factory/data-source-execution'
   import { useEnum } from '@/store/modules/get-enum'
   import DataSourceWorkbench from './components/DataSourceWorkbench.vue'
   import DataSourceEditor from './components/DataSourceEditor.vue'

@@ -31,8 +31,8 @@ export interface IterationForm {
   remark: string
 }
 export interface IterationOption {
-  key: number | string
-  title: string
+  value: number | string
+  label: string
 }
 export interface IterationEditorHandle {
   open: (record: IterationRow | null, productId?: number | null) => void

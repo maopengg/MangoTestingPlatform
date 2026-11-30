@@ -30,7 +30,7 @@
   import TipMessage from '@/components/feedback/TipMessage.vue'
   import { buildDefaultAssertionOptions } from '@/views/system/settings/config'
   import { protocolAssertionSourceOptions } from './protocol-assertions'
-  import type { ApiProtocolExpectation } from '@/types/api-test/case-parameter'
+  import type { ApiProtocolExpectation } from '@/types/apitest/case-parameter'
 
   const props = defineProps<{scenarioId: number; value?: ApiProtocolExpectation; editLocked: boolean; saving: boolean}>()
   const emit = defineEmits<{(event: 'save', value: ApiProtocolExpectation): void}>()

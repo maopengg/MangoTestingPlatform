@@ -1,5 +1,5 @@
 import router from './index'
-import { reportFrontendError } from '@/utils/system-error-reporter'
+import { reportFrontendError } from '@/utils/recovery/system-error-reporter'
 
 const RELOAD_MARKER_KEY = 'mango:chunk-load-recovery'
 const CHUNK_LOAD_ERROR_PATTERNS = [

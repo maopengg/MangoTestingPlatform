@@ -20,7 +20,7 @@ function setup(api = () => response(null), sharedWrites) {
       vue: { ...vue, onMounted: fn => life.mount.push(fn), onActivated: fn => life.activate.push(fn), onDeactivated: fn => life.deactivate.push(fn), onBeforeUnmount: fn => life.unmount.push(fn) },
       'vue-router': { useRoute: () => route },
       '@/store/modules/user': { useUserStoreContext: () => user },
-      '@/store/modules/get-enum': { useEnum: () => ({ report_failure_reason: [{ key: 'environment', title: '环境' }] }) },
+      '@/store/modules/get-enum': { useEnum: () => ({ report_failure_reason: [{ value: 'environment', label: '环境' }] }) },
       '@arco-design/web-vue': { Message: Object.fromEntries(['success', 'warning', 'error'].map(name => [name, text => messages.push([name, text])])) },
       ...(sharedWrites ? { [writesModule]: { useReportDispositionWrite: () => sharedWrites } } : {}),
     },
@@ -119,7 +119,7 @@ test('行组件卸载重建也不能并发写入同一明细，真实请求结�
 test('状态组件正确显示未知/基础设施待核查，枚举按 key 匹配', t => {
   const h = harness('ReportDispositionStatus', 'record,description', {
     base, filename: path.join(base, 'ReportDispositionStatus.vue'), props: { record: null },
-    modules: { '@/store/modules/get-enum': { useEnum: () => ({ report_failure_reason: [{ key: 'environment', title: '环境' }] }) } },
+    modules: { '@/store/modules/get-enum': { useEnum: () => ({ report_failure_reason: [{ value: 'environment', label: '环境' }] }) } },
   }); t.after(h.close)
   assert.equal(h.record.value, null)
   h.props.record = { id: 0, failure_reason: 'environment', failure_description: 'diagnosis', execution_control: { phase: 'infrastructure_blocked', requires_review: false } }

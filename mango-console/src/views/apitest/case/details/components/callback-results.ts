@@ -100,8 +100,8 @@ export function callbackCheckRows(run: any) {
 }
 
 export function callbackCheckPresentation(check: any, enums: any) {
-  const type = enums.api_callback_check_type?.find((item: any) => item.key === check.type)?.title
-  const source = enums.api_callback_source?.find((item: any) => item.key === check.source)?.title
+  const type = enums.api_callback_check_type?.find((item: any) => item.value === check.type)?.label
+  const source = enums.api_callback_source?.find((item: any) => item.value === check.source)?.label
   const methods = [
     ...new Set(
       (check.assertions || [])

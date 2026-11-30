@@ -34,10 +34,10 @@ function panel(api = {}) {
     new Function('exports', 'require', 'document', code)(exports, id => dependencies[id], document)
     return exports
   }
-  const polling = load('src/utils/page-polling.ts')
-  const hook = load('src/hooks/use-page-polling.ts', {
-    '@/utils/load-error': loadFeedbackModule('@/utils/load-error'),
-    vue: vueModule, 'vue-router': { useRoute: () => route }, '@/utils/page-polling': { ...polling,
+  const polling = load('src/utils/request/page-polling.ts')
+  const hook = load('src/hooks/request/use-page-polling.ts', {
+    '@/utils/request/load-error': loadFeedbackModule('@/utils/request/load-error'),
+    vue: vueModule, 'vue-router': { useRoute: () => route }, '@/utils/request/page-polling': { ...polling,
       createPagePolling: (refresh, available) => polling.createPagePolling(refresh, available, {
         setTimeout: (fn, delay) => { const id = ++timerId; timers.set(id, { fn, delay }); return id }, clearTimeout: id => timers.delete(id),
       }),
@@ -51,7 +51,7 @@ function panel(api = {}) {
       postSystemWorkbenchTodoHandled: args => { writes.push(args); return api.write ? api.write(args) : Promise.resolve(ack(args.id)) },
     },
     modules: { vue: vueModule, 'vue-router': { useRoute: () => route, useRouter: () => ({ push: args => { pushes.push(args); return api.navigate?.(args) } }) },
-      '@/store/modules/user': { default: () => user }, '@/hooks/use-page-polling': hook,
+      '@/store/modules/user': { default: () => user }, '@/hooks/request/use-page-polling': hook,
       '@/store/modules/notification-message': { useNotificationMessage: () => ({ setTodoPendingCount: count => badges.push(count) }) },
       '@arco-design/web-vue': { Modal, Message: { success: msg => messages.push(['success', msg]), error: msg => messages.push(['error', msg]) } },
       '@arco-design/web-vue/es/icon': {},

@@ -19,7 +19,8 @@ from mangoautomation.uidrives.web import WebElementHighlighter, WebElementInspec
 from mangotools.enums import StatusEnum
 from mangotools.exceptions import MangoToolsError
 
-from src.enums.gui_enum import TipsTypeEnum
+from mangotools.enums import NotificationLevelEnum
+from src.services.notifications.policy import execution_notification_level, normalize_notification_level
 from mangotools.enums import ClientTypeEnum
 from src.exceptions import MangoActuatorError
 from mangotools.contracts import UiRecordingCommand
@@ -136,7 +137,7 @@ class TestPageSteps:
                 await self.send_steps_result(
                     200 if page_steps_result_model.status else 300,
                     f'步骤【{data.name}】测试完成' if page_steps_result_model.status else f'步骤【{data.name}】测试失败，错误提示：{page_steps_result_model.error_message}',
-                    TipsTypeEnum.SUCCESS if page_steps_result_model.status else TipsTypeEnum.ERROR,
+                    execution_notification_level(page_steps_result_model.status),
                     page_steps_result_model,
                     user=data.send_user,
                 )
@@ -145,7 +146,7 @@ class TestPageSteps:
                 await self.send_steps_result(
                     error.code,
                     error.msg,
-                    TipsTypeEnum.ERROR,
+                    NotificationLevelEnum.ERROR,
                     page_steps.page_step_result_model,
                     user=data.send_user,
                 )
@@ -155,7 +156,7 @@ class TestPageSteps:
                 await self.send_steps_result(
                     300,
                     f'执行步骤未知错误，请联系管理员来捕获异常完善异常提示，报错内容：{error}',
-                    TipsTypeEnum.ERROR,
+                    NotificationLevelEnum.ERROR,
                     page_steps.page_step_result_model,
                     user=data.send_user,
                 )
@@ -420,7 +421,7 @@ class TestPageSteps:
             await asyncio.sleep(self.IDLE_TIMEOUT_SECONDS)
             async with self.lock:
                 await self._close_debug_session('超过5分钟无操作')
-                send_global_msg('UI调试浏览器超过5分钟无操作，已自动关闭')
+                send_global_msg('UI调试浏览器超过5分钟无操作，已自动关闭', level=NotificationLevelEnum.WARNING)
         except asyncio.CancelledError:
             return
 
@@ -1149,11 +1150,11 @@ class TestPageSteps:
                     await page_steps.web_init(True, data.url_list)
                 else:
                     await page_steps.web_init()
-            await self.send_steps_result(200, msg, TipsTypeEnum.SUCCESS, )
+            await self.send_steps_result(200, msg, NotificationLevelEnum.SUCCESS, )
         except (MangoActuatorError, MangoToolsError, MangoAutomationError) as error:
             log.debug(f'创建浏览器失败，类型：{type(error)}，失败详情：{error}')
             await AutomationSessionManager.close_page_context(self.base_data, '创建浏览器失败')
-            await self.send_steps_result(error.code, error.msg, TipsTypeEnum.ERROR, )
+            await self.send_steps_result(error.code, error.msg, NotificationLevelEnum.ERROR, )
             if is_executor_task():
                 raise
         except Exception as error:
@@ -1163,7 +1164,7 @@ class TestPageSteps:
             await self.send_steps_result(
                 300,
                 f'创建浏览器异常，请联系管理员，报错内容：{error}',
-                TipsTypeEnum.ERROR,
+                NotificationLevelEnum.ERROR,
             )
             if is_executor_task():
                 raise
@@ -1182,12 +1183,12 @@ class TestPageSteps:
             await self._ensure_web_page(auth_base_data, AutomationSessionManager.web_runtime())
             if data.url:
                 await auth_base_data.page.goto(data.url, wait_until='domcontentloaded')
-            await self.send_steps_result(200, '浏览器已打开，请完成登录后点击“我已完成登录”', TipsTypeEnum.SUCCESS)
+            await self.send_steps_result(200, '浏览器已打开，请完成登录后点击“我已完成登录”', NotificationLevelEnum.SUCCESS)
         except Exception as error:
             await ActuatorSystemErrorReporter.report(error, 'services/ui/test_page_steps:start_auto_auth')
             log.error(f'自动授权打开浏览器失败，类型：{type(error)}，失败详情：{error}，失败明细：{traceback.format_exc()}')
             await self._close_auth_session(session_key)
-            await self.send_steps_result(300, f'自动授权打开浏览器失败：{error}', TipsTypeEnum.ERROR)
+            await self.send_steps_result(300, f'自动授权打开浏览器失败：{error}', NotificationLevelEnum.ERROR)
             if is_executor_task():
                 raise
 
@@ -1198,13 +1199,13 @@ class TestPageSteps:
             if auth_base_data is None or auth_base_data.page is None or auth_base_data.context is None:
                 raise MangoActuatorError(300, '自动授权浏览器未打开，请先点击自动授权')
             cache_data = await self._collect_auth_cache(data, auth_base_data)
-            await self.send_steps_result(200, 'UI自动授权缓存提取完成', TipsTypeEnum.SUCCESS)
+            await self.send_steps_result(200, 'UI自动授权缓存提取完成', NotificationLevelEnum.SUCCESS)
             await self._close_auth_session(session_key)
             return {'config_id': data.config_id, 'cache_data': cache_data}
         except Exception as error:
             await ActuatorSystemErrorReporter.report(error, 'services/ui/test_page_steps:capture_auto_auth')
             log.error(f'自动授权提取失败，类型：{type(error)}，失败详情：{error}，失败明细：{traceback.format_exc()}')
-            await self.send_steps_result(300, f'自动授权提取失败：{error}', TipsTypeEnum.ERROR)
+            await self.send_steps_result(300, f'自动授权提取失败：{error}', NotificationLevelEnum.ERROR)
             raise
 
     async def _ensure_web_page(self, base_data: BaseData | None = None, web_runtime: AsyncWebRuntime | None = None):
@@ -1264,7 +1265,7 @@ class TestPageSteps:
         return any(keyword in lower_key for keyword in DEFAULT_AUTH_STORAGE_KEYWORDS)
 
     @classmethod
-    async def send_steps_result(cls, code: int, msg: str, _type: TipsTypeEnum,
+    async def send_steps_result(cls, code: int, msg: str, _type: NotificationLevelEnum,
                                 page_step_result_model: PageStepsResultModel | None = None,
                                 user: str | None = None):
         if page_step_result_model:
@@ -1272,6 +1273,7 @@ class TestPageSteps:
             if not is_executor_task():
                 await socket_conn.async_send(
                     code=code,
+                    level=execution_notification_level(page_step_result_model.status),
                     msg=msg,
                     is_notice=ClientTypeEnum.WEB,
                     func_name=ActuatorUiEventEnum.PAGE_STEPS.value,
@@ -1282,10 +1284,11 @@ class TestPageSteps:
         else:
             await socket_conn.async_send(
                 code=code,
+                level=normalize_notification_level(_type),
                 msg=msg,
                 is_notice=ClientTypeEnum.WEB
             )
-        send_global_msg(msg)
+        send_global_msg(msg, level=normalize_notification_level(_type))
 
     def reset_web_runtime(self):
         self.web_runtime = AutomationSessionManager.reset_web_runtime()

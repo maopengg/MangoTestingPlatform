@@ -14,7 +14,7 @@ const result = (rows = [row()], totalSize = rows.length) => ({ code: 200, data: 
 async function settle() { for (let i = 0; i < 50; i++) await Promise.resolve(); await vue.nextTick() }
 function moduleAt(file, modules = {}) {
   const exports = {}, source = ts.transpileModule(readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
-  new Function('exports', 'require', source)(exports, id => { if (!(id in modules)) { if (['@/utils/load-error', '@/utils/api-response'].includes(id)) return loadFeedbackModule(id); throw Error(`Unmocked ${id}`); } return modules[id] })
+  new Function('exports', 'require', source)(exports, id => { if (!(id in modules)) { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(id)) return loadFeedbackModule(id); throw Error(`Unmocked ${id}`); } return modules[id] })
   return exports
 }
 function setup(options = {}) {
@@ -28,12 +28,12 @@ function setup(options = {}) {
   const user = vue.reactive({ userId: 1, roleId: 1, token: 'fixture-A', selected_environment: 0 })
   const calls = [], stopCalls = [], messages = [], navigation = []
   const vueHooks = { ...vue, ...Object.fromEntries(Object.entries({ onMounted: 'mounted', onActivated: 'activated', onDeactivated: 'deactivated', onBeforeUnmount: 'unmounted' }).map(([name, key]) => [name, fn => hooks[key].push(fn)])) }
-  const pollingUtil = moduleAt(path.resolve('src/utils/page-polling.ts'))
-  const polling = moduleAt(path.resolve('src/hooks/use-page-polling.ts'), { vue: vueHooks, 'vue-router': { useRoute: () => route }, '@/utils/page-polling': pollingUtil })
-  const table = moduleAt(path.resolve('src/hooks/table.ts'), { vue: vueHooks })
+  const pollingUtil = moduleAt(path.resolve('src/utils/request/page-polling.ts'))
+  const polling = moduleAt(path.resolve('src/hooks/request/use-page-polling.ts'), { vue: vueHooks, 'vue-router': { useRoute: () => route }, '@/utils/request/page-polling': pollingUtil })
+  const table = moduleAt(path.resolve('src/hooks/table/table.ts'), { vue: vueHooks })
   const h = harness('index', 'rows,filters,appliedFilters,pagination,loading,failed,stoppingIds,search,resetSearch,refresh:load,stop,open', { base, modules: {
     vue: vueHooks, 'vue-router': { useRoute: () => route, useRouter: () => ({ push: target => navigation.push(target) }) },
-    '@/store/modules/user': { default: () => user }, '@/hooks/use-page-polling': polling, '@/hooks/table': table,
+    '@/store/modules/user': { default: () => user }, '@/hooks/request/use-page-polling': polling, '@/hooks/table/table': table,
     '@arco-design/web-vue': { Message: { success: text => messages.push({ type: 'success', text }), error: text => messages.push({ type: 'error', text }) } },
     '@/api/perf': {
       getPerfRuns(query) { calls.push({ ...query }); return Promise.resolve().then(() => options.read ? options.read(query, calls.length) : result()) },

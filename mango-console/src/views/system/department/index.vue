@@ -138,17 +138,17 @@
 </template>
 
 <script lang="ts" setup>
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { Message, Modal } from '@arco-design/web-vue'
   import { computed, onMounted, onBeforeUnmount, onActivated, onDeactivated, reactive, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
   import useUserStore from '@/store/modules/user'
   import usePermissionStore from '@/store/modules/permission'
-  import { usePagination, useRowKey } from '@/hooks/table'
+  import { usePagination, useRowKey } from '@/hooks/table/table'
   import type { ModalDialogType } from '@/types/components'
   import { deleteUserDepartment, getUserDepartment, getUserDepartmentProductScope, postUserDepartment, putUserDepartment, putUserDepartmentProductScope } from '@/api/user/department'
-  import { getUserProduct } from '@/api/system/product'
+  import { getUserProduct } from '@/api/system/projects/product'
   import { tableColumns, tableScrollX } from './config'
   import { createDepartmentForm, departmentId, departmentMessage, departmentSuccess, parseDepartments, parseDepartmentProducts, parseDepartmentScope, scopeSelection } from './department'
   import type { DepartmentId, DepartmentRow, DepartmentProduct } from './department'

@@ -38,8 +38,8 @@ test('mount reads independently, keeps typed drafts separate and preserves zero 
     assert.equal(row.form.owner, 4); assert.equal(row.form.estimated_person_days, 0); assert.equal(row.form.actual_person_days, null)
     row.form.name = 'Draft'; assert.equal(original.name, 'Example task'); assert.equal(row.confirmed.name, 'Example task')
     assert.equal(f.persistedCount.value, 1); assert.equal(f.completedCount.value, 0)
-    assert.deepEqual(f.ownerOptions(row), [{ key: 4, title: 'Example owner' }])
-    f.props.users = [{ key: 4, title: 'Loaded owner' }]; assert.equal(f.ownerOptions(row)[0].title, 'Loaded owner')
+    assert.deepEqual(f.ownerOptions(row), [{ value: 4, label: 'Example owner' }])
+    f.props.users = [{ value: 4, label: 'Loaded owner' }]; assert.equal(f.ownerOptions(row)[0].label, 'Loaded owner')
   } finally { f.cleanup() }
 })
 test('bad or failed reads retain current rows and permit retry', async () => {

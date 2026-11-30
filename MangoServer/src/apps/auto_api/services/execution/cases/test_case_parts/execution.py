@@ -70,7 +70,9 @@ class ApiTestCaseExecutionMixin:
                 self._execution_failure_action(self.run_resource_cleanup, 'api_case_resource_finalizer')
             if report_stopped:
                 self._execution_failure_action(self.case_base.case_data_factory.cleanup, 'api_case_stopped_cleanup')
-            for name in ('close_mcp_sessions', 'close_grpc_channels', 'close_db_connections'):
+            for name in ('close_downloads', 'close_mcp_sessions', 'close_grpc_channels', 'close_db_connections'):
+                if not hasattr(self.test_setup, name):
+                    continue
                 self._execution_failure_action(getattr(self.test_setup, name), f'api_case_{name}')
         finally:
             self._case_resources_finalized = True

@@ -13,7 +13,7 @@ from src.apps.auto_ui.services.authentication.ui_auth import UiAuthManager
 from src.apps.system.enums import ClientTypeEnum
 from src.apps.system.enums import ExecutorModeEnum
 from src.apps.system.enums import ServerUiCommandEnum
-from src.apps.system.services.socket_link.message_service import SocketMessageService
+from src.apps.system.services.websocket.message_service import SocketMessageService
 from src.common.decorators.error_response import error_response
 from src.common.responses.model_crud import ModelCRUD
 from src.common.responses.response_data import ResponseData

@@ -1,6 +1,6 @@
 import { ref, shallowRef } from 'vue'
-import { reportLoadError, runLoadRequest } from '@/utils/load-error'
-import type { PollingContext } from '@/hooks/use-page-polling'
+import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
+import type { PollingContext } from '@/hooks/request/use-page-polling'
 
 interface ResultRegionOptions<T> {
   runId: () => string | null

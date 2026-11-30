@@ -125,7 +125,7 @@ class IOSDevicePoolTests(unittest.IsolatedAsyncioTestCase):
 class IOSPageStepsInitTests(unittest.IsolatedAsyncioTestCase):
     async def test_ios_init_builds_xcuitest_capabilities_from_executor_config(self):
         page_steps = PageSteps.__new__(PageSteps)
-        page_steps.base_data = SimpleNamespace(bundle_id=None)
+        page_steps.base_data = SimpleNamespace(bundle_id=None, test_data=SimpleNamespace(get_cache={}))
         page_steps.page_steps_model = SimpleNamespace(
             environment_config=SimpleNamespace(test_object_value='com.example.demo'),
         )

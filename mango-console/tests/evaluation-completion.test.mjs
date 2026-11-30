@@ -28,14 +28,14 @@ function scriptModule(file, resolve) {
 async function mount(file, { api = {}, permissions = { hasPermission: () => true }, user = Vue.reactive({ selected_environment: 1 }), router, route = { query: {} }, props = {}, guards = [], modal = { warning() {} } } = {}) {
   const resolve = name => {
     if (name === 'vue') return Vue
-    if (name === '@/hooks/useDisplayDensity') return { scaleDensityPixels: value => value }
-    if (name === '@/hooks/useDebouncedSearch') return scriptModule('../../hooks/useDebouncedSearch.ts', resolve)
+    if (name === '@/hooks/app/useDisplayDensity') return { scaleDensityPixels: value => value }
+    if (name === '@/hooks/table/useDebouncedSearch') return scriptModule('../../hooks/table/useDebouncedSearch.ts', resolve)
     if (name === '@arco-design/web-vue') return { Message: { success() {}, warning() {}, error() {} }, Modal: modal }
     if (name === 'vue-router') return { useRoute: () => route, useRouter: () => router || { push() {}, replace() {} }, onBeforeRouteLeave: guard => guards.push(guard), onBeforeRouteUpdate() {} }
     if (name === '@/api/evaluation' || name === '@/api/data-factory') return new Proxy(api, { get: (object, key) => object[key] || (async () => ({ data: [], totalSize: 0 })) })
     if (name === '@/store/modules/permission') return { default: () => permissions, __esModule: true }
     if (name === '@/store/modules/user') return { default: () => user, __esModule: true }
-    if (name === '@/store/modules/get-enum') return { useEnum: () => ({ evaluation_verdict: [{ key: 'passed', title: '通过' }, { key: 'failed', title: '不通过' }], evaluation_execution_status: [], evaluation_item_execution_status: [], evaluation_grade_status: [] }) }
+    if (name === '@/store/modules/get-enum') return { useEnum: () => ({ evaluation_verdict: [{ value: 'passed', label: '通过' }, { value: 'failed', label: '不通过' }], evaluation_execution_status: [], evaluation_item_execution_status: [], evaluation_grade_status: [] }) }
     if (name.endsWith('/useEvaluationEnums')) return scriptModule('components/useEvaluationEnums.ts', resolve)
     if (name.includes('details/config')) return scriptModule('case/details/config.ts', resolve)
     if (name.endsWith('/presentation') || name === './presentation') return scriptModule('components/presentation.ts', resolve)
@@ -46,8 +46,8 @@ async function mount(file, { api = {}, permissions = { hasPermission: () => true
     if (name === '../case/form') return scriptModule('case/form.ts', resolve)
     if (name.endsWith('/composables/useEvaluationScope')) return scriptModule('composables/useEvaluationScope.ts', resolve)
     if (name === './result') return scriptModule('components/result.ts', resolve)
-    if (name === '@/hooks/use-page-polling') return { usePagePolling: () => ({ start() {}, stop() {}, isAvailable: () => true }) }
-    if (name === '@/utils/lossless-json') return scriptModule('../../utils/lossless-json.ts', resolve)
+    if (name === '@/hooks/request/use-page-polling') return { usePagePolling: () => ({ start() {}, stop() {}, isAvailable: () => true }) }
+    if (name === '@/utils/serialization/lossless-json') return scriptModule('../../utils/serialization/lossless-json.ts', resolve)
     if (name === './composables/useCaseConfigCollection') return scriptModule('../../components/DataFactory/composables/useCaseConfigCollection.ts', resolve)
     if (name === './case-config-record' || name === '../case-config-record') return scriptModule('../../components/DataFactory/case-config-record.ts', resolve)
     if (name === './case-config-editor') return scriptModule('../../components/DataFactory/case-config-editor.ts', resolve)
@@ -60,15 +60,15 @@ async function mount(file, { api = {}, permissions = { hasPermission: () => true
     if ((name === './config' || name === '../config') && file.startsWith('dataset/details/')) return scriptModule('dataset/details/config.ts', resolve)
     if (name === './config' && file.startsWith('dataset/')) return scriptModule('dataset/config.ts', resolve)
     if (name === '../config' && file.startsWith('dataset/details/')) return scriptModule('dataset/config.ts', resolve)
-    if (name === '@/utils/business-format') {
-      const source = readFileSync(new URL('../src/utils/business-format.ts', import.meta.url), 'utf8')
+    if (name === '@/utils/formatting/business-format') {
+      const source = readFileSync(new URL('../src/utils/formatting/business-format.ts', import.meta.url), 'utf8')
       const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
       const module = { exports: {} }
       new Function('module', 'exports', code)(module, module.exports)
       return module.exports
     }
     if (name.endsWith('.vue')) return {}
-    { if (['@/utils/load-error', '@/utils/api-response'].includes(name)) return loadFeedbackModule(name); throw new Error(`Unexpected unit dependency: ${name}`) }
+    { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(name)) return loadFeedbackModule(name); throw new Error(`Unexpected unit dependency: ${name}`) }
   }
   const component = scriptModule(file, resolve).default
   component.render = () => null
@@ -556,11 +556,11 @@ test('grader editor generates unique internal metric keys and preserves existing
 })
 
 test('evaluation labels and dropdowns follow the loaded global enum values', () => {
-  const store = Vue.reactive({ evaluation_verdict: [{ key: 'passed', title: '全局通过文案' }] })
+  const store = Vue.reactive({ evaluation_verdict: [{ value: 'passed', label: '全局通过文案' }] })
   const { useEvaluationEnums } = scriptModule('components/useEvaluationEnums.ts', () => ({ useEnum: () => store }))
   const enums = useEvaluationEnums()
   assert.equal(enums.title('evaluation_verdict', 'passed'), '全局通过文案')
-  store.evaluation_verdict.push({ key: 'invalid', title: '结果无效' })
+  store.evaluation_verdict.push({ value: 'invalid', label: '结果无效' })
   assert.deepEqual(enums.options('evaluation_verdict'), [{ value: 'passed', label: '全局通过文案' }, { value: 'invalid', label: '结果无效' }])
   assert.equal(enums.color('passed'), 'green'); assert.equal(enums.color('failed'), 'red')
 })

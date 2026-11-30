@@ -11,7 +11,7 @@
       import TableTabs from '../../src/components/table/TableTabs.vue'
       import apiSource from '../../src/views/apitest/case/index.vue?raw'
       import uiSource from '../../src/views/uitest/case/index.vue?raw'
-      import { applyDisplayDensity } from '../../src/hooks/useDisplayDensity'
+      import { applyDisplayDensity } from '../../src/hooks/app/useDisplayDensity'
 
       applyDisplayDensity('auto')
       const toolbar = source => source.match(/<TableTabs[\s\S]*?<\/TableTabs>/)[0]

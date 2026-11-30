@@ -35,7 +35,7 @@ export function evaluationComponent(name, bindings, options = {}) {
         onBeforeRouteUpdate: (fn) => (lifecycle.update = fn),
       },
       '@/store/modules/user': { default: () => user },
-      '@/hooks/use-page-polling': {
+      '@/hooks/request/use-page-polling': {
         usePagePolling: (refresh, pause) => {
           pollingRefresh = refresh
           pollingPause = pause

@@ -1,4 +1,4 @@
-import { getOptionId } from '@/utils/business-format'
+import { getOptionId } from '@/utils/formatting/business-format'
 import type { TemplateDraft, TemplateRecord, SceneItem } from './types'
 export function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value))

@@ -13,13 +13,13 @@ class ApiTransientRetryCondition(str, Enum):
     @classmethod
     def get_option(cls):
         return [
-            {'key': cls.CONNECTION.value, 'title': '连接失败／连接中断'},
-            {'key': cls.TIMEOUT.value, 'title': '请求超时'},
-            {'key': cls.HTTP_500.value, 'title': 'HTTP 500 · 服务内部异常'},
-            {'key': cls.HTTP_502.value, 'title': 'HTTP 502 · 网关上游异常'},
-            {'key': cls.HTTP_503.value, 'title': 'HTTP 503 · 服务暂不可用'},
-            {'key': cls.HTTP_504.value, 'title': 'HTTP 504 · 网关超时'},
-            {'key': cls.ASSERTION.value, 'title': '业务断言失败（谨慎选择）'},
+            {'value': cls.CONNECTION.value, 'label': '连接失败／连接中断'},
+            {'value': cls.TIMEOUT.value, 'label': '请求超时'},
+            {'value': cls.HTTP_500.value, 'label': 'HTTP 500 · 服务内部异常'},
+            {'value': cls.HTTP_502.value, 'label': 'HTTP 502 · 网关上游异常'},
+            {'value': cls.HTTP_503.value, 'label': 'HTTP 503 · 服务暂不可用'},
+            {'value': cls.HTTP_504.value, 'label': 'HTTP 504 · 网关超时'},
+            {'value': cls.ASSERTION.value, 'label': '业务断言失败（谨慎选择）'},
         ]
 
     @classmethod

@@ -18,7 +18,7 @@ import {
   getProductIdForTreeSelection,
   getTreeSelectionPath,
   groupModuleTreeByProjectProduct,
-} from '../../../src/components/business/project-product-filter.ts'
+} from '../../../src/components/business/navigation/project-product-filter.ts'
 
 const options = [
   {
@@ -42,15 +42,17 @@ test('构建项目分组，并只让产品节点携带可查询的产品 ID', ()
       key: 'project:1',
       title: '示例项目',
       selectable: false,
+      projectGroupStart: true,
       children: [
-        { key: 'product:11', title: '主服务', productId: 11 },
         { key: 'product:12', title: '开放平台', productId: 12 },
+        { key: 'product:11', title: '主服务', productId: 11 },
       ],
     },
     {
       key: 'project:2',
       title: '示例应用平台',
       selectable: false,
+      projectGroupStart: true,
       children: [{ key: 'product:21', title: '主服务', productId: 21 }],
     },
   ])
@@ -78,9 +80,9 @@ test('默认选择第一个拥有产品的项目中的第一个产品', () => {
 
 test('将所有项目产品展开为模块导航入口，并保留完整名称', () => {
   assert.deepEqual(flattenProjectProducts(options), [
-    { projectProductId: 11, title: '示例项目 / 主服务' },
-    { projectProductId: 12, title: '示例项目 / 开放平台' },
-    { projectProductId: 21, title: '示例应用平台 / 主服务' },
+    { projectProductId: 12, title: '示例项目 / 开放平台', projectGroupStart: true },
+    { projectProductId: 11, title: '示例项目 / 主服务', projectGroupStart: false },
+    { projectProductId: 21, title: '示例应用平台 / 主服务', projectGroupStart: true },
   ])
 })
 
@@ -89,12 +91,12 @@ test('默认优先选择第一个存在模块数据的产品', () => {
   assert.equal(
     getFirstProductIdWithModules(entries, {
       11: [],
-      12: [{ key: 1, title: '开放模块' }],
-      21: [{ key: 2, title: '审查模块' }],
+      12: [{ value: 1, label: '开放模块' }],
+      21: [{ value: 2, label: '审查模块' }],
     }),
     12
   )
-  assert.equal(getFirstProductIdWithModules(entries, { 11: [], 12: [], 21: [] }), 11)
+  assert.equal(getFirstProductIdWithModules(entries, { 11: [], 12: [], 21: [] }), 12)
   assert.equal(getFirstProductIdWithModules([], {}), null)
 })
 
@@ -107,13 +109,13 @@ test('模块树保留三级层级，并保留各层模块 ID', () => {
   assert.deepEqual(
     buildModuleFilterTree([
       {
-        key: 100,
-        title: 'AI能力',
+        value: 100,
+        label: 'AI能力',
         children: [
           {
-            key: 110,
-            title: '智能审查',
-            children: [{ key: 111, title: '订单风险' }],
+            value: 110,
+            label: '智能审查',
+            children: [{ value: 111, label: '订单风险' }],
           },
         ],
       },
@@ -123,13 +125,13 @@ test('模块树保留三级层级，并保留各层模块 ID', () => {
         key: 'module-group:100',
         title: 'AI能力',
         moduleId: 100,
-        selectable: false,
+        selectable: true,
         children: [
           {
             key: 'module-group:110',
             title: '智能审查',
             moduleId: 110,
-            selectable: false,
+            selectable: true,
             children: [
               {
                 key: 'module:111',
@@ -151,13 +153,13 @@ test('模块树压平横杠占位层级，但保留真实模块的可筛选语�
   assert.deepEqual(
     buildModuleFilterTree([
       {
-        key: 1,
-        title: '-',
+        value: 1,
+        label: '-',
         children: [
           {
-            key: 2,
-            title: '-',
-            children: [{ key: 3, title: '内部审查' }],
+            value: 2,
+            label: '-',
+            children: [{ value: 3, label: '内部审查' }],
           },
         ],
       },
@@ -170,10 +172,11 @@ test('按层级统计模块数量，为导航摘要提供稳定数据', () => {
   assert.deepEqual(
     getModuleLevelStats([
       {
-        key: 1,
+        value: 1,
+        label: '示例模块',
         children: [
-          { key: 2, children: [{ key: 3 }, { key: 4 }] },
-          { key: 5, children: [{ key: 6 }] },
+          { value: 2, label: '示例模块', children: [{ value: 3, label: '示例模块' }, { value: 4, label: '示例模块' }] },
+          { value: 5, label: '示例模块', children: [{ value: 6, label: '示例模块' }] },
         ],
       },
     ]),
@@ -184,15 +187,15 @@ test('按层级统计模块数量，为导航摘要提供稳定数据', () => {
 test('默认定位第一个真实可筛选模块及其完整路径', () => {
   const tree = buildModuleFilterTree([
     {
-      key: 10,
-      title: '账户中心',
+      value: 10,
+      label: '账户中心',
       children: [
         {
-          key: 20,
-          title: '组织管理',
+          value: 20,
+          label: '组织管理',
           children: [
-            { key: 30, title: '组织信息' },
-            { key: 31, title: '成员信息' },
+            { value: 30, label: '组织信息' },
+            { value: 31, label: '成员信息' },
           ],
         },
       ],
@@ -208,7 +211,7 @@ test('默认定位第一个真实可筛选模块及其完整路径', () => {
 
 test('选择父模块时返回其全部真实三级模块 ID', () => {
   const tree = buildModuleFilterTree([
-    { key: 1, children: [{ key: 2, children: [{ key: 3 }, { key: 4 }] }] },
+    { value: 1, label: '示例模块', children: [{ value: 2, label: '示例模块', children: [{ value: 3, label: '示例模块' }, { value: 4, label: '示例模块' }] }] },
   ])
   assert.deepEqual(getModuleIdsForSelection(tree, 'module-group:1'), [3, 4])
   assert.deepEqual(getModuleIdsForSelection(tree, 'module-group:2'), [3, 4])
@@ -223,8 +226,8 @@ test('模块导航同时展示全部产品及各自的模块树', () => {
         { projectProductId: 12, title: '示例项目 / 开放平台' },
       ],
       {
-        11: [{ key: 101, title: '订单管理', children: [{ key: 102, title: '订单列表' }] }],
-        12: [{ key: 201, title: '开放接口' }],
+        11: [{ value: 101, label: '订单管理', children: [{ value: 102, label: '订单列表' }] }],
+        12: [{ value: 201, label: '开放接口' }],
       }
     ),
     [
@@ -232,19 +235,20 @@ test('模块导航同时展示全部产品及各自的模块树', () => {
         key: 'product-group:11',
         title: '示例项目 / 主服务',
         productId: 11,
+        projectGroupStart: undefined,
         selectable: true,
         children: [
           {
             key: 'module-group:101',
             title: '订单管理',
             moduleId: 101,
-            selectable: false,
+            selectable: true,
             children: [
               {
                 key: 'module-group:102',
                 title: '订单列表',
                 moduleId: 102,
-                selectable: false,
+                selectable: true,
               },
             ],
           },
@@ -254,13 +258,14 @@ test('模块导航同时展示全部产品及各自的模块树', () => {
         key: 'product-group:12',
         title: '示例项目 / 开放平台',
         productId: 12,
+        projectGroupStart: undefined,
         selectable: true,
         children: [
           {
             key: 'module-group:201',
             title: '开放接口',
             moduleId: 201,
-            selectable: false,
+            selectable: true,
           },
         ],
       },
@@ -274,13 +279,13 @@ test('模块选择可解析所属项目产品和完整展开路径', () => {
     {
       11: [
         {
-          key: 101,
-          title: '订单管理',
+          value: 101,
+          label: '订单管理',
           children: [
             {
-              key: 102,
-              title: '订单列表',
-              children: [{ key: 103, title: '订单详情' }],
+              value: 102,
+              label: '订单列表',
+              children: [{ value: 103, label: '订单详情' }],
             },
           ],
         },
@@ -306,6 +311,7 @@ test('没有模块的项目产品仍保留在导航中用于跨页面恢复筛�
         key: 'product-group:11',
         title: '示例项目 / 主服务',
         productId: 11,
+        projectGroupStart: undefined,
         selectable: true,
       },
     ]
@@ -313,9 +319,9 @@ test('没有模块的项目产品仍保留在导航中用于跨页面恢复筛�
 })
 
 test('一次返回的模块树按项目产品分组供导航复用', () => {
-  const product11Tree = { key: 101, title: '订单管理', project_product_id: 11 }
-  const product12Tree = { key: 201, title: '开放接口', project_product_id: 12 }
-  assert.deepEqual(groupModuleTreeByProjectProduct([product11Tree, product12Tree] as any[]), {
+  const product11Tree = { value: 101, label: '订单管理', project_product_id: 11 }
+  const product12Tree = { value: 201, label: '开放接口', project_product_id: 12 }
+  assert.deepEqual(groupModuleTreeByProjectProduct([product11Tree, product12Tree]), {
     11: [product11Tree],
     12: [product12Tree],
   })

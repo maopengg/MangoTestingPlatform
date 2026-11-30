@@ -36,13 +36,11 @@
             v-model="item.value"
             :multiple="item.multiple"
             :max-tag-count="item.multiple ? 1 : undefined"
-            :field-names="fieldNames"
             :options="editorProjectOptions"
             :loading="optionsLoading"
             :placeholder="item.placeholder"
             allow-clear
             allow-search
-            value-key="key"
           />
         </template>
         <template v-else-if="item.type === 'select' && item.key === 'ui_client_type'">
@@ -50,12 +48,10 @@
             v-model="item.value"
             :multiple="item.multiple"
             :max-tag-count="item.multiple ? 1 : undefined"
-            :field-names="fieldNames"
             :options="enumStore.drive_type"
             :placeholder="item.placeholder"
             allow-clear
             allow-search
-            value-key="key"
           />
         </template>
         <template v-else-if="item.type === 'select' && item.key === 'api_client_type'">
@@ -63,12 +59,10 @@
             v-model="item.value"
             :multiple="item.multiple"
             :max-tag-count="item.multiple ? 1 : undefined"
-            :field-names="fieldNames"
             :options="enumStore.api_client"
             :placeholder="item.placeholder"
             allow-clear
             allow-search
-            value-key="key"
           />
         </template>
         <template v-else-if="item.type === 'select' && item.key === 'owners'">
@@ -76,31 +70,29 @@
             v-model="item.value"
             :multiple="item.multiple"
             :max-tag-count="1"
-            :field-names="fieldNames"
             :options="users"
             :loading="usersLoading"
             :placeholder="item.placeholder"
             allow-clear
             allow-search
-            value-key="key"
           />
         </template>
       </a-form-item>
     </a-form> </a-modal
 ></template>
 <script setup lang="ts">
+  import type { ProjectApiOption } from '@/api/option-response'
   import { computed, reactive, ref } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import { postUserProduct, putUserProduct } from '@/api/system/product'
+  import { postUserProduct, putUserProduct } from '@/api/system/projects/product'
   import { useEnum } from '@/store/modules/get-enum'
   import { useProject } from '@/store/modules/get-project'
-  import { fieldNames } from '@/setting'
   import { createFormItems } from '../config'
   import { productEditorProjectOptions } from '../overview'
   import { useProductPageScope } from '../composables/useProductPageScope'
   import type { ProductRecord, ProductDraft, ProductId, ProductOption } from '../types'
   const props = defineProps<{
-    projects: ProductOption[]
+    projects: ProjectApiOption[]
     users: ProductOption[]
     optionsLoading?: boolean
     usersLoading?: boolean
@@ -154,7 +146,7 @@
           }
         : {
             project:
-              props.projects.find((option) => String(option.key) === projectId)?.key ??
+              props.projects.find((option) => String(option.value) === projectId)?.value ??
               projectId ??
               null,
           }
@@ -182,7 +174,7 @@
         owners: [...draft.owners],
         ui_client_type: draft.ui_client_type,
         api_client_type: draft.api_client_type,
-        description: draft.description || null,
+        description: draft.description.trim(),
       }
     saving.value = true
     try {

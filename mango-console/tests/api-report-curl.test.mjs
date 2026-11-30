@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
+import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
+import { createServer } from 'node:http'
 import path from 'node:path'
 import test from 'node:test'
+import { promisify } from 'node:util'
+import { gzipSync } from 'node:zlib'
 import ts from 'typescript'
 import { ref } from 'vue'
 import { parse } from '@vue/compiler-sfc'
@@ -9,7 +14,7 @@ import { deferred, harness } from './helpers/case-details-harness.mjs'
 
 function curlHook(writeText, options = {}) {
   const messages = [], exports = {}
-  const source = readFileSync('src/hooks/useScenarioCurl.ts', 'utf8')
+  const source = readFileSync('src/hooks/apitest/useScenarioCurl.ts', 'utf8')
   const code = ts.transpileModule(source, { compilerOptions: {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
   } }).outputText
@@ -43,6 +48,67 @@ test('沿用 multipart 文件和普通表单字段生成方式', async () => {
   assert.ok(copies[0].includes("--form 'note=example'"))
 })
 
+function apiInfoCurl(defaultHeaders) {
+  const exports = {}
+  const source = readFileSync('src/views/apitest/info/composables/useApiInfoCurl.ts', 'utf8')
+  const code = ts.transpileModule(source, { compilerOptions: {
+    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
+  } }).outputText
+  new Function('exports', 'require', code)(exports, name => {
+    if (name === '@/api/apitest/headers') return { getApiHeaders: async () => ({ data: defaultHeaders }) }
+    if (name === '@/utils/serialization/lossless-json') return { stringifyLosslessJson: JSON.stringify }
+    return {}
+  })
+  return exports.buildApiInfoCurl
+}
+
+test('报告及接口管理复制的命令可直接读取 gzip 和普通 JSON', async t => {
+  const payload = { ok: true, name: '示例' }
+  const body = JSON.stringify(payload), requests = []
+  const server = createServer((request, response) => {
+    requests.push(request.headers)
+    response.setHeader('Content-Type', 'application/json')
+    if (request.url === '/gzip') {
+      response.setHeader('Content-Encoding', 'gzip')
+      response.end(gzipSync(body))
+    } else response.end(body)
+  })
+  t.after(() => new Promise(resolve => server.close(resolve)))
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const base = `http://127.0.0.1:${server.address().port}`
+  const copies = [], hook = curlHook(async value => copies.push(value))
+  const build = apiInfoCurl([{ key: 'ACCEPT-ENCODING', value: 'identity' }, { key: 'X-Example', value: 'default' }])
+  for (const route of ['/gzip', '/plain']) {
+    const url = base + route
+    await hook.copyScenarioCurl({ result_data: { request: { method: 'GET', url }, response: {
+      request_headers: [{ key: 'Accept-Encoding', value: 'identity' }, { key: 'X-Example', value: 'report' }],
+    } } })
+    for (const [command, header] of [
+      [copies.at(-1), 'report'],
+      [await build({ method: 0, url, project_product: 1 }, null), 'default'],
+    ]) {
+      assert.equal(command.match(/(?:^|\s)--compressed(?=\s|$)/g)?.length, 1)
+      assert.doesNotMatch(command, /accept-encoding\s*:/i)
+      const { stdout, stderr } = await promisify(execFile)('/bin/sh', ['-c', command], { timeout: 5000 })
+      assert.deepEqual(JSON.parse(stdout), payload)
+      assert.doesNotMatch(stderr, /Binary output/)
+      assert.match(requests.at(-1)['accept-encoding'], /gzip/i)
+      assert.equal(requests.at(-1)['x-example'], header)
+    }
+  }
+})
+
+test('接口配置显式请求头同样去除 Accept-Encoding，SSE 保持原有选项', async () => {
+  const command = await apiInfoCurl([])({
+    url: 'https://example.com/events', method: 0, protocol_type: 'sse',
+    headers: { 'aCcEpT-EnCoDiNg': 'identity' },
+  }, null)
+  assert.match(command, /--compressed --no-buffer --request 'GET'/)
+  assert.match(command, /--header 'Accept: text\/event-stream'/)
+  assert.doesNotMatch(command, /accept-encoding\s*:/i)
+})
+
 test('复制 loading 防重复，剪贴板失败释放状态，缺少请求 URL 不复制', async () => {
   const pending = deferred(), copies = [], h = curlHook(value => { copies.push(value); return pending.promise })
   const item = { result_data: { request: { method: 'GET', url: 'https://example.com/one' } } }
@@ -71,7 +137,7 @@ test('公共报告 tab extra 使用当前选中原始结果，不沿用上一次
   const filename = path.resolve('src/components/reports/ApiTestReport.vue'), copies = [], copying = ref(false)
   const first = { request: { url: 'https://example.com/one' } }
   const h = harness('ApiTestReport', 'copyCurl,copying', { filename, props: { resultData: first }, modules: {
-    '@/hooks/useScenarioCurl': { useScenarioCurl: () => ({ copying, copyScenarioCurl: item => copies.push(item) }) },
+    '@/hooks/apitest/useScenarioCurl': { useScenarioCurl: () => ({ copying, copyScenarioCurl: item => copies.push(item) }) },
   } })
   try {
     await h.copyCurl()

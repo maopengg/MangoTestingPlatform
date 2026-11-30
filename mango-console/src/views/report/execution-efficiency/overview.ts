@@ -72,5 +72,9 @@ export function parseEfficiencyOptions(value: unknown): { items: EfficiencyOptio
   return { items: rows(row.items).map(item => { const id = efficiencyId(item.id); if (id === null) throw new Error('Invalid option identifier'); return { value: id, label: efficiencyText(item.name) } }), more: row.has_more }
 }
 export function efficiencyEnumOptions(value: unknown): EfficiencyOption[] {
-  return (Array.isArray(value) ? value : []).flatMap(item => { const row = efficiencyObject(item), id = efficiencyId(row?.key); return id === null ? [] : [{ value: id, label: efficiencyText(row?.title) }] })
+  return (Array.isArray(value) ? value : []).flatMap((item) => {
+    const row = efficiencyObject(item)
+    const id = efficiencyId(row?.value)
+    return id === null || typeof row?.label !== 'string' ? [] : [{ value: id, label: row.label }]
+  })
 }

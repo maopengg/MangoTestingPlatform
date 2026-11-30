@@ -226,7 +226,12 @@
                 </div>
                 <div v-else class="mango-empty-state mango-binding-empty">请选择一个逻辑数据库</div>
               </a-tab-pane>
-              <a-tab-pane v-if="supportsDatasourceTables" key="tables" title="数据表">
+              <a-tab-pane
+                v-if="supportsDatasourceTables"
+                key="tables"
+                title="数据表"
+                class="mango-datasource-tables-tab"
+              >
                 <ProductDataSourceTables
                   v-if="selectedId"
                   :alias-id="selectedId"
@@ -257,7 +262,7 @@
   <LogicalSourceQueryDrawer ref="queryRef" :product-id="productId" :alias-id="selectedId" />
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, onMounted, reactive, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
@@ -273,7 +278,7 @@ import { reportLoadError } from '@/utils/load-error'
   import { useEnum } from '@/store/modules/get-enum'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
-  import { getOptionId } from '@/utils/business-format'
+  import { getOptionId } from '@/utils/formatting/business-format'
   import ProductDataSourceTables from './components/ProductDataSourceTables.vue'
   import LogicalSourceEditor from './components/LogicalSourceEditor.vue'
   import LogicalBindingEditor from './components/LogicalBindingEditor.vue'
@@ -446,16 +451,16 @@ import { reportLoadError } from '@/utils/load-error'
     }
   }
   function getDatabaseTypeName(value: number) {
-    return enumStore.data_source_type?.find((item) => Number(item.key) === value)?.title ?? value
+    return enumStore.data_source_type?.find((item) => Number(item.value) === value)?.label ?? value
   }
   function getDataSourceCategoryName(value: number) {
     return (
-      enumStore.data_source_category?.find((item) => Number(item.key) === value)?.title ?? value
+      enumStore.data_source_category?.find((item) => Number(item.value) === value)?.label ?? value
     )
   }
   function getEnvironmentName(record: LogicalBinding) {
     return (
-      enumStore.environment_type?.find((item) => Number(item.key) === record.environment)?.title ??
+      enumStore.environment_type?.find((item) => Number(item.value) === record.environment)?.label ??
       `环境${record.environment}`
     )
   }
@@ -645,19 +650,30 @@ import { reportLoadError } from '@/utils/load-error'
     flex: 1;
     min-height: 0;
     flex-direction: column;
+  }
 
-    :deep(.arco-tabs-nav) {
-      flex-shrink: 0;
-    }
+  .mango-datasource-detail-tabs :deep(.arco-tabs-nav) {
+    flex-shrink: 0;
+  }
 
-    :deep(.arco-tabs-content) {
-      flex: 1;
-      min-height: 0;
-      padding-top: 0;
-      overflow-x: hidden;
-      overflow-y: auto;
-      overscroll-behavior-y: contain;
-    }
+  .mango-datasource-detail-tabs :deep(.arco-tabs-content) {
+    flex: 1;
+    min-height: 0;
+    padding-top: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+
+  .mango-datasource-detail-tabs :deep(.arco-tabs-content-list),
+  .mango-datasource-detail-tabs :deep(.arco-tabs-content-item-active),
+  .mango-datasource-detail-tabs :deep(.arco-tabs-pane) {
+    height: 100%;
+    min-height: 0;
+  }
+
+  .mango-datasource-detail-tabs :deep(.mango-datasource-tables-tab .arco-tabs-pane) {
+    overflow: hidden;
   }
 
   .mango-datasource-card-loading {

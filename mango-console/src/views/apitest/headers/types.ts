@@ -24,6 +24,6 @@ export interface HeaderDraft {
 }
 
 export interface HeaderUserOption {
-  key: HeaderEntityId
-  title: string
+  value: HeaderEntityId
+  label: string
 }

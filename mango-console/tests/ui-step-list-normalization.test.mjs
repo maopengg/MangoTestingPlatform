@@ -31,7 +31,7 @@ test('list and three option regions load independently and failed reads are retr
   const h = stepHarness({ api: { getUserName: () => users.promise, getUiSteps: async () => { if (fail) throw Error(); return stepList() } } }); t.after(h.cleanup)
   h.initialize(); await flush(); assert.equal(h.usersLoading.value, true); assert.equal(h.listLoading.value, false); assert.equal(h.pagesLoading.value, false); assert.ok(h.listError.value)
   fail = false; await h.doRefresh(); assert.equal(h.rows.value[0].id, 0); assert.equal(h.listError.value, '')
-  users.resolve({ code: 200, data: [{ key: 0, title: 'Current' }] }); await flush(); assert.equal(h.userOptions.value[0].title, 'Current')
+  users.resolve({ code: 200, data: [{ value: 0, label: 'Current' }] }); await flush(); assert.equal(h.userOptions.value[0].label, 'Current')
 })
 test('new search invalidates older list; final page is corrected after deletion', async t => {
   const old = deferred(); let count = 0
@@ -51,9 +51,9 @@ test('polling handles waiting and running silently, retains data on failure and 
 })
 test('navigation page options reject older module responses and never own editor choices', async t => {
   const old = deferred(); let count = 0
-  const h = stepHarness({ api: { getUiPageName: () => ++count === 1 ? old.promise : Promise.resolve({ code: 200, data: [{ key: 2, title: 'Current' }] }) } }); t.after(h.cleanup)
+  const h = stepHarness({ api: { getUiPageName: () => ++count === 1 ? old.promise : Promise.resolve({ code: 200, data: [{ value: 2, label: 'Current' }] }) } }); t.after(h.cleanup)
   await h.onSidebarFilterChange({ projectProduct: [2, 0], module: 0 }); await h.onSidebarFilterChange({ projectProduct: 0, module: 2 })
-  old.resolve({ code: 200, data: [{ key: 1, title: 'Old' }] }); await flush(); assert.equal(h.pageOptions.value[0].key, 2)
+  old.resolve({ code: 200, data: [{ value: 1, label: 'Old' }] }); await flush(); assert.equal(h.pageOptions.value[0].value, 2)
   assert.equal(h.reads.find(call => call[0] === 'getUiPageName')[1], 0)
 })
 test('delete freezes batch IDs, prevents duplicate writes and closes after accepted deletion even if reread fails', async t => {
@@ -99,9 +99,9 @@ test('editor validation and failed saves retain draft and permit retry', async t
 })
 test('editor module options reject A-B-A responses and never clear a newer selection on failure', async t => {
   const old = deferred(); let count = 0
-  const h = stepHarness({ component: 'StepEditor', api: { getUiPageName: () => ++count === 1 ? old.promise : Promise.resolve({ code: 200, data: [{ key: 2, title: 'Current' }] }) } }); t.after(h.cleanup)
+  const h = stepHarness({ component: 'StepEditor', api: { getUiPageName: () => ++count === 1 ? old.promise : Promise.resolve({ code: 200, data: [{ value: 2, label: 'Current' }] }) } }); t.after(h.cleanup)
   h.open(stepRow()); h.draft.module = 2; h.changeModule(); h.draft.page = 2; await flush(); old.reject(Error()); await flush()
-  assert.equal(h.draft.page, 2); assert.equal(h.pagesError.value, ''); assert.equal(h.pageOptions.value[0].key, 2)
+  assert.equal(h.draft.page, 2); assert.equal(h.pagesError.value, ''); assert.equal(h.pageOptions.value[0].value, 2)
 })
 test('editor actual lock and submitted snapshot survive close/reopen/identity replacement', async t => {
   const pending = deferred(), h = stepHarness({ component: 'StepEditor', api: { putUiSteps: () => pending.promise } }); t.after(h.cleanup)
@@ -135,10 +135,10 @@ test('API paths and methods remain stable with zero/long and mixed IDs', () => {
 })
 test('closed/reopened editor ignores a late option response, and option errors retry locally', async t => {
   const old = deferred(); let count = 0, fail = true
-  const h = stepHarness({ component: 'StepEditor', api: { getUiPageName: () => ++count === 1 ? old.promise : fail ? Promise.reject(Error()) : Promise.resolve({ code: 200, data: [{ key: 2, title: 'Current' }] }) } }); t.after(h.cleanup)
+  const h = stepHarness({ component: 'StepEditor', api: { getUiPageName: () => ++count === 1 ? old.promise : fail ? Promise.reject(Error()) : Promise.resolve({ code: 200, data: [{ value: 2, label: 'Current' }] }) } }); t.after(h.cleanup)
   h.open(stepRow()); h.close(); h.open(stepRow({ id: 2, page: { id: 2, name: 'Current' } })); await flush()
-  assert.ok(h.pagesError.value); assert.equal(h.draft.page, 2); old.resolve({ code: 200, data: [{ key: 1, title: 'Old' }] }); await flush(); assert.equal(h.pageOptions.value[0].key, 2)
-  fail = false; await h.loadPages(); assert.equal(h.pagesError.value, ''); assert.equal(h.pageOptions.value[0].key, 2)
+  assert.ok(h.pagesError.value); assert.equal(h.draft.page, 2); old.resolve({ code: 200, data: [{ value: 1, label: 'Old' }] }); await flush(); assert.equal(h.pageOptions.value[0].value, 2)
+  fail = false; await h.loadPages(); assert.equal(h.pagesError.value, ''); assert.equal(h.pageOptions.value[0].value, 2)
 })
 test('search invalidates unsubmitted deletion and stale accepted saves only request a fresh reconciliation', async () => {
   const a = stepHarness(); try { a.onDelete(stepRow()); const confirm = a.confirmations[0]; await a.onSearch(); assert.equal(confirm.closed, true); assert.equal(await confirm.onBeforeOk(), false); assert.equal(a.writes.length, 0) } finally { a.cleanup() }
@@ -162,7 +162,7 @@ test('editor scope changes cannot turn an unfinished physical save into another 
 test('outdated identity option reads cannot clear new loading or repopulate old records', async t => {
   const old = deferred(), newer = deferred(); let count = 0
   const h = stepHarness({ api: { getUserName: () => ++count === 1 ? old.promise : newer.promise } }); t.after(h.cleanup)
-  const first = h.loadUsers(); h.user.roleId++; const second = h.loadUsers(); old.resolve({ code: 200, data: [{ key: 1, title: 'Old' }] }); await first
+  const first = h.loadUsers(); h.user.roleId++; const second = h.loadUsers(); old.resolve({ code: 200, data: [{ value: 1, label: 'Old' }] }); await first
   assert.equal(h.usersLoading.value, true); assert.equal(h.userOptions.value.length, 0)
-  newer.resolve({ code: 200, data: [{ key: 2, title: 'Current' }] }); await second; assert.equal(h.usersLoading.value, false); assert.equal(h.userOptions.value[0].key, 2)
+  newer.resolve({ code: 200, data: [{ value: 2, label: 'Current' }] }); await second; assert.equal(h.usersLoading.value, false); assert.equal(h.userOptions.value[0].value, 2)
 })

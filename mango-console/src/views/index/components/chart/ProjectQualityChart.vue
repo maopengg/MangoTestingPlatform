@@ -12,7 +12,7 @@
 <script lang="ts" setup>
   import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
   import { dispose } from 'echarts/core'
-  import useEcharts from '@/hooks/useEcharts'
+  import useEcharts from '@/hooks/chart/useEcharts'
   import type { ProjectQualityItem } from '../../types'
 
   const props = defineProps<{

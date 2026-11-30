@@ -94,7 +94,7 @@
   const dragging = shallowRef<IterationSuite | null>(null)
   let active = true
   const priorityTitle = (value: number) =>
-    props.priorityOptions?.find((item) => item.key === value)?.title || '-'
+    props.priorityOptions?.find((item) => item.value === value)?.label || '-'
   const formatRate = (value: number | undefined) => `${Number(value || 0).toFixed(0)}%`
   const dragStart = (item: IterationSuite) => {
     if (active && !props.loading && !props.busyIds?.includes(item.id)) dragging.value = item

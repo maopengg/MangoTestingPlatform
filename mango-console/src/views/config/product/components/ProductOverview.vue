@@ -154,15 +154,16 @@
 
 <script setup lang="ts">
   import { computed, nextTick, ref, watch } from 'vue'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
   import { useEnum } from '@/store/modules/get-enum'
   import { tableColumns } from '../config'
   import { groupProducts } from '../overview'
+  import type { ProjectApiOption } from '@/api/option-response'
   import type { ProductRecord, ProductOption } from '../types'
   import type { FormItem } from '@/types/components'
   const props = defineProps<{
     products: ProductRecord[]
-    projects: ProductOption[]
+    projects: ProjectApiOption[]
     conditions: FormItem[]
     loading: boolean
     error: string
@@ -189,7 +190,7 @@
     groups.value.reduce((sum, group) => sum + group.products.length, 0)
   )
   function enumTitle(options: ProductOption[], value: unknown) {
-    return options?.find((item) => String(item.key) === String(value))?.title || '-'
+    return options?.find((item) => String(item.value) === String(value))?.label || '-'
   }
   function setSection(id: string, element: unknown) {
     if (element instanceof HTMLElement) sections.set(id, element)

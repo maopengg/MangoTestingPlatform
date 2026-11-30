@@ -15,7 +15,7 @@ function load(path, require = () => ({})) {
   }).outputText)(exports, require)
   return exports
 }
-const { createPagePolling, isPendingExecution, PAGE_POLL_INTERVAL } = load('src/utils/page-polling.ts')
+const { createPagePolling, isPendingExecution, PAGE_POLL_INTERVAL } = load('src/utils/request/page-polling.ts')
 const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve() }
 function fakeClock() {
   let id = 0
@@ -84,8 +84,8 @@ test('Vue page lifecycle, browser visibility and routes pause and resume the sam
   const vue = Object.fromEntries(['onMounted', 'onActivated', 'onDeactivated', 'onBeforeUnmount'].map(name => [name, fn => { hooks[name] = fn }]))
   vue.watch = (_source, fn) => { hooks.routeChange = fn }
   const exports = {}
-  const js = ts.transpileModule(fs.readFileSync('src/hooks/use-page-polling.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
-  new Function('exports', 'require', 'document', js)(exports, name => name === 'vue' ? vue : name === 'vue-router' ? { useRoute: () => route } : name === '@/utils/load-error' ? loadFeedbackModule(name) : { createPagePolling: (fn, available) => createPagePolling(fn, available, clock) }, document)
+  const js = ts.transpileModule(fs.readFileSync('src/hooks/request/use-page-polling.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
+  new Function('exports', 'require', 'document', js)(exports, name => name === 'vue' ? vue : name === 'vue-router' ? { useRoute: () => route } : name === '@/utils/request/load-error' ? loadFeedbackModule(name) : { createPagePolling: (fn, available) => createPagePolling(fn, available, clock) }, document)
   let calls = 0
   const polling = exports.usePagePolling(() => { calls++ })
   hooks.onMounted(); polling.start()

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { createUiElementCheckSession } from '../../src/utils/ui-element-check-session.mjs'
+import { createUiElementCheckSession } from '../../src/hooks/uitest/support/ui-element-check-session.ts'
 
 test('连续两次检测分别消费各自的实时回传', () => {
   const session = createUiElementCheckSession()

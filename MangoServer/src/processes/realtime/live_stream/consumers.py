@@ -9,7 +9,7 @@ from src.common.responses.response_msg import RESPONSE_MSG_0210
 from src.apps.auto_ui.enums.live_stream import LiveStreamEvent, LiveStreamRole
 from src.apps.auto_ui.services.live_stream.session_store import LiveStreamSessionStore
 from src.apps.auto_ui.services.live_stream.token_service import LiveStreamTokenService
-from src.apps.system.services.socket_link.connection_service import SocketConnectionService
+from src.apps.system.services.websocket.connection_service import SocketConnectionService
 from src.processes.realtime.auth import RealtimeJwtAuthentication
 from src.processes.realtime.live_stream.registry import LiveStreamRegistry
 

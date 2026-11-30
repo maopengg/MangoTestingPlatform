@@ -11,7 +11,7 @@ const ast = ts.createSourceFile('panel.ts', descriptor.scriptSetup.content, ts.S
 const functions = ast.statements.filter(node => ts.isFunctionDeclaration(node) &&
   ['saveField', 'testExtract'].includes(node.name?.text)).map(node => node.getText(ast)).join('\n')
 const js = ts.transpileModule(functions, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
-const guardSource = ts.transpileModule(read('../src/utils/change-aware-save.ts').replace(/export /g, ''),
+const guardSource = ts.transpileModule(read('../src/views/apitest/case/details/utils/change-aware-save.ts').replace(/export /g, ''),
   { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
 const createChangeAwareSave = new Function(`${guardSource}; return createChangeAwareSave`)()
 

@@ -86,16 +86,16 @@
 </template>
 
 <script lang="ts" setup>
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
   import useUserStore from '@/store/modules/user'
-  import { usePagePolling, type PollingContext } from '@/hooks/use-page-polling'
-  import { scaleDensityPixels } from '@/hooks/useDisplayDensity'
-  import { getSystemIndexPendingTasks } from '@/api/system/tasks'
+  import { usePagePolling, type PollingContext } from '@/hooks/request/use-page-polling'
+  import { scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
+  import { getSystemIndexPendingTasks } from '@/api/system/scheduling/tasks'
   import { useEnum } from '@/store/modules/get-enum'
-  import { formatProjectProductPath, getEnumTagColor } from '@/utils/business-format'
+  import { formatProjectProductPath, getEnumTagColor } from '@/utils/formatting/business-format'
   import HoverTaskDetail from './HoverTaskDetail.vue'
   import { homeFeedPageSize as pageSize } from '../config'
   import { readUpcomingTasks } from '../records'
@@ -128,13 +128,13 @@ import { reportLoadError } from '@/utils/load-error'
 
   function optionTitle(value: string) {
     const options = enumStore.automation_execution_scene || []
-    return options.find(item => String(item.key) === String(value))?.title || '未分类'
+    return options.find(item => String(item.value) === String(value))?.label || '未分类'
   }
 
   function environmentName(value: number | null) {
     if (value === null || value === undefined) return '-'
     const options = enumStore.environment_type || []
-    return options.find(item => Number(item.key) === Number(value))?.title || '-'
+    return options.find(item => Number(item.value) === Number(value))?.label || '-'
   }
 
   function environmentColor(value: number | null) {
@@ -153,7 +153,7 @@ import { reportLoadError } from '@/utils/load-error'
 
   function resultStatusTitle(value: number | null) {
     if (value === null || value === undefined) return '暂无执行结果'
-    const title = enumStore.task_status?.[value]?.title || '未知'
+    const title = enumStore.task_status?.[value]?.label || '未知'
     return `最近一次 · ${title}`
   }
 
@@ -165,7 +165,7 @@ import { reportLoadError } from '@/utils/load-error'
   function executionScopeName(value: string | null) {
     if (!value) return '-'
     const options = enumStore.automation_execution_scope || []
-    return options.find(item => String(item.key) === String(value))?.title || value
+    return options.find(item => String(item.value) === String(value))?.label || value
   }
 
   function taskDetailRows(task: UpcomingTaskRecord) {

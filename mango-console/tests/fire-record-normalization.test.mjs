@@ -20,15 +20,15 @@ function setup(options={}) {
   'vue-router':{useRoute:()=>route,useRouter:()=>({push:q=>{navigation.push(q);return options.navigate?.(q)??Promise.resolve()}})},
   '@/store/modules/user':{default:()=>user},'@/store/modules/permission':{default:()=>permission},
   '@/store/modules/get-enum':{useEnum:()=>({colors:['blue','green'],getEnum:()=>options.enums?.()??Promise.resolve()})},
-  '@/hooks/table':{useTableIndexColumn:()=>({key:'index',width:100}),useTableColumn:v=>v,useRowKey:()=> 'id',usePagination:(fn,loading)=>vue.reactive({page:1,pageSize:20,pageCount:0,setTotalSize(n){this.pageCount=n},onChange(){loading.value=true;return fn()}})},
-  '@/api/system/tasks':{getSystemTaskFireRecord:query=>{calls.push(query);return options.list?.(query)??Promise.resolve(ok([row()],{totalSize:1}))}},
+  '@/hooks/table/table':{useTableIndexColumn:()=>({key:'index',width:100}),useTableColumn:v=>v,useRowKey:()=> 'id',usePagination:(fn,loading)=>vue.reactive({page:1,pageSize:20,pageCount:0,setTotalSize(n){this.pageCount=n},onChange(){loading.value=true;return fn()}})},
+  '@/api/system/scheduling/tasks':{getSystemTaskFireRecord:query=>{calls.push(query);return options.list?.(query)??Promise.resolve(ok([row()],{totalSize:1}))}},
  }
  const cache=new Map()
  function resolve(id,dir){
   if(id in modules)return modules[id]
   if(id.startsWith('.'))return load(path.resolve(dir,id)+'.ts')
   if(id.startsWith('@/'))return load(path.resolve('src',id.slice(2))+'.ts')
-  { if (['@/utils/load-error', '@/utils/api-response'].includes(id)) return loadFeedbackModule(id); throw Error('Unmocked '+id) }
+  { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(id)) return loadFeedbackModule(id); throw Error('Unmocked '+id) }
  }
  function load(file){if(cache.has(file))return cache.get(file);const exports={};cache.set(file,exports);new Function('exports','require',compile(readFileSync(file,'utf8')))(exports,id=>resolve(id,path.dirname(file)));return exports}
  const file=path.join(base,'index.vue'),descriptor=parse(readFileSync(file,'utf8')).descriptor,exports={}

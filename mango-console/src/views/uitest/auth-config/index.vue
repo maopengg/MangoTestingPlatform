@@ -17,7 +17,7 @@
         <template #search>
           <ApiResourceSearchFilters
             :items="conditionItems"
-            :field-names="fieldNames"
+
             :enum-store="enumStore"
             :user-list="userOptions"
             :users-loading="usersLoading"
@@ -31,7 +31,7 @@
           />
         </template>
         <div v-if="operationError" class="mango-ui-auth-feedback">
-          
+
           <MangoRequestFeedback v-if="operationError" :message="(operationError)" />
         </div>
         <template #toolbar>
@@ -58,7 +58,7 @@
                 :color="enumStore.colors[record.test_env]"
                 size="small"
               >
-                {{ enumStore.environment_type.find((item) => String(item.key) === String(record.test_env))?.title || `环境${record.test_env}` }}
+                {{ enumStore.environment_type.find((item) => String(item.value) === String(record.test_env))?.label || `环境${record.test_env}` }}
               </a-tag>
               <span v-else>-</span>
             </template>
@@ -146,7 +146,7 @@
 </template>
 
 <script setup lang="ts">
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import { onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
   import useUserStore from '@/store/modules/user'
@@ -158,19 +158,18 @@
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import UiAuthEditorDialog from './components/UiAuthEditorDialog.vue'
   import UiAuthCacheDialog from './components/UiAuthCacheDialog.vue'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
-  import ApiResourceSearchFilters from '@/components/business/ApiResourceSearchFilters.vue'
-  import { usePagination } from '@/hooks/table'
-  import { fieldNames } from '@/setting'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
+  import ApiResourceSearchFilters from '@/components/business/apitest/ApiResourceSearchFilters.vue'
+  import { usePagination } from '@/hooks/table/table'
   import { useEnum } from '@/store/modules/get-enum'
-  import { formatProjectProductPath } from '@/utils/business-format'
-  import { AUTH_REFRESH_STATUS_COLORS, getStatusTagColor } from '@/utils/status-color'
+  import { formatProjectProductPath } from '@/utils/formatting/business-format'
+  import { AUTH_REFRESH_STATUS_COLORS, getStatusTagColor } from '@/utils/formatting/status-color'
   import { createConditionItems, tableColumns, tableScrollX } from './config'
   import { uiAuthId, requiredUiAuthId, uiAuthResponse, readUiAuthOptions, type UiAuthId, type UiAuthOption } from './auth-editor-records'
   import { getAuthConfigText, getRefreshStrategyText, uiAuthListQuery, type UiAuthListRecord } from './auth-list-records'
   import { useAuthList } from './composables/useAuthList'
   import { useAuthTaskObserver } from './composables/useAuthTaskObserver'
-  import { getFormItems } from '@/utils/datacleaning'
+  import { getFormItems } from '@/utils/forms/values'
   import { getUserName } from '@/api/user/user'
   import {
     deleteUiAuthConfig,
@@ -178,7 +177,7 @@
     postUiAuthConfigRefresh,
     putUiAuthConfigStatus,
   } from '@/api/uitest/auth-config'
-  import type { NavigationCreateSource } from '@/utils/navigation-create-defaults'
+  import type { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
 
   const navigationCreateRef = ref<NavigationCreateSource | null>(null)
 
@@ -245,7 +244,7 @@
 
   function normalizeQuery() { return uiAuthListQuery(getFormItems(conditionItems), query.project_product, pagination.page, pagination.pageSize) }
   function optionTitle(options: unknown, value: UiAuthId) {
-    try { return readUiAuthOptions(options ?? []).find(item => String(item.key) === String(value))?.title ?? '-' }
+    try { return readUiAuthOptions(options ?? []).find(item => String(item.value) === String(value))?.label ?? '-' }
     catch { return '-' }
   }
 

@@ -2,7 +2,7 @@ import { inject, provide, watch, type InjectionKey } from 'vue'
 import { putApiCase } from '@/api/apitest/case'
 import { putApiCaseDetailedParameter } from '@/api/apitest/case-detailed-parameter'
 import type { CaseWorkspaceRecord, ApiCaseScenario } from '../types'
-import { createChangeAwareSave } from '@/utils/change-aware-save'
+import { createChangeAwareSave } from '@/views/apitest/case/details/utils/change-aware-save'
 
 type ParameterSave = (
   payload: Parameters<typeof putApiCaseDetailedParameter>[0]

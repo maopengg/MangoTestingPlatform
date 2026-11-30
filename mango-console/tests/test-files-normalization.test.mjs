@@ -36,7 +36,7 @@ function setupFile(name, bindings, api = {}, props = {}) {
       },
       'vue-router': { useRoute: () => route },
       '@/store/modules/user': { default: () => user },
-      '@/hooks/table': {
+      '@/hooks/table/table': {
         useTableIndexColumn: () => ({ key: 'index' }),
         useTableColumn: (columns) => columns,
         usePagination: (callback, loading) =>

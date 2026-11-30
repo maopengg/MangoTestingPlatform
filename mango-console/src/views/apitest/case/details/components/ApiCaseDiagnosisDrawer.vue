@@ -98,14 +98,14 @@
 </template>
 
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { ref, watch, onBeforeUnmount, onDeactivated } from 'vue'
-  import { getApiCaseDiagnosisPreview, postApiCaseDiagnosis } from '@/api/system/execution_result'
+  import { getApiCaseDiagnosisPreview, postApiCaseDiagnosis } from '@/api/system/reports/execution-result'
   import type {
     ApiCaseDiagnosisPreview,
     ApiCaseDiagnosisResult,
-  } from '@/api/system/execution_result'
+  } from '@/api/system/reports/execution-result'
 
   const props = defineProps<{ resultId?: number | string | null }>()
   const visible = ref(false)

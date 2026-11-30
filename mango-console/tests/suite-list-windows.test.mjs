@@ -150,12 +150,12 @@ test('module survives same product echo but clears on real product change; owner
   e.open(record())
   e.onProductChange([1, '2'])
   assert.equal(e.form.module, 3)
-  assert.equal(e.ownerOptions.value[0].title, 'Original owner')
+  assert.equal(e.ownerOptions.value[0].label, 'Original owner')
   e.onProductChange(9)
   assert.equal(e.form.module, null)
-  e.props.users = [{ key: '4', title: 'Loaded owner' }]
+  e.props.users = [{ value: '4', label: 'Loaded owner' }]
   assert.equal(e.ownerOptions.value.length, 1)
-  assert.equal(e.ownerOptions.value[0].title, 'Loaded owner')
+  assert.equal(e.ownerOptions.value[0].label, 'Loaded owner')
   e.cleanup()
 })
 test('physical save lock blocks duplicate, close and reopen while payload remains frozen', async () => {

@@ -115,9 +115,9 @@
 </template>
 
 <script setup lang="ts">
-  import { useDebouncedSearch } from '@/hooks/useDebouncedSearch'
+  import { useDebouncedSearch } from '@/hooks/table/useDebouncedSearch'
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, reactive, ref } from 'vue'
   import { useRouter } from 'vue-router'

@@ -61,7 +61,7 @@
 <script setup lang="ts">
   import { ref, watch, onBeforeUnmount } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import { cloneLosslessJson, stringifyLosslessJson } from '@/utils/lossless-json'
+  import { cloneLosslessJson, stringifyLosslessJson } from '@/utils/serialization/lossless-json'
   import type { MockResponseConfig } from '@/api/apitest/mock'
   import { bodyTypeOptions } from '../config'
   const props = withDefaults(

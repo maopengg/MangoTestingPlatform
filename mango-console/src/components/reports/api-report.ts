@@ -1,4 +1,4 @@
-import { historyId, historyObject, historyText } from '../business/execution-history'
+import { historyId, historyObject, historyText } from '@/components/business/execution/execution-history'
 
 const scalar = (value: unknown): number | string | null => typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value)) ? value : null
 const status = (value: unknown) => typeof value === 'number' && Number.isInteger(value) ? (value === 6 ? 0 : value) : null

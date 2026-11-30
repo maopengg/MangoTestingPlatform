@@ -17,7 +17,7 @@
         <template #search>
           <ApiResourceSearchFilters
             :items="headerConditionItems"
-            :field-names="fieldNames"
+
             :enum-store="enumStore"
             :user-list="userOptions"
             :users-loading="userOptionsLoading"
@@ -86,8 +86,8 @@
                   >{{
                     enumStore.api_client?.find(
                       (option) =>
-                        String(option.key) === String(record.project_product?.api_client_type)
-                    )?.title || '-'
+                        String(option.value) === String(record.project_product?.api_client_type)
+                    )?.label || '-'
                   }}
                 </a-tag>
               </template>
@@ -145,23 +145,22 @@
     reactive,
   } from 'vue'
   import { Message, Modal } from '@arco-design/web-vue'
-  import { formatProjectProductPath, getOptionId } from '@/utils/business-format'
-  import { usePagination, useRowKey, useTable } from '@/hooks/table'
-  import { useProjectLockedRowSelection } from '@/hooks/use-project-locked-row-selection'
-  import { useLatestRequest } from '@/hooks/use-latest-request'
-  import { getFormItems } from '@/utils/datacleaning'
-  import { fieldNames } from '@/setting'
+  import { formatProjectProductPath, getOptionId } from '@/utils/formatting/business-format'
+  import { usePagination, useRowKey, useTable } from '@/hooks/table/table'
+  import { useProjectLockedRowSelection } from '@/hooks/apitest/use-project-locked-row-selection'
+  import { useLatestRequest } from '@/hooks/request/use-latest-request'
+  import { getFormItems } from '@/utils/forms/values'
   import { tableColumns as baseTableColumns, createConditionItems } from './config'
   import ApiInfoBoundCases from '@/views/apitest/info/components/ApiInfoBoundCases.vue'
-  import { useCaseReferenceCounts } from '@/hooks/useCaseReferenceCounts'
+  import { useCaseReferenceCounts } from '@/hooks/execution/useCaseReferenceCounts'
   import { getApiHeaderReferenceCounts, getApiHeaderReferenceCases } from '@/api/apitest/headers'
   import HeaderEditor from './components/HeaderEditor.vue'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
-  import ApiResourceSearchFilters from '@/components/business/ApiResourceSearchFilters.vue'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
+  import ApiResourceSearchFilters from '@/components/business/apitest/ApiResourceSearchFilters.vue'
   import { deleteApiHeaders, getApiHeaders, putApiHeaders } from '@/api/apitest/headers'
   import { useEnum } from '@/store/modules/get-enum'
   import { getUserName } from '@/api/user/user'
-  import type { NavigationCreateSource } from '@/utils/navigation-create-defaults'
+  import type { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
   import type { HeaderRecord, HeaderUserOption } from './types'
 
   const navigationCreateRef = ref<NavigationCreateSource | null>(null)

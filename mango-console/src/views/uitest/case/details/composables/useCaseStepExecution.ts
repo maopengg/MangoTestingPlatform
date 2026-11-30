@@ -4,7 +4,7 @@ import { Message } from '@arco-design/web-vue'
 import useUserStore from '@/store/modules/user'
 import usePermissionStore from '@/store/modules/permission'
 import { getUiStepsTest } from '@/api/uitest/page-steps'
-import { uiCaseAssetId, uiCaseAssetObject, type UiCaseAssetId } from '@/components/business/ui-case-step-create'
+import { uiCaseAssetId, uiCaseAssetObject, type UiCaseAssetId } from '@/components/business/uitest/steps/ui-case-step-create'
 import type { CaseStepRow } from '../step-list'
 
 interface StepExecutionSnapshot { caseId: UiCaseAssetId; recordId: UiCaseAssetId; pageStepId: UiCaseAssetId; environment: UiCaseAssetId }

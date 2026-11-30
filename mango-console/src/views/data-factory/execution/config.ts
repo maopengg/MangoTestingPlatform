@@ -1,10 +1,9 @@
-import { useTableIndexColumn, useTableColumn } from '@/hooks/table'
+import { useTableIndexColumn, useTableColumn } from '@/hooks/table/table'
 import { FormItem } from '@/types/components'
 import { reactive, ref } from 'vue'
-import { enableMultiSelectSearch } from '@/utils/search-condition'
+import { enableMultiSelectSearch } from '@/utils/search/search-condition'
 
 export const executionScrollX = 1990
-export const enumFieldNames = { value: 'key', label: 'title' }
 
 export const cleanupResourceColumns = [
   { title: '执行明细', dataIndex: 'alias', width: 160, ellipsis: true, tooltip: true },

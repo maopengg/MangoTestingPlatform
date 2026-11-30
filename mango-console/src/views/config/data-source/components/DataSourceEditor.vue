@@ -22,7 +22,6 @@
         <a-select
           v-if="item.key === 'source_category'"
           v-model="draft.source_category"
-          :field-names="fieldNames"
           :options="enumStore.data_source_category"
           :loading="optionsLoading"
           :placeholder="item.placeholder"
@@ -31,7 +30,6 @@
         <a-select
           v-else-if="item.key === 'db_type'"
           v-model="draft.db_type"
-          :field-names="fieldNames"
           :options="sourceTypeOptions"
           :loading="optionsLoading"
           allow-search
@@ -67,9 +65,8 @@
 <script setup lang="ts">
   import { computed, reactive, ref } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import { postSystemDataSource, putSystemDataSource } from '@/api/system/data_source'
+  import { postSystemDataSource, putSystemDataSource } from '@/api/system/resources/data-source'
   import { useEnum } from '@/store/modules/get-enum'
-  import { fieldNames } from '@/setting'
   import { sourceFormFields, sourceDefaultPorts } from '../config'
   import { createSourceDraft, sourcePayload, sourceExtraConfig } from '../form'
   import { useSourceScope } from '../composables/useSourceScope'
@@ -86,8 +83,8 @@
   const sourceTypeOptions = computed(() =>
     (enumStore.data_source_type || []).filter(
       (item) =>
-        enumStore.data_source_type_category[item.key] === draft.source_category &&
-        ![3, 4].includes(Number(item.key))
+        enumStore.data_source_type_category[item.value] === draft.source_category &&
+        ![3, 4].includes(Number(item.value))
     )
   )
   const visibleFields = computed(() =>
@@ -98,7 +95,7 @@
     })
   )
   function onCategoryChange() {
-    draft.db_type = sourceTypeOptions.value.length ? Number(sourceTypeOptions.value[0].key) : null
+    draft.db_type = sourceTypeOptions.value.length ? Number(sourceTypeOptions.value[0].value) : null
     onSourceTypeChange()
   }
   function onSourceTypeChange() {

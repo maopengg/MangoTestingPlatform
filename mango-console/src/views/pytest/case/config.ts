@@ -1,6 +1,6 @@
 import { reactive } from 'vue'
-import { enableMultiSelectSearch } from '@/utils/search-condition'
-import { createIdSearchValue } from '@/utils/id-search'
+import { enableMultiSelectSearch } from '@/utils/search/search-condition'
+import { createIdSearchValue } from '@/components/table/config/id-search'
 import type { BatchOptionId } from './batch-editor'
 
 export type TextSearchKey = 'id' | 'name' | 'file_path'

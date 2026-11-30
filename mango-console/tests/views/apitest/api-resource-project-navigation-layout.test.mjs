@@ -23,7 +23,7 @@ for (const page of pages) {
 }
 
 test('navigation sidebar can operate without module APIs on resource pages', () => {
-  const source = read('src/components/business/ProjectProductNavigationSidebar.vue')
+  const source = read('src/components/business/navigation/ProjectProductNavigationSidebar.vue')
   assert.match(source, /showModules/)
   assert.match(source, /搜索项目或产品/)
   assert.match(source, /buildProjectProductFilterTree/)
@@ -31,9 +31,9 @@ test('navigation sidebar can operate without module APIs on resource pages', () 
 })
 
 test('resource filters place search actions inside the shared search panel', () => {
-  const source = read('src/components/business/ApiResourceSearchFilters.vue')
+  const source = read('src/components/business/apitest/ApiResourceSearchFilters.vue')
   assert.match(source, /@keyup\.enter="emit\('search'\)"/)
   assert.match(source, /@clear="emit\('search'\)"/)
-  const workbench = read('src/components/business/ProjectProductNavigationWorkbench.vue')
+  const workbench = read('src/components/business/navigation/ProjectProductNavigationWorkbench.vue')
   assert.match(workbench, /<TableSearchPanel/)
 })

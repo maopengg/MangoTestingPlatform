@@ -7,7 +7,7 @@ import { harness, scenario } from './helpers/case-details-harness.mjs'
 test('JSON assertion drawer skips unchanged saves and supports validation and clearing', () => {
   const h = harness('ApiCaseAssertionPanel', 'openJsonAssertion,saveJsonAssertion,jsonEditVisible,jsonEditText,draft', {
     props: {item: scenario({ass_json_all: '{"code":0}'}), editLocked: false},
-    modules: {'@/utils/lossless-json': {
+    modules: {'@/utils/serialization/lossless-json': {
       cloneLosslessJson: value => value == null ? value : JSON.parse(JSON.stringify(value)),
       parseLosslessJson: JSON.parse,
       stringifyLosslessJson: JSON.stringify,
@@ -33,7 +33,7 @@ test('JSON assertion drawer skips unchanged saves and supports validation and cl
 test('schema JSON uses the same drawer and preserves its save target and generation action', () => {
   const h = harness('ApiCaseAssertionPanel', 'openJsonAssertion,saveJsonAssertion,jsonEditVisible,jsonEditText,draft', {
     props: {item: scenario({ass_json_all: '{"code":0}', ass_schema: '{"type":"object"}'}), editLocked: false, schemaLoading: false},
-    modules: {'@/utils/lossless-json': {
+    modules: {'@/utils/serialization/lossless-json': {
       cloneLosslessJson: value => value == null ? value : JSON.parse(JSON.stringify(value)),
       parseLosslessJson: JSON.parse,
       stringifyLosslessJson: JSON.stringify,

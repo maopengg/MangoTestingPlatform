@@ -10,6 +10,6 @@ export interface ProjectDraft {
   name: string
 }
 export interface ProjectUserOption {
-  key: number | string
-  title: string
+  value: number | string
+  label: string
 }

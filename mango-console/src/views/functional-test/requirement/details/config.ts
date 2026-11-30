@@ -51,44 +51,44 @@ export const casePickerColumns: TableColumnData[] = caseColumns
   .map((item) => ({ ...item, slotName: item.dataIndex === 'priority' ? 'priority' : undefined }))
 
 export const issueTypeOptions = [
-  { key: 0, title: 'User Story' },
-  { key: 1, title: 'Task' },
-  { key: 2, title: 'Bug Fix' },
-  { key: 3, title: 'Technical' },
+  { value: 0, label: 'User Story' },
+  { value: 1, label: 'Task' },
+  { value: 2, label: 'Bug Fix' },
+  { value: 3, label: 'Technical' },
 ]
 
 export const requirementCategoryOptions = [
-  { key: 0, title: '产品迭代' },
-  { key: 1, title: '客户需求' },
-  { key: 2, title: 'AI' },
-  { key: 3, title: 'Oncall转' },
-  { key: 4, title: '技术债/技术优化' },
+  { value: 0, label: '产品迭代' },
+  { value: 1, label: '客户需求' },
+  { value: 2, label: 'AI' },
+  { value: 3, label: 'Oncall转' },
+  { value: 4, label: '技术债/技术优化' },
 ]
 
 export const taskTypeOptions = [
-  { key: 0, title: '产品' },
-  { key: 1, title: '前端' },
-  { key: 2, title: '后端' },
-  { key: 3, title: '数据' },
-  { key: 4, title: '联调' },
-  { key: 5, title: 'QA' },
-  { key: 6, title: 'UI' },
-  { key: 7, title: '发布' },
-  { key: 8, title: '其他' },
+  { value: 0, label: '产品' },
+  { value: 1, label: '前端' },
+  { value: 2, label: '后端' },
+  { value: 3, label: '数据' },
+  { value: 4, label: '联调' },
+  { value: 5, label: 'QA' },
+  { value: 6, label: 'UI' },
+  { value: 7, label: '发布' },
+  { value: 8, label: '其他' },
 ]
 
 export const taskStatusOptions = [
-  { key: 0, title: '待开始' },
-  { key: 1, title: '进行中' },
-  { key: 2, title: '已完成' },
-  { key: 3, title: '已取消' },
+  { value: 0, label: '待开始' },
+  { value: 1, label: '进行中' },
+  { value: 2, label: '已完成' },
+  { value: 3, label: '已取消' },
 ]
 
 export const selfTestOptions = [
-  { key: 0, title: '未开始' },
-  { key: 1, title: '已通过' },
-  { key: 2, title: '失败' },
-  { key: 3, title: '不适用' },
+  { value: 0, label: '未开始' },
+  { value: 1, label: '已通过' },
+  { value: 2, label: '失败' },
+  { value: 3, label: '不适用' },
 ]
 
 export const taskColumns: TableColumnData[] = [

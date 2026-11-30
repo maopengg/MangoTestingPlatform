@@ -10,6 +10,7 @@ from src.apps.auto_api.schemas.callback import CallbackRule
 from src.apps.auto_api.enums.assertion import ApiDefaultAssertionCheck
 from src.apps.test_center.enums.environment import EnvironmentEnum
 from src.interfaces.mcp.common import ok
+from src.apps.auto_api.services.api_case.scene_rules import ExecutionScenePolicy
 from .helpers import (
     FILE_UPLOAD_USAGE,
     MethodEnum,
@@ -281,6 +282,7 @@ def register_schema_tools(mcp):
                         "description": "验证类型，描述当前 case 的测试意图，例如正常、异常、边界、权限、数据、流程。",
                     },
                     "scenario_tags": {
+                        "combination_rules": ExecutionScenePolicy.constraints(),
                         "type": "list[str]",
                         "default": [],
                         "enum_source": "ApiCaseScenarioTagEnum",
@@ -336,8 +338,8 @@ def register_schema_tools(mcp):
                         "example": [20, 21],
                     },
                     "resource_cleanup": {
-                        "type": "list[ApiResourceCleanupRule]", "default": [], "max_items": 10,
-                        "description": "API创建资源的失败安全SQL/ES清理，独立于数据工厂所有权；仅test/dev，单场景且不自动重发创建。",
+                        "type": "list[ApiResourceCleanupRule | ApiRedisCleanupRule]", "default": [], "max_items": 10,
+                        "description": "API创建资源的失败安全SQL/ES清理及本轮Redis副作用精确key/hash field清理；仅test/dev，单场景且不自动重发业务请求。Redis须引用同执行工厂明细或已登记API资源，核对实际请求租户和对象ID，基线不存在、值指纹条件删除及完整回查。",
                         "schema_tool": "get_api_case_resource_cleanup_schema",
                         "configuration": "通过update_api_case保存，随Case修订冻结；唯一名称引用${{api_resource_<key>}}。",
                         "result_tools": ["get_api_case_resource_cleanup_results", "cleanup_api_case_resources"],

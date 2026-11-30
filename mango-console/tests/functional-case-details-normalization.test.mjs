@@ -47,7 +47,7 @@ test('enum presentation preserves zero and matches numeric/string keys', () => {
   const f = fixture()
   try {
     assert.equal(f.enumTitle([], 0), '0')
-    assert.equal(f.enumTitle([{ key: '0', title: 'Fixture zero' }], 0), 'Fixture zero')
+    assert.equal(f.enumTitle([{ value: '0', label: 'Fixture zero' }], 0), 'Fixture zero')
     assert.equal(f.enumTitle([], null), '-')
     assert.equal(f.enumTitle([], 99), '99')
   } finally { f.dispose() }

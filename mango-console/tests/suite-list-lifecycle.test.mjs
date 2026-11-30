@@ -265,30 +265,30 @@ test('user options normalize numeric IDs and ignore context roundtrip', async ()
   const pending = deferred()
   let first = true
   const f = setup({
-    getUserName: async () => (first ? pending.promise : { data: [{ key: '7', title: 'Owner' }] }),
+    getUserName: async () => (first ? pending.promise : { data: [{ value: '7', label: 'Owner' }] }),
   })
   const old = f.loadUsers()
   f.user.userId = 2
   f.user.userId = 1
   first = false
   await f.loadUsers()
-  pending.resolve({ data: [{ key: 9, title: 'Old owner' }] })
+  pending.resolve({ data: [{ value: 9, label: 'Old owner' }] })
   await old
-  assert.deepEqual(f.userOptions.value, [{ key: 7, title: 'Owner' }])
+  assert.deepEqual(f.userOptions.value, [{ value: 7, label: 'Owner' }])
   assert.equal(f.usersLoading.value, false)
   f.cleanup()
 })
 test('malformed user options fail locally without replacing the last valid options', async () => {
   let invalid = false
   const f = setup({
-    getUserName: async () => ({ data: [{ key: 7, title: invalid ? null : 'Owner' }] }),
+    getUserName: async () => ({ data: [{ value: 7, label: invalid ? null : 'Owner' }] }),
   })
   await f.loadUsers()
   invalid = true
   await f.loadUsers()
   assert.equal(f.usersError.value, true)
   assert.equal(f.usersLoading.value, false)
-  assert.equal(f.userOptions.value[0].title, 'Owner')
+  assert.equal(f.userOptions.value[0].label, 'Owner')
   invalid = false
   await f.loadUsers()
   assert.equal(f.usersError.value, false)

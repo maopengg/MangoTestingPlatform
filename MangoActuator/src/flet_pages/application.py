@@ -15,6 +15,7 @@ from src import process
 from src.enums.tools_enum import MessageEnum
 from src.network import HTTP
 from src.services.runtime import RuntimeInstanceLock
+from src.services.notifications.policy import normalize_notification_level
 from src.settings import settings
 from src.tools import project_dir
 from src.tools.execution_activity import ExecutionActivity
@@ -28,7 +29,7 @@ from .runtime import AsyncRuntimeBridge
 from .theme import (
     BACKGROUND, MUTED, PRIMARY, TEXT, LINE, NAV_TEXT, NAV_MUTED, NAV_ACTIVE,
     TINT, PAGE_GAP, BODY_SIZE, SUCCESS, WARNING, SURFACE, SOFT, DANGER,
-    CODE_BG, CODE_TEXT, CODE_MUTED, LOG_COLORS, compact_input, action_button,
+    CODE_BG, CODE_TEXT, CODE_MUTED, LOG_COLORS, NOTIFICATION_COLORS, compact_input, action_button,
     detail_row, field_row, section, status_badge, toggle_control, checkbox_control, platform_logo,
 )
 from .tray import TrayController
@@ -426,7 +427,7 @@ class FletActuatorApplication:
                 except Empty:
                     break
                 if message.type == MessageEnum.REAL_TIME:
-                    level = str(getattr(message.level, "name", message.level) or "info").lower()
+                    level = normalize_notification_level(message.level).value
                     self.logs.append((datetime.now().strftime("%H:%M:%S"), level, str(message.msg)))
                     dirty_logs = True
                 elif message.type == MessageEnum.WS_LINK:
@@ -434,6 +435,7 @@ class FletActuatorApplication:
                 elif message.type in (MessageEnum.BOTTOM, MessageEnum.NOTIFICATION):
                     self.status.value = str(message.msg)
                     self.status.tooltip = str(message.msg)
+                    self.status.color = NOTIFICATION_COLORS[normalize_notification_level(message.level)]
             if self.ready:
                 if ticks % 10 == 0:
                     color = SUCCESS if self.connected else WARNING

@@ -1,10 +1,11 @@
 from django.core.cache import cache
 from mangotools.contracts import SocketCommandContract, SocketEnvelopeContract
+from mangotools.enums import NotificationLevelEnum
 from time import time
 
 from src.apps.system.enums import ClientTypeEnum
 from src.apps.system.enums import ServerPerfEventEnum
-from src.apps.system.services.socket_link.message_service import SocketMessageService
+from src.apps.system.services.websocket.message_service import SocketMessageService
 from src.apps.user.models import User
 
 
@@ -48,6 +49,7 @@ class PerfRealtimeService:
         for username in users:
             SocketMessageService.send_socket_data(SocketEnvelopeContract(
                 code=200, msg="性能运行数据已更新", user=username, is_notice=ClientTypeEnum.WEB.value,
+                level=NotificationLevelEnum.INFO,
                 data=SocketCommandContract(func_name=func_name, func_args=args),
             ))
 

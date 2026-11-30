@@ -194,11 +194,11 @@
   import type { PublicPlatformConfig } from '@/store/modules/platform-branding'
   import brandLogo from '@/assets/logo.svg'
   import loginCodeTexture from '@/assets/login-code-texture.jpg'
-  import useAppInfo from '@/hooks/useAppInfo'
+  import useAppInfo from '@/hooks/app/useAppInfo'
   import useAppConfigStore from '@/store/modules/app-config'
   import usePermissionStore from '@/store/modules/permission'
   import useUserStore from '@/store/modules/user'
-  import { connectWebSocket, markWebSocketLoginSession } from '@/utils/socket'
+  import { connectWebSocket, markWebSocketLoginSession } from '@/utils/connection/socket'
 
   const branding = usePlatformBrandingStore()
   const { version } = useAppInfo()

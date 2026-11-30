@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { Message } from '@arco-design/web-vue'
-import { usePagePolling, type PollingContext } from '@/hooks/use-page-polling'
+import { usePagePolling, type PollingContext } from '@/hooks/request/use-page-polling'
 
 export function useApiCaseExecution(refresh: (context?: PollingContext) => void | Promise<unknown>) {
   const caseRunning = ref(false)

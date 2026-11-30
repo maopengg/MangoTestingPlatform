@@ -1,4 +1,4 @@
-import { normalizeEmptyListTotal } from '@/utils/api-response'
+import { normalizeEmptyListTotal } from '@/utils/request/api-response'
 export type PageId = string | number
 export interface PageRelation {
   id: PageId
@@ -22,8 +22,8 @@ export interface PageDraft {
   url: string
 }
 export interface PageUserOption {
-  key: PageId
-  title: string
+  value: PageId
+  label: string
 }
 export interface PageDefaults {
   projectProduct?: PageId | null
@@ -119,7 +119,7 @@ export function readPageUsers(value: unknown): PageUserOption[] {
   if (!Array.isArray(rows)) throw Error('更新人列表格式不正确')
   return rows.map((value) => {
     const row = object(value)
-    return { key: requiredPageId(row.key), title: text(row.title) }
+    return { value: requiredPageId(row.value), label: text(row.label) }
   })
 }
 export function createPageDraft(

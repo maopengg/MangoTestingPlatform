@@ -29,7 +29,7 @@
   import { reactive, ref } from 'vue'
   import { Message } from '@arco-design/web-vue'
   import { useProject } from '@/store/modules/get-project'
-  import { postUserModule, putUserModule } from '@/api/system/module'
+  import { postUserModule, putUserModule } from '@/api/system/projects/module'
   import { moduleCreateDraft, moduleLevelLabels } from '../config'
   import { useProductPageScope } from '../../composables/useProductPageScope'
   import type { ModuleDraft, ModuleRecord } from '../types'

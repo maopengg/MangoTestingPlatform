@@ -1,4 +1,4 @@
-import type { ConfigValue, PasswordDraft, PersonalProfile, UserConfigItem } from './types'
+import type { ConfigValue, PasswordDraft, PersonalAccess, PersonalAccessNode, PersonalProfile, UserConfigItem } from './types'
 
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('响应格式不正确')
@@ -32,9 +32,25 @@ export function readPersonalProfile(value: unknown, id: number): PersonalProfile
     roleName: row.role === null ? null : text(record(row.role).name),
     departmentNames: row.departments.map(department => text(record(department).name)),
     ip: nullableText(row.ip),
+    createdAt: nullableText(row.create_time), updatedAt: nullableText(row.update_time),
     requiresEmailMigration: boolean(row.requires_email_login_migration) }
 }
 export function passwordDraft(): PasswordDraft { return { password: '', email: '', new_password: '', confirm_password: '' } }
+export function readPersonalAccess(value: unknown): PersonalAccess {
+  const data = record(successResponse(value).data)
+  function tree(value: unknown, depth = 0): PersonalAccessNode[] {
+    if (!Array.isArray(value) || depth > 32) throw Error('权限树数据格式不正确')
+    return value.map(item => {
+      const row = record(item)
+      return { key: text(row.key), title: text(row.title), ...(row.children === undefined ? {} : { children: tree(row.children, depth + 1) }) }
+    })
+  }
+  return { role_name: text(data.role_name), role_description: text(data.role_description),
+    is_super_admin: boolean(data.is_super_admin), unrestricted_projects: boolean(data.unrestricted_projects),
+    project_tree: tree(data.project_tree), menu_tree: tree(data.menu_tree),
+    product_count: count(data.product_count), menu_count: count(data.menu_count) }
+}
+
 export function passwordPayload(draft: PasswordDraft, id: number, migrateEmail: boolean) {
   if (!Number.isSafeInteger(id) || id < 1) throw new Error('用户信息无效，请重新加载')
   if (!draft.password) throw new Error('请输入原始密码')
@@ -47,7 +63,8 @@ export function passwordPayload(draft: PasswordDraft, id: number, migrateEmail: 
     ...(migrateEmail ? { email } : {}) }
 }
 function configValue(value: unknown): ConfigValue {
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') return value
+  if (value === null) return null
+  if (typeof value === 'string' || typeof value === 'boolean') return value
   if (typeof value === 'number' && Number.isFinite(value)) return value
   if (Array.isArray(value)) return value.map(configValue)
   return Object.fromEntries(Object.entries(record(value)).map(([key, value]) => [key, configValue(value)]))

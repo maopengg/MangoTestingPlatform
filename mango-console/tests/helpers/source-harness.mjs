@@ -22,12 +22,12 @@ export function setupSource(name, bindings, api = {}, props = {}) {
   const enums = {
     colors: {},
     data_source_type: [
-      { key: 0, title: 'MySQL' },
-      { key: 1, title: 'PostgreSQL' },
-      { key: 2, title: 'SQLite' },
-      { key: 3, title: 'Oracle' },
-      { key: 10, title: 'Redis' },
-      { key: 20, title: 'Elasticsearch' },
+      { value: 0, label: 'MySQL' },
+      { value: 1, label: 'PostgreSQL' },
+      { value: 2, label: 'SQLite' },
+      { value: 3, label: 'Oracle' },
+      { value: 10, label: 'Redis' },
+      { value: 20, label: 'Elasticsearch' },
     ],
     data_source_category: [],
     data_source_type_category: { 0: 0, 1: 0, 2: 0, 3: 0, 10: 1, 20: 2 },
@@ -69,7 +69,7 @@ export function setupSource(name, bindings, api = {}, props = {}) {
       },
       '@/store/modules/user': { default: () => user },
       '@/store/modules/get-enum': { useEnum: () => enums },
-      '@/hooks/table': { usePagination: pagination },
+      '@/hooks/table/table': { usePagination: pagination },
       '@arco-design/web-vue': {
         Message: {
           error: (message) => notices.push(message),

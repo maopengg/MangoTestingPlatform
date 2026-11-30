@@ -7,8 +7,8 @@ import { parse, compileScript, compileTemplate } from '@vue/compiler-sfc'
 import { loadModule } from './helpers/auth-config-harness.mjs'
 import { deferred, method } from './helpers/case-details-harness.mjs'
 
-const base = 'src/views/uitest/case/details', assets = loadModule('src/components/business/ui-case-step-create.ts')
-const structure = loadModule(`${base}/step-structure.ts`, { '@/components/business/ui-case-step-create': assets })
+const base = 'src/views/uitest/case/details', assets = loadModule('src/components/business/uitest/steps/ui-case-step-create.ts')
+const structure = loadModule(`${base}/step-structure.ts`, { '@/components/business/uitest/steps/ui-case-step-create': assets })
 const long = '90071992547409930000'
 function setup(overrides = {}) {
   const previous = globalThis.document, doc = Object.assign(new EventTarget(), { visibilityState: 'visible' }); globalThis.document = doc
@@ -20,7 +20,7 @@ function setup(overrides = {}) {
   const module = loadModule(`${base}/composables/useCaseStepStructure.ts`, {
     vue: { ...vue, onMounted: fn => callbacks.mount.push(fn), onActivated: fn => callbacks.activate.push(fn), onDeactivated: fn => callbacks.deactivate.push(fn), onBeforeUnmount: fn => callbacks.unmount.push(fn) },
     'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission },
-    '@/api/uitest/case-steps-detailed': api, '@/components/business/ui-case-step-create': assets, '../step-structure': structure,
+    '@/api/uitest/case-steps-detailed': api, '@/components/business/uitest/steps/ui-case-step-create': assets, '../step-structure': structure,
     '@arco-design/web-vue': { Message: { success: message => messages.push(message) }, Modal: { confirm(options) { const shell = { closed: false, options, close() { this.closed = true } }; confirmations.push(shell); return shell } } },
   })
   const scope = vue.effectScope(), h = scope.run(() => module.useCaseStepStructure({ caseId: () => state.caseId, stepIds: () => state.ids, committed: value => { if (overrides.commit) overrides.commit(value); changes.push(value) } }))

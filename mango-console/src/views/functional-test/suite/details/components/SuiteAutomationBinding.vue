@@ -14,7 +14,7 @@
     <MangoRequestFeedback v-if="saveError" :message="&quot;绑定失败，输入已保留，请重试。&quot;" />
     <a-form auto-label-width class="mango-simple-form" :model="form" layout="horizontal" :disabled="saving">
       <a-form-item class="mango-simple-form-item" label="自动化类型"
-        ><a-select v-model="form.automation_type" :options="typeOptions" :field-names="fieldNames"
+        ><a-select v-model="form.automation_type" :options="typeOptions"
       /></a-form-item>
       <a-form-item class="mango-simple-form-item" label="自动化用例 ID" required
         ><a-input-number v-model="form.automation_case_id" :min="1" :precision="0"
@@ -23,7 +23,7 @@
   </a-modal>
 </template>
 <script setup lang="ts">
-import { requestFailureMessage } from '@/utils/load-error'
+import { requestFailureMessage } from '@/utils/request/load-error'
 
   import { onActivated, onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
@@ -36,13 +36,12 @@ import { requestFailureMessage } from '@/utils/load-error'
     contextKey: string
     available: boolean
     blocked: boolean
-    typeOptions: Array<{ key: number | string; title: string }>
+    typeOptions: Array<{ value: number | string; label: string }>
   }>()
   const emit = defineEmits<{
     (event: 'changed', suiteId: number): void
     (event: 'busy', value: boolean): void
   }>()
-  const fieldNames = { value: 'key', label: 'title' }
   const visible = ref(false),
     saving = ref(false),
     saveError = ref(false)

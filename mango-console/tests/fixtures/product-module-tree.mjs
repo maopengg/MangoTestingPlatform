@@ -3,7 +3,7 @@ import Arco from '@arco-design/web-vue'
 import '@arco-design/web-vue/dist/arco.css'
 import '../../src/styles/index.css'
 import ModuleTree from '../../src/views/config/product/module/components/ModuleTree.vue'
-import { applyDisplayDensity } from '../../src/hooks/useDisplayDensity'
+import { applyDisplayDensity } from '../../src/hooks/app/useDisplayDensity'
 
 applyDisplayDensity('auto')
 const records = []

@@ -68,9 +68,9 @@
   import { computed, ref, watch, onActivated, onDeactivated, onBeforeUnmount } from 'vue'
   import { useRoute } from 'vue-router'
   import useUserStore from '@/store/modules/user'
-  import { cloneLosslessJson } from '@/utils/lossless-json'
-  import { postAssertionAiAnalysis } from '@/api/system/execution_result'
-  import type { AssertionAiAnalysisResult } from '@/api/system/execution_result'
+  import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
+  import { postAssertionAiAnalysis } from '@/api/system/reports/execution-result'
+  import type { AssertionAiAnalysisResult } from '@/api/system/reports/execution-result'
 
   interface AssertionItem {
     actual?: unknown

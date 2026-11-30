@@ -9,7 +9,7 @@
         <div class="mango-trace-summary">
           <div><span>Trace ID</span><strong :title="trace.trace_id">{{ trace.trace_id }}</strong></div>
           <div><span>状态</span><a-tag :color="statusColor(trace.status)" size="small">{{ trace.status === 3 && trace.execution_phase === 'automatic_recovery'
-            ? enumStore.report_execution_phase[trace.execution_phase]?.title || '自动恢复中' : traceStatusText(trace.status) }}</a-tag></div>
+            ? enumStore.report_execution_phase?.find(option => option.value === trace?.execution_phase)?.label || '自动恢复中' : traceStatusText(trace.status) }}</a-tag></div>
           <div><span>耗时</span><strong>{{ trace.duration_ms ?? '-' }} ms</strong></div>
           <div><span>触发时间</span><strong>{{ trace.started_at || '-' }}</strong></div>
           <div><span>完成时间</span><strong>{{ trace.finished_at || '-' }}</strong></div>
@@ -46,14 +46,14 @@
 </template>
 
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
-  import { getSystemTestSuiteDetailsExecutionTrace } from '@/api/system/test_sute_details'
+  import { getSystemTestSuiteDetailsExecutionTrace } from '@/api/system/reports/test-suite-details'
   import { useUserStoreContext } from '@/store/modules/user'
   import { useEnum } from '@/store/modules/get-enum'
-  import { scaleDensityPixels } from '@/hooks/useDisplayDensity'
+  import { scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
   import {
     formatTraceSummary, parseReportTrace, reportTraceQuery, traceAncestors, traceNodeClass,
     traceSourceText, traceStatusText,

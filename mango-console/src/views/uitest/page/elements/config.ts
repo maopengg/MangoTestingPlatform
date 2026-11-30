@@ -1,5 +1,5 @@
-import { useTableIndexColumn, useTableColumn } from '@/hooks/table'
-import { updateTimeColumn, updateUserColumn } from '@/utils/update-user'
+import { useTableIndexColumn, useTableColumn } from '@/hooks/table/table'
+import { updateTimeColumn, updateUserColumn } from '@/components/table/config/update-user'
 
 export const tableColumns = useTableColumn([
   { ...useTableIndexColumn(), align: 'center' },

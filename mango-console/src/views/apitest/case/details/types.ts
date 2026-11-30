@@ -1,4 +1,4 @@
-import type { ApiCaseParameterPayload } from '@/types/api-test/case-parameter'
+import type { ApiCaseParameterPayload } from '@/types/apitest/case-parameter'
 export type ConfigSearchTarget = {
   stepId?: string | number
   scenarioId?: string | number
@@ -33,14 +33,14 @@ export interface CaseWorkspaceRecord {
   id: CaseEntityId
   name: string
   project_product: { id: CaseEntityId } | null
-  front_custom: import('@/types/api-test/case').ApiKeyValueItem[]
-  front_sql: import('@/types/api-test/case').ApiKeyValueItem[]
+  front_custom: import('@/types/apitest/case').ApiKeyValueItem[]
+  front_sql: import('@/types/apitest/case').ApiKeyValueItem[]
   front_headers: number[]
   front_public: number[]
   front_auth_config: number[]
   callback_checks: CallbackRuleDraft[]
-  posterior_sql: import('@/types/api-test/case').ApiKeyValueItem[]
-  parametrize?: import('@/types/api-test/case').ApiParametrizeSuite[]
+  posterior_sql: import('@/types/apitest/case').ApiKeyValueItem[]
+  parametrize?: import('@/types/apitest/case').ApiParametrizeSuite[]
   published_release_id?: number | null
   publication_status?: string
   scenario_description?: string | null
@@ -92,25 +92,25 @@ export interface ApiCaseScenario
   __persistedHeaders?: number[]
   runtime_result_outdated?: boolean
   body_config?: {
-    protocol_expectation?: import('@/types/api-test/case-parameter').ApiProtocolExpectation
+    protocol_expectation?: import('@/types/apitest/case-parameter').ApiProtocolExpectation
     [key: string]: unknown
   } | null
   ass_json_all?: unknown
   ass_schema?: unknown
   sse_config?: Record<string, unknown> | null
-  front_sql: import('@/types/api-test/case').ApiKeyValueItem[]
-  posterior_sql: import('@/types/api-test/case').ApiKeyValueItem[]
-  posterior_response: import('@/types/api-test/case').ApiKeyValueItem[]
-  posterior_response_text: import('@/types/api-test/case').ApiKeyValueItem[]
+  front_sql: import('@/types/apitest/case').ApiKeyValueItem[]
+  posterior_sql: import('@/types/apitest/case').ApiKeyValueItem[]
+  posterior_response: import('@/types/apitest/case').ApiKeyValueItem[]
+  posterior_response_text: import('@/types/apitest/case').ApiKeyValueItem[]
   posterior_sleep?: number | string | null
-  ass_jsonpath: import('@/types/api-test/case-parameter').ApiJsonPathAssertionItem[]
+  ass_jsonpath: import('@/types/apitest/case-parameter').ApiJsonPathAssertionItem[]
   ass_general: Array<
-    Omit<import('@/types/api-test/case-parameter').ApiGeneralAssertionItem, 'value'> & {
-      value: Partial<import('@/types/api-test/case-parameter').ApiGeneralAssertionValue>
+    Omit<import('@/types/apitest/case-parameter').ApiGeneralAssertionItem, 'value'> & {
+      value: Partial<import('@/types/apitest/case-parameter').ApiGeneralAssertionValue>
     }
   >
   ass_sql: Array<
-    Omit<import('@/types/api-test/case-parameter').ApiSqlAssertionItem, 'datasource_alias'> & {
+    Omit<import('@/types/apitest/case-parameter').ApiSqlAssertionItem, 'datasource_alias'> & {
       datasource_alias: number | null
     }
   >
@@ -123,7 +123,7 @@ export interface ApiCaseScenario
     response?: { code: number; json?: unknown; text?: string | null; [key: string]: unknown } | null
     [key: string]: unknown
   } | null
-  __assertion_verify_result?: import('@/types/api-test/case-parameter').ApiAssertionResult[] | null
+  __assertion_verify_result?: import('@/types/apitest/case-parameter').ApiAssertionResult[] | null
   __assertion_verify_signature?: string | null
   __assertion_verify_stale?: boolean
   __assertion_compare_open?: boolean
@@ -216,7 +216,7 @@ export interface CallbackCheckDraft {
     group_name?: string
     group_logic?: string
     method: string
-    value: Partial<import('@/types/api-test/case-parameter').ApiGeneralAssertionValue>
+    value: Partial<import('@/types/apitest/case-parameter').ApiGeneralAssertionValue>
   }>
 }
 export interface CallbackRuleDraft {
@@ -255,6 +255,6 @@ export interface CallbackDelivery {
     passed: boolean
     diagnostic?: boolean
     message?: string
-    assertions?: import('@/types/api-test/case-parameter').ApiAssertionResult[]
+    assertions?: import('@/types/apitest/case-parameter').ApiAssertionResult[]
   }>
 }

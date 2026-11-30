@@ -1,4 +1,4 @@
-// import { findAffixedRoutes } from '@/store/help'
+// import { findAffixedRoutes } from '@/store/modules/help'
 // // import useVisitedRouteStore from '@/store/modules/visited-routes'
 // import { RouteLocationNormalized } from 'vue-router'
 // import router from '..'

@@ -27,12 +27,10 @@
           <a-select
             v-model="queryDrawer.testEnv"
             :disabled="queryDrawer.loading"
-            :field-names="fieldNames"
             :options="enumStore.environment_type"
             allow-clear
             allow-search
             placeholder="请选择测试环境"
-            value-key="key"
             data-testid="qa-views-config-product-datasource-select-请选择测试环境"
           />
         </div>
@@ -76,10 +74,9 @@
 <script setup lang="ts">
   import { computed, reactive, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import { postDataSourceExecution, queryLogicalDataSource } from '@/api/data-source-execution'
+  import { postDataSourceExecution, queryLogicalDataSource } from '@/api/data-factory/data-source-execution'
   import { useEnum } from '@/store/modules/get-enum'
   import useUserStore from '@/store/modules/user'
-  import { fieldNames } from '@/setting'
   import JsonDisplay from '@/components/display/JsonDisplay.vue'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
   import { useProductDatasourceScope } from '../composables/useProductDatasourceScope'

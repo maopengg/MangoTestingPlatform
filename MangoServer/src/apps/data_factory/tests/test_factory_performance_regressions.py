@@ -56,6 +56,55 @@ class ExecutionMetadataTests(SimpleTestCase):
         self.assertNotEqual(Metadata.definition_signature(self.ddl + " COMMENT='AUTO_INCREMENT=10'"),
                             Metadata.definition_signature(self.ddl + " COMMENT='AUTO_INCREMENT=11'"))
 
+    def test_tidb_allocator_counters_do_not_change_definition_signature(self):
+        ddl = self.ddl + ' /*T![auto_rand_base] AUTO_RANDOM_BASE=10 */'
+        for changed in (
+            ddl.replace('=10', '=60001'),
+            ddl.replace('AUTO_RANDOM_BASE=10', 'auto_random_base = 60001'),
+        ):
+            with self.subTest(changed=changed):
+                self.assertEqual(Metadata.definition_signature(ddl), Metadata.definition_signature(changed))
+
+    def test_tidb_counter_jump_during_batch_reuses_reflection(self):
+        ddl = self.ddl + ' /*T![auto_rand_base] AUTO_RANDOM_BASE=10 */'
+        changed = ddl.replace('=10', '=60001')
+        with patch('src.apps.data_factory.services.execution.execution_metadata.Table', return_value=self.table) as reflect, \
+                patch('src.apps.data_factory.services.execution.execution_metadata.DataFactoryDiscover.get_mysql_table_definition',
+                      side_effect=[ddl] * 45 + [changed] * 160), Metadata.scope():
+            for _ in range(201):
+                table, _ = Metadata.resolve(self.entity, self.target, self.engine)
+                self.assertIs(table, self.table)
+        reflect.assert_called_once()
+
+    def test_tidb_counter_changes_do_not_hide_real_ddl_changes(self):
+        ddl = self.ddl.replace('AUTO_INCREMENT,', '/*T![auto_rand] AUTO_RANDOM(5) */,')
+        ddl += ' /*T![auto_rand_base] AUTO_RANDOM_BASE=10 */'
+        for changed in (
+            ddl.replace('AUTO_RANDOM(5)', 'AUTO_RANDOM(4)'),
+            ddl.replace('bigint', 'varchar(32)'),
+            ddl.replace('NOT NULL', 'NULL'),
+            ddl.replace('PRIMARY KEY', 'UNIQUE KEY'),
+        ):
+            with self.subTest(changed=changed), \
+                    patch('src.apps.data_factory.services.execution.execution_metadata.Table', return_value=self.table), \
+                    patch('src.apps.data_factory.services.execution.execution_metadata.DataFactoryDiscover.get_mysql_table_definition',
+                          side_effect=[ddl, ddl, changed.replace('=10', '=60001')]), Metadata.scope():
+                Metadata.resolve(self.entity, self.target, self.engine)
+                with self.assertRaises(DataFactoryError):
+                    Metadata.resolve(self.entity, self.target, self.engine)
+
+    def test_tidb_counter_text_in_quoted_metadata_is_preserved(self):
+        for quoted in ("'AUTO_RANDOM_BASE=10'", '"AUTO_RANDOM_BASE=10"', '`AUTO_RANDOM_BASE=10`'):
+            with self.subTest(quoted=quoted):
+                ddl = self.ddl + ' COMMENT=' + quoted
+                self.assertNotEqual(Metadata.definition_signature(ddl),
+                                    Metadata.definition_signature(ddl.replace('BASE=10', 'BASE=11')))
+
+    def test_other_tidb_options_are_not_treated_as_counters(self):
+        ddl = self.ddl + ' /*T! SHARD_ROW_ID_BITS=4 */'
+        self.assertNotEqual(Metadata.definition_signature(ddl),
+                            Metadata.definition_signature(ddl.replace('BITS=4', 'BITS=5')))
+
     def test_binding_versions_and_executions_do_not_share_tables(self):
         with patch('src.apps.data_factory.services.execution.execution_metadata.Table', return_value=self.table) as reflect, \
                 patch('src.apps.data_factory.services.execution.execution_metadata.DataFactoryDiscover.get_mysql_table_definition',

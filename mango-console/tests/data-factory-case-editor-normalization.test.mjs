@@ -3,7 +3,7 @@ import test from 'node:test'
 import { factoryEditor, factoryRecord, factoryDto, lossless, template } from './helpers/factory-editor-harness.mjs'
 import { deferred, flush } from './helpers/case-details-harness.mjs'
 import { loadModule } from './helpers/auth-config-harness.mjs'
-const dto = loadModule('src/components/DataFactory/case-config-editor.ts', { '@/utils/lossless-json': lossless, './case-config-record': factoryDto })
+const dto = loadModule('src/components/DataFactory/case-config-editor.ts', { '@/utils/serialization/lossless-json': lossless, './case-config-record': factoryDto })
 test('preview DTO preserves backend values, validity, missing-field messages and dependency evidence', () => {
   const field = { name: 'example', value: { id: '90071992547409930000' }, valid: false, message: 'Missing reference', deferred: true }
   const value = dto.readFactoryPreview({ fields: [field], dependency_tree: { template_id: 0, value: field.value, message: 'Missing reference', strategy: 'create', fields: [field], missing_fields: [{ field: 'example', message: 'Missing reference' }] } })

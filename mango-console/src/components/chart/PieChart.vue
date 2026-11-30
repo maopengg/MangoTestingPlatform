@@ -18,7 +18,7 @@
 <script lang="ts" setup>
   import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
   import { dispose } from 'echarts/core'
-  import useEcharts from '@/hooks/useEcharts'
+  import useEcharts from '@/hooks/chart/useEcharts'
 
   // 定义 props
   const props = defineProps({

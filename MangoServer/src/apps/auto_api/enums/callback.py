@@ -10,7 +10,7 @@ class _CallbackEnum(str, Enum):
 
     @classmethod
     def get_option(cls):
-        return [{'key': item.value, 'title': item.label} for item in cls]
+        return [{'value': item.value, 'label': item.label} for item in cls]
 
 
 class CallbackRunStatus(_CallbackEnum):

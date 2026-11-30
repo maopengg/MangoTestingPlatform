@@ -1,6 +1,6 @@
 import { deleted, get, post, put } from '@/api/http'
 import type { FlowData } from '@/types/components'
-import type { UiPageStepsDetailPayload } from '@/types/ui-test/case'
+import type { UiPageStepsDetailPayload } from '@/types/uitest/case'
 
 export function getUiPageStepsDetailed(id: any) {
   return get({

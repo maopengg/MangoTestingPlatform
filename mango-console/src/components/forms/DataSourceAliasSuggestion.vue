@@ -13,7 +13,7 @@
 <script setup lang="ts">
   import { reactive, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import { getSystemDataSource, suggestDataSourceAlias } from '@/api/system/data_source'
+  import { getSystemDataSource, suggestDataSourceAlias } from '@/api/system/resources/data-source'
   const props = defineProps<{ sourceType: number | null }>()
   const emit = defineEmits<{ (event: 'apply', name: string): void }>()
   const sourceId = ref<number>()

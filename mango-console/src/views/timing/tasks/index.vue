@@ -1,5 +1,6 @@
 <template>
   <TableBody
+    data-onboarding="tasks"
     ref="tableBody"
     plain
     class="mango-detail-workbench-page"
@@ -41,12 +42,10 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="fieldNames"
                   :options="enumStore.environment_type"
                   :placeholder="item.placeholder"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onWorkbenchSearch"
                 />
               </template>
@@ -55,13 +54,11 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="fieldNames"
                   :options="userOptions"
                   :loading="usersLoading"
                   :placeholder="item.placeholder"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onWorkbenchSearch"
                 />
               </template>
@@ -70,13 +67,11 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="fieldNames"
                   :options="item.optionItems"
                   :placeholder="item.placeholder"
                   :loading="taskGroupOptionsLoading"
                   allow-clear
                   allow-search
-                  value-key="key"
                   @change="onWorkbenchSearch"
                 />
               </template>
@@ -85,7 +80,6 @@
                   v-model="item.value"
                   multiple
                   :max-tag-count="1"
-                  :field-names="fieldNames"
                   :options="selectableSceneOptions"
                   :placeholder="item.placeholder"
                   allow-clear
@@ -97,7 +91,6 @@
                   v-model="item.value"
                   multiple
                   :max-tag-count="1"
-                  :field-names="fieldNames"
                   :options="enumStore.environment_type"
                   :placeholder="item.placeholder"
                   allow-clear
@@ -110,7 +103,6 @@
                   v-model="item.value"
                   multiple
                   :max-tag-count="1"
-                  :field-names="fieldNames"
                   :options="taskCaseTypeOptions"
                   :placeholder="item.placeholder"
                   allow-clear
@@ -122,7 +114,6 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="fieldNames"
                   :options="executionScopeFilterOptions"
                   :placeholder="item.placeholder"
                   allow-clear
@@ -134,11 +125,9 @@
                   v-model="item.value"
                   :multiple="item.multiple"
                   :max-tag-count="item.multiple ? 1 : undefined"
-                  :field-names="fieldNames"
                   :options="item.optionItems"
                   :placeholder="item.placeholder"
                   allow-clear
-                  value-key="key"
                   @change="onWorkbenchSearch"
                 />
               </template>
@@ -167,7 +156,6 @@
                 multiple
                 allow-clear
                 :max-tag-count="1"
-                :field-names="fieldNames"
                 :options="enumStore.environment_type"
                 placeholder="请选择测试环境"
               />
@@ -178,7 +166,6 @@
                 multiple
                 allow-clear
                 :max-tag-count="1"
-                :field-names="fieldNames"
                 :options="taskCaseTypeOptions"
                 placeholder="请选择用例类型"
               />
@@ -189,7 +176,6 @@
                 multiple
                 allow-clear
                 :max-tag-count="1"
-                :field-names="fieldNames"
                 :options="taskGroupSceneOptions"
                 placeholder="请选择执行场景"
               />
@@ -247,11 +233,11 @@
           </a-tabs>
         </template>
         <div class="mango-task-feedback">
-          
-          
+
+
           <MangoRequestFeedback v-if="operationError" :message="(operationError)" />
           <template v-if="activeTab === 'tasks'">
-            
+
           </template>
         </div>
         <StickyHorizontalTable v-if="activeTab === 'tasks'" :scroll-x="3090">
@@ -386,7 +372,7 @@
                   />
                 </template>
                 <template v-else-if="item.key === 'report_retention_policy'" #cell="{ record }">
-                  <span>{{ (enumStore.report_retention_policy || []).find((option) => option.key === record.report_retention_policy)?.title || '-' }}</span>
+                  <span>{{ (enumStore.report_retention_policy || []).find((option) => option.value === record.report_retention_policy)?.label || '-' }}</span>
                 </template>
                 <template v-else-if="item.key === 'update_user'" #cell="{ record }">
                   {{ record.update_user?.name || record.update_user?.username || '-' }}
@@ -471,7 +457,7 @@
     <a-form auto-label-width class="mango-simple-form" :model="retentionEditor" layout="horizontal">
       <a-form-item class="mango-simple-form-item" label="任务名称">{{ retentionEditor.record?.name }}</a-form-item>
       <a-form-item class="mango-simple-form-item" label="保留策略">
-        <a-select v-model="retentionEditor.value" :field-names="fieldNames" :options="enumStore.report_retention_policy"
+        <a-select v-model="retentionEditor.value" :options="enumStore.report_retention_policy"
           :disabled="!!retentionSaving" />
       </a-form-item>
     </a-form>
@@ -487,21 +473,20 @@
 </template>
 
 <script lang="ts" setup>
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
-import { usePagination, useRowKey, useRowSelection } from '@/hooks/table'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
+import { usePagination, useRowKey, useRowSelection } from '@/hooks/table/table'
 import { Message, Modal } from '@arco-design/web-vue'
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getFormItems } from '@/utils/datacleaning'
-import { fieldNames } from '@/setting'
+import { getFormItems } from '@/utils/forms/values'
 import useUserStore from '@/store/modules/user'
 import usePermissionStore from '@/store/modules/permission'
 import { createConditionItems, tableColumns, taskGroupFilterOption, binaryStatusOptions, noticeStatusOptions, taskGroupSyncStatusOptions } from './config'
-import { deleteSystemTasks, getSystemTaskExecutionOptions, getScheduledTaskGroupOptions, postSystemTriggerManual, putSystemTasks, updateScheduledTaskGroupMemberStatus } from '@/api/system/tasks'
+import { deleteSystemTasks, getSystemTaskExecutionOptions, getScheduledTaskGroupOptions, postSystemTriggerManual, putSystemTasks, updateScheduledTaskGroupMemberStatus } from '@/api/system/scheduling/tasks'
 import { getUserName } from '@/api/user/user'
 import { useEnum } from '@/store/modules/get-enum'
 import ExecutionSceneTagGrid from '@/components/display/ExecutionSceneTagGrid.vue'
-import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
+import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
 import StickyHorizontalTable from '@/components/table/StickyHorizontalTable.vue'
 import TestExecutionModal from '@/components/overlays/TestExecutionModal.vue'
 import DiagnosticMarkdownDrawer from '@/components/reports/DiagnosticMarkdownDrawer.vue'
@@ -510,8 +495,8 @@ import TaskFineTuningModal from './components/TaskFineTuningModal.vue'
 import TaskEditorDialog from './components/TaskEditorDialog.vue'
 import OfflineReportExportDialog from '@/components/reports/OfflineReportExportDialog.vue'
 import TaskRecentResults from './components/TaskRecentResults.vue'
-import { formatProjectProductPath, formatModulePath, getEnumTagColor } from '@/utils/business-format'
-import type { NavigationCreateSource } from '@/utils/navigation-create-defaults'
+import { formatProjectProductPath, formatModulePath, getEnumTagColor } from '@/utils/formatting/business-format'
+import type { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
 import { readTaskEditorCapacity, readTaskEditorOptions, taskEditorId, taskEditorResponse, type TaskEditorId, type TaskEditorOption } from './task-editor-records'
 import { readTaskListRecord, taskListId, taskListObject, taskListQuery, type TaskListRecord, type TaskListRecentResult } from './task-list-records'
 import { useTaskList } from './composables/useTaskList'
@@ -550,20 +535,20 @@ const retentionEditor = reactive({ visible: false, record: null as { id: TaskEdi
 const offlineExport = reactive({ visible: false, sourceId: '' as TaskEditorId })
 const diagnosticDrawer = reactive({ visible: false, targetId: '' as TaskEditorId, documentAvailable: false, title: '定时任务排查结果' })
 let confirmation: ReturnType<typeof Modal.confirm> | null = null, confirmationVersion = 0
-const selectableSceneOptions = computed(() => (enumStore.automation_execution_scene || []).filter(item => !['unclassified', 'effectiveness_test'].includes(String(item.key))))
-const executionScopeFilterOptions = computed(() => (enumStore.automation_execution_scope || []).filter(item => ['manual', 'full_product', 'module'].includes(String(item.key))))
-const taskCaseTypeOptions = computed(() => (enumStore.test_case_type || []).map(item => ({ ...item, disabled: [3, 4].includes(Number(item.key)) })))
-const taskGroupSceneOptions = computed(() => (enumStore.automation_execution_scene || []).filter(item => !['unclassified', 'effectiveness_test', 'temporary_validation', 'performance_test'].includes(String(item.key))))
+const selectableSceneOptions = computed(() => (enumStore.automation_execution_scene || []).filter(item => !['unclassified', 'effectiveness_test'].includes(String(item.value))))
+const executionScopeFilterOptions = computed(() => (enumStore.automation_execution_scope || []).filter(item => ['manual', 'full_product', 'module'].includes(String(item.value))))
+const taskCaseTypeOptions = computed(() => (enumStore.test_case_type || []).map(item => ({ ...item, disabled: [3, 4].includes(Number(item.value)) })))
+const taskGroupSceneOptions = computed(() => (enumStore.automation_execution_scene || []).filter(item => !['unclassified', 'effectiveness_test', 'temporary_validation', 'performance_test'].includes(String(item.value))))
 
 function isTaskBusy(id: TaskEditorId) { return writeIds.value.includes(String(id)) }
 function acquire(id: TaskEditorId) { if (isTaskBusy(id)) return false; writeIds.value.push(String(id)); return true }
 function release(id: TaskEditorId) { writeIds.value = writeIds.value.filter(value => value !== String(id)) }
 function getConditionValue(key: string) { return taskEditorId(conditionItems.find(item => item.key === key)?.value) }
 function setConditionValue(key: string, value: unknown) { const item = conditionItems.find(item => item.key === key); if (item) item.value = value }
-function optionTitle(options: TaskEditorOption[] | null | undefined, key: TaskEditorId) { return options?.find(item => String(item.key) === String(key))?.title || '未分类' }
+function optionTitle(options: TaskEditorOption[] | null | undefined, key: TaskEditorId) { return options?.find(item => String(item.value) === String(key))?.label || '未分类' }
 function timingStrategiesText(strategies: TaskListRecord['timing_strategies']) { return strategies.map(item => item.name).filter(Boolean).join('、') || '-' }
 function timingStrategiesTooltip(strategies: TaskListRecord['timing_strategies']) { return strategies.length ? strategies.map(item => item.cron ? `${item.name}（Cron：${item.cron}）` : item.name).join('\n') : '未配置定时器' }
-function optionTagColor(options: TaskEditorOption[] | null, value: TaskEditorId) { return getEnumTagColor(options, value, enumStore.colors) }
+function optionTagColor(options: Array<{ value: string | number }> | null, value: TaskEditorId) { return getEnumTagColor(options, value, enumStore.colors) }
 function doRefresh() { return list.load() }
 function onWorkbenchSearch() {
   if (activeTab.value === 'tasks') { pagination.page = 1; return doRefresh() }
@@ -624,8 +609,8 @@ async function loadTaskGroupOptions() {
     const item = conditionItems.find(item => item.key === 'task_group')
     if (item) {
       const selected = Array.isArray(item.value) ? item.value : []
-      const previous = item.optionItems || [], values = options.map(option => taskGroupFilterOption(option.key, option.title))
-      for (const value of selected) if (!values.some(option => String(option.key) === String(value))) {
+      const previous = item.optionItems || [], values = options.map(option => taskGroupFilterOption(option.value, option.label))
+      for (const value of selected) if (!values.some(option => String(option.value) === String(value))) {
         const id = taskListId(value), old = previous.find(option => String(option.value) === String(id))
         values.push(taskGroupFilterOption(id, old?.label || `ID ${id}`))
       }

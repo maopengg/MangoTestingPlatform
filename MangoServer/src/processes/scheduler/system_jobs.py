@@ -79,6 +79,23 @@ class SchedulerSystemJobService:
             result.update(ExecutionArtifactService.cleanup_expired())
             result.update(ExecutionArtifactService.cleanup_perf_captures(result['retention_days']))
             result.update(ApiReportExportService.cleanup_expired_files(result['retention_days']))
+            # 按阶段记录，避免把关联记录和目录扫描遇到的同一对象算成两个失败文件。
+            issues = []
+            for label, delete_key, scan_key in (
+                ('执行结果关联文件', 'linked_failed_file_count', None),
+                ('历史执行结果文件', 'failed_file_count', 'storage_scan_failed'),
+                ('排查文档', 'diagnostic_failed_file_count', 'diagnostic_storage_scan_failed'),
+                ('UI执行产物', 'ui_artifact_failed_file_count', 'ui_artifact_storage_scan_failed'),
+                ('性能抓包', 'perf_capture_failed_file_count', 'perf_capture_storage_scan_failed'),
+            ):
+                if result.get(delete_key):
+                    issues.append(f'{label}删除失败 {result[delete_key]} 次')
+                if scan_key and result.get(scan_key):
+                    issues.append(f'{label}扫描失败')
+            if result.get('report_export_failed_file_count'):
+                issues.append(f"报告导出文件清理失败 {result['report_export_failed_file_count']} 次")
+            if issues:
+                result['incomplete_reason'] = '执行结果清理未完成：' + '；'.join(issues)
             log.system.info(
                 f'scheduler-service 清理过期执行结果完整数据：{result}'
             )
@@ -106,7 +123,7 @@ class SchedulerSystemJobService:
     @classmethod
     @async_task_db_connection()
     def cleanup_realtime_data(cls):
-        from src.apps.system.services.socket_link.connection_service import SocketConnectionService
+        from src.apps.system.services.websocket.connection_service import SocketConnectionService
 
         return {
             'expired_connection_count': SocketConnectionService.expire_stale(),
@@ -115,7 +132,7 @@ class SchedulerSystemJobService:
     @classmethod
     @async_task_db_connection()
     def clean_executor_task_history(cls):
-        from src.apps.system.services.socket_link.connection_service import SocketConnectionService
+        from src.apps.system.services.websocket.connection_service import SocketConnectionService
         from src.apps.task_center.services.execution.executor_task import ExecutorTaskService
 
         retention_days = cls.retention_days('EXECUTOR_TASK_RETENTION_DAYS')
@@ -393,19 +410,32 @@ class SchedulerSystemJobService:
             raise
 
     @classmethod
-    @async_task_db_connection()
-    def clean_api_case_execution_traces(cls):
+    @async_task_db_connection(max_retries=0)
+    def clean_api_case_execution_traces(cls, *, planned_at=None, stop_requested=None):
         try:
             from src.apps.auto_api.services.execution_trace.retention import ApiTraceRetentionService
-            retention_days = cls.retention_days('API_CASE_TRACE_RETENTION_DAYS')
-            cutoff_time = timezone.now() - timedelta(days=retention_days)
-            result = ApiTraceRetentionService.cleanup(cutoff_time)
-            log.system.info(
-                'scheduler-service 清理超过 %s 天的 API 用例执行链路：%s 条，批次=%s，剩余=%s',
-                retention_days, result['deleted_count'], result['batches'], result['has_more'],
+            success_days = cls.retention_days('API_CASE_TRACE_SUCCESS_RETENTION_DAYS')
+            failure_days = cls.retention_days('API_CASE_TRACE_RETENTION_DAYS')
+            now = planned_at if planned_at is not None else timezone.now()
+            success_cutoff = now - timedelta(days=success_days)
+            failure_cutoff = now - timedelta(days=failure_days)
+            result = ApiTraceRetentionService.cleanup(
+                success_cutoff=success_cutoff,
+                failure_cutoff=failure_cutoff,
+                stop_requested=stop_requested,
+            )
+            log_result = log.system.warning if result['incomplete_reason'] else log.system.info
+            log_result(
+                'scheduler-service 清理 API 用例执行链路：成功/跳过保留 %s 天，失败保留 %s 天；'
+                '删除=%s 条，批次=%s，剩余 Trace=%s，剩余 Step=%s，未完成原因=%s',
+                success_days, failure_days, result['deleted_count'], result['batches'],
+                result['remaining_trace_count'], result['remaining_step_count'], result['incomplete_reason'],
             )
             return {
-                'retention_days': retention_days,
+                'success_retention_days': success_days,
+                'failure_retention_days': failure_days,
+                'success_cutoff': success_cutoff.isoformat(),
+                'failure_cutoff': failure_cutoff.isoformat(),
                 **result,
             }
         except Exception as error:

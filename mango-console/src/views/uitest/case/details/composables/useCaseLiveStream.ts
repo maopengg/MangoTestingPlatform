@@ -1,13 +1,13 @@
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Message } from '@arco-design/web-vue'
 import useUserStore from '@/store/modules/user'
 import usePermissionStore from '@/store/modules/permission'
-import { getSystemSocketCurrentActuatorStatus } from '@/api/system/socket_api'
-import { waitForMinimumLoading } from '@/utils/minimum-loading'
-import type { UiCaseAssetId } from '@/components/business/ui-case-step-create'
+import { getSystemSocketCurrentActuatorStatus } from '@/api/system/execution/socket-api'
+import { waitForMinimumLoading } from '@/hooks/uitest/support/minimum-loading'
+import type { UiCaseAssetId } from '@/components/business/uitest/steps/ui-case-step-create'
 import { readCaseLiveActuators, type CaseLiveActuator } from '../live-actuators'
 import type { CaseExecutionLaunch } from '../case-execution'
 

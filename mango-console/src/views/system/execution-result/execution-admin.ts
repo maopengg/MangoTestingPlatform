@@ -1,7 +1,7 @@
-import { normalizeEmptyListTotal } from '@/utils/api-response'
-import type { ExecutionResultAdminQuery } from '@/api/system/execution_result'
+import { normalizeEmptyListTotal } from '@/utils/request/api-response'
+import type { ExecutionResultAdminQuery } from '@/api/system/reports/execution-result'
 import type { ExecutionAdminCondition } from './config'
-import { normalizeIdSearchValue } from '@/utils/id-search'
+import { normalizeIdSearchValue } from '@/utils/search/id-search'
 
 export type ExecutionAdminId = string | number
 export type ExecutionResultJson = { state: 'available'; value: unknown } | { state: 'cleaned' | 'empty' }
@@ -15,7 +15,7 @@ export function parseExecutionResultJson(response: unknown, expectedId: Executio
   if (detail.result_too_large || detail.result_data == null) throw new Error('完整结果文件不可读取')
   return { state: 'available', value: detail.result_data }
 }
-export interface ExecutionAdminOption { key: ExecutionAdminId; title: string }
+export interface ExecutionAdminOption { value: ExecutionAdminId; label: string }
 export type ExecutionAdminOptionKey = 'source_type' | 'target_type' | 'status' | 'test_env' | 'result_state' | 'is_latest' | 'trigger_user_id'
 export interface ExecutionAdminConfig {
   retention_days: number
@@ -68,10 +68,12 @@ function options(value: unknown): ExecutionAdminOption[] {
   if (!Array.isArray(value)) throw new Error('执行结果选项格式异常')
   const items: ExecutionAdminOption[] = [], seen = new Set<string>()
   for (const entry of value) {
-    const item = object(entry), key = item.key
-    if ((typeof key !== 'string' && typeof key !== 'number') || key === '' || !text(item.title) || seen.has(String(key))) continue
+    const item = object(entry)
+    const key = item.value
+    const title = text(item.label)
+    if ((typeof key !== 'string' && typeof key !== 'number') || key === '' || !title || seen.has(String(key))) continue
     if (typeof key === 'number' && !Number.isFinite(key)) continue
-    seen.add(String(key)); items.push({ key, title: text(item.title) })
+    seen.add(String(key)); items.push({ value: key, label: title })
   }
   return items
 }

@@ -10,11 +10,11 @@ import {
   ThemeMode,
 } from '../types'
 
-import { useChangeMenuWidth } from '@/hooks/useMenuWidth'
-import { applyDisplayDensity, setAutoDisplayScales } from '@/hooks/useDisplayDensity'
-import { normalizeInterfacePreferences } from '@/utils/interface-preferences'
-import usePrimaryColor from '@/hooks/usePrimaryColor'
-import useTheme from '@/hooks/useTheme'
+import { useChangeMenuWidth } from '@/hooks/app/useMenuWidth'
+import { applyDisplayDensity, setAutoDisplayScales } from '@/hooks/app/useDisplayDensity'
+import { normalizeInterfacePreferences } from '@/utils/preferences/interface-preferences'
+import usePrimaryColor from '@/hooks/app/usePrimaryColor'
+import useTheme from '@/hooks/app/useTheme'
 import { applyThemePreset, getThemePreset, ThemePresetId } from '@/theme/presets'
 
 const useAppConfigStore = defineStore('app-config', {

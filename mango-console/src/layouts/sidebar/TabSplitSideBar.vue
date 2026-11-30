@@ -31,11 +31,11 @@
 <script lang="ts">
   import { computed, defineComponent, onMounted, ref, shallowReactive, watch } from 'vue'
   import { RouteLocationNormalizedLoaded, RouteRecordRaw, useRoute, useRouter } from 'vue-router'
-  import { isExternal } from '../../utils'
+  import { isExternal } from '@/utils/url'
   import { IconMenu } from '@arco-design/web-vue/es/icon'
   import usePermissionStore from '@/store/modules/permission'
   import useAppConfigStore from '@/store/modules/app-config'
-  import { transformSplitTabMenu } from '@/store/help'
+  import { transformSplitTabMenu } from '@/store/modules/help'
   import { SideTheme, SplitTab } from '@/store/types'
   import MenuStatusBadge from './components/MenuStatusBadge.vue'
 

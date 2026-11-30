@@ -1,10 +1,10 @@
 import { FormItem } from '@/types/components'
-import { enableMultiSelectSearch } from '@/utils/search-condition'
-import { createIdSearchValue } from '@/utils/id-search'
+import { enableMultiSelectSearch } from '@/utils/search/search-condition'
+import { createIdSearchValue } from '@/components/table/config/id-search'
 import { reactive, ref } from 'vue'
 import { Message } from '@arco-design/web-vue'
-import { useTableIndexColumn, useTableColumn } from '@/hooks/table'
-import { createUpdateUserCondition, updateUserColumn } from '@/utils/update-user'
+import { useTableIndexColumn, useTableColumn } from '@/hooks/table/table'
+import { createUpdateUserCondition, updateUserColumn } from '@/components/table/config/update-user'
 
 const table = { indexColumn: { ...useTableIndexColumn(), align: 'center' as const } }
 
@@ -92,7 +92,15 @@ export function createFormItems() {
       key: 'description',
       value: ref(''),
       type: 'textarea',
+      required: true,
       placeholder: '请输入产品用途、Git 仓库地址等信息，请勿填写密码或 Token',
+      validator: function () {
+        if (!this.value?.trim()) {
+          Message.error('请输入产品说明')
+          return false
+        }
+        return true
+      },
     },
   ])
 }

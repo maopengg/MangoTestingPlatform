@@ -148,3 +148,49 @@ Schema 和真实工具均支持时才能使用。缺参或返回不支持，记�
 - 服务已支持但 Case 缺规则、路径少 `[]`、旧表/外键未迁移：修 Case 配置并完整验证，不继续引用旧平台阻塞结论。
 - 缺少筛选交集等对照数据：测试前置不足，设计合格隔离对照及清理，不能靠放宽断言或只验 HTTP 200 通过。
 - 接口违背已确认业务契约：业务失败；即使清理成功也不能标通过。
+
+<a id="redis-side-effects"></a>
+## 8. Redis副作用与下载文件
+
+目标服务Schema支持`ApiRedisCleanupRule`后，Case的`resource_cleanup`可以追加`resource_type=redis`规则。
+这不是通用Redis写命令，也不是独立Redis工厂。触发步骤仍单场景、关闭失败重试，规则随Case修订冻结。
+
+结构示例（所有对象、字段、步骤和数据源标识须从当前契约、真实配置及执行明细取得）：
+
+```json
+{
+  "resource_type": "redis",
+  "key": "record_cache",
+  "trigger_step_key": "step-101",
+  "api_info_id": 201,
+  "redis_datasource_alias_id": 3,
+  "tenant_cache_key": "current_tenant_id",
+  "owner_execution_cache_key": "df.fixture.__execution_id",
+  "owner_item_alias": "root_fixture",
+  "identity_field": "id",
+  "tenant_field": "tenant_id",
+  "request_identity_field": "id",
+  "request_identity_path": "params.recordId",
+  "request_tenant_path": "headers.tenant_id",
+  "key_template": "example-cache:{tenant}",
+  "hash_field_template": "{id}",
+  "observation_seconds": 15,
+  "poll_seconds": 1
+}
+```
+
+string目标不填`hash_field_template`，精确key中必须含`{id}`；hash目标仅回收单个field。模板只允许
+`{tenant}`、`{id}`、`{request_id}`，来自同执行已落库明细，不是Case的`${{变量名}}`。需要父对象请求ID时，
+`request_identity_field`选择该明细中已核实的父ID字段。不能凭传入一个ID接管共享缓存。
+
+API创建资源改用`owner_resource_key`引用同Case、同执行前序已登记的SQL/API创建规则，省略两个工厂归属字段。
+请求发送前核对环境写权限、绑定、实际请求租户和对象ID、目标基线不存在；已有key/field不删除也不擅自恢复覆盖。
+仅保存缓存值指纹，不把下载令牌等原值写入日志或台账。值变更、绑定变更或归属不符会拒删，不能关闭校验。
+
+用原`get_api_case_resource_cleanup_results`查看Redis状态和指纹，用`cleanup_api_case_resources`先预览再恢复，
+只处理原冻结目标，不重新造数或重跑请求，不使用ES路径更正参数。单次不存在不足以通过，须完成完整观察和连续终检。
+异步写入没有可证明的有界完成条件时，应记录能力/契约缺口，不能把任意观察窗口宣称为永不重投的证明。
+
+原始响应落盘和后置URL下载由平台分配每请求独占临时路径。断言消费本次返回路径，不自己拼公共下载目录或
+按URL basename猜路径，不删除其他执行目录；路径只在本执行收尾前有效。断言失败同样由平台回收，进程中断后
+只回收已失去文件锁持有者的请求目录，不以文件年龄判断仍在使用的文件。

@@ -7,7 +7,7 @@
 
 <script lang="ts" setup>
   import { onBeforeUnmount, onMounted, ref } from 'vue'
-  import useAppInfo from '@/hooks/useAppInfo'
+  import useAppInfo from '@/hooks/app/useAppInfo'
   const { version } = useAppInfo()
   const currentYear = ref(new Date().getFullYear())
   let timer: ReturnType<typeof setInterval> | undefined

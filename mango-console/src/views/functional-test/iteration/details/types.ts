@@ -25,6 +25,6 @@ export interface IterationScheduleHandle {
 }
 
 export interface IterationUserOption {
-  key: number | string
-  title: string
+  value: number | string
+  label: string
 }

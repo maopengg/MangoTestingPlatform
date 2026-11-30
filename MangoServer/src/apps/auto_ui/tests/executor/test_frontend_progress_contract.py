@@ -150,7 +150,7 @@ class UiFrontendProgressContractTest(SimpleTestCase):
         self.assertIn("status: 2, error_message: null", reset)
         self.assertIn("caseSteps.value.some(isPendingExecution)", page)
         self.assertIn("loadCaseSteps(showLoading, context?.isCurrent)", page)
-        polling = (REPOSITORY_ROOT / "mango-console/src/utils/page-polling.ts").read_text(encoding="utf-8")
+        polling = (REPOSITORY_ROOT / "mango-console/src/utils/request/page-polling.ts").read_text(encoding="utf-8")
         self.assertIn("[2, 3].includes(Number(record?.status))", polling)
 
 
@@ -194,7 +194,7 @@ class UiFrontendProgressContractTest(SimpleTestCase):
         ).read_text(encoding="utf-8")
         panel_source = (
                 REPOSITORY_ROOT
-                / "mango-console/src/components/business/UiElementAiHealPanel.vue"
+                / "mango-console/src/components/business/uitest/elements/UiElementAiHealPanel.vue"
         ).read_text(encoding="utf-8")
 
         self.assertIn("AI自愈", step_source)
@@ -229,11 +229,11 @@ class UiFrontendProgressContractTest(SimpleTestCase):
     def test_baseline_history_exposes_structured_half_screen_detail(self):
         panel_source = (
                 REPOSITORY_ROOT
-                / "mango-console/src/components/business/UiElementAiHealPanel.vue"
+                / "mango-console/src/components/business/uitest/elements/UiElementAiHealPanel.vue"
         ).read_text(encoding="utf-8")
         detail_source = (
                 REPOSITORY_ROOT
-                / "mango-console/src/components/business/UiElementBaselineDetailPanel.vue"
+                / "mango-console/src/components/business/uitest/elements/UiElementBaselineDetailPanel.vue"
         ).read_text(encoding="utf-8")
         api_source = (
                 REPOSITORY_ROOT
@@ -255,7 +255,7 @@ class UiFrontendProgressContractTest(SimpleTestCase):
     def test_element_ai_panel_uses_split_history_endpoints(self):
         panel_source = (
                 REPOSITORY_ROOT
-                / "mango-console/src/components/business/UiElementAiHealPanel.vue"
+                / "mango-console/src/components/business/uitest/elements/UiElementAiHealPanel.vue"
         ).read_text(encoding="utf-8")
         api_source = (
                 REPOSITORY_ROOT
@@ -272,11 +272,11 @@ class UiFrontendProgressContractTest(SimpleTestCase):
     def test_heal_history_exposes_structured_detail_without_duplicate_snapshot_card(self):
         panel_source = (
                 REPOSITORY_ROOT
-                / "mango-console/src/components/business/UiElementAiHealPanel.vue"
+                / "mango-console/src/components/business/uitest/elements/UiElementAiHealPanel.vue"
         ).read_text(encoding="utf-8")
         detail_source = (
                 REPOSITORY_ROOT
-                / "mango-console/src/components/business/UiElementHealRecordDetailPanel.vue"
+                / "mango-console/src/components/business/uitest/elements/UiElementHealRecordDetailPanel.vue"
         ).read_text(encoding="utf-8")
         api_source = (
                 REPOSITORY_ROOT
@@ -296,11 +296,11 @@ class UiFrontendProgressContractTest(SimpleTestCase):
     def test_ai_detail_lists_use_structured_tables(self):
         baseline_source = (
                 REPOSITORY_ROOT
-                / "mango-console/src/components/business/UiElementBaselineDetailPanel.vue"
+                / "mango-console/src/components/business/uitest/elements/UiElementBaselineDetailPanel.vue"
         ).read_text(encoding="utf-8")
         heal_source = (
                 REPOSITORY_ROOT
-                / "mango-console/src/components/business/UiElementHealRecordDetailPanel.vue"
+                / "mango-console/src/components/business/uitest/elements/UiElementHealRecordDetailPanel.vue"
         ).read_text(encoding="utf-8")
         structured_source = (
                 REPOSITORY_ROOT
@@ -323,7 +323,7 @@ class UiFrontendProgressContractTest(SimpleTestCase):
     def test_element_locator_cards_use_soft_nested_surface(self):
         source = (
                 REPOSITORY_ROOT
-                / "mango-console/src/components/business/UiElementEditPanel.vue"
+                / "mango-console/src/components/business/uitest/elements/UiElementEditPanel.vue"
         ).read_text(encoding="utf-8")
 
         locator_style = source.split('.mango-ui-element-locator-card {', 1)[1].split('}', 1)[0]
@@ -336,11 +336,11 @@ class UiFrontendProgressContractTest(SimpleTestCase):
     def test_ai_heal_candidates_emphasize_success_and_collapse_failures(self):
         candidate_source = (
                 REPOSITORY_ROOT
-                / "mango-console/src/components/business/UiElementHealCandidatePanel.vue"
+                / "mango-console/src/components/business/uitest/elements/UiElementHealCandidatePanel.vue"
         ).read_text(encoding="utf-8")
         shared_panel_source = (
                 REPOSITORY_ROOT
-                / "mango-console/src/components/business/UiElementAiHealPanel.vue"
+                / "mango-console/src/components/business/uitest/elements/UiElementAiHealPanel.vue"
         ).read_text(encoding="utf-8")
         element_page_source = (
                 REPOSITORY_ROOT

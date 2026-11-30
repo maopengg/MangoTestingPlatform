@@ -83,7 +83,7 @@
   </EvaluationDrawer>
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, onActivated, onDeactivated, onBeforeUnmount, ref, watch } from 'vue'
   import EvaluationDrawer from './EvaluationDrawer.vue'

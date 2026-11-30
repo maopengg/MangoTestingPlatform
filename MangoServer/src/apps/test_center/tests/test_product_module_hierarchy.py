@@ -288,7 +288,7 @@ class ProductModuleHierarchyTests(TestCase):
         request = APIRequestFactory().get('/api/system/product/project-options')
 
         response = ProjectViews.as_view({'get': 'product_config_project_options'})(request)
-        option_names = [item['title'] for item in response.data['data']]
+        option_names = [item['label'] for item in response.data['data']]
 
         self.assertIn(empty_project.name, option_names)
         self.assertIn(self.product.project.name, option_names)

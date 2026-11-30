@@ -5,7 +5,7 @@ import '@arco-design/web-vue/dist/arco.css'
 import '@/styles'
 import { setupPinia } from '@/store/pinia'
 import { setupGlobalComponent } from '@/layouts'
-import { applyDisplayDensity } from '@/hooks/useDisplayDensity'
+import { applyDisplayDensity } from '@/hooks/app/useDisplayDensity'
 import { DisplayDensity } from '@/store/types'
 import request from '@/api/axios.config'
 import EfficiencyPage from '@/views/report/execution-efficiency/index.vue'
@@ -46,7 +46,7 @@ request.defaults.adapter = async config => {
         summary: { pending: 287, running: 1, report_count: 24, anomaly_count: 1, longest_wait_ms: 640000 },
         workers: { online: 2, capacity: 10, running: 1 }, as_of: '2026-01-01T10:12:00' }
     }
-  } else if (String(config.url).includes('enum')) data = { environment_type: [{ key: 1, title: '示例环境' }] }
+  } else if (String(config.url).includes('enum')) data = { environment_type: [{ value: 1, label: '示例环境' }] }
   return { data: { code: 200, msg: '本地模拟数据', data }, status: 200, statusText: 'OK', headers: {}, config }
 }
 const app = createApp(EfficiencyPage)

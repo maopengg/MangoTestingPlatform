@@ -7,7 +7,9 @@ from django.db.models import Q
 from django.utils import timezone
 
 from src.apps.system.enums import ExecutorTaskStatusEnum
-from src.apps.system.services.socket_link.message_service import SocketMessageService
+from src.apps.system.services.websocket.message_service import SocketMessageService
+from src.apps.system.services.websocket.web_feedback import WebFeedbackService
+from src.apps.system.services.websocket.subscriptions import WebNotificationSubscriptions
 from src.apps.task_center.selectors.querysets import TaskCenterQuerySelector
 from src.apps.task_center.services.execution.executor_task import ExecutorTaskService
 from src.common.logging import log
@@ -70,7 +72,8 @@ class ExecutorTaskCompletionDispatcher:
         connections = await self.registry.get_web_connections(task.created_by_id)
         if not connections:
             return
-        payload = notice.model_dump(mode="json")
+        payload = WebFeedbackService.decorate(notice.model_dump(mode="json"), task.created_by_id)
+        payload = await WebNotificationSubscriptions.resolve(payload, task.created_by_id)
         results = await asyncio.gather(
             *(connection.consumer.send_json(payload) for connection in connections),
             return_exceptions=True,

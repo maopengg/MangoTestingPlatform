@@ -105,20 +105,20 @@ function benefits(value: unknown) {
 function sceneMatrix(value: unknown) {
   const row = object(value)
   const options = (value: unknown) => objects(value).flatMap(item => {
-    const key = typeof item.key === 'string' ? item.key.trim() || null : effectivenessId(item.key)
-    return key === null ? [] : [{ key, title: effectivenessText(item.title) }]
+    const value = typeof item.value === 'string' ? item.value.trim() || null : effectivenessId(item.value)
+    return value === null ? [] : [{ value, label: effectivenessText(item.label) }]
   })
   const scenes = options(row.scenes), environments = options(row.environments)
   type Cell = { detail_count: number; failed_count: number; final_pass_rate: number | null }
   const values: Record<string, Record<string, Cell>> = Object.create(null)
   const source = object(row.values)
   for (const environment of environments) {
-    const cells: Record<string, Cell> = Object.create(null), raw = object(source[String(environment.key)])
+    const cells: Record<string, Cell> = Object.create(null), raw = object(source[String(environment.value)])
     for (const scene of scenes) {
-      const cell = effectivenessObject(raw[String(scene.key)])
-      if (cell) cells[String(scene.key)] = { detail_count: count(cell.detail_count), failed_count: count(cell.failed_count), final_pass_rate: rate(cell.final_pass_rate) }
+      const cell = effectivenessObject(raw[String(scene.value)])
+      if (cell) cells[String(scene.value)] = { detail_count: count(cell.detail_count), failed_count: count(cell.failed_count), final_pass_rate: rate(cell.final_pass_rate) }
     }
-    values[String(environment.key)] = cells
+    values[String(environment.value)] = cells
   }
   return { scenes, environments, values }
 }
@@ -154,9 +154,9 @@ export function effectivenessMatrixRows(matrix: EffectivenessOverview['scene_mat
   const result: EffectivenessMatrixRow[] = []
   matrix.environments.forEach((environment, environmentIndex) => {
     matrix.scenes.forEach((scene, sceneIndex) => {
-      const item = matrix.values[String(environment.key)]?.[String(scene.key)]
+      const item = matrix.values[String(environment.value)]?.[String(scene.value)]
       if (!item || item.final_pass_rate === null) return
-      result.push({ environmentIndex, sceneIndex, environment: environment.title, scene: scene.title, label: `${environment.title} · ${scene.title}`,
+      result.push({ environmentIndex, sceneIndex, environment: environment.label, scene: scene.label, label: `${environment.label} · ${scene.label}`,
         finalPassRate: item.final_pass_rate, detailCount: item.detail_count, failedCount: item.failed_count })
     })
   })

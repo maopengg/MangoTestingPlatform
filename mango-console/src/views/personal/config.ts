@@ -1,6 +1,22 @@
 import type { TableColumnData } from '@arco-design/web-vue'
 import type { PasswordDraft, UserConfigItem } from './types'
 
+export const personalSections = [
+  { key: 'profile', title: '个人信息', icon: 'icon-user' },
+  { key: 'access', title: '项目与角色权限', icon: 'icon-safe' },
+  { key: 'subscriptions', title: '通知订阅', icon: 'icon-notification' },
+  { key: 'config', title: '用户配置', icon: 'icon-settings' },
+] as const
+export type PersonalSection = typeof personalSections[number]['key']
+
+export const notificationSubscriptionScrollX = 900
+export const notificationSubscriptionColumns: TableColumnData[] = [
+  { title: '分类', dataIndex: 'group', width: 130, ellipsis: true, tooltip: true },
+  { title: '通知名称', dataIndex: 'name', width: 190, ellipsis: true, tooltip: true },
+  { title: '说明', dataIndex: 'description', width: 460, ellipsis: true, tooltip: true },
+  { title: '订阅状态', slotName: 'subscription', width: 120, align: 'center', fixed: 'right' },
+]
+
 export const userConfigValueTypes: Record<UserConfigItem['value_type'], string> = {
   string: '文本', number: '数字', boolean: '开关', json: 'JSON', environment: '环境',
 }

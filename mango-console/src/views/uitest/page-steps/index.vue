@@ -1,5 +1,5 @@
 <template>
-  <TableBody plain class="mango-detail-workbench-page">
+  <TableBody plain class="mango-detail-workbench-page" data-onboarding="ui-step-list">
     <template #header><TableHeader title="页面步骤" /></template>
     <template #default>
       <ProjectProductNavigationWorkbench
@@ -28,7 +28,6 @@
                 v-model="item.value"
                 :multiple="item.multiple"
                 :max-tag-count="1"
-                :field-names="fieldNames"
                 :options="pageOptions"
                 :loading="pagesLoading"
                 :placeholder="item.placeholder"
@@ -41,7 +40,6 @@
                 v-model="item.value"
                 :multiple="item.multiple"
                 :max-tag-count="1"
-                :field-names="fieldNames"
                 :options="statusOptions"
                 :loading="enumsLoading"
                 :placeholder="item.placeholder"
@@ -54,13 +52,11 @@
                 v-model="item.value"
                 :multiple="item.multiple"
                 :max-tag-count="1"
-                :field-names="fieldNames"
                 :options="userOptions"
                 :loading="usersLoading"
                 :placeholder="item.placeholder"
                 allow-clear
                 allow-search
-                value-key="key"
                 @change="onSearch"
               />
             </a-form-item>
@@ -88,10 +84,10 @@
           </a-space>
         </template>
         <div class="mango-ui-step-list-body">
-          
-          
-          
-          
+
+
+
+
           <MangoRequestFeedback v-if="actionError" :message="(actionError)" />
           <a-table
             class="mango-native-scroll-table mango-ui-step-list-table"
@@ -122,7 +118,7 @@
                 }}</template>
                 <template v-else-if="item.key === 'status'" #cell="{ record }"
                   ><a-tag :color="enumStore.status_colors[record.status]" size="small">{{
-                    enumStore.task_status[record.status]?.title || '-'
+                    enumStore.task_status[record.status]?.label || '-'
                   }}</a-tag></template
                 >
                 <template v-else-if="item.key === 'project_product'" #cell="{ record }">{{
@@ -177,24 +173,23 @@
   <StepReferencesPanel ref="referencesRef" />
 </template>
 <script setup lang="ts">
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import { computed, onMounted, ref, watch } from 'vue'
   import { useRouter } from 'vue-router'
   import { Message, Modal } from '@arco-design/web-vue'
   import { getUiSteps, deleteUiSteps, getUiStepsTest } from '@/api/uitest/page-steps'
   import { getUiPageName } from '@/api/uitest/page'
   import { getUserName } from '@/api/user/user'
-  import { usePagination } from '@/hooks/table'
-  import { usePagePolling, isPendingExecution } from '@/hooks/use-page-polling'
-  import { useLiveWorkbenchScope } from '@/hooks/use-live-workbench-scope'
+  import { usePagination } from '@/hooks/table/table'
+  import { usePagePolling, isPendingExecution } from '@/hooks/request/use-page-polling'
+  import { useLiveWorkbenchScope } from '@/hooks/uitest/use-live-workbench-scope'
   import { useEnum } from '@/store/modules/get-enum'
-  import { usePageData } from '@/store/page-data'
+  import { usePageData } from '@/store/modules/page-data'
   import useUserStore from '@/store/modules/user'
   import usePermissionStore from '@/store/modules/permission'
-  import { getFormItems } from '@/utils/datacleaning'
-  import { formatModulePath, formatProjectProductPath } from '@/utils/business-format'
-  import { fieldNames } from '@/setting'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
+  import { getFormItems } from '@/utils/forms/values'
+  import { formatModulePath, formatProjectProductPath } from '@/utils/formatting/business-format'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import StepEditor from './components/StepEditor.vue'
   import StepReferencesPanel from './components/StepReferencesPanel.vue'
@@ -410,8 +405,8 @@
       await enumStore.getEnum()
       if (valid() && request === enumsSequence)
         statusOptions.value = enumStore.task_status.map((item) => ({
-          key: item.key,
-          title: item.title,
+          value: item.value,
+          label: item.label,
         }))
     } catch (loadFailure2) {
       if (valid() && request === enumsSequence) (reportLoadError(loadFailure2, "结果选项加载失败，请重试", false), enumsError.value = '结果选项加载失败，请重试')

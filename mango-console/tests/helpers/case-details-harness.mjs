@@ -17,11 +17,10 @@ export function harness(name, bindings, overrides={}) {
     vue:{...vue,onBeforeUnmount:fn=>cleanup.push(fn),onDeactivated:fn=>cleanup.push(fn),onScopeDispose:fn=>cleanup.push(fn),onMounted:()=>{},onActivated:()=>{}},
     '@arco-design/web-vue':{Message:{success(){},error(){},warning(){},info(){}},Modal:overrides.Modal||{confirm(){}}},
     '@/utils/form':{isValidInteger:v=>Number.isInteger(Number(v))&&Number(v)>=0},
-    '@/setting':{fieldNames:{label:'title',value:'key'}},
     '@/store/modules/get-enum':{useEnum:()=>({})},
     '@/store/modules/user':{default:()=>({})},
-    '@/hooks/useDisplayDensity':{scaleDensityPixels:v=>v},
-    '@/utils/lossless-json':{cloneLosslessJson:v=>v==null?v:JSON.parse(JSON.stringify(v))},
+    '@/hooks/app/useDisplayDensity':{scaleDensityPixels:v=>v},
+    '@/utils/serialization/lossless-json':{cloneLosslessJson:v=>v==null?v:JSON.parse(JSON.stringify(v))},
     ...overrides.modules,
   }
   const cache=new Map()
@@ -38,9 +37,10 @@ export function harness(name, bindings, overrides={}) {
       return modules[id]
     }
     if(id.endsWith('.vue'))return {}
+    if(id === '@/api/option-response')return load(path.resolve('src/api/option-response.ts'))
     if(id.startsWith('@/api/'))return api
     if(id.startsWith('.'))return load(path.resolve(dir,id)+'.ts')
-    if(id.startsWith('@/utils/') || id.startsWith('@/types/') || id.startsWith('@/hooks/') || id.startsWith('@/components/business/') || id.startsWith('@/views/'))return load(path.resolve('src',id.slice(2))+'.ts')
+    if(id.startsWith('@/utils/') || id.startsWith('@/types/') || id.startsWith('@/hooks/') || id.startsWith('@/components/') || id.startsWith('@/views/'))return load(path.resolve('src',id.slice(2))+'.ts')
     throw Error('Unmocked dependency '+id)
   }
   const filename=overrides.filename ?? (name === 'index' ? path.join(componentBase,'index.vue') : path.join(componentBase,'components',name+'.vue'))
@@ -55,7 +55,7 @@ export function harness(name, bindings, overrides={}) {
 }
 export function method(name,dependencies,filename=path.join(base,'index.vue')) {
   const feedback = {}
-  new Function('exports', 'require', compile(readFileSync('src/utils/load-error.ts', 'utf8')))(feedback, () => ({ Message: { error() {}, ...dependencies.Message } }))
+  new Function('exports', 'require', compile(readFileSync('src/utils/request/load-error.ts', 'utf8')))(feedback, () => ({ Message: { error() {}, ...dependencies.Message } }))
   dependencies = { ...feedback, ...dependencies }
   const source=parse(readFileSync(filename,'utf8')).descriptor.scriptSetup.content
   const tree=ts.createSourceFile('index.ts',source,ts.ScriptTarget.Latest,true)

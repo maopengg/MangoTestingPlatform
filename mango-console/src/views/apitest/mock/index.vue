@@ -158,9 +158,9 @@
 </template>
 
 <script lang="ts" setup>
-  import { useDebouncedSearch } from '@/hooks/useDebouncedSearch'
+  import { useDebouncedSearch } from '@/hooks/table/useDebouncedSearch'
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import {
     computed,
@@ -173,11 +173,11 @@ import { reportLoadError } from '@/utils/load-error'
   } from 'vue'
   import { useRouter } from 'vue-router'
   import { Message, Modal } from '@arco-design/web-vue'
-  import { usePagination, useTable } from '@/hooks/table'
-  import { useLatestRequest } from '@/hooks/use-latest-request'
+  import { usePagination, useTable } from '@/hooks/table/table'
+  import { useLatestRequest } from '@/hooks/request/use-latest-request'
   import { useEnum } from '@/store/modules/get-enum'
-  import { formatProjectProductPath, getOptionId } from '@/utils/business-format'
-  import ProjectProductNavigationWorkbench from '@/components/business/ProjectProductNavigationWorkbench.vue'
+  import { formatProjectProductPath, getOptionId } from '@/utils/formatting/business-format'
+  import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
   import MockCallLogsPanel from './components/MockCallLogsPanel.vue'
   import {
     clearAllMockLogs,
@@ -195,7 +195,7 @@ import { reportLoadError } from '@/utils/load-error'
     tableScrollX,
   } from './config'
   import { buildMockQuery } from './query'
-  import type { NavigationCreateSource } from '@/utils/navigation-create-defaults'
+  import type { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
   import type { MockListRecord, MockStatePatch } from './types'
 
   const navigationCreateRef = ref<NavigationCreateSource | null>(null)
@@ -309,7 +309,7 @@ import { reportLoadError } from '@/utils/load-error'
     const url = getMockEndpointUrl(requestPath(record)).replace(/'/g, `'"'"'`)
     copyingIds.add(id)
     try {
-      await navigator.clipboard.writeText(`curl -X ${method} '${url}'`)
+      await navigator.clipboard.writeText(`curl --compressed -X ${method} '${url}'`)
       if (current(version)) Message.success('cURL 已复制')
     } catch {
       if (current(version)) Message.error('复制失败，请检查剪贴板权限')

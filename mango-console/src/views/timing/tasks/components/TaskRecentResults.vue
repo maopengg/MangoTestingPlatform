@@ -41,7 +41,7 @@
 </template>
 
 <script lang="ts" setup>
-  import type { ExecutionQualityResult } from '@/api/system/tasks'
+  import type { ExecutionQualityResult } from '@/api/system/scheduling/tasks'
 
   defineProps<{
     results: ExecutionQualityResult[]

@@ -5,7 +5,7 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 
-const source = readFileSync(new URL('../src/utils/asset-load-recovery.ts', import.meta.url), 'utf8')
+const source = readFileSync(new URL('../src/utils/recovery/asset-load-recovery.ts', import.meta.url), 'utf8')
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS },
 })
@@ -26,8 +26,8 @@ function harness() {
     },
     require(name) {
       if (name === '@arco-design/web-vue') return { Modal: { warning: config => prompts.push(config) } }
-      if (name === './system-error-reporter') return { reportFrontendError: (...args) => reports.push(args) }
-      { if (['@/utils/load-error', '@/utils/api-response'].includes(name)) return loadFeedbackModule(name); throw new Error(`Unexpected dependency: ${name}`) }
+      if (name === '@/utils/recovery/system-error-reporter') return { reportFrontendError: (...args) => reports.push(args) }
+      { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(name)) return loadFeedbackModule(name); throw new Error(`Unexpected dependency: ${name}`) }
     },
   })
   exports.setupAssetLoadRecovery({ onError: listener => { routeError = listener } })

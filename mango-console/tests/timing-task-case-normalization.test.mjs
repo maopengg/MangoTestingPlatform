@@ -13,13 +13,13 @@ function actual(file, dependencies = {}) {
   const exports = {}, source = ts.transpileModule(readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   new Function('exports', 'require', source)(exports, name => {
     if (name in dependencies) return dependencies[name]
-    if (name === '@/utils/api-response') return actual(path.resolve('src/utils/api-response.ts'))
-    { if (['@/utils/load-error', '@/utils/api-response'].includes(name)) return loadFeedbackModule(name); throw Error('Unexpected dependency ' + name) }
+    if (name === '@/utils/request/api-response') return actual(path.resolve('src/utils/request/api-response.ts'))
+    { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(name)) return loadFeedbackModule(name); throw Error('Unexpected dependency ' + name) }
   })
   return exports
 }
 const { parseTaskCaseConfig } = actual(path.join(base, 'task-config.ts'))
-const records = actual(path.join(base, 'case-records.ts'), { '@/utils/business-format': actual('src/utils/business-format.ts') })
+const records = actual(path.join(base, 'case-records.ts'), { '@/utils/formatting/business-format': actual('src/utils/formatting/business-format.ts') })
 const row = (overrides = {}) => ({ id: 0, name: 'Example task', execution_scope: 'manual', case_types: [0, 1], execution_scenes: ['regression'],
   project_product: { id: 0, name: 'Example product', project: { id: 0, name: 'Example project' } }, module: { id: 0, name: 'Example module', full_path: 'Example/Module' }, ...overrides })
 const ok = data => ({ code: 200, msg: 'ok', data, totalSize: Array.isArray(data) ? data.length : 1 })
@@ -46,9 +46,9 @@ function page(overrides = {}, getEnum = async () => {}) {
   const h = harness('index', 'taskConfig,taskConfigLoading,taskConfigError,initializeTaskCases,loadTaskConfig,enumError,enumLoading,loadEnums,addForm,boundFilter,ruleFilter,rulePagination,candidatePagination,pagination,candidateCases,boundRows,ruleCases,ruleSelectedCount,ownerOptions,boundModuleOptions,addSelectionKeys,selectedRowKeys,boundCaseKeySet,boundCaseKeysError,candidateError,boundError,ruleError,ownerError,boundModuleError,bindingError,deletionError,candidateLoading,boundLoading,ruleLoading,ownerLoading,boundModuleLoading,addLoading,deleteLoading,writeBusy,deletingIds,loadCandidateCases,loadBoundCaseKeys,doRefresh,loadRuleCases,getNickName,loadBoundPytestModules,onAddSelectedCases,onDelete,changeType,isCandidateSelectable', {
     base, props: { taskId: 1 }, api,
     modules: { vue: { ...vue, onMounted: callback => callbacks.mount.push(callback), onActivated: callback => callbacks.activate.push(callback), onDeactivated: callback => callbacks.deactivate.push(callback), onBeforeUnmount: callback => callbacks.unmount.push(callback) },
-      'vue-router': { useRoute: () => route }, '@/hooks/table': actual('src/hooks/table.ts', { vue }),
+      'vue-router': { useRoute: () => route }, '@/hooks/table/table': actual('src/hooks/table/table.ts', { vue }),
       '@/store/modules/user': { default: () => user }, '@/store/modules/permission': { default: () => permission },
-      '@/hooks/useDisplayDensity': { scaleDensityLength: value => value },
+      '@/hooks/app/useDisplayDensity': { scaleDensityLength: value => value },
       '@/store/modules/get-enum': { useEnum: () => ({ test_case_type: [], getEnum }) },
       '@arco-design/web-vue': { Message: Object.fromEntries(['error','success','warning'].map(name => [name, value => messages.push([name,value])])),
         Modal: { confirm(options) { const handle = { options, closed: false, close() { this.closed = true } }; confirms.push(handle); return handle } } },
@@ -76,8 +76,9 @@ test('candidate, option, key and rule parsers reject invalid responses instead o
   for (const parser of [records.parseCandidateCases, records.parseTaskCaseOptions, records.parseBoundCaseKeys, records.parseBoundCases, records.parseRuleCases]) {
     assert.throws(() => parser({ code: 403, data: [] })); assert.throws(() => parser(ok({})))
   }
-  assert.throws(() => records.parseTaskCaseOptions(ok([{ key: 0, title: 'A' }, { key: '0', title: 'B' }])))
-  const candidate = records.parseCandidateCases(ok([{ key: 0, title: 'Example', module: null, published_release_id: '90071992547409931234', release_options: ['omit'] }]))[0]
+  assert.throws(() => records.parseTaskCaseOptions(ok([{ value: 0, label: 'A' }, { value: '0', label: 'B' }])))
+  assert.throws(() => records.parseTaskCaseOptions(ok([{ key: 0, title: 'Old shape' }])))
+  const candidate = records.parseCandidateCases(ok([{ value: 0, label: 'Example', module: null, published_release_id: '90071992547409931234', release_options: ['omit'] }]))[0]
   assert.equal(candidate.key, 0); assert.equal(candidate.published_release_id, '90071992547409931234'); assert.equal('release_options' in candidate, false)
   assert.equal(records.taskCaseLeaf([8, 0]), 0); assert.equal(records.taskCaseLeaf(null), '')
 })
@@ -164,13 +165,16 @@ test('rule failure retains data and an older response cannot replace the latest 
 })
 test('owner and module options have independent loading, failures, retry and product context guards', async t => {
   const pending = deferred(); let fail = true
-  const h = page({ getUserName: () => fail ? Promise.reject(Error('network')) : Promise.resolve(ok([{ key: 0, title: 'Example' }])), getPytestProductName: () => pending.promise }); t.after(h.close)
+  const productOptions = [{ value: 0, label: 'Current Pytest project', children: [{ value: 2, label: 'Module' }] }]
+  const h = page({ getUserName: () => fail ? Promise.reject(Error('network')) : Promise.resolve(ok([{ value: 0, label: 'Example' }])), getPytestProductName: id => id === 0 ? pending.promise : Promise.resolve(ok(productOptions)) }); t.after(h.close)
   h.boundFilter.type = 2; h.boundFilter.projectProduct = 0
   const modules = h.loadBoundPytestModules(0); await h.getNickName()
   assert.equal(h.boundModuleLoading.value, true); assert.equal(h.ownerLoading.value, false); assert.match(h.ownerError.value, /失败/)
-  fail = false; await h.getNickName(); assert.equal(h.ownerOptions.value[0].key, 0); assert.equal(h.ownerError.value, '')
-  h.boundFilter.projectProduct = 2; pending.resolve(ok([{ key: 0, title: 'Old product module' }])); await modules
+  fail = false; await h.getNickName(); assert.equal(h.ownerOptions.value[0].value, 0); assert.equal(h.ownerError.value, '')
+  h.boundFilter.projectProduct = 2; pending.resolve(ok([{ value: 0, label: 'Old product module' }])); await modules
   assert.deepEqual(h.boundModuleOptions.value, []); assert.equal(h.boundModuleLoading.value, false)
+  await h.loadBoundPytestModules(2)
+  assert.deepEqual(h.boundModuleOptions.value, [{ value: 0, label: 'Current Pytest project' }])
 })
 test('each identity dimension invalidates old reads, selection and confirmation without authorizing writes in the frontend', async t => {
   for (const change of [h => h.user.userId++, h => h.user.roleId++, h => h.user.token = 'example-new-session', h => h.user.selected_environment++,
@@ -281,7 +285,7 @@ test('rejected obsolete reads do not replace current configuration errors', asyn
   pending.reject(Error('old failure')); await old; assert.equal(h.taskConfigError.value, error); assert.equal(h.taskConfigLoading.value, false)
 })
 test('configuration contains real static columns without creating form or table state at module import', () => {
-  const config = actual(path.join(base, 'config.ts'), { '@/hooks/table': {
+  const config = actual(path.join(base, 'config.ts'), { '@/hooks/table/table': {
     useTable() { throw Error('Unexpected page state at module scope') }, useTableIndexColumn: () => ({ key: 'index', width: 100, align: 'center' }), useTableColumn: value => value,
   } })
   assert.equal('formItems' in config, false); assert.equal(config.tableColumns.find(column => column.key === 'actions').width, 160)

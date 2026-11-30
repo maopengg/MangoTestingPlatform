@@ -24,8 +24,8 @@ function setup(api = {}) {
       'vue-router': { useRoute: () => route, useRouter: () => ({ push() {}, back() {} }) },
       '@/store/modules/user': { default: () => ({ userId: 1, roleId: 1, token: 'fixture', selected_environment: 0 }) },
       '@/api/perf': { getPerfRunOverview: async () => envelope(overview()), getPerfRunMetrics: async () => metricPage([]), unsubscribePerfRun: async () => envelope({}), ...api },
-      echarts: {}, '@/utils/chartDensity': { makeChartDensityAware: value => value },
-      '@/hooks/use-page-polling': { usePagePolling: () => ({ start() {}, stop() {}, pause() {}, resume() {}, isAvailable: () => true }) },
+      echarts: {}, '@/utils/chart/chart-density': { makeChartDensityAware: value => value },
+      '@/hooks/request/use-page-polling': { usePagePolling: () => ({ start() {}, stop() {}, pause() {}, resume() {}, isAvailable: () => true }) },
     },
   })
   return { ...h, records: h.load('records.ts'), metrics: h.load('metrics.ts') }

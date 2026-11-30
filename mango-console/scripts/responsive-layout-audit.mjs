@@ -14,12 +14,13 @@ const requiredFoundation = [
   ['src/layouts/MainLayout.vue', 'container-type: inline-size'],
   ['src/router/guard/flexMainHeight.ts', 'router.afterEach'],
   ['src/main.ts', 'applyDisplayDensity(DisplayDensity.AUTO)'],
-  ['src/hooks/useDisplayDensity.ts', 'document.documentElement.clientWidth'],
-  ['src/layouts/index.ts', "app.component('a-table', DensityTable)"],
-  ['src/layouts/index.ts', "app.component('a-table-column', DensityTableColumn)"],
-  ['src/layouts/index.ts', "app.component('a-modal', DensityModal)"],
-  ['src/layouts/index.ts', "app.component('a-drawer', DensityDrawer)"],
-  ['src/layouts/index.ts', "app.component('a-avatar', DensityAvatar)"],
+  ['src/hooks/app/useDisplayDensity.ts', 'document.documentElement.clientWidth'],
+  ['src/layouts/index.ts', 'registerDensityComponents(app)'],
+  ['src/layouts/adapters/density-components.ts', "app.component('a-table', DensityTable)"],
+  ['src/layouts/adapters/density-components.ts', "app.component('a-table-column', DensityTableColumn)"],
+  ['src/layouts/adapters/density-components.ts', "app.component('a-modal', DensityModal)"],
+  ['src/layouts/adapters/density-components.ts', "app.component('a-drawer', DensityDrawer)"],
+  ['src/layouts/adapters/density-components.ts', "app.component('a-avatar', DensityAvatar)"],
   ['src/components/table/TableSearchPanel.vue', 'scaleDensityPixels(MIN_CELL_WIDTH)'],
 ]
 
@@ -78,7 +79,7 @@ const sourceFiles = await walk(sourceRoot, /\.(vue|ts|tsx|js|jsx)$/)
 for (const file of sourceFiles) {
   const source = await readFile(file, 'utf8')
   const relativePath = path.relative(root, file)
-  if (relativePath !== 'src/layouts/index.ts') {
+  if (relativePath !== 'src/layouts/adapters/density-components.ts') {
     for (const match of source.matchAll(
       /from\s+['"]@arco-design\/web-vue\/es\/(?:table|table\/table-column|modal|drawer|avatar)['"]/g
     )) {

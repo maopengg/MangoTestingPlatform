@@ -17,7 +17,7 @@ from src.apps.system.api.views.cache_data import CacheDataCRUD, CacheDataViews, 
 from src.apps.system.exceptions import SystemError
 from src.apps.system.models import CacheData
 from src.apps.system.services.catalog.assertion_catalog import AssertionCatalogService
-from src.apps.system.services.socket_link.consumer import UIConsumer
+from src.apps.system.services.websocket.consumer import UIConsumer
 from src.apps.system.services.configuration.system_config import DATA_FACTORY_VALIDATION_ENVIRONMENTS_KEY, EXECUTOR_API_MAX_RUNTIME_MINUTES_KEY, EXECUTOR_PYTEST_MAX_RUNTIME_MINUTES_KEY, EXECUTOR_TIMEOUT_DEFAULT_MINUTES, EXECUTOR_UI_CASE_MAX_RUNTIME_MINUTES_KEY, EXECUTOR_UI_PAGE_STEP_MAX_RUNTIME_MINUTES_KEY, SQL_SLOW_QUERY_THRESHOLD_SECONDS_DEFAULT, SQL_SLOW_QUERY_THRESHOLD_SECONDS_KEY, TEST_SUITE_STUCK_RESET_MINUTES_DEFAULT, TEST_SUITE_STUCK_RESET_MINUTES_KEY, TEST_SUITE_TIMEOUT_RETRY_COUNT_DEFAULT, TEST_SUITE_TIMEOUT_RETRY_COUNT_KEY, SYSTEM_CONFIG_REGISTRY, SystemConfigService
 from src.apps.task_center.api.serializers.tasks import TasksSerializers
 from src.apps.task_center.services.selection.api_case_binding import ApiCaseTaskBindingService

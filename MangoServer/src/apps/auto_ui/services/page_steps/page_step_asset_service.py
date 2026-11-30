@@ -19,9 +19,7 @@ class PageStepAssetService:
             project_node = project_map.setdefault(
                 project.id,
                 {
-                    "key": f"project:{project.id}",
                     "value": f"project:{project.id}",
-                    "title": project.name,
                     "label": project.name,
                     "id": project.id,
                     "node_type": "project",
@@ -30,9 +28,7 @@ class PageStepAssetService:
             )
             project_node["children"].append(
                 {
-                    "key": product.id,
                     "value": product.id,
-                    "title": product.name,
                     "label": product.name,
                     "id": product.id,
                     "node_type": "project_product",
@@ -60,9 +56,7 @@ class PageStepAssetService:
         modules = queryset.select_related("parent", "parent__parent").filter(id__in=module_ids).order_by("sort", "id")
         return [
             {
-                "key": item.id,
                 "value": item.id,
-                "title": cls._module_path(item),
                 "label": cls._module_path(item),
                 "name": item.name,
                 "level": item.level,
@@ -109,9 +103,7 @@ class PageStepAssetService:
         project_product = step.project_product
         project = project_product.project
         return {
-            "key": step.id,
             "value": step.id,
-            "title": step.name,
             "label": step.name,
             "step_id": step.id,
             "step_name": step.name,

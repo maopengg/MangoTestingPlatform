@@ -1,3 +1,4 @@
+import { readApiOptionResponse, type ApiOption } from '@/api/option-response'
 import { deleted, get, post, put } from '@/api/http'
 
 export function postApiImportUrl(data: object) {
@@ -9,15 +10,21 @@ export function postApiImportUrl(data: object) {
   })
 }
 
-export function getApiInfoName(moduleId: any) {
-  return get({
+export type ApiInfoNameOption = ApiOption & {
+  published_revision_id?: string | number | null
+  published_version_label?: string | null
+  disabled?: boolean
+}
+
+export function getApiInfoName(moduleId: string | number) {
+  return get<ApiInfoNameOption[]>({
     url: '/api/info/name',
     data: () => {
       return {
         module_id: moduleId,
       }
     },
-  })
+  }).then(readApiOptionResponse)
 }
 
 export function getApiInfo(data: object) {

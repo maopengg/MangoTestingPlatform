@@ -148,7 +148,8 @@ def register_case_crud_tools(mcp):
         SQL 的 key 支持单个缓存变量，也支持 id,name 这种英文逗号分隔多 key；查询结果取第一行，按列名优先、列顺序兜底写入多个缓存变量。
         先调用 list_data_factory_datasource_aliases 查询数据库。
         scenario_layer 表示测试层级：0=接口/组件级（单个接口或组件）、1=模块级（同一模块内多个接口、组件协作）、2=端到端（跨多个模块的完整业务链路）。
-        层级按业务覆盖范围判断，不因多步骤、工厂或SQL自动升级。scenario_tags 使用 API、UI、Pytest 和定时任务共用的执行场景枚举。
+        层级按业务覆盖范围判断，不因多步骤、工厂或SQL自动升级。
+        scenario_tags：常规验证可多选并搭配生产巡检或生产回归，两种生产标签互斥；稳定性监测、临时验证、性能测试、效果评测须单独选择。
         production_inspection=生产巡检，仅用于 GET 或 POST 不提交数据的查询接口，不允许包含数据库增删改。
         production_regression=生产回归，可包含增删改接口，但不允许任何数据库操作。
         未提供 case_people_id 时默认使用当前 MCP APIKey/JWT 对应用户作为负责人。
@@ -208,6 +209,7 @@ def register_case_crud_tools(mcp):
     ) -> dict:
         """更新 API case 主体配置。module_id 可修改所属模块，case_people_id 可修改负责人；复杂字段格式见 get_api_case_schema.api_case_fields。
 
+        scenario_tags：常规验证可多选并搭配生产巡检或生产回归，两种生产标签互斥；稳定性监测、临时验证、性能测试、效果评测须单独选择。
         默认开启的请求头无需重复勾选；front_headers=[] 时回退产品默认项，非空时仅使用所选项、不合并默认项；场景 headers 非空时整体替代 Case 请求头。
         本工具修改编辑态，不更新已有修订的请求头快照；固定修订中的变量仍在运行时替换。
         front_public/front_auth_config 为 ID 数组，只决定加载范围，不改变平台已有变量类型加载顺序。

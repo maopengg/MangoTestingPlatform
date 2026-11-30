@@ -1,5 +1,5 @@
 import type { Ref } from 'vue'
-import { reportLoadError, runLoadRequest } from '@/utils/load-error'
+import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
 
 /** A query owns one region; invalidation abandons responses, not the physical HTTP request. */
 export function createReportQuery(available: () => boolean, context: () => string) {

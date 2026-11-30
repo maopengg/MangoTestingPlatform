@@ -25,6 +25,7 @@ class BaseHttpClient:
     ):
 
         self.base_url = base_url
+        self.timeout = timeout
         self.log = logger
         self.proxy = self._normalize_proxy(proxy)
 

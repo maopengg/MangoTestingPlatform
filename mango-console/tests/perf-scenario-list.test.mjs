@@ -17,8 +17,8 @@ const row = (patch = {}) => ({
 const response = (rows = [row()], total = rows.length) => ({ code: 200, data: rows, totalSize: total })
 function paginationModule() {
   const exports = {}
-  const source = ts.transpileModule(readFileSync('src/hooks/table.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
-  new Function('exports', 'require', source)(exports, id => { if (id === 'vue') return vue; { if (['@/utils/load-error', '@/utils/api-response'].includes(id)) return loadFeedbackModule(id); throw new Error('Unmocked pagination module ' + id) } })
+  const source = ts.transpileModule(readFileSync('src/hooks/table/table.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+  new Function('exports', 'require', source)(exports, id => { if (id === 'vue') return vue; { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(id)) return loadFeedbackModule(id); throw new Error('Unmocked pagination module ' + id) } })
   return exports
 }
 function setup(api = {}) {
@@ -35,7 +35,7 @@ function setup(api = {}) {
     base, modules: {
       vue: { ...vue, onMounted: fn => life.mount.push(fn), onBeforeUnmount: fn => life.unmount.push(fn), onActivated: fn => life.activate.push(fn), onDeactivated: fn => life.deactivate.push(fn) },
       'vue-router': { useRoute: () => route, useRouter: () => ({ push: value => navigations.push(value) }) },
-      '@/store/modules/user': { default: () => user }, '@/hooks/table': paginationModule(),
+      '@/store/modules/user': { default: () => user }, '@/hooks/table/table': paginationModule(),
       '@arco-design/web-vue': { Message: { success: text => messages.push(['success', text]), error: text => messages.push(['error', text]) },
         Modal: { confirm: options => { const modal = { options, closed: false, close() { modal.closed = true } }; confirmations.push(modal); return modal } } },
       '@/api/perf': {

@@ -22,6 +22,7 @@ from mangotools.contracts import TestSuiteDetailResultContract
 from src.network import socket_conn
 from mangotools.enums import ActuatorPytestEventEnum
 from src.services.pytest.git_workspace import PytestGitWorkspace
+from src.services.notifications.policy import execution_notification_level
 from src.settings import settings
 from src.tools import project_dir
 from src.tools.json_tools import json_dumps
@@ -137,13 +138,14 @@ class TestCase:
             func_args = self.case_result
         await socket_conn.async_send(
             code=200 if self.case_result.status else 300,
+            level=execution_notification_level(self.case_result.status),
             msg=f'pytest用例<{self.case_model.name}>测试完成',
             is_notice=ClientTypeEnum.WEB,
             func_name=func_name,
             func_args=func_args,
             user=self.case_model.send_user,
         )
-        send_global_msg(f'pytest用例<{self.case_model.name}>测试完成')
+        send_global_msg(f'pytest用例<{self.case_model.name}>测试完成', level=execution_notification_level(self.case_result.status))
 
     async def pytest_test_case(self, **kwargs):
         """

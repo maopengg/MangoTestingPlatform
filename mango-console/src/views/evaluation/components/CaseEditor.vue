@@ -410,7 +410,7 @@
   />
 </template>
 <script setup lang="ts">
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 
   import EvaluationDrawer from './EvaluationDrawer.vue'
   import {
@@ -459,7 +459,7 @@ import { reportLoadError } from '@/utils/load-error'
   import GraderEditor from './GraderEditor.vue'
   import ExtractionEditor from './ExtractionEditor.vue'
   import ItemSelectionDrawer from './ItemSelectionDrawer.vue'
-  import ProductModuleSelect from '@/components/business/ProductModuleSelect.vue'
+  import ProductModuleSelect from '@/components/business/navigation/ProductModuleSelect.vue'
   import QualityGateEditor from './QualityGateEditor.vue'
   import {
     configSteps,

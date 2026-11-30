@@ -17,7 +17,7 @@ from src.services.ui.element_locator_engine import UiElementLocatorEngine
 from src.services.ui.live_stream.environment import ensure_live_stream_supported
 from src.services.ui.live_stream import UiLiveStreamManager, UiRuntimeRegistry
 from src.services.ui.page_steps import PageSteps
-from mangotools.enums import ClientTypeEnum
+from mangotools.enums import ClientTypeEnum, NotificationLevelEnum
 from src.network import ActuatorUiEventEnum, socket_conn
 from src.tools import project_dir
 from src.tools.log_collector import log
@@ -123,7 +123,7 @@ class UiLiveWorkspaceManager:
                         auth_cache_signature=auth_cache_signature,
                     )
                 await cls._notify_status(command, "ready")
-                send_global_msg(f"UI实时工作区已打开：{runtime_data.name}")
+                send_global_msg(f"UI实时工作区已打开：{runtime_data.name}", level=NotificationLevelEnum.SUCCESS)
         except Exception as error:
             await ActuatorSystemErrorReporter.report(error, 'services/ui/live_workspace:start')
             await cls._notify_status(command, "failed", str(error) or type(error).__name__)
@@ -135,6 +135,7 @@ class UiLiveWorkspaceManager:
         try:
             await socket_conn.async_send(
                 code=200 if status == "ready" else 300,
+                level=NotificationLevelEnum.SUCCESS if status == 'ready' else NotificationLevelEnum.ERROR,
                 msg="UI实时工作区准备完成" if status == "ready" else "UI实时工作区初始化失败",
                 is_notice=ClientTypeEnum.WEB,
                 user=runtime_data.get("send_user"),
@@ -309,6 +310,7 @@ class UiLiveWorkspaceManager:
             await socket_conn.async_send(
                 code=200,
                 msg="UI实时工作区已关闭",
+                level=NotificationLevelEnum.INFO,
                 is_notice=ClientTypeEnum.WEB,
                 user=state.send_user,
                 func_name=ActuatorUiEventEnum.LIVE_WORKSPACE_STATUS.value,

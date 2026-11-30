@@ -8,7 +8,7 @@ import { deferred, flush, harness } from './helpers/case-details-harness.mjs'
 
 const base = path.resolve('src/views/functional-test/defect')
 const paginationModule = {}
-new Function('exports', 'require', ts.transpileModule(readFileSync('src/hooks/table.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(paginationModule, id => { assert.equal(id, 'vue'); return vue })
+new Function('exports', 'require', ts.transpileModule(readFileSync('src/hooks/table/table.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(paginationModule, id => { assert.equal(id, 'vue'); return vue })
 const stats = (n = 1) => ({ open_count: n, my_pending_count: n, serious_count: n, resolved_pending_count: n })
 const row = (extra = {}) => ({ id: 11, defect_no: 'DEF-11', title: 'Example defect', status: 2, priority: 1, severity: 2, source_type: 0, defect_type: 0,
   project_product: { id: 2, name: 'Product', project: { id: 1, name: 'Project' } }, module: { id: 3, name: 'Leaf', full_path: 'Parent/Child/Leaf' },
@@ -29,14 +29,14 @@ function fixture(api = {}, options = {}) {
     base, api: {
       getFunctionalDefects: async query => { reads.push(query); return api.getFunctionalDefects ? api.getFunctionalDefects(query) : { data: [row()], totalSize: 45 } },
       getFunctionalDefectStats: async query => { statsReads.push(query); return api.getFunctionalDefectStats ? api.getFunctionalDefectStats(query) : { data: stats() } },
-      getUserName: api.getUserName ?? (async () => ({ data: [{ key: 4, title: 'Owner' }] })),
+      getUserName: api.getUserName ?? (async () => ({ data: [{ value: 4, label: 'Owner' }] })),
       getFunctionalPlans: async query => { planReads.push(query); return api.getFunctionalPlans ? api.getFunctionalPlans(query) : { data: [{ id: 8, name: 'Plan' }] } },
       putFunctionalDefect: async body => { writes.push(body); return api.putFunctionalDefect ? api.putFunctionalDefect(body) : { data: row(body) } },
       transitionFunctionalDefect: async body => { writes.push(body); return api.transitionFunctionalDefect ? api.transitionFunctionalDefect(body) : { data: row(body) } },
       deleteFunctionalDefect: async id => { deletes.push(id); return api.deleteFunctionalDefect?.(id) },
     }, modules: {
       vue: { ...vue, onMounted: fn => hooks.mount.push(fn), onActivated: fn => hooks.activate.push(fn), onDeactivated: fn => hooks.stop.push(fn), onBeforeUnmount: fn => hooks.unmount.push(fn) },
-      'vue-router': { useRoute: () => route }, '@/hooks/table': paginationModule,
+      'vue-router': { useRoute: () => route }, '@/hooks/table/table': paginationModule,
       '@/store/modules/user': { default: () => user }, '@/store/modules/get-enum': { useEnum: () => enums },
       '@arco-design/web-vue': { Modal: { warning: config => { const dialog = { config, closed: false, close() { this.closed = true; config.onClose?.() } }; confirmations.push(dialog); return dialog } } },
     },
@@ -145,11 +145,11 @@ test('cached deactivation ignores old reads and initial activation does not dupl
 
 test('users and enum failure do not block the list and each has retry feedback', async () => {
   let fail = true
-  const f = fixture({ getUserName: async () => { if (fail) throw Error('Offline'); return { data: [{ key: 4, title: 'Owner' }] } } }, { getEnum: async () => { if (fail) throw Error('Offline') } })
+  const f = fixture({ getUserName: async () => { if (fail) throw Error('Offline'); return { data: [{ value: 4, label: 'Owner' }] } } }, { getEnum: async () => { if (fail) throw Error('Offline') } })
   try {
     await f.mount(); assert.equal(f.rows.value.length, 1); assert.equal(f.usersError.value, true); assert.equal(f.enumsError.value, true)
     assert.equal(f.usersLoading.value, false); assert.equal(f.enumsLoading.value, false)
-    fail = false; await Promise.all([f.loadUsers(), f.loadEnums()]); assert.equal(f.usersError.value, false); assert.equal(f.enumsError.value, false); assert.equal(f.userOptions.value[0].key, 4)
+    fail = false; await Promise.all([f.loadUsers(), f.loadEnums()]); assert.equal(f.usersError.value, false); assert.equal(f.enumsError.value, false); assert.equal(f.userOptions.value[0].value, 4)
   } finally { f.cleanup() }
 })
 

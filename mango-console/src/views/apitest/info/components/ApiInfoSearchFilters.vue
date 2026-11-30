@@ -22,24 +22,22 @@
         v-model="item.value"
         :multiple="item.multiple"
         :max-tag-count="item.multiple ? 1 : undefined"
-        :field-names="item.key === 'protocol_type' ? undefined : fieldNames"
         :options="optionsFor(item)"
         :loading="item.key === 'update_user' && usersLoading"
         :placeholder="item.placeholder"
         allow-clear
         allow-search
-        value-key="key"
         @change="emit('search')"
       />
     </a-form-item>
   </a-form>
 </template>
 <script lang="ts" setup>
-  import MangoSearchSelect from '@/components/business/MangoSearchSelect.vue'
+  import MangoSearchSelect from '@/components/forms/MangoSearchSelect.vue'
   import type { FormItem } from '@/types/components'
   import type { UserOption } from '../types'
   import type { useEnum } from '@/store/modules/get-enum'
-  import ProductModuleSelect from '@/components/business/ProductModuleSelect.vue'
+  import ProductModuleSelect from '@/components/business/navigation/ProductModuleSelect.vue'
   import { resolveSearchFilterOptions } from '../../search-filter-options'
 
   const enumKeys: Record<string, string> = {
@@ -52,7 +50,6 @@
     userList: UserOption[]
     usersLoading?: boolean
     enumStore: ReturnType<typeof useEnum>
-    fieldNames: Record<string, string>
     projectProductId?: string | number | null
   }>()
   const emit = defineEmits(['search', 'reset'])

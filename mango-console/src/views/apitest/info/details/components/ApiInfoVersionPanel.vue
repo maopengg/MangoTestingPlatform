@@ -156,9 +156,9 @@
 <script setup lang="ts">
   import { computed, onBeforeUnmount, onDeactivated, onActivated, ref, watch } from 'vue'
   import { Message, Modal } from '@arco-design/web-vue'
-  import ApiVersionCompareDrawer from '@/components/business/ApiVersionCompareDrawer.vue'
-  import ExecutionResultHistoryDrawer from '@/components/business/ExecutionResultHistoryDrawer.vue'
-  import type { ApiVersionCompareTarget } from '@/types/api-test/version-compare'
+  import ApiVersionCompareDrawer from '@/components/business/apitest/ApiVersionCompareDrawer.vue'
+  import ExecutionResultHistoryDrawer from '@/components/business/execution/ExecutionResultHistoryDrawer.vue'
+  import type { ApiVersionCompareTarget } from '@/types/apitest/version-compare'
   import {
     checkoutApiInfoRevision,
     createApiInfoRevision,
@@ -167,17 +167,17 @@
     getApiInfoRevisionList,
     publishApiInfoRevision,
   } from '@/api/apitest/info-version'
-  import type { ApiInfoRevisionListItem } from '@/types/api-test/info-version'
-  import { parseApiInfoRevisionPayload } from '@/types/api-test/info-revision-payload'
+  import type { ApiInfoRevisionListItem } from '@/types/apitest/info-version'
+  import { parseApiInfoRevisionPayload } from '@/types/apitest/info-revision-payload'
 
   import {
     cloneLosslessJson,
     isLosslessJsonNumber,
     stringifyLosslessJson,
-  } from '@/utils/lossless-json'
+  } from '@/utils/serialization/lossless-json'
   import { apiInfoEditableFields } from '../config'
   import type { ApiInfoRecord, ApiVersionSelection } from '../types'
-  import type { ApiInfoRevisionDetail } from '@/types/api-test/info-version'
+  import type { ApiInfoRevisionDetail } from '@/types/apitest/info-version'
 
   const props = defineProps<{
     apiInfoId: number | string

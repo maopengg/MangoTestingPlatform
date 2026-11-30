@@ -11,12 +11,12 @@
     <mango-panel-spin :loading="editorLoading" class="mango-task-group-editor__spin">
       <a-form :model="form" :disabled="editorLocked" layout="horizontal" class="mango-task-group-editor">
         <div class="mango-task-group-editor__configuration">
-          
-          
-          
-          
-          
-          
+
+
+
+
+
+
         <section class="mango-task-group-editor__section">
           <header class="mango-task-group-editor__section-header">
             <div>
@@ -61,7 +61,6 @@
                 multiple
                 allow-search
                 :max-tag-count="1"
-                :field-names="fieldNames"
                 :options="availableTimings"
                 :loading="timingsLoading"
                 placeholder="请选择定时策略"
@@ -73,7 +72,6 @@
                 v-model="form.test_envs"
                 multiple
                 :max-tag-count="1"
-                :field-names="fieldNames"
                 :options="environmentOptions"
                 :loading="enumsLoading"
                 placeholder="请选择测试环境"
@@ -86,7 +84,6 @@
                 v-model="form.case_types"
                 multiple
                 :max-tag-count="1"
-                :field-names="fieldNames"
                 :options="caseTypeOptions"
                 placeholder="留空表示全部类型"
               />
@@ -97,7 +94,6 @@
                 v-model="form.execution_scenes"
                 multiple
                 :max-tag-count="1"
-                :field-names="fieldNames"
                 :options="mutuallyExclusiveSceneOptions"
                 placeholder="请选择执行场景"
               />
@@ -107,7 +103,6 @@
                 :disabled="editorLocked"
                 v-model="form.case_people"
                 allow-search
-                :field-names="fieldNames"
                 :options="availableUsers"
                 :loading="usersLoading"
                 placeholder="请选择负责人"
@@ -128,13 +123,13 @@
                 v-model="form.notice_group"
                 allow-clear
                 :options="availableNotices"
-                :field-names="fieldNames"
+
                 :loading="noticesLoading"
                 placeholder="可先选择，开启通知后生效"
               />
             </a-form-item>
             <a-form-item v-if="editingId === null" label="报告保留策略">
-              <a-select :disabled="editorLocked" v-model="form.new_task_report_retention_policy" :field-names="fieldNames"
+              <a-select :disabled="editorLocked" v-model="form.new_task_report_retention_policy"
                 :options="retentionOptions"
                 :loading="enumsLoading" />
             </a-form-item>
@@ -154,7 +149,7 @@
             请先选择项目/产品，再选择需要拆分的模块
           </div>
           <div v-else class="mango-task-group-editor__tree">
-            
+
             <a-tree
               v-model:expanded-keys="expandedModuleKeys"
               :checked-keys="form.module_ids"
@@ -224,21 +219,20 @@
 </template>
 
 <script setup lang="ts">
-  import { requestFailureMessage, reportLoadError } from '@/utils/load-error'
+  import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import { useRoute } from 'vue-router'
 import useUserStore from '@/store/modules/user'
 import usePermissionStore from '@/store/modules/permission'
 import { useEnum } from '@/store/modules/get-enum'
-import { fieldNames } from '@/setting'
-import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
-import { getUserModuleTree } from '@/api/system/module'
-import { getSystemTimingList } from '@/api/system/time'
-import { getSystemNoticeName } from '@/api/system/notice_group'
+import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
+import { getUserModuleTree } from '@/api/system/projects/module'
+import { getSystemTimingList } from '@/api/system/operations/time'
+import { getSystemNoticeName } from '@/api/system/resources/notice-group'
 import { getUserName } from '@/api/user/user'
-import { createScheduledTaskGroup, getScheduledTaskGroupDetail, previewScheduledTaskGroup, updateScheduledTaskGroup } from '@/api/system/tasks'
-import type { NavigationCreateSelection } from '@/utils/navigation-create-defaults'
+import { createScheduledTaskGroup, getScheduledTaskGroupDetail, previewScheduledTaskGroup, updateScheduledTaskGroup } from '@/api/system/scheduling/tasks'
+import type { NavigationCreateSelection } from '@/components/business/navigation/navigation-create-defaults'
 import { taskEditorId, taskEditorResponse, readTaskEditorOptions, taskEditorSelectedOptions, type TaskEditorId, type TaskEditorOption } from '../task-editor-records'
 import { taskListId } from '../task-list-records'
 import { DEFAULT_TASK_NAME_TEMPLATE, createTaskGroupDraft, readTaskGroupDraft, readTaskGroupEditorDetail, taskGroupPayload, validateTaskGroupDraft, groupSceneOptions,
@@ -272,7 +266,7 @@ const metadataLoading = computed(() => usersLoading.value || timingsLoading.valu
 const editorLocked = computed(() => editorLoading.value || !detailReady.value || previewLoading.value || previewVisible.value || saveLoading.value)
 const enumOptions = (value: unknown) => readTaskEditorOptions(value ?? [])
 const environmentOptions = computed(() => enumOptions(enumStore.environment_type))
-const caseTypeOptions = computed(() => enumOptions(enumStore.test_case_type).map(item => ({ ...item, disabled: [3,4].includes(Number(item.key)) })))
+const caseTypeOptions = computed(() => enumOptions(enumStore.test_case_type).map(item => ({ ...item, disabled: [3,4].includes(Number(item.value)) })))
 const mutuallyExclusiveSceneOptions = computed(() => groupSceneOptions(enumOptions(enumStore.automation_execution_scene), form.test_envs, form.execution_scenes))
 const retentionOptions = computed(() => enumOptions(enumStore.report_retention_policy))
 const availableUsers = computed(() => { const id = taskEditorId(form.case_people); return taskEditorSelectedOptions(userOptions.value || [], id === null ? [] : [id], fallbackUsers.value) })
@@ -336,7 +330,7 @@ function onEnvironmentChange() {
   if (editorLocked.value) return
   if (!enumsReady.value) { pendingEnvironmentSync = true; return }
   pendingEnvironmentSync = false
-  const allowed = new Set(mutuallyExclusiveSceneOptions.value.map(item => String(item.key)))
+  const allowed = new Set(mutuallyExclusiveSceneOptions.value.map(item => String(item.value)))
   form.execution_scenes = form.execution_scenes.filter(scene => allowed.has(scene))
 }
 async function openCreate(selection?: NavigationCreateSelection) {

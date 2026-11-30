@@ -86,8 +86,8 @@ test('late group options from another product cannot overwrite the current produ
   const first = deferred(), second = deferred()
   const h = setupTaskList({ getScheduledTaskGroupOptions: product => product === 1 ? first.promise : product === 2 ? second.promise : Promise.resolve({ code: 200, data: [] }) }); t.after(h.close); await h.mount()
   await h.onSidebarFilterChange({ projectProduct: 1 }); await h.onSidebarFilterChange({ projectProduct: 2 })
-  second.resolve({ code: 200, data: [{ key: 2, title: 'Current' }] }); await flush(); first.resolve({ code: 200, data: [{ key: 1, title: 'Old' }] }); await flush()
-  assert.equal(h.conditionItems.find(item => item.key === 'task_group').optionItems[0].title, 'Current'); assert.equal(h.taskGroupOptionsLoading.value, false)
+  second.resolve({ code: 200, data: [{ value: 2, label: 'Current' }] }); await flush(); first.resolve({ code: 200, data: [{ value: 1, label: 'Old' }] }); await flush()
+  assert.equal(h.conditionItems.find(item => item.key === 'task_group').optionItems[0].label, 'Current'); assert.equal(h.taskGroupOptionsLoading.value, false)
 })
 test('delete uses fixed ID, blocks duplicate confirmation and keeps failed confirmation retryable', async t => {
   const pending = deferred(); let calls = 0
@@ -196,9 +196,9 @@ test('write finishing after the page returns refreshes current data without stal
 })
 test('late owner options after identity switch cannot replace the new identity options', async t => {
   const old = deferred(); let calls = 0
-  const h = setupTaskList({ getUserName: () => ++calls === 1 ? old.promise : Promise.resolve({ code: 200, data: [{ key: 2, title: 'New owner' }] }) }); t.after(h.close)
-  await h.mount(); h.user.userId++; await flush(); assert.equal(h.userOptions.value[0].title, 'New owner')
-  old.resolve({ code: 200, data: [{ key: 1, title: 'Old owner' }] }); await flush(); assert.equal(h.userOptions.value[0].title, 'New owner'); assert.equal(h.usersLoading.value, false)
+  const h = setupTaskList({ getUserName: () => ++calls === 1 ? old.promise : Promise.resolve({ code: 200, data: [{ value: 2, label: 'New owner' }] }) }); t.after(h.close)
+  await h.mount(); h.user.userId++; await flush(); assert.equal(h.userOptions.value[0].label, 'New owner')
+  old.resolve({ code: 200, data: [{ value: 1, label: 'Old owner' }] }); await flush(); assert.equal(h.userOptions.value[0].label, 'New owner'); assert.equal(h.usersLoading.value, false)
 })
 test('delete responses after background or unmount cannot emit stale success', async () => {
   for (const mode of ['background','deactivate','unmount']) {

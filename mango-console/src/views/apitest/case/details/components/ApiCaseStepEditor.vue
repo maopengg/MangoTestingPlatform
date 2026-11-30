@@ -40,20 +40,17 @@
         <template v-else-if="item.type === 'select' && item.key === 'api_info'">
           <a-select
             v-model="item.value"
-            :field-names="fieldNames"
             :options="apiOptions"
             :loading="optionsLoading"
             :placeholder="item.placeholder"
             allow-clear
             allow-search
-            value-key="key"
             @change="loadApiInfoRevisions"
           />
         </template>
         <template v-else-if="item.type === 'select' && item.key === 'pinned_api_info_revision'">
           <a-select
             v-model="item.value"
-            :field-names="fieldNames"
             :options="revisionOptions"
             :placeholder="item.placeholder"
             allow-clear
@@ -65,15 +62,15 @@
   </a-modal>
 </template>
 <script setup lang="ts">
+  import type { ApiOption } from '@/api/option-response'
   import { onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
-  import ProductModuleSelect from '@/components/business/ProductModuleSelect.vue'
-  import ProjectProductSelect from '@/components/business/ProjectProductSelect.vue'
-  import { fieldNames } from '@/setting'
-  import { getFormItems } from '@/utils/datacleaning'
-  import { getApiInfoName, getApiInfoOptions } from '@/api/apitest/info'
-  import { reportLoadError } from '@/utils/load-error'
-  import { postApiCaseDetailed, putApiCaseDetailed } from '@/api/apitest/case_detailed'
+  import ProductModuleSelect from '@/components/business/navigation/ProductModuleSelect.vue'
+  import ProjectProductSelect from '@/components/business/navigation/ProjectProductSelect.vue'
+  import { getFormItems } from '@/utils/forms/values'
+  import { getApiInfoName, getApiInfoOptions, type ApiInfoNameOption } from '@/api/apitest/info'
+  import { reportLoadError } from '@/utils/request/load-error'
+  import { postApiCaseDetailed, putApiCaseDetailed } from '@/api/apitest/case-detailed'
   import type { ApiCaseStep } from '../types'
   import { createStepFormItems } from '../config'
   import ApiCaseStepTimingFields from './ApiCaseStepTimingFields.vue'
@@ -104,15 +101,8 @@
       set: (value) => Object.assign(draft, { [key]: value }),
     })
   }
-  const apiOptions = ref<
-    Array<{
-      key: number
-      title: string
-      published_revision_id?: number
-      published_version_label?: string
-    }>
-  >([])
-  const revisionOptions = ref<Array<{ key: number; title: string }>>([])
+  const apiOptions = ref<ApiInfoNameOption[]>([])
+  const revisionOptions = ref<ApiOption[]>([])
   let optionRequest = 0,
     session = 0
   let executionConfig: Record<string, unknown> = {}
@@ -138,10 +128,10 @@
       is_recovery: Boolean(step?.execution_config?.is_recovery),
     })
     apiOptions.value = step
-      ? [{ key: Number(step.api_info.id), title: step.api_info.name || '' }]
+      ? [{ value: step.api_info.id, label: step.api_info.name || '' }]
       : []
     revisionOptions.value = step?.pinned_api_info_revision
-      ? [{ key: Number(step.pinned_api_info_revision), title: '当前绑定版本' }]
+      ? [{ value: step.pinned_api_info_revision, label: '当前绑定版本' }]
       : []
     visible.value = true
     getModuleApi(moduleId, true)
@@ -168,8 +158,8 @@
       ? getApiInfoName(moduleId)
       : getApiInfoOptions(productId, isCurrent).then((items) => ({
           data: items.map((item) => ({
-            key: item.id,
-            title: `${item.name}（${item.published_revision_id ? `已发布 ${item.published_version_label || ''}`.trim() : '未发布'}）`,
+            value: item.id,
+            label: `${item.name}（${item.published_revision_id ? `已发布 ${item.published_version_label || ''}`.trim() : '未发布'}）`,
             published_revision_id: item.published_revision_id,
             published_version_label: item.published_version_label,
           })),
@@ -181,7 +171,7 @@
           apiOptions.value = [
             ...options,
             ...selectedOptions.filter(
-              (selected) => !options.some((option) => String(option.key) === String(selected.key))
+              (selected) => !options.some((option) => String(option.value) === String(selected.value))
             ),
           ]
         }
@@ -205,15 +195,15 @@
     revisionOptions.value = []
     if (revisionItem) revisionItem.value = ''
     if (!apiInfoId) return
-    const selectedApi = apiOptions.value.find((item: any) => String(item.key) === String(apiInfoId))
+    const selectedApi = apiOptions.value.find(item => String(item.value) === String(apiInfoId))
     if (!selectedApi?.published_revision_id) {
       Message.warning('该接口未发布，不能添加到 Case')
       return
     }
     revisionOptions.value = [
       {
-        key: selectedApi.published_revision_id,
-        title: selectedApi.published_version_label || '当前发布版本',
+        value: selectedApi.published_revision_id,
+        label: selectedApi.published_version_label || '当前发布版本',
       },
     ]
     if (revisionItem) revisionItem.value = selectedApi.published_revision_id

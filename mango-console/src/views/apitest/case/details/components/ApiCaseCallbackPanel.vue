@@ -481,7 +481,7 @@
   )
   const enumStore = useEnum()
   const options = (key: string): Array<{ label: string; value: string }> =>
-    ((enumStore as any)[key] || []).map((item: any) => ({ label: item.title, value: item.key }))
+    ((enumStore as any)[key] || []).map((item: any) => ({ label: item.label, value: item.value }))
   const sourceOptions = computed(() =>
     options('api_callback_source').filter((item) => item.value !== 'raw_body')
   )

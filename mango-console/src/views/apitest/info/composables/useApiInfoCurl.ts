@@ -2,8 +2,8 @@ import { ref } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import { getApiInfo } from '@/api/apitest/info'
 import { getApiHeaders } from '@/api/apitest/headers'
-import { getUserTestObject } from '@/api/system/test_object'
-import { cloneLosslessJson, stringifyLosslessJson } from '@/utils/lossless-json'
+import { getUserTestObject } from '@/api/system/resources/test-object'
+import { cloneLosslessJson, stringifyLosslessJson } from '@/utils/serialization/lossless-json'
 
 const httpMethods: Record<number, string> = {
   0: 'GET',
@@ -163,14 +163,16 @@ export async function buildApiInfoCurl(record: any, environment: number | string
   if (!method) throw new Error('当前请求方法不支持生成 cURL')
   const [url, headers] = await Promise.all([loadUrl(record, environment), loadHeaders(record)])
   appendParams(url, record.params)
-  const parts = [`curl --location ${record.protocol_type === 'sse' ? '--no-buffer ' : ''}--request ${quote(method)} ${quote(url.toString())}`]
+  const parts = [`curl --location --compressed ${record.protocol_type === 'sse' ? '--no-buffer ' : ''}--request ${quote(method)} ${quote(url.toString())}`]
   const bodyParts: string[] = []
   appendBody(bodyParts, record, headers)
   if (record.protocol_type === 'sse' && !Object.keys(headers).some((key) => key.toLowerCase() === 'accept')) {
     headers.Accept = 'text/event-stream'
   }
   Object.entries(headers).forEach(([key, value]) => {
-    if (value !== null && value !== undefined) parts.push(`  --header ${quote(`${key}: ${value}`)}`)
+    if (key.trim().toLowerCase() !== 'accept-encoding' && value !== null && value !== undefined) {
+      parts.push(`  --header ${quote(`${key}: ${value}`)}`)
+    }
   })
   parts.push(...bodyParts)
   return parts.join(' \\\n')

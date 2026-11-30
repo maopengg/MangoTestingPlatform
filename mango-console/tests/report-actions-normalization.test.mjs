@@ -44,7 +44,7 @@ function setup(overrides = {}, settings = {}) {
     vue: { ...vue, onMounted: fn => life.mount.push(fn), onBeforeUnmount: fn => life.unmount.push(fn), onActivated: fn => life.activate.push(fn), onDeactivated: fn => life.deactivate.push(fn) },
     'vue-router': { useRoute: () => route },
     '@/store/modules/user': { useUserStoreContext: () => user },
-    '@/api/system/test_sute_details': requestApi,
+    '@/api/system/reports/test-suite-details': requestApi,
     '@arco-design/web-vue': { Message: Object.fromEntries(['success', 'error', 'warning'].map(name => [name, value => messages.push([name, value])])), Modal: {
       confirm(config) { const handle = { closed: false, close() { this.closed = true; if (settings.cancelOnClose) config.onCancel() } }; confirmations.push({ config, handle }); return handle },
     } },

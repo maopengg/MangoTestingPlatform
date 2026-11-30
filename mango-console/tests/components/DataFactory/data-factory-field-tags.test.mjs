@@ -29,7 +29,7 @@ test('boolean metadata uses numeric classification keys and preserves missing va
     assert.equal(off.key, 0)
     assert.equal(on.label, yes)
     assert.equal(on.key, 1)
-    assert.ok(on.options.some((option) => option.key === on.key))
+    assert.ok(on.options.some((option) => option.value === on.key))
     assert.equal(getFieldTag({}, field).label, '-')
     assert.equal(getFieldTag({}, field).key, null)
   }
@@ -42,10 +42,10 @@ test('database and platform types share stable category keys and full original l
   assert.equal(db.label, 'VARCHAR(1024)')
   assert.equal(platform.label, 'string')
   assert.equal(db.key, platform.key)
-  assert.ok(db.options.some((option) => option.key === db.key))
+  assert.ok(db.options.some((option) => option.value === db.key))
   assert.equal(
     getFieldTag({ platform_type: 'future_type' }, 'platform_type').options.some(
-      (option) => option.key === 'future_type'
+      (option) => option.value === 'future_type'
     ),
     false
   )

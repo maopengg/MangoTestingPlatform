@@ -12,7 +12,7 @@
 <script lang="ts" setup>
   import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
   import TableSearchActions from './TableSearchActions.vue'
-  import { displayDensityScale, scaleDensityPixels } from '@/hooks/useDisplayDensity'
+  import { displayDensityScale, scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
 
   const MIN_CELL_WIDTH = 210
   const MAX_CELL_WIDTH = 250

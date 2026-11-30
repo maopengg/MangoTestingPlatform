@@ -1,11 +1,11 @@
 
-import { reportLoadError } from '@/utils/load-error'
+import { reportLoadError } from '@/utils/request/load-error'
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import useUserStore from '@/store/modules/user'
 import usePermissionStore from '@/store/modules/permission'
 import { getUiCaseStepsDetailed } from '@/api/uitest/case-steps-detailed'
-import { uiCaseAssetId, type UiCaseAssetId } from '@/components/business/ui-case-step-create'
+import { uiCaseAssetId, type UiCaseAssetId } from '@/components/business/uitest/steps/ui-case-step-create'
 import { mergeActiveCaseSteps, readCaseStepRows, type CaseStepRow } from '../step-list'
 
 export function useCaseStepList(options: { caseId: () => UiCaseAssetId | null; running: () => boolean; loaded: (current: () => boolean) => void }) {
