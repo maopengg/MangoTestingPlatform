@@ -95,7 +95,6 @@
         metrics: [
           { label: '接口', value: statistics.value.apiStats.interfaceCount },
           { label: '测试用例', value: statistics.value.apiStats.caseCount },
-          { label: '执行场景', value: statistics.value.apiStats.scenarioCount },
           { label: '全局变量', value: statistics.value.apiStats.publicCount },
           { label: '公共请求头', value: statistics.value.apiStats.headerCount },
           { label: '授权配置', value: statistics.value.apiStats.authConfigCount },

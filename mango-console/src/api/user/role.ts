@@ -1,8 +1,9 @@
-import { type ApiOption, readApiOptionResponse } from '@/api/option-response'
+import { readApiOptionResponse } from '@/api/option-response'
 import { deleted, get, post, put } from '@/api/http'
+import type { RoleCreate, RoleId, RoleOption, RolePermissionSelection, RolePermissionSnapshot, RolePermissionUpdate, RoleQuery, RoleRecord, RoleUpdate } from './role-types'
 
 export function getUserAllRole() {
-  return get<ApiOption[]>({
+  return get<RoleOption[]>({
     url: '/user/role/all',
     data: () => {
       return {}
@@ -10,8 +11,8 @@ export function getUserAllRole() {
   }).then(readApiOptionResponse)
 }
 
-export function getUserRoleList(data: object) {
-  return get({
+export function getUserRoleList(data: RoleQuery) {
+  return get<RoleRecord[]>({
     url: '/user/role',
     data: () => {
       return data
@@ -19,8 +20,8 @@ export function getUserRoleList(data: object) {
   })
 }
 
-export function postUserRoleList(data: object) {
-  return post({
+export function postUserRoleList(data: RoleCreate) {
+  return post<RoleRecord>({
     url: '/user/role',
     data: () => {
       return data
@@ -28,8 +29,8 @@ export function postUserRoleList(data: object) {
   })
 }
 
-export function putUserRoleList(data: object) {
-  return put({
+export function putUserRoleList(data: RoleUpdate) {
+  return put<RoleRecord>({
     url: '/user/role',
     data: () => {
       return data
@@ -38,7 +39,7 @@ export function putUserRoleList(data: object) {
 }
 
 export function deleteUserRoleList(id: number | string | string[] | number[]) {
-  return deleted({
+  return deleted<null>({
     url: '/user/role',
     data: () => {
       return {
@@ -48,8 +49,8 @@ export function deleteUserRoleList(id: number | string | string[] | number[]) {
   })
 }
 
-export function getUserRolePermission(roleId: number | string) {
-  return get({
+export function getUserRolePermission(roleId: RoleId) {
+  return get<RolePermissionSnapshot>({
     url: '/user/role/permission',
     data: () => {
       return {
@@ -59,8 +60,8 @@ export function getUserRolePermission(roleId: number | string) {
   })
 }
 
-export function putUserRolePermission(data: object) {
-  return put({
+export function putUserRolePermission(data: RolePermissionUpdate) {
+  return put<RolePermissionSelection>({
     url: '/user/role/permission',
     data: () => {
       return data

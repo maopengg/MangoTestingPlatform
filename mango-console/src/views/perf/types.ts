@@ -1,36 +1,3 @@
-export interface PerfScenarioRecord {
-  id: number
-  name: string
-  project_product: number | { id: number; name: string }
-  module: number | { id: number; name: string; full_path?: string }
-  module_full_path?: string
-  engine: 'k6'
-  load_type: 'concurrency' | 'arrival_rate' | 'iteration_rate'
-  duration_seconds: number
-  target_users?: number
-  target_rate?: number
-  rate_time_unit?: 'second' | 'minute'
-  default_executor_count: number
-  status: number
-  step_count?: number
-  update_time: string
-}
-
-export interface PerfRunRecord {
-  id: number
-  name: string
-  status: string
-  verdict: string
-  engine: string
-  requested_node_count: number
-  actual_node_count: number
-  peak_target_users: number
-  duration_seconds: number
-  create_time: string
-  started_at?: string
-  finished_at?: string
-}
-
 export const activeRunStatuses = new Set([
   'created',
   'prechecking',

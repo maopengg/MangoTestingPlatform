@@ -7,10 +7,10 @@
     :loading="loading"
     :draggable="editLocked || executionActive ? undefined : { type: 'handle', width: 40 }"
     :pagination="false"
-    :row-class="rowClass"
     :scroll="{ x: 760, y: '100%' }"
-    @change="$emit('reorder', $event)"
-    @row-click="$emit('select', $event)"
+    :row-class="(record) => rowClass(record as ApiCaseStep)"
+    @change="(data) => $emit('reorder', data as ApiCaseStep[])"
+    @row-click="(record) => $emit('select', record as ApiCaseStep)"
   >
     <template #columns>
       <a-table-column
@@ -49,32 +49,34 @@
 </template>
 
 <script setup lang="ts">
+  import type { TableColumnData } from '@arco-design/web-vue'
+  import type { ApiCaseStep } from '../types'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
 
   const props = defineProps<{
-    columns: any[]
-    data: any[]
+    columns: TableColumnData[]
+    data: ApiCaseStep[]
     loading: boolean
     selectedStepId?: string | number | null
     debugRunningStepId?: string | number | null
     editLocked: boolean
     executionActive: boolean
-    statusText: (record: any) => string
-    statusColor: (record: any) => string
-    getApiInfoId: (record: any) => string | number
+    statusText: (record: ApiCaseStep) => string
+    statusColor: (record: ApiCaseStep) => string
+    getApiInfoId: (record: ApiCaseStep) => string | number
   }>()
 
   const emit = defineEmits<{
-    (event: 'reorder', value: any): void
-    (event: 'select', value: any): void
-    (event: 'debug', value: any): void
-    (event: 'refresh', value: any): void
-    (event: 'api-info', value: any): void
-    (event: 'delete', value: any): void
-    (event: 'edit', value: any): void
+    (event: 'reorder', value: ApiCaseStep[]): void
+    (event: 'select', value: ApiCaseStep): void
+    (event: 'debug', value: ApiCaseStep): void
+    (event: 'refresh', value: number): void
+    (event: 'api-info', value: ApiCaseStep): void
+    (event: 'delete', value: ApiCaseStep): void
+    (event: 'edit', value: ApiCaseStep): void
   }>()
 
-  function rowActions(record: any) {
+  function rowActions(record: ApiCaseStep) {
     return [
       {
         label: '编辑',
@@ -90,7 +92,7 @@
       {
         label: '同步',
         disabled: props.editLocked,
-        onClick: () => emit('refresh', record.id),
+        onClick: () => emit('refresh', record.id as number),
       },
       {
         label: '接口详情',
@@ -106,7 +108,7 @@
     ]
   }
 
-  function rowClass(record: any) {
+  function rowClass(record: ApiCaseStep) {
     if (props.selectedStepId === null || props.selectedStepId === undefined) return ''
     return String(record?.id ?? '') === String(props.selectedStepId ?? '')
       ? 'mango-api-case-step-row--selected'

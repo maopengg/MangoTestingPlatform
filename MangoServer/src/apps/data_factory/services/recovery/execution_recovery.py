@@ -35,6 +35,10 @@ class DataFactoryExecutionRecovery:
         current = CleanupPersistenceService.lock_execution(execution.id)
         if DataFactoryCleanup.reconcile_verified_cleanup(current):
             return False
+        from src.apps.task_center.selectors.querysets import TaskCenterQuerySelector
+        if TaskCenterQuerySelector.has_live_cleanup(current.id):
+            # 补清任务和创建任务具有不同持有者，不能用创建进程失联覆盖有效补清。
+            return False
         DataFactoryCleanup.mark_execution_failed(current, message)
         return True
 

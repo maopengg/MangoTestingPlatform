@@ -80,8 +80,9 @@ class ApiCasePosteriorFailureTests(SimpleTestCase):
                 base.case_posterior_main()
         self.assertEqual(execute.call_count, 3)
         base.case_data_factory.cleanup.assert_called_once()
-        for message in ('first-failed', 'third-failed', 'factory-cleanup-failed'):
+        for message in ('first-failed', 'third-failed'):
             self.assertIn(message, caught.exception.msg)
+        self.assertNotIn('factory-cleanup-failed', caught.exception.msg)
 
     def build_runtime(self, original_error=None):
         runtime = ApiRuntimeTestCase.__new__(ApiRuntimeTestCase)

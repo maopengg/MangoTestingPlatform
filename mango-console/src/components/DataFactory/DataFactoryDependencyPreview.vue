@@ -167,8 +167,8 @@
     scene_item_name?: string
     status?: string
     missing_count?: number
-    fields?: any[]
-    missing_fields?: any[]
+    fields?: Record<string, unknown>[]
+    missing_fields?: Record<string, unknown>[]
     children?: PreviewNode[]
   }
 
@@ -192,12 +192,12 @@
       generatorOptions: EnumOption[]
       fieldTableScrollY?: number | string
       editableRoot?: boolean
-      rootFields?: any[]
-      fieldOverrides?: Record<string, any>
-      outputConfig?: any[]
-      editableNodeConfigs?: Record<string, any>
-      dependencyTemplateOptions?: Record<string, any[]>
-      loadDependencyTemplateOptions?: (row: any) => void
+      rootFields?: Record<string, unknown>[]
+      fieldOverrides?: Record<string, unknown>
+      outputConfig?: Record<string, unknown>[]
+      editableNodeConfigs?: Record<string, unknown>
+      dependencyTemplateOptions?: Record<string, unknown[]>
+      loadDependencyTemplateOptions?: (row: PreviewNode) => void
       focusNodeKey?: string
       flowLoading?: boolean
       fieldLoading?: boolean
@@ -222,10 +222,10 @@
   )
 
   const emit = defineEmits<{
-    (event: 'update:fieldOverrides', value: Record<string, any>): void
-    (event: 'update:outputConfig', value: any[]): void
-    (event: 'updateNodeFieldOverrides', key: string, value: Record<string, any>): void
-    (event: 'updateNodeOutputConfig', key: string, value: any[]): void
+    (event: 'update:fieldOverrides', value: Record<string, unknown>): void
+    (event: 'update:outputConfig', value: Record<string, unknown>[]): void
+    (event: 'updateNodeFieldOverrides', key: string, value: Record<string, unknown>): void
+    (event: 'updateNodeOutputConfig', key: string, value: Record<string, unknown>[]): void
     (event: 'openTemplate', value?: PreviewNode): void
   }>()
 
@@ -304,7 +304,7 @@
     return ''
   }
 
-  function updateSelectedNodeOverrides(value: Record<string, any>) {
+  function updateSelectedNodeOverrides(value: Record<string, unknown>) {
     const key = selectedEditableKey.value
     if (!key || key === 'root') {
       emit('update:fieldOverrides', value)
@@ -313,7 +313,7 @@
     emit('updateNodeFieldOverrides', key, value)
   }
 
-  function updateSelectedNodeOutputConfig(value: any[]) {
+  function updateSelectedNodeOutputConfig(value: Record<string, unknown>[]) {
     const key = selectedEditableKey.value
     if (!key || key === 'root') {
       emit('update:outputConfig', value)

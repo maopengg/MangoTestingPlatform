@@ -107,30 +107,35 @@
 
 <script lang="ts" setup>
   // 定义字段配置接口
+  interface KeyValueSelectOption {
+    label?: string
+    value?: string | number | boolean | Record<string, unknown>
+  }
+
   interface FieldConfig {
     field?: string // 字段名（可选，为空时表示直接绑定数组元素）
-    label: string | ((item: any) => string) // 显示标签
+    label: string | ((item: Record<string, unknown>) => string) // 显示标签
     className?: string // 自定义类名
     containerClassName?: string // 自定义字段容器类名
-    placeholder?: string | ((item: any) => string) // 占位符文本
+    placeholder?: string | ((item: Record<string, unknown>) => string) // 占位符文本
     type?: 'input' | 'textarea' | 'cascader' | 'select' // 字段类型
     // 级联选择器特有属性
-    options?: any[] // 选项数据
+    options?: KeyValueSelectOption[] // 选项数据
     expandTrigger?: 'click' | 'hover' // 次级菜单展开方式
     allowClear?: boolean
     multiple?: boolean
     maxTagCount?: number
-    onChange?: (value: any, item: any, index: number) => void // 值改变时的回调
-    getValue?: (item: any) => any
-    setValue?: (value: any, item: any, index: number) => void
+    onChange?: (value: unknown, item: Record<string, unknown>, index: number) => void // 值改变时的回调
+    getValue?: (item: Record<string, unknown>) => string
+    setValue?: (value: unknown, item: Record<string, unknown>, index: number) => void
     autoSize?: { minRows: number; maxRows: number } // 文本域自动调整大小
-    visible?: (item: any) => boolean // 控制字段是否展示
+    visible?: (item: Record<string, unknown>) => boolean // 控制字段是否展示
     showTitle?: boolean // hover 时展示完整值
   }
 
   // 定义组件属性
   interface Props {
-    dataList: any[] // 数据列表
+    dataList: Record<string, unknown>[] // 数据列表
     fieldConfig: FieldConfig[] // 字段配置数组
     emptyText?: string // 空状态文本
     onDeleteItem: (index: number) => void // 删除回调
@@ -141,7 +146,7 @@
 
   // 定义事件
   const emit = defineEmits<{
-    (e: 'update:item', index: number, value: any, item: any): void
+    (e: 'update:item', index: number, value: unknown, item: Record<string, unknown>): void
   }>()
 
   // 定义默认属性
@@ -156,26 +161,26 @@
   const getSelectStateKey = (field: FieldConfig, index: number) =>
     `${field.field || 'array'}:${index}`
 
-  const getVisibleFields = (item: any) => {
+  const getVisibleFields = (item: Record<string, unknown>) => {
     return props.fieldConfig.filter((field) => !field.visible || field.visible(item))
   }
 
-  const getFieldLabel = (field: FieldConfig, item: any) => {
+  const getFieldLabel = (field: FieldConfig, item: Record<string, unknown>) => {
     return typeof field.label === 'function' ? field.label(item) : field.label
   }
 
-  const getFieldPlaceholder = (field: FieldConfig, item: any, prefix: string) => {
+  const getFieldPlaceholder = (field: FieldConfig, item: Record<string, unknown>, prefix: string) => {
     if (typeof field.placeholder === 'function') {
       return field.placeholder(item)
     }
     return field.placeholder || `${prefix}${getFieldLabel(field, item)}`
   }
 
-  const getFieldModelValue = (field: FieldConfig, item: any) => {
+  const getFieldModelValue = (field: FieldConfig, item: Record<string, unknown>) => {
     if (field.getValue) {
       return field.getValue(item)
     }
-    return item[field.field as string]
+    return item[field.field as string] as string
   }
 
   const getSelectMaxTagCount = (field: FieldConfig) => {
@@ -189,7 +194,7 @@
     return !(props.layout === 'environment-key-value' && field.field === 'test_envs')
   }
 
-  const getFieldTitle = (field: FieldConfig, item: any) => {
+  const getFieldTitle = (field: FieldConfig, item: Record<string, unknown>) => {
     if (!field.showTitle || !field.field) return undefined
     const value = item[field.field]
     return value === undefined || value === null ? '' : String(value)
@@ -207,7 +212,7 @@
     }
   }
 
-  const onSelectChange = (field: FieldConfig, value: any, item: any, index: number) => {
+  const onSelectChange = (field: FieldConfig, value: unknown, item: Record<string, unknown>, index: number) => {
     if (field.setValue) {
       field.setValue(value, item, index)
     } else if (field.onChange) {
@@ -243,13 +248,13 @@
   }
 
   // 数组元素更新时的处理
-  const onItemUpdate = (value: any, index: number, item: any) => {
+  const onItemUpdate = (value: unknown, index: number, item: Record<string, unknown>) => {
     // 通过事件通知父组件更新数组元素
     emit('update:item', index, value, item)
   }
 
   // 数组元素失去焦点时的处理
-  const onItemBlur = (event: any, index: number) => {
+  const onItemBlur = (event: unknown, index: number) => {
     if (props.onSave) {
       props.onSave()
     }

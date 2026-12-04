@@ -1,4 +1,5 @@
-import type { GuideConfigKey, GuidePage, GuideStep } from './types'
+import type { GuideConfigKey, GuidePage } from '@/api/user/config-types'
+import type { GuideStep } from './types'
 
 export function guideConfigKey(page: GuidePage = 'home'): GuideConfigKey {
   return `first_login_guide_${page}`

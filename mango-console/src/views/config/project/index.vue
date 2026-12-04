@@ -309,13 +309,12 @@ import { reportLoadError } from '@/utils/request/load-error'
     }
     const version = contextVersion,
       session = editorSession,
-      id = editor.recordId,
-      payload = id === null ? { name: draft.name, status: 1 } : { id, name: draft.name }
+      id = editor.recordId
     saving.value = true
     try {
       const response = await (id === null
-        ? postUserDepartmentList(payload)
-        : putUserDepartmentList(payload))
+        ? postUserDepartmentList({ name: draft.name, status: 1 })
+        : putUserDepartmentList({ id, name: draft.name }))
       project.invalidateProjectOptionsCache()
       if (!current(version) || session !== editorSession) return false
       Message.success(response.msg)

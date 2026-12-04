@@ -48,6 +48,9 @@ class DrainingMcpServer(uvicorn.Server):
         finally:
             stop_event.set()
             McpExecutionLifecycle.begin_drain()
+            from src.apps.data_factory.services.pool.pool_maintenance import DatasourcePoolMaintenance
+            # 非正常退出也结算已闲置的池；在用池仍保留未知责任，不按进程结束猜测成功。
+            DatasourcePoolMaintenance.close_idle_pools()
             McpExecutionLifecycle.record_drained()
 
 

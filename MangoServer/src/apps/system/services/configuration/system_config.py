@@ -167,9 +167,9 @@ SYSTEM_CONFIG_REGISTRY = [
         value_type=CacheValueTypeEnum.DICT.value, default_value={}, sort=10,
     ),
     SystemConfigDefinition(
-        key='API_REPORT_COUNT_BY_SCENARIO', describe='API 按场景统计', group='report_delivery',
-        value_type=CacheValueTypeEnum.BOOL.value, default_value=True, sort=5,
-        placeholder='开启按各步骤场景数统计；关闭按参数化后的 Case 数统计。首页汇总随当前开关变化，单份报告保留创建时口径；不改变执行次数，UI/Pytest 不变。',
+        key='API_REPORT_COUNT_BY_SCENARIO', describe='API 按场景统计', group='api',
+        value_type=CacheValueTypeEnum.BOOL.value, default_value=False, sort=5,
+        placeholder='开启后统计标记的 API 测试点；无标记的 Case 至少按 1 个计入，并乘参数化组数。关闭后首页按 API Case 数、报告按参数化后的 Case 数统计。首页随当前开关变化，单份报告保留创建时口径；不改变执行次数，UI/Pytest 不变。',
     ),
     SystemConfigDefinition(
         key="PLATFORM_NAME", describe="测试平台中文名称", group="system",
@@ -578,6 +578,12 @@ SYSTEM_CONFIG_REGISTRY.extend([
         value_type=CacheValueTypeEnum.BOOL.value, default_value=True, sort=10,
         management_level=SystemConfigManagementLevelEnum.STANDARD.value,
         placeholder="关闭后仅管理员可以创建账号",
+    ),
+    SystemConfigDefinition(
+        key="ALLOW_NON_EMAIL_REGISTRATION", describe="允许非邮箱注册", group="access",
+        value_type=CacheValueTypeEnum.BOOL.value, default_value=False, sort=11,
+        management_level=SystemConfigManagementLevelEnum.STANDARD.value,
+        placeholder="仅在首页自助注册开启时生效。允许用账号和自设密码注册，不影响邮箱找回密码。",
     ),
     SystemConfigDefinition(
         key=API_TRANSIENT_RETRY_ENABLED_KEY, describe='失败自动重试', group='api',
@@ -1391,6 +1397,9 @@ class SystemConfigService:
         return {
             'allow_registration': cls.get(
                 'ALLOW_HOME_REGISTRATION', default=definitions['ALLOW_HOME_REGISTRATION'].default_value,
+            ),
+            'allow_non_email_registration': cls.get(
+                'ALLOW_NON_EMAIL_REGISTRATION', default=definitions['ALLOW_NON_EMAIL_REGISTRATION'].default_value,
             ),
             'disabled_message': cls.get(
                 'REGISTRATION_DISABLED_MESSAGE', default=definitions['REGISTRATION_DISABLED_MESSAGE'].default_value,

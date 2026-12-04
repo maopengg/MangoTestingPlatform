@@ -156,7 +156,7 @@
     try {
       const payload = strategyPayload(form, id)
       saving.value = true; saveError.value = ''; modalDialogRef.value?.setConfirmLoading(true)
-      const response = id === null ? await postSystemTime(payload) : await putSystemTime(payload)
+      const response = id === null ? await postSystemTime(payload) : await putSystemTime({ ...payload, id })
       const message = strategySuccess(response, '保存成功')
       if (key === identity()) needsList = true
       if (!valid()) return

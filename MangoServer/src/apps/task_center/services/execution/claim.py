@@ -9,6 +9,12 @@ from django.db.models import Count, F, Max, Min, Q
 from django.utils import timezone
 from mangotools.enums import TaskEnum
 
+from src.apps.auto_api.exceptions import (
+    API_VERSION_CASE_REVISION_NOT_FOUND,
+    API_VERSION_CASE_VERSION_EXECUTION_INVALID,
+    API_VERSION_CASE_VERSION_EXECUTION_INVALID_CODE_CASE_VERSION_EXECUTION_INVALID,
+    AutoApiError,
+)
 from src.apps.auto_api.services.api_case.version import ApiCaseRevisionService
 from src.apps.system.enums import ExecutorTaskTypeEnum
 from src.apps.system.services.configuration.system_config import SystemConfigService
@@ -20,7 +26,6 @@ from src.apps.test_center.enums.reporting import ReportRecoveryCauseEnum
 from src.apps.test_center.enums.reporting import ReportExecutionPhaseEnum
 from src.apps.test_center.models import TestSuite, TestSuiteDetails
 from src.apps.test_center.selectors.querysets import TestCenterQuerySelector
-from src.apps.test_center.services.reporting.test_suite.timeout_recovery import TestSuiteTimeoutRecoveryService
 from src.common.database.mysql_lock import acquire_mysql_lock, release_mysql_lock
 
 _NON_MYSQL_PLATFORM_CLAIM_LOCK = threading.Lock()
@@ -29,6 +34,11 @@ _NON_MYSQL_PLATFORM_CLAIM_LOCK = threading.Lock()
 class ApiTaskClaimService:
     PLATFORM_LOCK_PREFIX = 'mango:api:claim'
     PLATFORM_LOCK_TIMEOUT_SECONDS = 1
+    NON_EXECUTABLE_VERSION_CODES = frozenset((
+        API_VERSION_CASE_REVISION_NOT_FOUND.code,
+        API_VERSION_CASE_VERSION_EXECUTION_INVALID.code,
+        API_VERSION_CASE_VERSION_EXECUTION_INVALID_CODE_CASE_VERSION_EXECUTION_INVALID.code,
+    ))
 
     @staticmethod
     def renew_wait(case_model, lease_seconds):
@@ -191,6 +201,20 @@ class ApiTaskClaimService:
             )
 
     @classmethod
+    def resolve_detail_selection(cls, detail, test_suite):
+        if detail.api_case_revision_id:
+            selection = ApiCaseRevisionService.resolve_revision(
+                detail.case_id, detail.api_case_revision_id, release_id=detail.api_case_release_id,
+            )
+            return replace(selection, case_release_id=None) if detail.api_case_release_id is None else selection
+        if not test_suite.tasks_id:
+            # 手动批量执行的编辑态不绑定修订。
+            return None
+        return ApiCaseTaskBindingService.resolve_execution_selection(
+            detail.case_id, ApiCaseTaskBindingService.report_detail_version_policy(detail),
+        )
+
+    @classmethod
     def claim_with_platform_lock(
             cls,
             now,
@@ -206,8 +230,20 @@ class ApiTaskClaimService:
             return None
 
         for test_suite_id in cls.candidate_suite_ids(timeout_at, max_attempts):
+            candidate = TestSuiteDetails.objects.filter(cls.eligible_condition(timeout_at),
+                test_suite_id=test_suite_id, retry__lt=max_attempts, type=TestCaseTypeEnum.API.value
+            ).filter(cls.not_blocked_condition()).order_by('create_time', 'id').values('id', 'case_id').first()
+            if candidate is None:
+                continue
             with transaction.atomic():
-                test_suite = TestSuite.objects.select_for_update().get(id=test_suite_id)
+                from src.apps.auto_api.services.api_case.dispatch_eligibility import ApiDispatchEligibilityService
+                from src.apps.test_center.services.reporting.test_suite.unstarted_detail import UnstartedDetailService
+                ApiDispatchEligibilityService.lock_case(candidate['case_id'])
+                test_suite = TestSuite.objects.select_for_update().filter(id=test_suite_id).first()
+                if test_suite is None:
+                    continue
+                if test_suite.status == TaskEnum.STOPPED.value or test_suite.retained_summary is not None:
+                    continue
                 suite_limit = ApiConcurrencyService.clamp_snapshot_limit(
                     test_suite.api_concurrency_limit,
                     platform_limit,
@@ -217,13 +253,15 @@ class ApiTaskClaimService:
                     continue
 
                 detail = (
-                    TestSuiteDetails.objects.filter(
+                    TestSuiteDetails.objects.select_for_update().filter(
                         cls.eligible_condition(timeout_at),
+                        id=candidate['id'],
                         test_suite_id=test_suite.id,
                         retry__lt=max_attempts,
                         type=TestCaseTypeEnum.API.value,
                     )
-                    .order_by('create_time')
+                    .filter(cls.not_blocked_condition())
+                    .order_by('create_time', 'id')
                     .first()
                 )
                 if not detail:
@@ -235,36 +273,20 @@ class ApiTaskClaimService:
                         interruption_reason='执行租约已超时，平台未收到完整结果。请核查执行进展及数据清理状态')
                     continue
                 detail.test_suite = test_suite
-                claim_error_message = detail.error_message
-                if detail.status == TaskEnum.PROCEED.value:
-                    current_attempt = max(1, int(detail.retry or 0))
-                    claim_error_message = TestSuiteTimeoutRecoveryService.retry_message(
-                        detail.type,
-                        max(1, int((now - timeout_at).total_seconds() // 60)),
-                        current_attempt,
-                        min(current_attempt + 1, max_attempts),
-                        max_attempts,
-                    )
-                if detail.api_case_revision_id:
-                    selection = ApiCaseRevisionService.resolve_revision(
-                        detail.case_id,
-                        detail.api_case_revision_id,
-                        release_id=detail.api_case_release_id,
-                    )
-                    if detail.api_case_release_id is None:
-                        selection = replace(selection, case_release_id=None)
-                elif not test_suite.tasks_id:
-                    # 手动批量执行的编辑态不绑定修订，领取时直接读取当前编辑态。
-                    selection = None
-                else:
-                    version_policy = ApiCaseTaskBindingService.report_detail_version_policy(detail)
-                    selection = ApiCaseTaskBindingService.resolve_execution_selection(
-                        detail.case_id,
-                        version_policy,
-                    )
+                if UnstartedDetailService.delete_locked(test_suite, detail):
+                    continue
+                try:
+                    selection = cls.resolve_detail_selection(detail, test_suite)
+                except AutoApiError as error:
+                    if error.code not in cls.NON_EXECUTABLE_VERSION_CODES:
+                        raise
+                    from src.apps.test_center.services.reporting.test_suite.update_test_suite import UpdateTestSuite
+                    UpdateTestSuite.fail_before_dispatch(test_suite, detail, str(error), now)
+                    # 提交本条失败；同报告剩余任务在下一轮按正常顺序领取。
+                    continue
                 from src.apps.test_center.services.reporting.test_suite.detail_result import TestSuiteExecutionResultService
                 children, meta = TestSuiteExecutionResultService.unpack_summary_data(detail.summary_data)
-                meta = {**(meta or {}), 'dispatch_started_at': now.isoformat()}
+                meta = {**(meta or {}), 'dispatch_started_at': now.isoformat(), 'ever_dispatched': True}
                 meta.pop('resource_wait', None)
                 if worker_owner is not None:
                     meta['worker_owner'] = dict(worker_owner)
@@ -278,7 +300,7 @@ class ApiTaskClaimService:
                     status=TaskEnum.PROCEED.value,
                     retry=F('retry') + 1,
                     push_time=now,
-                    error_message=claim_error_message,
+                    error_message=detail.error_message,
                     api_case_revision_id=selection.case_revision_id if selection else None,
                     api_case_release_id=selection.case_release_id if selection else None,
                     config_checksum=selection.checksum if selection else None,

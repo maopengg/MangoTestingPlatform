@@ -3,7 +3,8 @@ import { toHump } from '@/utils/string'
 import { resolve } from 'path-browserify'
 import { ref } from 'vue'
 import { RouteLocationNormalized, RouteRecordRaw } from 'vue-router'
-import { MenuOption, OriginRoute, SplitTab } from '../types'
+import type { MenuOption, SplitTab } from '../types'
+import type { PermissionMenuRoute } from '@/api/user/menu'
 import { asyncRoutes } from '@/router/routes/async'
 import { LAYOUT } from '../keys'
 import { Message } from '@arco-design/web-vue'
@@ -14,11 +15,11 @@ export function loadComponents() {
 
 export const asynComponents = loadComponents()
 
-export function getComponent(it: OriginRoute) {
+export function getComponent(it: PermissionMenuRoute) {
   return asynComponents[getFilePath(it)]
 }
 
-export function getFilePath(it: OriginRoute) {
+export function getFilePath(it: PermissionMenuRoute) {
   if (!it.localFilePath) {
     it.localFilePath = it.menuUrl
   }
@@ -47,7 +48,7 @@ export function findRootPathRoute(routes: RouteRecordRaw[]) {
 }
 
 export function filterRoutesFromLocalRoutes(
-  route: OriginRoute,
+  route: PermissionMenuRoute,
   localRoutes: Array<RouteRecordRaw>,
   path = '/'
 ) {
@@ -75,7 +76,7 @@ export function filterRoutesFromLocalRoutes(
       filterRoute.children.length > 0
     ) {
       const tempChildren: RouteRecordRaw[] = []
-      route.children.forEach((it: any) => {
+      route.children.forEach((it: PermissionMenuRoute) => {
         const childFilterRoute = filterRoutesFromLocalRoutes(it, filterRoute.children!, parentPath)
         childFilterRoute && tempChildren.push(childFilterRoute)
       })
@@ -85,7 +86,7 @@ export function filterRoutesFromLocalRoutes(
   return filterRoute
 }
 
-export function isMenu(it: OriginRoute) {
+export function isMenu(it: PermissionMenuRoute) {
   return it.children && it.children.length > 0
 }
 
@@ -94,7 +95,7 @@ export function getNameByUrl(menuUrl: string) {
   return toHump(temp.replaceAll('-', ''))
 }
 
-export function generatorRoutes(res: Array<OriginRoute>) {
+export function generatorRoutes(res: Array<PermissionMenuRoute>) {
   const tempRoutes: Array<RouteRecordRaw> = []
   res.forEach((it) => {
     const isMenuFlag = isMenu(it)
@@ -119,7 +120,7 @@ export function generatorRoutes(res: Array<OriginRoute>) {
         },
       }
       if (it.children) {
-        route.children = generatorRoutes(it.children) as any
+        route.children = generatorRoutes(it.children) as RouteRecordRaw[]
       }
       tempRoutes.push(route)
     }
@@ -128,7 +129,7 @@ export function generatorRoutes(res: Array<OriginRoute>) {
 }
 
 export function mapTwoLevelRouter(srcRoutes: Array<RouteRecordRaw>) {
-  function addParentRoute(routes: any, parent: any, parentPath: string) {
+  function addParentRoute(routes: RouteRecordRaw[], parent: RouteRecordRaw[], parentPath: string) {
     routes.forEach((it: RouteRecordRaw) => {
       if (!isExternal(it.path)) {
         it.path = resolve(parentPath, it.path)
@@ -141,10 +142,10 @@ export function mapTwoLevelRouter(srcRoutes: Array<RouteRecordRaw>) {
   }
 
   if (srcRoutes && srcRoutes.length > 0) {
-    const tempRoutes = [] as Array<any>
+    const tempRoutes = [] as Array<RouteRecordRaw>
     srcRoutes.forEach((it) => {
       const route = { ...it }
-      const parentRoutes = [] as Array<any>
+      const parentRoutes = [] as Array<RouteRecordRaw>
       if (route.children && route.children.length > 0) {
         addParentRoute(route.children, parentRoutes, route.path)
       }
@@ -222,7 +223,7 @@ export function transformSplitTabMenu(routes: Array<RouteRecordRaw>): Array<Spli
       label: it.meta ? (it.meta?.title as string) : '',
       fullPath: it.path || '',
       iconPrefix: it.meta?.iconPrefix || 'icon',
-      icon: it.meta ? (it.meta?.icon as any) : undefined,
+      icon: it.meta ? (it.meta?.icon as string) : undefined,
       isBeta: !!it.meta?.isBeta,
       children: it.children as RouteRecordRaw[],
       checked: ref(false),
@@ -232,7 +233,7 @@ export function transformSplitTabMenu(routes: Array<RouteRecordRaw>): Array<Spli
   return tempTabs
 }
 
-export function findRouteByUrl(routes: Array<any>, path: string): RouteRecordRaw | null {
+export function findRouteByUrl(routes: Array<RouteRecordRaw>, path: string): RouteRecordRaw | null {
   if (!path || !routes) {
     return null
   }

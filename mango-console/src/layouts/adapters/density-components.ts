@@ -1,4 +1,4 @@
-import { App, defineComponent, h } from 'vue'
+import { App, Component, defineComponent, h } from 'vue'
 import ArcoTable from '@arco-design/web-vue/es/table'
 import ArcoTableColumn from '@arco-design/web-vue/es/table/table-column'
 import ArcoModal from '@arco-design/web-vue/es/modal'
@@ -6,8 +6,13 @@ import ArcoDrawer from '@arco-design/web-vue/es/drawer'
 import ArcoAvatar from '@arco-design/web-vue/es/avatar'
 import { scaleDensityLength } from '@/hooks/app/useDisplayDensity'
 
+interface ArcoComponentPropsOption {
+  columnResizable?: { default?: boolean }
+  scrollbar?: { default?: unknown }
+}
+
 export function setupArcoTableDefaults() {
-  const tableProps = (ArcoTable as any)?.props
+  const tableProps = (ArcoTable as { props?: ArcoComponentPropsOption } | undefined)?.props
   if (tableProps?.columnResizable) {
     tableProps.columnResizable.default = true
   }
@@ -41,7 +46,7 @@ const DensityTable = defineComponent({
   setup(_props, { attrs, slots }) {
     return () =>
       h(
-        ArcoTable as any,
+        ArcoTable as Component,
         {
           ...attrs,
           columns: scaleTableColumns(attrs.columns),
@@ -58,7 +63,7 @@ const DensityTableColumn = defineComponent({
   setup(_props, { attrs, slots }) {
     return () =>
       h(
-        ArcoTableColumn as any,
+        ArcoTableColumn as Component,
         {
           ...attrs,
           width: scaleDensityLength(attrs.width),
@@ -68,7 +73,7 @@ const DensityTableColumn = defineComponent({
   },
 })
 
-function createDensityOverlay(name: string, component: any) {
+function createDensityOverlay(name: string, component: Component) {
   return defineComponent({
     name,
     inheritAttrs: false,
@@ -95,7 +100,7 @@ const DensityAvatar = defineComponent({
   setup(_props, { attrs, slots }) {
     return () =>
       h(
-        ArcoAvatar as any,
+        ArcoAvatar as Component,
         {
           ...attrs,
           size: scaleDensityLength(attrs.size),

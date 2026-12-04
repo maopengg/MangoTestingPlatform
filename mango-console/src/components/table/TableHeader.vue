@@ -282,6 +282,15 @@
       max-width: var(--table-filter-control-width) !important;
     }
 
+    // 复合范围控件只占一格，内部输入框不能分别继承整格宽度。
+    :deep(.mango-table-filter-range .arco-input-number),
+    :deep(.mango-table-filter-range .arco-input-wrapper) {
+      flex: 1 1 0 !important;
+      width: 100% !important;
+      min-width: 0 !important;
+      max-width: 100% !important;
+    }
+
     :deep(.arco-form-layout-inline .arco-input),
     :deep(.arco-form-layout-inline .arco-select-view-single),
     :deep(.arco-form-layout-inline .arco-cascader-view),

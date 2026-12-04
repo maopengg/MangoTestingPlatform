@@ -11,9 +11,10 @@ from src.apps.data_factory.schemas.cleanup_resource import EsCleanupRule
 from src.apps.data_factory.selectors.querysets import DataFactoryQuerySelector
 from src.apps.data_factory.services.preview.configuration_preview import DataFactoryConfigurationPreviewService
 from src.apps.data_factory.services.execution.runner import DataFactoryRunner
-from src.apps.data_factory.services.assets.template import DataFactoryTemplateMutationService
 from src.apps.data_factory.services.assets.template import DataFactoryTemplateService
 from src.apps.data_factory.services.assets.template_deletion import DataFactoryTemplateDeletionService
+from src.apps.data_factory.services.assets.template_mutation import DataFactoryTemplateMutationService
+from src.common.database import model_payload
 from src.interfaces.mcp.audit import mcp_current_user_id
 from src.interfaces.mcp.common import (
     create_dangerous_action_preview,
@@ -138,6 +139,7 @@ def register_template_tools(mcp):
         timeout_seconds（2至60，默认15）、poll_seconds（1至5，默认1）。document_id_field 可指定本次落库记录的业务ID字段；
         不传/null才使用SQL主键，显式指定字段缺值时失败，禁止回退及存量接管。
         tenant_lineage 可为缺少根租户的局部文档配置同执行子记录证明，字段见get_data_factory_schema；
+        整组文档使用member_ownership冻结同执行成员及SQL表，逐项核对ES成员并确认整组SQL为零；不能仅凭根租户删共享组。
         必须与已创建子记录的父ID、租户和完整ES子ID集合一致，不能替代存在但不符的租户或改写历史快照。
 
         is_default=True 时设为该实体的默认模板，同实体其他默认模板会自动取消。
@@ -161,7 +163,7 @@ def register_template_tools(mcp):
         字符串类字段覆盖优先使用 generator_type=13 测试数据方法；调用 list_test_data_methods 获取可用类型。
         """
         try:
-            data = DataFactoryTemplateMutationService.create(
+            template = DataFactoryTemplateMutationService.create(
                 {
                     "project_product": project_product_id,
                     "module": module_id,
@@ -180,13 +182,12 @@ def register_template_tools(mcp):
                 },
                 operator_id=mcp_current_user_id(),
             )
-            template = DataFactoryQuerySelector.data_factory_template().get(id=data["id"])
         except MangoServerError as error:
             return fail(error.msg, str(error.code))
         return ok(
             {
-                "template_id": data["id"],
-                **data,
+                "template_id": template.id,
+                **model_payload(template),
                 "config_status": template.config_status,
                 "cache_keys": _cache_keys_for_template(template),
             },
@@ -246,6 +247,8 @@ def register_template_tools(mcp):
         清理先完成SQL，再验证ES；仅delete_and_verify且环境允许写入时可精确删除本次文档，禁止生产环境写入。
         缺失索引、归属不符、权限不足、版本冲突、超时都会清理失败并进入执行记录及待办；重试不会重建数据。
         tenant_lineage 可显式配置同执行子实体的关联证明，仅补充根租户缺失的局部文档；
+        member_ownership定义整组成员的实体及SQL/ES身份映射；必须包含根实体、同产品同SQL逻辑源。
+        未知成员、重复ID、租户或组不符及整组SQL尚有残留均拒删。旧执行不追溯补造成员证明。
         同库绑定、SQL创建快照、父ID、租户及完整无重复子ID集合全部校验，不追溯改变历史规则。
         """
         payload: dict[str, Any] = {"id": template_id}
@@ -268,18 +271,17 @@ def register_template_tools(mcp):
             if value is not None:
                 payload[key] = value
         try:
-            data = DataFactoryTemplateMutationService.update(
+            template = DataFactoryTemplateMutationService.update(
                 template_id,
                 payload,
                 operator_id=mcp_current_user_id(),
             )
-            template = DataFactoryQuerySelector.data_factory_template().get(id=template_id)
         except MangoServerError as error:
             return fail(error.msg, str(error.code))
         return ok(
             {
                 "template_id": template_id,
-                **data,
+                **model_payload(template),
                 "config_status": template.config_status,
                 "cache_keys": _cache_keys_for_template(template),
             },

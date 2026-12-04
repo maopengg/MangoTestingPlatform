@@ -13,7 +13,7 @@
   import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
   import { dispose } from 'echarts/core'
   import useEcharts from '@/hooks/chart/useEcharts'
-  import type { ProjectQualityItem } from '../../types'
+  import type { ProjectQualityItem } from '@/api/system/home-types'
 
   const props = defineProps<{
     data: ProjectQualityItem[]

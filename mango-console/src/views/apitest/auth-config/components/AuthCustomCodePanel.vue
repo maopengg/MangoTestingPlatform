@@ -48,6 +48,7 @@ import { requestFailureMessage } from '@/utils/request/load-error'
   import CodeEditor from '@/components/editors/CodeEditor.vue'
   import JsonDisplay from '@/components/display/JsonDisplay.vue'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
+  import type { ApiAuthCache } from '@/api/apitest/auth-config-types'
   import { postApiAuthConfigRefresh } from '@/api/apitest/auth-config'
   import type { AuthRecord } from '../types'
   const emit = defineEmits<{ (event: 'refreshed'): void }>()
@@ -56,7 +57,7 @@ import { requestFailureMessage } from '@/utils/request/load-error'
     title: '自定义代码',
     code: '',
     id: 0,
-    result: null as Record<string, unknown> | null,
+    result: null as ApiAuthCache | null,
     error: '',
     version: 0,
   })

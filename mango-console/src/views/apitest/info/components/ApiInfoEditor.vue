@@ -223,11 +223,10 @@ import { reportLoadError } from '@/utils/request/load-error'
     }
     const token = session,
       id = editingId.value,
-      payload = apiInfoPayload(draft, importing.value, binding),
-      isImport = importing.value
+      payload = apiInfoPayload(draft, importing.value, binding)
     saving.value = true
     try {
-      const response = await (isImport
+      const response = await ('curl_command' in payload
         ? postApiImportUrl(payload)
         : id === null
         ? postApiInfo(payload)

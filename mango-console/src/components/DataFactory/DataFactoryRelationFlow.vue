@@ -99,9 +99,23 @@
     scene_item_name?: string
     status?: string
     missing_count?: number
-    fields?: any[]
-    missing_fields?: any[]
+    fields?: unknown[]
+    missing_fields?: unknown[]
     children?: PreviewNode[]
+  }
+
+  interface CanvasNodeData {
+    status?: string
+    typeText?: string
+    typeColor?: string
+    missingCount?: number
+    title?: string
+    templateName?: string
+    tableName?: string
+  }
+
+  interface FlowNodeClickEvent {
+    node?: { id?: string; data?: { clickable?: boolean } }
   }
 
   interface PostInsertUpdate {
@@ -462,7 +476,7 @@
     return null
   }
 
-  function onNodeClick(event: any) {
+  function onNodeClick(event: FlowNodeClickEvent) {
     if (!event.node?.data?.clickable) {
       return
     }
@@ -856,7 +870,7 @@
     height: number,
     tokens: ReturnType<typeof getCanvasTokens>
   ) {
-    const data: any = node.data || {}
+    const data = (node.data || {}) as CanvasNodeData
     const x = node.position.x + offsetX
     const y = node.position.y + offsetY
     const statusColor = getCanvasStatusColor(data.status, tokens)

@@ -5,6 +5,9 @@ from src.common.exceptions.definitions import ErrorDefinition
 API_CASE_LIST_VERSION_CHANGED = ErrorDefinition(code=31235, message='用例版本或编辑配置已更新，请刷新列表后执行')
 API_CASE_LIST_ALREADY_RUNNING = ErrorDefinition(code=31236, message='该版本在当前环境已有执行中的任务，请勿重复提交')
 API_CASE_LIST_TRACE_UNAVAILABLE = ErrorDefinition(code=31237, message='执行记录创建失败，本次尚未发送请求，请稍后重试')
+API_CASE_TEST_POINT_SELECTION_REQUIRED = ErrorDefinition(
+    code=31240, message='{} 必须显式传入布尔值 true 或 false；新写入不接受省略、null 或其他类型',
+)
 
 API_CASE_POSTERIOR_CLEANUP_FAILED = ErrorDefinition(code=31223, message='用例后置清理未全部完成：{}')
 API_CASE_POSTERIOR_SQL_CONFIG_INVALID = ErrorDefinition(code=31224, message='用例后置数据库操作配置无效：第{}项必须是对象')
@@ -18,7 +21,7 @@ API_DATA_SOURCE_OPERATION_DATABASE_DATA_SOURCE_REQUIRED = ErrorDefinition(code=3
 API_DATA_SOURCE_OPERATION_DATABASE_EXECUTION_REQUIRED = ErrorDefinition(code=31003,
                                                                         message='数据库操作缺少当前执行环境上下文')
 API_PROJECT_PRODUCT_API_INFO_MODULE_REQUEST_TYPE_DUPLICATED = ErrorDefinition(code=1092,
-                                                                              message='接口定义已存在相同的项目产品、模块、端类型、请求方法、协议类型、请求体类型和URL，重复接口ID：{}')
+                                                                              message='接口定义已存在相同的项目产品、端类型、请求方法、协议类型、请求体类型和URL（不区分模块），重复接口ID：{}')
 API_PROJECT_PRODUCT_TYPE_VARIABLE_DUPLICATED = ErrorDefinition(code=1106,
                                                                message='已存在项目/产品、环境、类型、Key和Value完全相同的全局变量，重复变量ID：{}')
 API_CASE_EXECUTION_REQUIRED = ErrorDefinition(code=1109, message='请选择要批量执行的API用例')
@@ -222,6 +225,7 @@ QUALITY_COVERAGE_API_INFO_MODULE_NOT_FOUND = ErrorDefinition(code=31030,
 MODULE_COVERAGE_ANALYSIS_BLOCKED = ErrorDefinition(code=31500, message='接口覆盖策略为暂不处理或排除覆盖，请先人工重新纳入后再分析链路或生成场景')
 MODULE_COVERAGE_POLICY_REASON_REQUIRED = ErrorDefinition(code=31501, message='暂不处理或排除覆盖时必须填写处理原因')
 MODULE_COVERAGE_POLICY_INPUT_INVALID = ErrorDefinition(code=31502, message='接口覆盖策略参数无效：{}')
+MODULE_COVERAGE_SKILL_VERSION_TOO_LONG = ErrorDefinition(code=31503, message='skill_version 最多允许 {} 个字符，请填写简短版本号。')
 WEBSOCKET_API_TEST_ENVIRONMENT_PATH_FAILED = ErrorDefinition(code=1301,
                                                              message='WebSocket连接失败，请检查测试环境地址、路径、网络和鉴权信息：{}')
 WEBSOCKET_API_CONFIG_INVALID = ErrorDefinition(code=1302, message='WebSocket消息脚本配置错误：{}')
@@ -458,7 +462,7 @@ AUTO_API_GRPC_DEFINITION_SERVICE_NOT_FOUND_CODE_SERVICE_NOT_FOUND = ErrorDefinit
 AUTO_API_GRPC_DEFINITION_PROJECT_PRODUCT_MODULE_INVALID = ErrorDefinition(code=31155,
                                                                           message='导入gRPC Method前必须确定项目/产品和模块')
 AUTO_API_GRPC_DEFINITION_PROJECT_PRODUCT_API_INFO_MODULE_REQUEST_TYPE_DUPLICATED = ErrorDefinition(code=31156,
-                                                                                                   message='接口定义已存在相同的项目产品、模块、端类型、请求方法、协议类型、请求体类型和URL，重复接口ID：{}')
+                                                                                                   message='接口定义已存在相同的项目产品、端类型、请求方法、协议类型、请求体类型和URL（不区分模块），重复接口ID：{}')
 AUTO_API_GRPC_DEFINITION_FILE_READ_FAILED = ErrorDefinition(code=31157, message='gRPC descriptor文件读取失败：{}')
 AUTO_API_GRPC_DEFINITION_INVALID = ErrorDefinition(code=31158, message='gRPC descriptor不是合法FileDescriptorSet：{}')
 AUTO_API_PROTOCOLS_GRPC_JSON_INVALID = ErrorDefinition(code=31159, message='{}不符合JSON Schema：{}')
@@ -485,7 +489,7 @@ MODULE_COVERAGE_CASE_NOT_FOUND = ErrorDefinition(code=31227, message='绑定的A
 MODULE_COVERAGE_CASE_PRODUCT_MISMATCH = ErrorDefinition(code=31228, message='API Case {} 不属于当前产品 {}，不能绑定，请选择同产品用例')
 MODULE_COVERAGE_CASE_MODULE_MISMATCH = ErrorDefinition(code=31229, message='覆盖场景模块 {} 与API Case {} 的模块 {} 不同：{}。请核对原绑定及接口Owner/Consumer关系，不要复制Case绕过校验')
 MODULE_COVERAGE_CASE_REVISION_MISMATCH = ErrorDefinition(code=31230, message='API Case {} 的修订 {} 不存在或不属于该Case，请选择该Case的精确修订')
-MODULE_COVERAGE_CASE_TARGET_MISMATCH = ErrorDefinition(code=31231, message='API Case {} 的修订 {} 中未找到目标接口 {}，请选择包含该接口的正确修订')
+MODULE_COVERAGE_CASE_TARGET_MISMATCH = ErrorDefinition(code=31231, message='无法绑定：API Case {} 的配置（{}）未引用覆盖目标接口 ApiInfo {}，请选择实际调用该接口的用例或修订；目标接口为空时请先完成覆盖接口绑定')
 API_RESOURCE_CONFIG_INVALID = ErrorDefinition(code=31232, message='API执行资源清理配置无效：{}')
 API_RESOURCE_CLEANUP_FAILED = ErrorDefinition(code=31233, message='API执行资源清理未完成：{}。请按资源台账核查并重试清理，不要重跑创建请求')
 API_CALLBACK_DELETE_IN_PROGRESS = ErrorDefinition(code=31238, message='{}仍有关联的回调验证尚未结束，暂不能删除。请等待验证结束，或先停止对应执行后重试。')

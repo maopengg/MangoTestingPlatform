@@ -255,14 +255,15 @@ import { getUiPublic } from '@/api/uitest/public'
       return false
     }
     const valid = scope.capture(),
-      version = session,
-      isAdd = editingId.value === null
+      version = session
     const current = () => valid() && visible.value && version === session
     saving.value = true
     error.value = ''
     emit('busy-change', true)
     try {
-      publicResponse(await (isAdd ? postUiPublic(payload) : putUiPublic(payload)))
+      publicResponse(await ('id' in payload
+        ? putUiPublic(payload)
+        : postUiPublic(payload)))
       if (!current()) return false
       Message.success('保存成功')
       close()

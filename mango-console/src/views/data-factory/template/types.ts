@@ -3,7 +3,7 @@ export type Id = string | number
 export interface Reference {
   id: Id
   name?: string
-  table_name?: string
+  table_name?: string | null
   full_path?: string
 }
 export interface EntityOption extends Reference {

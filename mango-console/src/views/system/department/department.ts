@@ -1,11 +1,12 @@
 import { normalizeEmptyListTotal } from '@/utils/request/api-response'
-export type DepartmentId = number | string
+import type { DepartmentId, DepartmentRecord } from '@/api/user/department'
+
 export interface DepartmentForm { name: string; status: 0 | 1; description: string }
 export interface DepartmentRow extends DepartmentForm {
   id: DepartmentId
-  create_time: string
-  update_time: string
-  update_user_info: { name: string; username: string } | null
+  create_time: DepartmentRecord['create_time']
+  update_time: DepartmentRecord['update_time']
+  update_user_info: Pick<NonNullable<DepartmentRecord['update_user_info']>, 'name' | 'username'> | null
 }
 export interface DepartmentProduct { id: DepartmentId; name: string; project: { name: string } | null }
 

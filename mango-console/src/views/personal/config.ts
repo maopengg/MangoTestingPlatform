@@ -1,5 +1,6 @@
 import type { TableColumnData } from '@arco-design/web-vue'
-import type { PasswordDraft, UserConfigItem } from './types'
+import type { PasswordDraft } from './types'
+import type { UserConfigItem } from '@/api/user/profile-types'
 
 export const personalSections = [
   { key: 'profile', title: '个人信息', icon: 'icon-user' },

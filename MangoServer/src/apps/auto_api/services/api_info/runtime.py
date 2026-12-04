@@ -94,8 +94,34 @@ class ApiInfoRuntimeService:
         # protocol_config 是由各协议编辑态表生成的快照。部分更新必须以扁平字段
         # 为准并在保存后重新生成，否则旧快照会在 normalize_payload 中覆盖新值。
         payload.pop('protocol_config', None)
-        payload.update(deepcopy(patch or {}))
+        patch = deepcopy(patch or {})
+        if (patch.get('protocol_type', payload.get('protocol_type')) == ApiProtocolTypeEnum.MCP.value
+                and any(field in patch for field in ('headers', 'body_config', 'mcp_config', 'mcp_binding'))):
+            cls.merge_mcp_editing_config(payload, patch)
+        payload.update(patch)
         return cls.normalize_payload(payload)
+
+    @staticmethod
+    def merge_mcp_editing_config(current: dict, patch: dict):
+        # MCP 的唯一落盘位置是 Tool 绑定的 mcp_config；外层字段只是统一编辑入口。
+        binding = deepcopy(patch.get('mcp_binding', current.get('mcp_binding')))
+        if not isinstance(binding, dict):
+            return
+        config = deepcopy((current.get('mcp_binding') or {}).get('mcp_config')) or {}
+        if 'mcp_binding' in patch and 'mcp_config' in binding:
+            config = deepcopy(binding['mcp_config']) or {}
+        if 'mcp_config' in patch:
+            if patch['mcp_config'] is None:
+                config = {}
+            else:
+                config.update(deepcopy(patch['mcp_config']))
+        for field in ('headers', 'body_config'):
+            if field in patch:
+                config[field] = deepcopy(patch[field])
+        binding['mcp_config'] = config
+        patch.update(mcp_binding=binding, mcp_config=deepcopy(config),
+            headers=deepcopy(config.get('headers')),
+            body_config=deepcopy(config.get('body_config', {'source_type': 'value', 'body': {}})))
 
     @classmethod
     def normalize_payload(cls, payload: dict[str, Any] | None) -> dict[str, Any]:
@@ -285,7 +311,8 @@ class ApiInfoRuntimeService:
             config['config'] = {
                 'method': MethodEnum.MCP_CALL.value,
                 'body_type': ApiBodyTypeEnum.JSON.value,
-                'body_config': deepcopy(mcp_config.get('body_config')) or {'source_type': 'value', 'body': {}},
+                'headers': deepcopy(mcp_config.get('headers')),
+                'body_config': deepcopy(mcp_config.get('body_config', {'source_type': 'value', 'body': {}})),
                 'mcp_config': mcp_config,
                 'mcp_binding': mcp_binding,
             }
@@ -319,6 +346,8 @@ class ApiInfoRuntimeService:
         elif protocol_type == ApiProtocolTypeEnum.MCP.value:
             payload['method'] = MethodEnum.MCP_CALL.value
             payload['body_type'] = ApiBodyTypeEnum.JSON.value
+            if 'headers' in config:
+                payload['headers'] = deepcopy(config.get('headers'))
             if 'body_config' in config:
                 payload['body_config'] = deepcopy(config.get('body_config'))
             if 'mcp_config' in config:

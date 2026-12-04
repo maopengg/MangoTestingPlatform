@@ -1,13 +1,7 @@
+import type { TestFileListRecord } from '@/api/system/resources/file-data'
+
 export type ProductSelection = string | number | Array<string | number> | null
-export interface TestFileRecord {
-  id: number
-  name: string
-  file_size?: number | string | null
-  file_size_display?: string
-  allow_download?: boolean | number | string | null
-  project_product?: number | string | { id: number | string; name?: string } | null
-  update_user?: { name?: string; username?: string } | null
-}
+export type TestFileRecord = TestFileListRecord
 export interface TestFileDraft {
   project_product: ProductSelection
   allow_download: boolean

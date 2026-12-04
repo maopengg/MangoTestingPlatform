@@ -103,31 +103,6 @@ export interface SplitTab {
   checked: Ref<UnwrapRef<boolean>>
 }
 
-export interface OriginRoute {
-  parentPath?: string
-  menuUrl: string
-  menuName?: string
-  routeName?: string
-  hidden?: boolean
-  outLink?: string
-  affix?: boolean
-  cacheable?: boolean
-  isRootPath?: boolean
-  iconPrefix?: string
-  icon?: string
-  isBeta?: boolean
-  isSingle?: boolean
-  localFilePath?: string
-  permissionKey?: string
-  menuKey?: string
-  actions?: Array<{
-    permissionKey: string
-    permissionName: string
-    permissionType: string
-  }>
-  children?: Array<OriginRoute>
-}
-
 export interface Props {
   codeStyle?: CSSProperties // 代码样式
   dark?: boolean // 是否暗黑主题

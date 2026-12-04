@@ -1,19 +1,22 @@
 import type { ApiOption } from '@/api/option-response'
-import { deleted, get, post, put } from '@/api/http'
+import { deleted, get, post, put, type Response } from '@/api/http'
 import request from '@/api/axios.config'
-import type { ApiCaseDataFactoryPayload, ApiCasePayload, ApiCaseQuery } from '@/types/apitest/case'
+import type { AxiosResponse } from 'axios'
+import type { ApiCaseStepDebugRequest, ApiCaseStepDebugResult } from './case-execution-types'
+import type { ExecutionResultSummary } from '@/api/system/reports/execution-result-types'
+import type {
+  ApiCaseConfigurationSummaryBatch,
+  ApiCaseConfigurationDetails,
+} from '@/types/apitest/case'
 
-export function postApiImportUrl(data: Record<string, unknown>) {
-  return post({
-    url: '/api/import/api',
-    data: () => {
-      return data
-    },
-  })
-}
+import type {
+  ApiCaseCreate, ApiCaseDataFactoryPayload, ApiCasePayload, ApiCaseQuery,
+  ApiCaseBatchResult, ApiCaseBoundTask, ApiCaseDataFactoryQuery, ApiCaseExecutionCapacity,
+  ApiCaseFactoryPreview, ApiCaseFactoryPreviewRequest, ApiCaseFactoryRecord, ApiCaseFactorySaved, ApiCaseRecord, ApiCaseRelatedTask, ApiCaseSaved,
+} from './case-types'
 
 export function getApiCase(data: ApiCaseQuery) {
-  return get({
+  return get<ApiCaseRecord[]>({
     url: '/api/case',
     data: () => {
       return data
@@ -22,9 +25,9 @@ export function getApiCase(data: ApiCaseQuery) {
 }
 
 export function getApiCaseConfigurationSummary(caseIds: number[]) {
-  return get({
+  return get<ApiCaseConfigurationSummaryBatch>({
     url: '/api/case/configuration/summary',
-    data: () => ({ case_ids: caseIds.join(',') }),
+    data: () => ({ case_ids: caseIds.join(','), include_test_points: true }),
     silentError: true,
   })
 }
@@ -47,7 +50,7 @@ export function getApiCaseVersionResults(id: number) {
 }
 
 export function getApiCaseConfigurationDetails(id: number, page: number, pageSize: number) {
-  return get({
+  return get<ApiCaseConfigurationDetails>({
     url: '/api/case/configuration/details',
     data: () => ({ id, page, pageSize }),
     silentError: true,
@@ -55,21 +58,21 @@ export function getApiCaseConfigurationDetails(id: number, page: number, pageSiz
 }
 
 export function getApiCaseBoundTasks(id: number | string) {
-  return get({
+  return get<ApiCaseBoundTask[]>({
     url: '/api/case/bound/tasks',
     data: () => ({ id }),
   })
 }
 
 export function getApiCaseRelatedTasks(id: number | string) {
-  return get({
+  return get<ApiCaseRelatedTask[]>({
     url: '/api/case/related/tasks',
     data: () => ({ id }),
   })
 }
 
-export function postApiCase(data: ApiCasePayload) {
-  return post({
+export function postApiCase(data: ApiCaseCreate) {
+  return post<ApiCaseSaved>({
     url: '/api/case',
     data: () => {
       return data
@@ -78,7 +81,7 @@ export function postApiCase(data: ApiCasePayload) {
 }
 
 export function putApiCase(data: ApiCasePayload) {
-  return put({
+  return put<ApiCaseSaved>({
     url: '/api/case',
     data: () => {
       return data
@@ -87,7 +90,7 @@ export function putApiCase(data: ApiCasePayload) {
 }
 
 export function deleteApiCase(id: number | string[] | number[]) {
-  return deleted({
+  return deleted<null>({
     url: '/api/case',
     data: () => {
       return {
@@ -105,7 +108,7 @@ export function getApiCaseRun(
   releaseId?: number | null,
   versionToken?: string
 ) {
-  return get({
+  return get<ExecutionResultSummary | null>({
     url: '/api/case/test',
     data: () => {
       return {
@@ -126,8 +129,8 @@ export function getApiCaseRunRaw(
   caseSort: number | string | null,
   revisionId?: number,
   releaseId?: number | null
-) {
-  return request.get('/api/case/test', {
+): Promise<AxiosResponse<Response<ExecutionResultSummary | null>>> {
+  return request.get<Response<ExecutionResultSummary | null>>('/api/case/test', {
     params: {
       case_id: caseId,
       test_env,
@@ -138,17 +141,12 @@ export function getApiCaseRunRaw(
   })
 }
 
-export function postApiCaseStepDebugRaw(data: {
-  case_id: number | string
-  case_detailed_id: number | string
-  test_env: number | string
-  context_id?: string | null
-}) {
-  return request.post('/api/case/step/debug', data)
+export function postApiCaseStepDebugRaw(data: ApiCaseStepDebugRequest): Promise<AxiosResponse<Response<ApiCaseStepDebugResult | null>>> {
+  return request.post<Response<ApiCaseStepDebugResult | null>>('/api/case/step/debug', data)
 }
 
 export function getApiCaseExecutionOptions() {
-  return get({
+  return get<ApiCaseExecutionCapacity>({
     url: '/api/case/execution/options',
     data: () => ({}),
   })
@@ -161,7 +159,7 @@ export function postApiCaseBatchRun(
   apiConcurrencyLimit?: number | null,
   executionVersion: 'editing' | 'prepublished' | 'published' = 'editing'
 ) {
-  return post({
+  return post<ApiCaseBatchResult>({
     url: '/api/case/batch',
     data: () => {
       return {
@@ -176,7 +174,7 @@ export function postApiCaseBatchRun(
 }
 
 export function postApiCaseCody(caseId: number) {
-  return post({
+  return post<ApiCaseRecord>({
     url: '/api/case/copy',
     data: () => {
       return {
@@ -197,22 +195,22 @@ export function getApiCaseName(moduleId: number | string) {
   })
 }
 
-export function getApiCaseDataFactory(data: Record<string, unknown>) {
-  return get({
+export function getApiCaseDataFactory(data: ApiCaseDataFactoryQuery) {
+  return get<ApiCaseFactoryRecord[]>({
     url: '/api/case/data-factory',
     data: () => data,
   })
 }
 
 export function postApiCaseDataFactory(data: ApiCaseDataFactoryPayload) {
-  return post({
+  return post<ApiCaseFactorySaved>({
     url: '/api/case/data-factory',
     data: () => data,
   })
 }
 
 export function putApiCaseDataFactory(data: ApiCaseDataFactoryPayload) {
-  return put({
+  return put<ApiCaseFactorySaved>({
     url: '/api/case/data-factory',
     data: () => data,
   })
@@ -221,21 +219,21 @@ export function putApiCaseDataFactory(data: ApiCaseDataFactoryPayload) {
 export function putApiCaseDataFactorySort(data: {
   case_sort_list: Array<{ id: number; sort: number }>
 }) {
-  return put({
+  return put<null>({
     url: '/api/case/data-factory/sort',
     data: () => data,
   })
 }
 
 export function deleteApiCaseDataFactory(id: number | string[] | number[]) {
-  return deleted({
+  return deleted<null>({
     url: '/api/case/data-factory',
     data: () => ({ id }),
   })
 }
 
-export function postApiCaseDataFactoryPreview(data: ApiCaseDataFactoryPayload) {
-  return post({
+export function postApiCaseDataFactoryPreview(data: ApiCaseFactoryPreviewRequest) {
+  return post<ApiCaseFactoryPreview>({
     url: '/api/case/data-factory/preview',
     data: () => data,
   })

@@ -36,7 +36,7 @@ import { reportLoadError } from '@/utils/request/load-error'
   import { downloadSampleReport, getReportDeliveryMetadata } from '@/api/system/reports/offline-report'
   import { REPORT_DELIVERY_FIELDS } from '../config'
   import { parseReportDeliveryConfig, parseReportDeliveryMetadata } from '../report-delivery'
-  import type { ReportDeliveryConfig } from '../report-delivery'
+  import type { ReportDeliveryConfig } from '@/api/system/reports/offline-report'
 
   const props = defineProps<{ modelValue: unknown; loading: boolean }>()
   const emit = defineEmits<{ (event: 'update:modelValue', value: ReportDeliveryConfig): void; (event: 'save'): void }>()

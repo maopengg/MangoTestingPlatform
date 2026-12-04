@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, patch
 import httpx
 from django.test import SimpleTestCase
 from fastmcp import Client, FastMCP
+from fastmcp.exceptions import ToolError
 from fastmcp.client.transports import StreamableHttpTransport
 from fastmcp.server.auth import AccessToken
 
@@ -45,6 +46,7 @@ class FactoryCleanupSchemaTests(SimpleTestCase):
                     if '$ref' in rule:
                         rule = schema['$defs'][rule['$ref'].rsplit('/', 1)[-1]]
                     self.assertIn('document_id_field', rule['properties'])
+                    self.assertIn('member_ownership', rule['properties'])
                     self.assertIsNone(rule['properties']['document_id_field']['default'])
                     self.assertFalse(rule['additionalProperties'])
                     pattern = rule['properties']['index_template']['pattern']
@@ -52,15 +54,37 @@ class FactoryCleanupSchemaTests(SimpleTestCase):
                     self.assertIsNotNone(re.fullmatch(pattern, '{tenant}'))
                     self.assertIsNone(re.fullmatch(pattern, '{tenant}*'))
 
+    async def test_real_mcp_call_preserves_group_member_rule_without_accepting_caller_member_ids(self):
+        server = FastMCP('factory-group-ownership-test')
+        register_template_tools(server)
+        members = {'entity_ids': [1, 2], 'collection_path': 'members', 'document_id_path': 'base.id',
+            'document_group_path': 'base.groupId', 'document_tenant_path': 'base.tenantId'}
+        with patch('src.interfaces.mcp.tools.data_factory.template.mcp_current_user_id', return_value=7), \
+                patch('src.interfaces.mcp.tools.data_factory.template._cache_keys_for_template', return_value=[]), \
+                patch('src.interfaces.mcp.tools.data_factory.template.model_payload', return_value={'id': 31}), \
+                patch('src.interfaces.mcp.tools.data_factory.template.DataFactoryTemplateMutationService.update',
+                    return_value=SimpleNamespace(id=31, config_status=1)) as update:
+            async with Client(server) as client:
+                response = await client.call_tool('update_data_factory_template', {'template_id': 31,
+                    'cleanup_resources': [{'datasource_alias_id': 8, 'index_template': 'example_{tenant}',
+                        'document_id_field': 'group_id', 'member_ownership': members}]})
+                self.assertFalse(response.is_error)
+                saved = update.call_args.args[1]['cleanup_resources'][0]['member_ownership']
+                self.assertEqual(saved['entity_ids'], [1, 2])
+                self.assertEqual(saved['document_group_path'], 'base.groupId')
+                with self.assertRaises(ToolError):
+                    await client.call_tool('update_data_factory_template', {'template_id': 31,
+                        'cleanup_resources': [{'datasource_alias_id': 8, 'index_template': 'example_{tenant}',
+                            'member_ownership': {**members, 'member_ids': [1001, 1002]}}]})
+
     async def test_real_mcp_call_accepts_mapping_and_preserves_omission_semantics(self):
         server = FastMCP('factory-cleanup-input-test')
         register_template_tools(server)
         with patch('src.interfaces.mcp.tools.data_factory.template.mcp_current_user_id', return_value=7), \
                 patch('src.interfaces.mcp.tools.data_factory.template._cache_keys_for_template', return_value=[]), \
-                patch('src.interfaces.mcp.tools.data_factory.template.DataFactoryQuerySelector.data_factory_template') as query, \
+                patch('src.interfaces.mcp.tools.data_factory.template.model_payload', return_value={'id': 31}), \
                 patch('src.interfaces.mcp.tools.data_factory.template.DataFactoryTemplateMutationService.update',
-                      return_value={'id': 31}) as update:
-            query.return_value.get.return_value = SimpleNamespace(config_status=1)
+                      return_value=SimpleNamespace(id=31, config_status=1)) as update:
             async with Client(server) as client:
                 response = await client.call_tool('update_data_factory_template', {
                     'template_id': 31, 'cleanup_resources': [{

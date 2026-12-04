@@ -1,7 +1,13 @@
 import { get, post, put } from '@/api/http'
+import type {
+  ActuatorConfigRequest, ActuatorConfigResult, ActuatorConfigUpdate, ActuatorConnectionRecord,
+  ActuatorRecord, ActuatorRuntimeChange, CurrentActuatorStatus,
+} from './actuator-types'
+
+interface ActuatorListQuery { page?: number; pageSize?: number }
 
 export function getSystemSocketAllUserSum() {
-  return get({
+  return get<{ sum: number }>({
     url: '/system/socket/all/user/sum',
     data: () => {
       return {}
@@ -9,8 +15,8 @@ export function getSystemSocketAllUserSum() {
   })
 }
 
-export function getSystemSocketUserList(data: object) {
-  return get({
+export function getSystemSocketUserList(data: ActuatorListQuery) {
+  return get<ActuatorRecord[]>({
     url: '/system/socket/user/list',
     data: () => {
       return data
@@ -19,7 +25,7 @@ export function getSystemSocketUserList(data: object) {
 }
 
 export function getSystemSocketCurrentActuatorStatus() {
-  return get({
+  return get<CurrentActuatorStatus>({
     url: '/system/socket/current/actuator/status',
     data: () => {
       return {}
@@ -27,8 +33,8 @@ export function getSystemSocketCurrentActuatorStatus() {
   })
 }
 
-export function getSystemSocketAllUserList(data: object) {
-  return get({
+export function getSystemSocketAllUserList(data: ActuatorListQuery) {
+  return get<ActuatorConnectionRecord[]>({
     url: '/system/socket/all/user/list',
     data: () => {
       return data
@@ -36,8 +42,8 @@ export function getSystemSocketAllUserList(data: object) {
   })
 }
 
-export function getSystemSocketPutOpenStatus(username: string, status: number) {
-  return put({
+export function getSystemSocketPutOpenStatus(username: string, status: 0 | 1 | boolean) {
+  return put<ActuatorRuntimeChange & { is_open: boolean }>({
     url: '/system/socket/put/user/open/status',
     data: () => {
       return {
@@ -48,8 +54,8 @@ export function getSystemSocketPutOpenStatus(username: string, status: number) {
   })
 }
 
-export function getSystemSocketPutDebug(username: string, status: number) {
-  return put({
+export function getSystemSocketPutDebug(username: string, status: 0 | 1 | boolean) {
+  return put<ActuatorRuntimeChange & { debug: boolean }>({
     url: '/system/socket/put/user/debug',
     data: () => {
       return {
@@ -61,35 +67,35 @@ export function getSystemSocketPutDebug(username: string, status: number) {
 }
 
 export function postSystemSocketActuatorConfigRequest(username: string) {
-  return post({
+  return post<ActuatorConfigRequest>({
     url: '/system/socket/actuator/config/request',
     data: () => ({ username }),
   })
 }
 
 export function getSystemSocketActuatorConfigResult(requestId: string) {
-  return get({
+  return get<ActuatorConfigResult>({
     url: '/system/socket/actuator/config/result',
     data: () => ({ request_id: requestId }),
   })
 }
 
-export function putSystemSocketActuatorConfig(username: string, config: Record<string, any>) {
-  return put({
+export function putSystemSocketActuatorConfig(username: string, config: ActuatorConfigUpdate) {
+  return put<ActuatorConfigRequest>({
     url: '/system/socket/actuator/config',
     data: () => ({ username, config }),
   })
 }
 
 export function getSystemSocketActuatorConfigSaveResult(requestId: string) {
-  return get({
+  return get<ActuatorConfigResult>({
     url: '/system/socket/actuator/config/save-result',
     data: () => ({ request_id: requestId }),
   })
 }
 
-export function getSystemSocketNewBrowser(id: number | null, is_recording: number) {
-  return get({
+export function getSystemSocketNewBrowser(id: number | null, is_recording: 0 | 1) {
+  return get<null>({
     url: '/system/socket/new/browser',
     data: () => {
       return {

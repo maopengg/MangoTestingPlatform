@@ -1,3 +1,6 @@
+from django.db.models import F
+from django.db.models.functions import Coalesce
+
 from src.apps.auto_api.models import (
     ApiAuthConfig,
     ApiCase,
@@ -153,7 +156,10 @@ class ApiQuerySelector:
 
     @staticmethod
     def module_coverage_case():
-        return ModuleCoverageCase.objects.select_related('api_case', 'api_case_revision')
+        return ModuleCoverageCase.objects.select_related(
+            'api_case', 'api_case_revision', 'current_snapshot__interface_snapshot__api_info',
+            'current_snapshot__interface_snapshot__api_info__http_config',
+        )
 
     @staticmethod
     def module_coverage_case_snapshot():
@@ -161,7 +167,16 @@ class ApiQuerySelector:
 
     @staticmethod
     def module_coverage_interface_snapshot():
-        return ModuleCoverageInterfaceSnapshot.objects.all()
+        return ModuleCoverageInterfaceSnapshot.objects.select_related('api_info', 'api_info__http_config')
+
+    @staticmethod
+    def with_coverage_request_definition(queryset):
+        return queryset.annotate(
+            definition_method=F('api_info__http_config__method'),
+            definition_url=Coalesce(
+                F('api_info__http_config__url'), F('api_info__url'),
+            ),
+        )
 
     @staticmethod
     def module_coverage_module_interface():

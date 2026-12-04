@@ -1,18 +1,11 @@
+import type { ProductCatalogRecord } from '@/api/system/projects/catalog-types'
+
 export type ProductId = string | number
 export interface ProductOption {
   value: ProductId
   label: string
 }
-export interface ProductRecord {
-  id: ProductId
-  name: string
-  project: { id: ProductId; name: string }
-  owners: Array<{ id: ProductId; name?: string }>
-  ui_client_type: ProductId
-  api_client_type: ProductId
-  description?: string | null
-  update_user?: { id: ProductId } | null
-}
+export type ProductRecord = ProductCatalogRecord
 export interface ProductDraft {
   project: ProductId | null
   name: string

@@ -146,9 +146,17 @@ import { requestFailureMessage } from '@/utils/request/load-error'
     savingId.value = id
     saveError.value = false
     try {
+      const request = {
+        ...payload,
+        project_product: payload.project_product,
+        owner: payload.owner,
+        start_date: payload.start_date,
+        end_date: payload.end_date,
+        status: payload.status,
+      }
       const response = await (id === null
-        ? postFunctionalIteration(payload)
-        : putFunctionalIteration(payload))
+        ? postFunctionalIteration(request)
+        : putFunctionalIteration({ ...request, id }))
       if (!current(version)) return false
       const savedId = iterationRecordId(iterationObject(response.data).id)
       if (id !== null && savedId !== id) throw Error('保存结果未确认')

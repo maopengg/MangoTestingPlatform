@@ -4,7 +4,6 @@
 # @Time   : 2023-06-04 12:24
 # @Author : 毛鹏
 import os
-import re
 from urllib.parse import unquote
 
 from django.conf import settings
@@ -22,6 +21,7 @@ from src.apps.user.exceptions import (
     USER_CREDENTIAL_USER_NOT_ALLOWED,
     USER_CREDENTIAL_NOT_FOUND,
     USER_CREDENTIAL_PERMISSION_INVALID,
+    USER_NON_EMAIL_REGISTRATION_DISABLED,
     UserError,
 )
 from src.apps.user.middleware.auth import JwtQueryParamsAuthentication
@@ -52,10 +52,10 @@ from src.common.responses.response_msg import (
     RESPONSE_MSG_0044,
     RESPONSE_MSG_0045,
     RESPONSE_MSG_0082,
+    RESPONSE_MSG_0114,
     RESPONSE_MSG_0122,
     RESPONSE_MSG_0160,
     RESPONSE_MSG_0207,
-    RESPONSE_MSG_0240,
     RESPONSE_MSG_0241,
     RESPONSE_MSG_0242,
     RESPONSE_MSG_0245,
@@ -237,10 +237,6 @@ class UserViews(ViewSet):
         if requires_migration:
             login_email = UserCredentialService.normalize_email(request.data.get('email'))
             UserCredentialService.ensure_email_available(login_email, exclude_user_id=obj.id)
-        password_error = LoginViews._validate_register_password(login_email, obj.name, new_password)
-        if password_error:
-            return ResponseData.fail(RESPONSE_MSG_0240, value=(password_error,))
-
         UserAccountMutationService.update_password(
             obj,
             new_password,
@@ -336,9 +332,6 @@ class UserViews(ViewSet):
 class LoginViews(ViewSet):
     authentication_classes = []
     access_token = None
-    PASSWORD_STRENGTH_MESSAGE = (
-        '密码强度不足：至少8位，并包含大写字母、小写字母、数字和特殊字符，且不能包含账号或昵称'
-    )
 
     @action(methods=['get'], detail=False)
     def cli_version(self, request: Request):
@@ -356,38 +349,6 @@ class LoginViews(ViewSet):
             return int(source_type)
         except (TypeError, ValueError):
             return ClientTypeEnum.WEB.value
-
-    @classmethod
-    def _validate_register_password(cls, username: str | None, name: str | None, password: str | None) -> str | None:
-        password = password or ''
-        username = (username or '').lower()
-        name = (name or '').lower()
-        lower_password = password.lower()
-        if len(password) < 8:
-            return cls.PASSWORD_STRENGTH_MESSAGE
-        if re.fullmatch(r'[a-fA-F0-9]{32}', password):
-            return '注册接口需要传入明文密码，服务端会统一加密保存'
-        if username and username in lower_password:
-            return cls.PASSWORD_STRENGTH_MESSAGE
-        if name and name in lower_password:
-            return cls.PASSWORD_STRENGTH_MESSAGE
-        checks = (
-            re.search(r'[a-z]', password),
-            re.search(r'[A-Z]', password),
-            re.search(r'\d', password),
-            re.search(r'[^A-Za-z0-9]', password),
-        )
-        if not all(checks):
-            return cls.PASSWORD_STRENGTH_MESSAGE
-        return None
-
-    @staticmethod
-    def _validate_register_base(username: str | None, name: str | None, password: str | None) -> str | None:
-        if not username or not name or not password:
-            return '用户昵称、登录账号和密码不允许为空'
-        if re.search(r'[\u4e00-\u9fff]', username):
-            return '登录账号不允许包含中文'
-        return None
 
     def get_throttles(self):
         """按认证操作选择请求限流策略"""
@@ -498,11 +459,21 @@ class LoginViews(ViewSet):
         from src.apps.system.services.configuration.system_config import SystemConfigService
 
         registration_config = SystemConfigService.get_registration_config()
-        if (
-                not registration_config['allow_registration']
-                and not self._is_super_admin_registration(request)
-        ):
+        account_registration = request.data.get('registration_method') == 'account'
+        if not registration_config['allow_registration'] and (
+                account_registration or not self._is_super_admin_registration(request)):
             return ResponseData.fail((300, registration_config['disabled_message']))
+        if account_registration:
+            if registration_config.get('allow_non_email_registration') is not True:
+                raise UserError(USER_NON_EMAIL_REGISTRATION_DISABLED)
+            password = request.data.get('password')
+            if password != request.data.get('confirm_password'):
+                return ResponseData.fail(RESPONSE_MSG_0039)
+            UserAccountMutationService.register_without_email(
+                username=request.data.get('username'), name=request.data.get('name'),
+                password=password, role=PermissionMenuService.default_role(),
+            )
+            return ResponseData.success(RESPONSE_MSG_0114)
         name = (request.data.get('name') or '').strip()
         if not name:
             raise UserError(USER_CREDENTIAL_USER_NOT_ALLOWED)

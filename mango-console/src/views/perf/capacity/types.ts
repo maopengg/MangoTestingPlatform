@@ -1,30 +1,11 @@
-export interface CapacityValues {
-  safe_vus: number
-  safe_rps: number
-  safety_factor: number
-}
+import type { PerfCapacityDefaults, PerfCapacityExecutor, PerfCapacityOverview } from '@/api/perf/capacity'
 
-export interface CapacityExecutor {
-  fingerprint: string
-  executor_name: string
-  online: boolean
-  engine: string
-  engine_version: string | null
-  safe_vus: number
-  safe_rps: number
-  reserved_vus: number
-  reserved_rps: number
-  available_vus: number
-  available_rps: number
-}
-
-export interface CapacityOverview {
-  summary: {
-    executor_count: number
-    online_count: number
-    available_vus: number
-    available_rps: number
-  }
+export type CapacityValues = PerfCapacityDefaults
+export type CapacityExecutor = Pick<PerfCapacityExecutor, 'fingerprint' | 'executor_name' |
+  'online' | 'engine_version' | 'safe_vus' | 'safe_rps' | 'reserved_vus' | 'reserved_rps' |
+  'available_vus' | 'available_rps'> & { engine: string }
+export type CapacityOverview = {
+  summary: Omit<PerfCapacityOverview['summary'], 'calibrated_count'>
   defaults: CapacityValues
   rows: CapacityExecutor[]
 }

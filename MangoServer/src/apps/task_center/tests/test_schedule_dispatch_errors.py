@@ -11,6 +11,9 @@ from src.apps.task_center.services.scheduling.dispatch import ScheduleDispatchSe
 
 class ScheduleDispatchErrorClassificationTests(SimpleTestCase):
     def setUp(self):
+        environments = patch('src.apps.test_center.enums.environment.EnvironmentEnum.get_key_list', return_value=[0, 1, 2, 3])
+        environments.start()
+        self.addCleanup(environments.stop)
         self.fire = SimpleNamespace(
             id=101,
             source_type=ScheduleFireSourceTypeEnum.TEST_SUITE.value,

@@ -90,7 +90,7 @@ const useProjectStore = defineStore('get-project', {
       }
       for (const project of this.projectPytest) {
         const pytestProduct = (project.children || []).find(
-          (item) => String(item.value) === String(value)
+          (item: ProjectProductOption) => String(item.value) === String(value)
         )
         if (pytestProduct) {
           return pytestProduct.project_product_id ?? null

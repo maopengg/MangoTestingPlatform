@@ -1,4 +1,4 @@
-import type { ScenarioScriptPreview } from './types'
+import type { PerfScriptPreview as ScenarioScriptPreview } from '../../../../api/perf/scenario-types'
 
 export function readScenarioScriptPreview(value: unknown, scenarioId: string): ScenarioScriptPreview {
   if (!value || typeof value !== 'object' || Array.isArray(value) || !('code' in value) || value.code !== 200 || !('data' in value))

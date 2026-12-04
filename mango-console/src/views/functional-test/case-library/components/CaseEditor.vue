@@ -299,10 +299,11 @@ import ExecutionSceneSelect from '@/components/business/execution/ExecutionScene
 
   async function saveCase() {
     if (!active || !visible.value || saving.value) return false
+    const projectProduct = caseProductId(form.project_product)
     if (
       !form.case_no ||
       !form.title ||
-      !caseProductId(form.project_product) ||
+      !projectProduct ||
       !form.module ||
       !form.owner ||
       !form.test_point
@@ -311,11 +312,12 @@ import ExecutionSceneSelect from '@/components/business/execution/ExecutionScene
       return false
     }
     const version = generation
-    const payload = libraryCasePayload(form)
+    const payload = { ...libraryCasePayload(form), project_product: projectProduct, owner: form.owner }
+    const id = form.id
     saving.value = true
     saveError.value = false
     try {
-      if (form.id !== null) await putManualCase(payload)
+      if (id !== null) await putManualCase({ ...payload, id })
       else await postManualCase(payload)
       if (current(version)) {
         Message.success('保存成功')

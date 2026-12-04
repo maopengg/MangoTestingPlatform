@@ -3,6 +3,7 @@ from unittest.mock import Mock, patch
 from contextlib import nullcontext
 
 from django.test import SimpleTestCase
+from pymysql.constants import ER
 from pymysql.err import OperationalError, ProgrammingError
 from sqlalchemy.exc import OperationalError as SqlOperationalError
 
@@ -14,6 +15,50 @@ from src.apps.data_factory.services.sql.sql_execution_audit import SqlExecutionA
 
 
 class AuditOutcomeClassificationTests(SimpleTestCase):
+    def test_collation_rejection_has_safe_reason_and_known_audit_outcome(self):
+        raw = OperationalError(ER.CANT_AGGREGATE_2COLLATIONS, 'AUTO_PRIVATE_COLLATION_SQL')
+        wrapped = SqlOperationalError('DELETE AUTO_PRIVATE_TABLE', {'secret': 'AUTO_PRIVATE_VALUE'}, raw)
+        translated = RuntimeError('AUTO_DOMAIN_WRAPPER')
+        translated.__cause__ = wrapped
+        for error in (raw, wrapped, translated):
+            with self.subTest(error=type(error).__name__), Infrastructure.scope():
+                self.assertTrue(Errors.confirmed_rejection(error))
+                record = self.record_error(error)
+                self.assertEqual(record.status, 'fail')
+                self.assertEqual(record.source_detail['driver_error_number'], 1267)
+                self.assertFalse(record.source_detail['outcome_unknown'])
+                self.assertFalse(Governor.outcome_unknown(error))
+                self.assertFalse(Infrastructure.current())
+                self.assertIn('1267', record.error_message)
+                self.assertIn('排序规则', record.error_message)
+                self.assertNotIn('AUTO_PRIVATE', record.error_message)
+
+    def test_collation_rejection_survives_platform_sql_error_translation(self):
+        raw = OperationalError(ER.CANT_AGGREGATE_2COLLATIONS, 'AUTO_COLLATION')
+        wrapped = SqlOperationalError('DELETE AUTO', {}, raw)
+        database = SimpleNamespace(db_type=0, database_name='AUTO_DB', password=None)
+        with self.assertRaises(DataFactoryError) as caught:
+            Errors.raise_sql_error(database, wrapped)
+        record = self.record_error(caught.exception)
+        self.assertFalse(record.source_detail['outcome_unknown'])
+        self.assertEqual(record.source_detail['driver_error_number'], 1267)
+        self.assertIn('排序规则', record.error_message)
+
+    def test_collation_rejection_does_not_override_connection_or_commit_uncertainty(self):
+        for marker in ('connection_invalidated', '_datasource_outcome_unknown'):
+            error = SqlOperationalError('DELETE AUTO', {}, OperationalError(1267, 'AUTO_COLLATION'))
+            setattr(error, marker, True)
+            with self.subTest(marker=marker):
+                self.assertFalse(Errors.confirmed_rejection(error))
+                self.assertTrue(self.record_error(error).source_detail['outcome_unknown'])
+                self.assertTrue(Governor.outcome_unknown(error))
+
+    def test_collation_rejection_does_not_hide_audit_completion_failure(self):
+        error = DataFactoryError(DATASOURCE_AUDIT_COMPLETION_FAILED)
+        error.__cause__ = OperationalError(1267, 'AUTO_COLLATION')
+        self.assertFalse(Errors.confirmed_rejection(error))
+        self.assertTrue(self.record_error(error).source_detail['outcome_unknown'])
+
     def test_connection_admission_not_sent_is_known_without_hiding_partial_parent_operations(self):
         from src.apps.data_factory.exceptions import DATASOURCE_RECONCILIATION_REQUIRED
         error = DataFactoryError(DATASOURCE_RECONCILIATION_REQUIRED)

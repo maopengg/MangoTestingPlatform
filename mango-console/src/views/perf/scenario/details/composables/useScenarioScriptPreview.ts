@@ -2,7 +2,8 @@ import { nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, 
 import { Message } from '@arco-design/web-vue'
 import { getPerfScenarioScriptPreview } from '@/api/perf'
 import { readScenarioScriptPreview } from '../script-preview'
-import type { ScenarioScriptPreview, ScriptPreviewTab } from '../types'
+import type { PerfScriptPreview as ScenarioScriptPreview } from '../../../../../api/perf/scenario-types'
+import type { ScriptPreviewTab } from '../types'
 
 export function useScenarioScriptPreview(options: {
   scenarioId: () => string

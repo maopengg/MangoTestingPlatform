@@ -1,23 +1,12 @@
-export interface ModuleParent {
-  id: number
-  name?: string
-}
-export interface ModuleRecord {
-  id: number
-  name: string
-  parent?: ModuleParent | null
-  level: number
-  full_path?: string
-  create_time?: string
-  update_time?: string
-  update_user?: { name?: string; username?: string } | null
-}
+import type { ModuleListRecord } from '@/api/system/projects/module-types'
+
+export type ModuleRecord = ModuleListRecord
 export interface ModuleDraft {
   id: number | null
   name: string
   parent: number | null
   parentName: string
-  level: number
+  level: ModuleListRecord['level']
 }
 export interface ModuleEditorHandle {
   create(parent?: ModuleRecord): void

@@ -21,3 +21,17 @@ class ReportInfrastructureTodoDetails(StrictSchema):
     url: str
     fallback_owner_id: int | None
     latest_occurred_at: str
+
+
+class ApiResourceCleanupTodoDetails(StrictSchema):
+    """仅关联原资源台账，不复制请求、凭据或业务响应。"""
+
+    version: Literal[1] = 1
+    resource_id: int
+    case_id: int
+    trace_id: str
+    test_env: int
+    resource_type: str
+    failure_reason: str = Field(default='', max_length=500)
+    owner_notified: bool = False
+    fallback_owner_id: int | None = None

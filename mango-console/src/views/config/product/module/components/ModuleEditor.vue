@@ -5,7 +5,7 @@
     :title="
       moduleForm.id !== null
         ? '编辑模块'
-        : `新增${moduleLevelLabels[moduleForm.level - 1] || '一级模块'}`
+        : `新增${moduleLevelLabels[Number(moduleForm.level) - 1] || '一级模块'}`
     "
     :width="560"
     :on-before-ok="saveModule"
@@ -79,14 +79,15 @@
     const current = session,
       version = scope.snapshot(),
       id = moduleForm.id,
-      name = moduleForm.name.trim(),
-      payload =
-        id !== null
-          ? { id, name }
-          : { project_product: props.productId, parent: moduleForm.parent, name }
+      name = moduleForm.name.trim()
     saving.value = true
     try {
-      await (id !== null ? putUserModule(payload) : postUserModule(payload))
+      if (id !== null) {
+        const payload = { id, name }
+        await putUserModule(payload)
+      } else {
+        await postUserModule({ project_product: props.productId, parent: moduleForm.parent, name })
+      }
       projectStore.invalidateAllProductModuleTreeCache()
       if (current !== session || !scope.current(version)) return false
       Message.success('保存成功')

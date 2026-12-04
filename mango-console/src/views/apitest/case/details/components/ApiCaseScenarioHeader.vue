@@ -5,6 +5,7 @@
         <span class="custom-header__name">场景名称：{{ item.name }}</span>
       </a-tooltip>
       <div class="custom-header__tags">
+        <a-tag v-if="item.is_test_point === true" color="blue">测试点</a-tag>
         <a-tooltip v-if="isFailure(item)" :content="failureMessage(item)" position="top" mini>
           <a-tag :color="statusColor(item)">{{ statusText(item) }}</a-tag>
         </a-tooltip>
@@ -30,14 +31,15 @@
   import { computed } from 'vue'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import { useScenarioCurl } from '@/hooks/apitest/useScenarioCurl'
+  import type { ApiCaseScenario } from '../types'
 
   const props = defineProps<{
-    item: any
+    item: ApiCaseScenario
     editLocked: boolean
-    statusText: (record: any) => string
-    statusColor: (record: any) => string
-    isFailure: (record: any) => boolean
-    failureMessage: (record: any) => string
+    statusText: (record: ApiCaseScenario) => string
+    statusColor: (record: ApiCaseScenario) => string
+    isFailure: (record: ApiCaseScenario) => boolean
+    failureMessage: (record: ApiCaseScenario) => string
   }>()
 
   const emit = defineEmits<{

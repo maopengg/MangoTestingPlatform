@@ -124,6 +124,18 @@ class ApiResourceCleanupService:
         proof.cleanup_history = parse_resource_proof(record.rule, merged).cleanup_history
         for key, value in changes.items():
             setattr(record, key, value)
+        if 'status' in changes:
+            transaction.on_commit(lambda: ApiResourceCleanupService.sync_cleanup_todo(record.id))
+
+    @staticmethod
+    def sync_cleanup_todo(resource_id):
+        from src.apps.task_center.services.workbench.api_resource_cleanup import ApiResourceCleanupTodoService
+        try:
+            ApiResourceCleanupTodoService.sync(resource_id)
+        except Exception as error:
+            from src.apps.data_factory.services.governance.infrastructure import DatasourceInfrastructureService
+            reference = DatasourceInfrastructureService.log_reference(error, 'api_resource_cleanup_todo')
+            logger.warning('资源清理待办同步失败，巡检将按原台账恢复：resource_id=%s reference=%s', resource_id, reference)
 
     @staticmethod
     def verify_response(rule, proof, row):

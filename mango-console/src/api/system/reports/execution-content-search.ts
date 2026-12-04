@@ -21,14 +21,20 @@ export interface ContentSearchHit {
   snippet: string
 }
 export interface ContentSearchTask {
+  version: 2
   task_id: string
+  kind: ContentSearchKind
   status: 'running' | 'completed' | 'partial' | 'cancelled' | 'failed'
-  query: ContentSearchQuery
+  query: Required<ContentSearchQuery>
+  started_at: number
+  updated_at: number
   scanned: number
   skipped: number
   read_bytes: number
   message: string
+  match_count: number
   count: number
+  page_size: number
   page: number
   items: ContentSearchHit[]
 }

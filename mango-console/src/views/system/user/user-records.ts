@@ -1,20 +1,20 @@
 import { normalizeEmptyListTotal } from '@/utils/request/api-response'
 import { normalizeIdSearchParams } from '@/utils/search/id-search'
+import type { UserDirectoryQuery, UserInfoUpdate, UserRegisterPayload } from '@/api/user/user'
+import type { UserDirectoryRow } from '@/api/user/profile-types'
 
 export type UserId = string | number
 export interface UserOption { value: UserId; label: string }
 export interface UserRelation { id: UserId; name: string }
-export interface UserRecord {
+export interface UserRecord extends Pick<
+  UserDirectoryRow,
+  'name' | 'username' | 'is_super_admin' | 'requires_email_login_migration' | 'update_time'
+> {
   id: UserId
-  name: string
-  username: string
   role: UserRelation | null
-  is_super_admin: boolean
   department_ids: UserId[]
   departments: UserRelation[]
-  requires_email_login_migration: boolean
   ip: string
-  update_time: string
   update_user: { id: UserId; name: string; username: string } | null
 }
 export interface UserDraft {
@@ -24,15 +24,13 @@ export interface UserDraft {
   is_super_admin: boolean
   department_ids: UserId[]
 }
-export interface UserUpdate extends UserDraft { id: UserId }
+export type UserUpdate = UserDraft & UserInfoUpdate
 export interface UserEditorHandle {
   openRegister(): void
   openEdit(row: UserRecord): void
   close(): void
 }
-export interface UserRegistration {
-  name: string
-  email: string
+export interface UserRegistration extends UserRegisterPayload {
   role: UserId | null
   is_super_admin: boolean
 }
@@ -130,7 +128,7 @@ export function mergeUserOptions(options: UserOption[], selected: UserRelation[]
   for (const item of selected) if (!result.some(option => String(option.value) === String(item.id))) result.push({ value: item.id, label: item.name })
   return result
 }
-export function userSearchQuery(value: Record<string, unknown>): Record<string, unknown> {
+export function userSearchQuery(value: Record<string, unknown>): UserDirectoryQuery {
   const result: Record<string, string | number> = {}
   for (const key of ['id', 'name', 'username']) {
     const field = value[key]

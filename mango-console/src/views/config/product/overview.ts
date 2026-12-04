@@ -1,4 +1,5 @@
 import type { ProjectApiOption } from '@/api/option-response'
+import type { ProductCatalogQuery } from '@/api/system/projects/catalog-types'
 import type { ProductRecord } from './types'
 import type { FormItem } from '@/types/components'
 export interface ProductGroup {
@@ -24,7 +25,7 @@ export function productEditorProjectOptions(
 
 /** 逐页读取权限范围内的完整数据；不把当前页误当成产品总览。 */
 export async function loadAllProducts(
-  request: (params: object) => Promise<{ data: ProductRecord[]; totalSize?: number | string }>,
+  request: (params: ProductCatalogQuery) => Promise<{ data: ProductRecord[]; totalSize?: number | string }>,
   isCurrent = () => true
 ) {
   const records = new Map<string, ProductRecord>()

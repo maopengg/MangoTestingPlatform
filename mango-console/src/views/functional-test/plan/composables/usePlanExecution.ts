@@ -115,6 +115,7 @@ export function usePlanExecution(options: {
           throw Error('移出结果未确认')
         accepted = { kind: 'remove', ids: [...ids] }
       } else {
+        if (result === undefined) return false
         const response = await batchFunctionalPlanResult({
           plan_id: target.id,
           plan_case_ids: [...ids],

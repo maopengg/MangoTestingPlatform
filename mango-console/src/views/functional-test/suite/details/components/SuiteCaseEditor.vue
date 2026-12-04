@@ -265,12 +265,15 @@
     const version = generation,
       target = { ...subject },
       id = form.id
-    const payload = suiteCasePayload(form, target.suiteId)
+    const draft = suiteCasePayload(form, target.suiteId)
+    const { owner, priority, scenario_layer, scenario_type } = draft
+    if (owner === null || priority === null || scenario_layer === null || scenario_type === null) return false
+    const payload = { ...draft, owner, priority, scenario_layer, scenario_type }
     saving.value = true
     emit('busy', true)
     saveError.value = false
     try {
-      const response = await (id === null ? postManualCase(payload) : putManualCase(payload))
+      const response = await (id === null ? postManualCase(payload) : putManualCase({ ...payload, id }))
       if (!current(version)) return false
       if (!savedCaseMatches(response.data, target.suiteId, id))
         throw new Error('Invalid case response')

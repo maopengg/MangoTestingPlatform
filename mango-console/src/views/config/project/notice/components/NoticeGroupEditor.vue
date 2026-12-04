@@ -75,14 +75,13 @@
     const current = session,
       version = scope.snapshot(),
       id = editingId.value,
-      payload =
-        id === null
-          ? { ...noticePayload(draft), project: props.projectId }
-          : { ...noticePayload(draft), id }
+      payload = noticePayload(draft)
     saving.value = true
     emit('saving-change', id, true)
     try {
-      const response = await (id === null ? postSystemNotice(payload) : putSystemNotice(payload))
+      const response = await (id === null
+        ? postSystemNotice({ ...payload, project: props.projectId })
+        : putSystemNotice({ ...payload, id }))
       if (current !== session || !scope.current(version)) return false
       Message.success(response.msg)
       emit('saved')

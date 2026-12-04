@@ -1,5 +1,7 @@
 import { normalizeEmptyListTotal } from '@/utils/request/api-response'
-export type PageId = string | number
+import type { UiPageCreate, UiPageId, UiPageQuery, UiPageUpdate } from '@/api/uitest/page'
+
+export type PageId = UiPageId
 export interface PageRelation {
   id: PageId
   name: string
@@ -28,17 +30,6 @@ export interface PageUserOption {
 export interface PageDefaults {
   projectProduct?: PageId | null
   module?: PageId | null
-}
-export interface PageQuery {
-  page: number
-  pageSize: number
-  id?: PageId
-  name?: string
-  url?: string
-  project_product?: PageId
-  module?: PageId
-  project_product__ui_client_type__in?: string
-  update_user__in?: string
 }
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('返回记录格式不正确')
@@ -133,7 +124,7 @@ export function createPageDraft(
     url: row?.url ?? '',
   }
 }
-export function pagePayload(draft: PageDraft, id: PageId | null) {
+export function pagePayload(draft: PageDraft, id: PageId | null): UiPageCreate & Partial<Pick<UiPageUpdate, 'id'>> {
   if (!draft.name.trim() || !draft.url.trim()) throw Error('请填写页面名称和页面地址')
   const fields = {
     project_product: requiredPageId(pageOptionId(draft.project_product)),
@@ -147,8 +138,8 @@ export function pageQuery(
   values: Record<string, unknown>,
   page: number,
   pageSize: number
-): PageQuery {
-  const query: PageQuery = { page, pageSize }
+): UiPageQuery & { page: number; pageSize: number } {
+  const query: UiPageQuery & { page: number; pageSize: number } = { page, pageSize }
   for (const key of [
     'id',
     'name',

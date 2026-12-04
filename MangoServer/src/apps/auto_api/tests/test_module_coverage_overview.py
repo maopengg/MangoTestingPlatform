@@ -18,6 +18,7 @@ def queryset(rows=()):
     result.filter.return_value = result
     result.select_related.return_value = result
     result.order_by.return_value = result
+    result.annotate.return_value = result
     return result
 
 
@@ -550,7 +551,7 @@ class ModuleCoverageOverviewTests(SimpleTestCase):
             ModuleCoverageService.interface_page(source, methods=["GET", "POST"],
                                                  sync_actions=["created", "updated"],
                                                  coverage_reason="外部服务", api_info_id=123)
-            for condition in ({"method__in": ["GET", "POST"]}, {"sync_action__in": ["created", "updated"]},
+            for condition in ({"definition_method__in": [0, 1]}, {"sync_action__in": ["created", "updated"]},
                               {"module_interface__coverage_reason__icontains": "外部服务"}, {"api_info_id": 123}):
                 source.filter.assert_any_call(**condition)
             for condition in ({"coverage_statuses": ["bad"]}, {"resolution_statuses": ["bad"]},
@@ -569,9 +570,10 @@ class ModuleCoverageOverviewTests(SimpleTestCase):
         target.branch_ids = ["authorized", "denied"]
         target.node_ids = ["request", "auth", "result", "denied"]
         target.source_key_hash = hashlib.sha256(b"post:/api/contracts/search").hexdigest()
-        target.method = valid_payload()["method"]
-        target.url = valid_payload()["url"]
-        target.interface_name = valid_payload()["interface_name"]
+        target.method = "POST"
+        target.url = "/api/contracts/search"
+        target.interface_name = "订单列表搜索"
+        target.api_info_id = 1
         item = case(1, 1, 1)
         item.interface_source_key_hash = target.source_key_hash
         item.module_interface_id = None

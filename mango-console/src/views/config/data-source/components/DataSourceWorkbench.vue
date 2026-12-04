@@ -189,7 +189,8 @@ import { reportLoadError } from '@/utils/request/load-error'
   import { bindingColumns, databaseColumns } from '../config'
   import { sourceConnectionName, sourceError } from '../form'
   import { useSourceScope } from '../composables/useSourceScope'
-  import type { DataSourceRecord, DiscoveredDatabase, SourceBinding } from '../types'
+  import type { DataSourceRecord, DiscoveredDatabase, SourceBinding } from '@/api/system/resources/data-source'
+  import type { SourceBindingRow } from '../types'
   const props = defineProps<{
     sources: DataSourceRecord[]
     loading: boolean
@@ -231,7 +232,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     () => selected.value !== undefined && [0, 1].includes(selected.value.db_type)
   )
   const activeTab = ref('bindings')
-  const bindings = ref<SourceBinding[]>([])
+  const bindings = ref<SourceBindingRow[]>([])
   const databases = ref<DiscoveredDatabase[]>([])
   const bindingLoading = ref(false)
   const databaseLoading = ref(false)
@@ -345,7 +346,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     try {
       const res = await getDataSourceBindings({ data_source_id: id })
       if (request === bindingRequest && scope.current(version))
-        bindings.value = (res.data || []).map((record: SourceBinding) => ({
+        bindings.value = (res.data || []).map(record => ({
           ...record,
           project_product_path: formatProjectProductPath({
             name: record.datasource_alias__project_product__name,

@@ -79,7 +79,10 @@ class ElasticsearchDatasourceService:
                                          expected=expected, tenant_path=tenant_path, realtime=realtime),
             stage=SqlExecutionAuditService.current_source().get('source_stage') or DatasourceAuditStageEnum.EXTERNAL_CLEANUP.value,
             result_summary=lambda result: {
-                'result': result, 'row_count': int(not delete and result is not None),
+                # 成员核验可能读取完整集合；审计只留定位与版本，不落成员正文及凭据。
+                'result': ({key: value for key, value in result.items() if key != '_source'}
+                           if isinstance(result, dict) else result),
+                'row_count': int(not delete and result is not None),
                 'affected_rows': int(delete and isinstance(result, dict) and result.get('result') == 'deleted'),
             },
         )

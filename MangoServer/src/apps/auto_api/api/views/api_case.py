@@ -457,10 +457,20 @@ class ApiCaseViews(ViewSet):
     def configuration_summary(self, request: Request):
         """获取API 用例配置概览"""
         query = ApiCaseConfigurationSummaryQuery(data={
-            'case_ids': request.query_params.get('case_ids', '').split(','),
+            'case_ids': request.query_params.get('case_ids', '').split(',') if request.query_params.get('case_ids') else [],
+            'include_test_points': request.query_params.get('include_test_points', False),
         })
         query.is_valid(raise_exception=True)
         user = getattr(request.user, 'user_obj', None)
+        include_points = query.validated_data['include_test_points']
+        if include_points:
+            from src.apps.system.services.configuration.system_config import SystemConfigService
+            enabled = SystemConfigService.get('API_REPORT_COUNT_BY_SCENARIO', default=False) is True
+            data = ApiCaseConfigurationSelector.collect(
+                query.validated_data['case_ids'], user=user, include_test_points=enabled)
+            return ResponseData.success(RESPONSE_MSG_0001, {
+                'test_point_counting_enabled': enabled, 'items': list(data.values()),
+            })
         data = ApiCaseConfigurationSelector.collect(query.validated_data['case_ids'], user=user)
         return ResponseData.success(RESPONSE_MSG_0001, list(data.values()))
 

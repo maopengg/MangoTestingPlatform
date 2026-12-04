@@ -103,9 +103,9 @@ def register_schema_tools(mcp):
                 "api_info": ["project_product", "module", "name", "url", "method", "params", "protocol_type",
                              "body_type", "body_config", "sse_config"],
                 "api_info_duplicate_rule": {
-                    "fields": ["project_product", "module", "client_type", "method", "protocol_type", "url",
+                    "fields": ["project_product", "client_type", "method", "protocol_type", "url",
                                "body_type"],
-                    "rule": "以上字段全部相同时判定为重复；相同 URL 和 Method 使用不同 body_type 时允许分别创建。create_api_info、create_api_info_from_curl、update_api_info 和协议导入工具均执行同一规则。",
+                    "rule": "以上字段全部相同时判定为重复，不区分模块；模块仅用于归类。相同 URL 和 Method 使用不同 body_type 时允许分别创建。create_api_info、create_api_info_from_curl、update_api_info 和协议导入工具均执行同一规则。",
                 },
                 "api_public": [
                     "project_product",
@@ -166,6 +166,7 @@ def register_schema_tools(mcp):
                     "error_retry",
                     "retry_interval",
                     "allow_failure",
+                    "is_test_point",
                     "headers",
                     "params",
                     "body_config",
@@ -343,6 +344,7 @@ def register_schema_tools(mcp):
                         "schema_tool": "get_api_case_resource_cleanup_schema",
                         "configuration": "通过update_api_case保存，随Case修订冻结；唯一名称引用${{api_resource_<key>}}。",
                         "result_tools": ["get_api_case_resource_cleanup_results", "cleanup_api_case_resources"],
+                        "result_semantics": "Case及报告仅按业务请求、断言、必要前置和普通后置判定；辅助资源清理失败不覆盖业务通过，由首页待办及负责人通知跟踪。Case通过不等于零残留，须用资源台账查询工具核对完整清理证据；明确的零残留业务断言仍参与Case结果。",
                     },
                     "callback_checks": {
                         "type": "list[CallbackRule]", "default": [], "max_items": 5,
@@ -429,6 +431,10 @@ def register_schema_tools(mcp):
                         "type": "bool",
                         "default": False,
                         "description": "是否允许该场景失败。开启后仍会完整执行请求、后置和断言；全部重试结束仍失败时保留错误详情并标记为警告，继续执行后续步骤。关闭时保持原有失败行为。",
+                    },
+                    "is_test_point": {
+                        "type": "bool", "required_on_create": True,
+                        "description": "新建场景或新增步骤的默认场景必须显式填写布尔值 true/false，不接受省略或 null；修改时省略保留原值，显式修改必须传布尔值。独立业务验证 true，准备/辅助查询/清理 false。历史 null/缺字段只在读取旧数据和修订时按 false 兼容。开启统计后按 max(标记场景数,1)×max(参数化组数,1) 统计，不改变执行。",
                     },
                     "headers": {
                         "type": "list[int]",
@@ -541,6 +547,7 @@ def register_schema_tools(mcp):
                     },
                 },
                 "execution_rules": {
+                    "random_test_data": "需要随机测试数据时，调用 list_test_data_methods 查询可用方法和参数，再调用 evaluate_test_data_expression 试算，不猜方法名，也不只为生成随机值使用 SQL 或自定义函数。需要复用时，在 Case front_custom 保存表达式并生成一次，请求、断言和清理统一引用同一缓存变量。",
                     "function_usage": [
                         "平台现有配置优先：JSON（含嵌套对象/数组）直接填匹配接口类型的 body_config，动态值用变量表达式或已登记数据方法；不得仅为拼装、序列化 JSON 或原样返回请求/响应写函数。",
                         "前置接口用有序步骤，响应取值用 posterior_response/posterior_response_text，常规验证用断言，造数及清理用获准数据工厂和 SQL；不在函数中隐蔽执行这些操作。",

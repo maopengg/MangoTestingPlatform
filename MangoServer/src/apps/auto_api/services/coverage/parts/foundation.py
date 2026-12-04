@@ -41,7 +41,7 @@ class ModuleCoverageFoundationMixin:
     def get_current_interface_snapshot(interface_id: int) -> ModuleCoverageInterfaceSnapshot:
         try:
             snapshot = ModuleCoverageInterfaceSnapshot.objects.select_related(
-                "project_product", "module", "scan", "api_info", "api_info_revision",
+                "project_product", "module", "scan", "api_info", "api_info__http_config",
                 "module_interface",
             ).get(id=interface_id)
             if snapshot.module_interface_id:
@@ -89,8 +89,7 @@ class ModuleCoverageFoundationMixin:
         topology = topology.replace(";", "")
         topology = re.sub(r"\s+", "", topology)
         return cls.canonical_hash({
-            "method": payload["method"].upper(),
-            "url": payload["url"],
+            "api_info_id": payload["api_info_id"],
             "node_ids": sorted(payload["node_ids"]),
             "branch_ids": sorted(payload["branch_ids"]),
             "topology": topology,
@@ -198,7 +197,7 @@ class ModuleCoverageFoundationMixin:
             detail = f"：{', '.join(fields[:8])}" if fields else ""
             return {
                 "status": ModuleCoverageValidity.INVALID,
-                "reason": f"当前Case快照不符合Schema v3{detail}",
+                "reason": f"当前Case快照不符合Schema v4{detail}",
             }
         if interface_snapshot is None:
             return {
@@ -233,8 +232,8 @@ class ModuleCoverageFoundationMixin:
                 interface_snapshot.source_key_hash
         ):
             return {"status": ModuleCoverageValidity.INVALID, "reason": "Case与当前接口身份不一致"}
-        if (payload.method.upper(), payload.url) != (interface_snapshot.method, interface_snapshot.url):
-            return {"status": ModuleCoverageValidity.INVALID, "reason": "Case与当前接口定义不一致"}
+        if not interface_snapshot.api_info_id:
+            return {"status": ModuleCoverageValidity.PENDING_REVIEW, "reason": "覆盖接口尚未绑定 ApiInfo，需先确认接口身份"}
         missing_nodes = sorted(
             set(payload.covered_node_ids) - set(interface_snapshot.node_ids or []),
         )

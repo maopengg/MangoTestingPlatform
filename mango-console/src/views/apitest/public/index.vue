@@ -178,6 +178,7 @@ import ApiInfoBoundCases from '@/views/apitest/info/components/ApiInfoBoundCases
 import { useCaseReferenceCounts } from '@/hooks/execution/useCaseReferenceCounts'
 import { getApiPublicReferenceCounts, getApiPublicReferenceCases } from '@/api/apitest/public'
 
+  import type { ApiPublicRecord } from '@/api/apitest/public-types'
   import {
     computed,
     onActivated,
@@ -226,8 +227,8 @@ import { getApiPublicReferenceCounts, getApiPublicReferenceCases } from '@/api/a
     conditionItems.find((item) => item.key === 'project_product')
   )
   const sidebarResetKey = ref(0),
-    table = useTable(),
-    rows = computed(() => table.dataList as PublicRecord[])
+    table = useTable<ApiPublicRecord>(),
+    rows = computed(() => table.dataList)
   const referenceCasesRef = ref<InstanceType<typeof ApiInfoBoundCases> | null>(null)
   const { tableColumns, loading: referencesLoading, counts: referenceCounts } = useCaseReferenceCounts(
     () => rows.value, baseTableColumns, getApiPublicReferenceCounts, () => table.tableLoading.value,

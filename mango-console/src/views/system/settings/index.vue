@@ -472,7 +472,8 @@ import { reportLoadError } from '@/utils/request/load-error'
   import ReportDeliveryEditor from './components/ReportDeliveryEditor.vue'
   import DatasourcePerformanceEditor from './components/DatasourcePerformanceEditor.vue'
   import { copySettingsCache, settingsSuccess, settingsTestResult, settingsDebugStatus } from './settings-response'
-  import type { SettingsCacheValue, SettingsTestResult } from './settings-response'
+  import type { SettingsTestResult } from './settings-response'
+  import type { JsonValue } from '@/types/apitest/case'
   import { copyConfigGroups } from './config-records'
   import type { ConfigItem, ConfigGroup } from './config-records'
   import { copyEvaluationAiProfiles } from './evaluation-profiles'
@@ -757,12 +758,12 @@ import { reportLoadError } from '@/utils/request/load-error'
       type: 'ui_operation',
       cacheKey: 'select_value',
     },
-  ]
+  ] as const
 
   const settingsData = reactive({
     isDebug: false,
   })
-  const cacheDrawer: { visible: boolean; title: string; data: SettingsCacheValue } = reactive({
+  const cacheDrawer: { visible: boolean; title: string; data: JsonValue } = reactive({
     visible: false,
     title: '缓存数据',
     data: null,
@@ -1185,7 +1186,7 @@ import { reportLoadError } from '@/utils/request/load-error'
   const persistItem = async (
     group: ConfigGroup,
     item: ConfigItem,
-    snapshot: ConfigItem,
+    snapshot: ConfigItem & { value: JsonValue },
     nextValue: string,
     current: () => boolean
   ): Promise<boolean> => {
@@ -1286,7 +1287,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     const pendingKey = JSON.stringify([version, identity, nextValue])
     if (pending && pendingSaveValues.get(item.key) === pendingKey) return pending
     // Queue fixed snapshots so a pending save cannot drop or approve a later edit.
-    const snapshot: ConfigItem = { ...item, value: JSON.parse(nextValue) }
+    const snapshot: ConfigItem & { value: JsonValue } = { ...item, value: JSON.parse(nextValue) }
     const validationGroup = settingsGroups.value.find(candidate =>
       candidate.items.some(candidate => candidate.key === item.key)
     ) || group

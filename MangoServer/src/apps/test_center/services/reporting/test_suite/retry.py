@@ -67,8 +67,11 @@ class TestSuiteRetryService:
             return 0
         for detail in failed:
             cls.retry_detail(detail.id, confirm_infrastructure_retry=confirm_infrastructure_retry, user=user)
-        TestSuite.objects.filter(id=suite.id).update(status=TaskEnum.STAY_BEGIN.value, update_time=timezone.now())
-        return len(failed)
+        retried = TestSuiteDetails.objects.filter(id__in=[detail.id for detail in failed],
+            status=TaskEnum.STAY_BEGIN.value).count()
+        if retried:
+            TestSuite.objects.filter(id=suite.id).update(status=TaskEnum.STAY_BEGIN.value, update_time=timezone.now())
+        return retried
 
     @staticmethod
     def refresh_current_api_release(
@@ -77,6 +80,7 @@ class TestSuiteRetryService:
     ) -> None:
         if detail.type != TestCaseTypeEnum.API.value:
             return
+        # 重试不能因 Case 失效而抹去之前已执行的记录；沿用版本校验拒绝重放。
         if not detail.api_case_release_id and not detail.test_suite.tasks_id:
             selection = ApiCaseRevisionService.resolve_manual_revision_retry(
                 detail.case_id, detail.api_case_revision_id,
@@ -145,6 +149,11 @@ class TestSuiteRetryService:
             raise TestCenterError(TEST_REPORT_RETRY_RUNNING)
         detail_ids = [detail.id for detail in details]
         cls.ensure_retry_supported(details)
+        from src.apps.test_center.services.reporting.test_suite.unstarted_detail import UnstartedDetailService
+        details = [detail for detail in details if not UnstartedDetailService.delete_locked(
+            test_suite, detail, historical=True)]
+        if not details:
+            return resolved_test_env, resolved_concurrency_limit
         version_policy_by_case = {}
         if test_suite.tasks_id:
             from src.apps.task_center.models import TasksDetails
@@ -219,11 +228,16 @@ class TestSuiteRetryService:
     @classmethod
     @transaction.atomic
     def retry_detail(cls, test_suite_detail_id: int, *, confirm_infrastructure_retry=False, user=None) -> None:
+        suite_id = TestSuiteDetails.objects.filter(id=test_suite_detail_id).values_list('test_suite_id', flat=True).get()
+        suite = TestSuite.objects.select_for_update().get(id=suite_id)
         detail = TestSuiteDetails.objects.select_for_update().get(id=test_suite_detail_id)
         if detail.status in (TaskEnum.STAY_BEGIN.value, TaskEnum.PROCEED.value):
             raise TestCenterError(TEST_REPORT_RETRY_RUNNING)
         cls.ensure_infrastructure_reviewed(detail, confirmed=confirm_infrastructure_retry)
         cls.ensure_retry_supported([detail])
+        from src.apps.test_center.services.reporting.test_suite.unstarted_detail import UnstartedDetailService
+        if UnstartedDetailService.delete_locked(suite, detail, historical=True):
+            return
         cls.refresh_current_api_release(detail)
         prior_control = (detail.summary_data or {}).get('meta', {}).get('execution_control')
         detail.retry = 0

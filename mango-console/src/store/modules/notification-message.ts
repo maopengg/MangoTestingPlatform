@@ -42,7 +42,7 @@ export const useNotificationMessage = defineStore('get-notification-message', {
       code: number,
       detail: Partial<NotificationMessageItem> = {}
     ) {
-      if (detail.eventId && this.messageContentList.some(item => item.eventId === detail.eventId)) return
+      if (detail.eventId && this.messageContentList.some((item: NotificationMessageItem) => item.eventId === detail.eventId)) return
       const failed = detail.level ? detail.level === 'error' : Number(code) !== 200
       const isTaskResult = detail.kind === 'task_result'
       this.messageContentList.unshift({
@@ -55,14 +55,14 @@ export const useNotificationMessage = defineStore('get-notification-message', {
       })
       if (this.messageContentList.length > 200) {
         const removedItems = this.messageContentList.splice(200)
-        const removedUnreadItems = removedItems.filter((item) => item.read === false).length
+        const removedUnreadItems = removedItems.filter((item: NotificationMessageItem) => item.read === false).length
         this.messageUnreadCount = Math.max(0, this.messageUnreadCount - removedUnreadItems)
       }
       if (this.messageContentList[0].read === false) this.messageUnreadCount += 1
     },
     markAllMessagesRead() {
       this.messageUnreadCount = 0
-      this.messageContentList.forEach((item) => {
+      this.messageContentList.forEach((item: NotificationMessageItem) => {
         item.read = true
       })
     },

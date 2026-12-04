@@ -114,23 +114,25 @@
   import { getSystemTestSuiteDetailsExecutionTrace } from '@/api/system/reports/test-suite-details'
   import { scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
   import { useEnum } from '@/store/modules/get-enum'
-  import type { ApiCaseExecutionTraceQuery, CaseTrace, CaseTraceNode } from '../types'
+  import type {
+    ReportExecutionTrace, ReportExecutionTraceNode, ReportTraceQuery,
+  } from '@/api/system/reports/test-suite-detail-types'
 
   const requests = createCaseRequestScope()
   const enumStore = useEnum()
   const state = reactive({
     visible: false,
     loading: false,
-    trace: null as CaseTrace | null,
-    nodes: [] as CaseTraceNode[],
-    selectedNode: null as CaseTraceNode | null,
+    trace: null as ReportExecutionTrace | null,
+    nodes: [] as ReportExecutionTraceNode[],
+    selectedNode: null as ReportExecutionTraceNode | null,
     expandedNodeIds: [] as string[],
   })
   const nodeMap = computed(
-    () => new Map(state.nodes.map((node: CaseTraceNode) => [String(node.id), node]))
+    () => new Map(state.nodes.map((node: ReportExecutionTraceNode) => [String(node.id), node]))
   )
   const visibleNodes = computed(() =>
-    state.nodes.filter((node: CaseTraceNode) => {
+    state.nodes.filter((node: ReportExecutionTraceNode) => {
       const visited = new Set<string>([String(node.id)])
       let parent = node.parent_step_id ? nodeMap.value.get(String(node.parent_step_id)) : null
       while (parent) {
@@ -148,7 +150,7 @@
     })
   )
 
-  async function open(query: ApiCaseExecutionTraceQuery) {
+  async function open(query: ReportTraceQuery) {
     if (!query.result_id && !query.trace_id && !query.test_suite_detail_id && !query.case_id) return
     const isCurrent = requests.begin('trace')
     state.visible = true
@@ -166,31 +168,31 @@
       state.trace = response.data?.trace || null
       state.nodes = response.data?.nodes || []
       state.selectedNode =
-        state.nodes.find((node: CaseTraceNode) => Number(node.status) === 0) ||
+        state.nodes.find((node: ReportExecutionTraceNode) => Number(node.status) === 0) ||
         state.nodes[0] ||
         null
       if (!state.trace) Message.warning('当前用例暂无执行链路记录，请先执行一次用例')
-    } catch (error: any) {
-      if (isCurrent()) Message.error(error?.msg || error?.message || '执行链路查询失败')
+    } catch (error: unknown) {
+      if (isCurrent()) Message.error((error as { msg?: string; message?: string })?.msg || (error as { message?: string })?.message || '执行链路查询失败')
     } finally {
       if (isCurrent()) state.loading = false
     }
   }
 
-  function nodeHasChildren(node: CaseTraceNode) {
+  function nodeHasChildren(node: ReportExecutionTraceNode) {
     return (
       node.step_type === 'retry_round' &&
       state.nodes.some(
-        (item: CaseTraceNode) => String(item.parent_step_id || '') === String(node.id)
+        (item: ReportExecutionTraceNode) => String(item.parent_step_id || '') === String(node.id)
       )
     )
   }
 
-  function nodeExpanded(node: CaseTraceNode) {
+  function nodeExpanded(node: ReportExecutionTraceNode) {
     return state.expandedNodeIds.includes(String(node.id))
   }
 
-  function toggleNode(node: CaseTraceNode) {
+  function toggleNode(node: ReportExecutionTraceNode) {
     if (!nodeHasChildren(node)) return
     const id = String(node.id)
     if (nodeExpanded(node)) {
@@ -201,7 +203,7 @@
     }
   }
 
-  function nodeDepth(node: CaseTraceNode) {
+  function nodeDepth(node: ReportExecutionTraceNode) {
     let depth = 0
     let parent = node.parent_step_id ? nodeMap.value.get(String(node.parent_step_id)) : null
     while (parent && depth < 3) {
@@ -247,7 +249,7 @@
     return 'is-pending'
   }
 
-  function formatSummary(value: any) {
+  function formatSummary(value: unknown) {
     return JSON.stringify(value || {}, null, 2)
   }
 

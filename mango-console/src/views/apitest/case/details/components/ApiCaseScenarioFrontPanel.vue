@@ -50,10 +50,12 @@
 
 <script setup lang="ts">
   import { useApiCaseScenarioDraft } from '../composables/useApiCaseScenarioDraft'
-  import type { ApiCaseScenario, ScenarioPatch } from '../types'
+  import type { ApiCaseScenario, DatasourceAliasOption, ScenarioPatch } from '../types'
   import { computed, ref } from 'vue'
   import { Message } from '@arco-design/web-vue'
   import { useApiCaseParameterSave } from '../composables/useApiCaseAutoSave'
+  import type { ApiKeyValueItem } from '@/types/apitest/case'
+  import type { ApiOption } from '@/api/option-response'
   import CodeEditor from '@/components/editors/CodeEditor.vue'
   import DataFactoryCaseConfigPanel from '@/components/DataFactory/CaseConfigPanel.vue'
   import DataSourceOperationList from '@/components/forms/DataSourceOperationList.vue'
@@ -64,8 +66,8 @@
       activeKey: string
       active: boolean
       editLocked: boolean
-      datasourceOptions?: any[]
-      environmentOptions?: any[]
+      datasourceOptions?: DatasourceAliasOption[]
+      environmentOptions?: ApiOption[]
       projectProductId?: string | number
       testEnv?: string | number
     }>(),
@@ -98,8 +100,8 @@
         [field]: scenario[field],
       })
       if (response) Message.success(response.msg)
-    } catch (error: any) {
-      Message.error(error?.msg || '前置处理保存失败')
+    } catch (error: unknown) {
+      Message.error((error as { msg?: string })?.msg || '前置处理保存失败')
     }
   }
   function addItem() {
@@ -113,7 +115,7 @@
     draft.value.front_sql.splice(index, 1)
     void save('front_sql')
   }
-  function updateSql(index: number, value: any) {
+  function updateSql(index: number, value: ApiKeyValueItem) {
     if (props.editLocked) return
     draft.value.front_sql[index] = value
     void save('front_sql')

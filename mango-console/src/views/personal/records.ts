@@ -1,4 +1,6 @@
-import type { ConfigValue, PasswordDraft, PersonalAccess, PersonalAccessNode, PersonalProfile, UserConfigItem } from './types'
+import type { PasswordDraft, PersonalProfile } from './types'
+import type { ConfigValue, PersonalAccess, PersonalAccessNode, UserConfigItem } from '@/api/user/profile-types'
+import type { UserPasswordPayload } from '@/api/user/user'
 
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('响应格式不正确')
@@ -51,7 +53,7 @@ export function readPersonalAccess(value: unknown): PersonalAccess {
     product_count: count(data.product_count), menu_count: count(data.menu_count) }
 }
 
-export function passwordPayload(draft: PasswordDraft, id: number, migrateEmail: boolean) {
+export function passwordPayload(draft: PasswordDraft, id: number, migrateEmail: boolean): UserPasswordPayload {
   if (!Number.isSafeInteger(id) || id < 1) throw new Error('用户信息无效，请重新加载')
   if (!draft.password) throw new Error('请输入原始密码')
   if (!draft.new_password) throw new Error('请输入新密码')

@@ -65,7 +65,7 @@ API Case 验证后最多提交 `预发布`，即使有负责人权限也不得�
 | 冒烟验证 | `smoke_verification` | 精选的核心入口和主链路，不给全部 Case 默认添加 |
 | 数据校验 | `data_verification` | 在非生产环境验证数据准确性或一致性 |
 | 生产巡检 | `production_inspection` | 完整 Case 满足生产只读、无业务副作用及全部生产安全边界 |
-| 生产回归 | `production_regression` | 完整 Case 通过正式业务 API 执行，数据隔离且可恢复，并满足全部生产安全边界 |
+| 生产回归 | `production_regression` | 完整 Case 通过正式业务 API 执行受控隔离写入并验证结果，可保留本轮测试数据，不强制删除；满足全部生产安全边界 |
 
 **禁止选择**：临时验证（`temporary_validation`）、性能测试（`performance_test`）、效果评测（`effectiveness_test`）、稳定性监测（`stability_monitoring`）。即使场景看似适用，也不得在本流程创建、上传或交接的标签集合中使用；不得以这些标签作为临时兜底，也不得为了通过审核换成无依据的允许标签。
 
@@ -74,6 +74,12 @@ API Case 验证后最多提交 `预发布`，即使有负责人权限也不得�
 用例标签组合：四种常规验证可多选，并可搭配生产巡检或生产回归之一；两种生产标签互斥。平台要求稳定性监测、临时验证、性能测试、效果评测单独选择，但本流程仍不使用这四项。写入和交接时均检查组合；此规则不改变定时任务或任务组的配置与执行规则。
 
 交接给 API Case Builder 时必须携带六项允许、四项禁选的限制，后续创建、修改、预发布和绑定前再次回读标签，不能因下游通用 Skill 支持十类标签而重新添加禁选项。复用已有资产时先检查其标签；发现禁选项则先处理冲突，不得直接作为合格交付，也不得未经授权清除其历史标签或改变调度用途。
+
+### 成功路径的实际覆盖
+
+正常成功路径须有可触发目标行为的前置和请求，以及能发现业务结果错误的断言。共用成功节点不证明其他分支已覆盖，未验证路径保留缺口，静态映射仅作设计证据。
+
+收口时按用途评估：只读验生产巡检，受控隔离写验生产回归。普通回归不适合时可另建生产 Case，复用已有 ApiInfo、业务目标和图路径。巡检只读，生产 Case 禁用 SQL、生产数据库连接和工厂。获准的生产回归可通过正式 API 验证写入并保留有标识的本轮隔离数据，删除目标仍须验证删除。普通非生产回归及明确要求清理的资源照常验收。详细执行与提交规则见 [生产数据保留](../mango-api-case-builder/SKILL.md#production-data-retention)。
 
 ## 工作方式
 
@@ -143,7 +149,7 @@ API Case 验证后最多提交 `预发布`，即使有负责人权限也不得�
 
 1. 从已有上下文和平台归属确认项目产品、关联后端仓库/服务、分支及已提交修订。按全部关联服务的路由清单盘点，覆盖没有页面调用的接口；不只扫描当前模块或某个 Controller。缺少仓库/服务范围时，只询问缺失标识，不无边界扫描本机，也不把单仓库结果冒称整个项目。
 2. 由 AI 核实真实接口名称、HTTP 方法、完整注册路径、版本、源码位置及仓库/修订，可选工具辅助，按稳定接口身份去重；区分服务端入口与 Feign 等出站客户端，核对同方法别名与不同处理器冲突。只追到足以证明接口注册的关系，不为了上传先追完整 Service、数据库、异步链或设计 Case；未确认路由单列。前端调用审核、业务链路和 Case 编写放在后续阶段，不能阻塞接口总量盘点。
-3. 先分页读取产品模块树，根据现有归属、源码目录和接口职责核实模块映射。复用现有 MCP：`create_module_coverage_scan(scope_type="module", module_id=真实模块ID, inventory_only=true, expected_case_count=0)`，按模块、仓库、分支和修订建立盘点记录；`expected_interface_count` 为该范围准确接口数。用 `batch_upsert_module_coverage_interfaces` 分批上传 `source_key` 和 `payload.interface_name/method/url`，省略 `mermaid/node_ids/branch_ids`，不上传 Case。包含子模块时明确 `include_descendants=true`，每项在顶层填写真实子模块 `module_id`。不得为省去链路分析改为不传模块，也不创建虚假兜底模块、API Info 或占位 Case。归属未确认的接口保留在清单与缺口中，先查上下文和代码，不随便挂模块、不从项目总量核对中漏掉；只影响该部分上传。
+3. 先分页读取产品模块树，根据现有归属、源码目录和接口职责核实模块映射。复用现有 MCP：`create_module_coverage_scan(scope_type="module", module_id=真实模块ID, inventory_only=true, expected_case_count=0)`，按模块、仓库、分支和修订建立盘点记录；`expected_interface_count` 为该范围准确接口数。用 `batch_upsert_module_coverage_interfaces` 分批上传 `source_key` 和 `payload.api_info_id`；先核实唯一接口身份，缺少引用则保留工作清单并报告，只有明确授权才能通过接口管理创建资产，省略 `mermaid/node_ids/branch_ids`，不上传 Case。包含子模块时明确 `include_descendants=true`，每项在顶层填写真实子模块 `module_id`。不得为省去链路分析改为不传模块，也不创建虚假兜底模块、API Info 或占位 Case。归属未确认的接口保留在清单与缺口中，先查上下文和代码，不随便挂模块、不从项目总量核对中漏掉；只影响该部分上传。
 4. 当前部署若不支持 `inventory_only`，或仍强制 Mermaid/完整链路才允许模块清单生效，明确报告“模块接口清单已盘点，纯清单上传待当前部署支持”，保留清单及精确恢复点。不得改用无模块上传、画假链路/占位图或用审计未生效记录声称已入库；不因能力缺失擅自改平台代码。旧 `scope_type=project` 仅兼容既有记录，不作为默认或绕过模块归属的替代流程。
 5. 首阶段汇报项目产品、模块、仓库/修订覆盖范围、发现接口数、未确认路由数、已回读上传数和缺口。分别说明“接口盘点完成”“上传生效”“链路分析完成”“自动化完成”，不得互相替代；未分析接口不能因没有 Case 而算完成或排除。全部约定模块的清单生效并完成全集对账后，联合形成项目接口总量基线，不要求另建无模块记录；分母及排除口径须明确，不能用当前已分析的部分模块冒充全项目。
 
@@ -224,7 +230,11 @@ AI 只追踪业务调用链：参数规则、业务权限/租户、controller/ha
 
 ## 平台契约
 
-模块覆盖 MCP 用整数 `schema_version=3`，扫描产物版本字符串 `"3.0"` 与上传契约独立。不提交旧 `automation_decision`、`case_no` 或合并的 `scenario_assertion`。
+模块覆盖 MCP 用整数 `schema_version=4`，扫描产物版本字符串 `"3.0"` 与上传契约独立。不提交旧 `automation_decision`、`case_no` 或合并的 `scenario_assertion`。
+
+ApiInfo 是接口定义与归属模块的唯一来源。覆盖接口 payload 只需 `api_info_id`，不接收接口修订或发布版本，不再接收名称、Method、URL；Case payload 通过 `interface_source_key` 引用本次接口，不复制定义。覆盖列表的名称、方法和路径从 ApiInfo 当前配置读取；Git、源码位置及调用图属于扫描证据。真实 Case 发布时固定自己的接口修订，不受覆盖绑定影响。覆盖模块表示消费关系，不覆盖 ApiInfo 的归属；ApiInfo 可以手工新增且不纳入覆盖，两边数量不要求一致。
+
+上传前按产品、协议、请求方法、路径、请求体类型核对现有 ApiInfo 身份，多个候选不能取第一项。只有盘点授权而缺少接口资产时，保留源码清单并说明缺口，不自动创建或发布 ApiInfo、不伪造引用；用户明确授权创建接口资产后，按 API Info 正常维护流程创建或复用并回读，再上传覆盖。覆盖关联本身不要求创建修订或发布 ApiInfo。手动新增接口不强制生成覆盖关系。
 
 接口标准结构：
 
@@ -232,11 +242,7 @@ AI 只追踪业务调用链：参数规则、业务权限/租户、controller/ha
 {
   "source_key": "stable-interface-source-key",
   "payload": {
-    "interface_name": "查询服务",
-    "method": "GET",
-    "url": "/service/path",
     "api_info_id": 123,
-    "api_info_revision_id": 456,
     "mermaid": "flowchart TD\n    request[\"GET /service/path\"] --> handler[\"Controller.method\"]\n    handler --> decision{\"条件成立?\"}\n    decision condition_yes@-->|yes| success([\"成功响应\"])\n    decision condition_no@-->|no| rejected([\"拒绝响应\"])",
     "node_ids": ["request", "handler", "decision", "success", "rejected"],
     "branch_ids": ["condition_yes", "condition_no"]
@@ -251,9 +257,6 @@ AI 只追踪业务调用链：参数规则、业务权限/租户、controller/ha
   "source_key": "stable-case-source-key",
   "payload": {
     "interface_source_key": "stable-interface-source-key",
-    "interface_name": "查询服务",
-    "method": "GET",
-    "url": "/service/path",
     "case_title": "满足条件时返回目标记录",
     "evidence_category": "代码现状回归候选",
     "code_evidence": [{"path": "src/service.py", "symbol": "query", "start_line": 10, "end_line": 30}],

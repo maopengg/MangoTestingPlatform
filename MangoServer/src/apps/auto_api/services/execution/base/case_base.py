@@ -65,28 +65,29 @@ class CaseBase:
         self.__front_headers()
 
     def case_posterior_main(self, ):
-        errors = []
         try:
-            try:
-                self.test_setup.init_test_object(self.api_case.project_product_id, self.test_env)
-                if self.api_case.posterior_sql:
-                    self.test_setup.init_public_for_cleanup(
-                        self.api_case.project_product_id, self.test_env,
-                        self.api_case.front_public, self.api_case.front_auth_config,
-                    )
-                    self.__posterior_sql(self.api_case.posterior_sql)
-            except Exception as error:
-                errors.append(error)
+            self.test_setup.init_test_object(self.api_case.project_product_id, self.test_env)
+            if self.api_case.posterior_sql:
+                self.test_setup.init_public_for_cleanup(
+                    self.api_case.project_product_id, self.test_env,
+                    self.api_case.front_public, self.api_case.front_auth_config,
+                )
+                self.__posterior_sql(self.api_case.posterior_sql)
         finally:
+            self.cleanup_factory()
+
+    def cleanup_factory(self):
+        from src.apps.auto_api.exceptions import TestSuiteStopped
+        from src.apps.data_factory.services.governance.infrastructure import DatasourceInfrastructureService
+        # 辅助清理有自己的执行记录和待办；不能污染业务请求的基础设施状态。
+        with DatasourceInfrastructureService.maintenance_scope():
             try:
                 self.case_data_factory.cleanup()
+            except TestSuiteStopped:
+                raise
             except Exception as error:
-                errors.append(error)
-        if errors:
-            if len(errors) == 1:
-                raise errors[0]
-            raise AutoApiError(API_CASE_POSTERIOR_CLEANUP_FAILED,
-                               value=('；'.join(getattr(error, 'msg', str(error)) for error in errors),)) from errors[0]
+                reference = DatasourceInfrastructureService.log_reference(error, 'api_case_factory_cleanup')
+                log.api.warning(f'辅助工厂清理未完成，保留原执行恢复：case={self.api_case.id} reference={reference}')
 
     def case_parametrize(self, parametrize: dict):
         if parametrize:

@@ -84,13 +84,15 @@ class DataFactoryCleanupScheduleService:
             selected = {item.id for item, _ in due}
             return [(value, at) for value, at in pending if value.id not in selected] + next_values, 0.0
 
+        wait_budget = CleanupPersistenceService.resource_wait_budget()
+
         def probe(item):
             from django.db import close_old_connections, connections
             started = monotonic()
             error, next_at = None, None
             # 不复制 Case 的 greenlet、连接或等待回调；只传递原清理租约及持久资源快照。
             with DatasourceInfrastructureService.maintenance_scope(), DatasourceWaitService.owner(None), \
-                    DatasourceWaitService.intervals() as waits, CleanupPersistenceService.lease(lease):
+                    DatasourceWaitService.intervals() as waits, CleanupPersistenceService.lease(lease, wait_budget=wait_budget):
                 try:
                     close_old_connections()
                     next_at = DataFactoryCleanupResourceService.advance(
@@ -562,6 +564,8 @@ class DataFactoryCleanupScheduleService:
             duration = max(0, current - measured_at - max(0, waited - wait_started) - parallel_wait)
             parallel_wait = 0.0
             progress['active_seconds'] += duration
+            progress['resource_wait_seconds'] = max(progress['resource_wait_seconds'],
+                                                    CleanupPersistenceService.resource_wait_seconds())
             progress[phase] += duration
             measured_at, wait_started = current, waited
             lease.progress = progress

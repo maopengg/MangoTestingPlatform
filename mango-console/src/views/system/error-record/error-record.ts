@@ -1,21 +1,15 @@
 import { normalizeEmptyListTotal } from '@/utils/request/api-response'
-import type { SystemErrorRecordQuery } from '@/api/system/operations/error-record'
+import type { SystemErrorRecord, SystemErrorRecordQuery } from '@/api/system/operations/error-record'
 import type { ErrorRecordCondition } from './config'
 
-export interface ErrorRecordRow {
+export interface ErrorRecordRow extends Pick<SystemErrorRecord, 'event_source' | 'object_id' | 'source_name' | 'title' | 'message' | 'status_name'> {
   __rowKey: string
   source: string
-  event_source: string
-  object_id: number | string
   time: string
-  source_name: string
-  title: string
-  message: string
   service_name: string
   exception_type: string
   traceback: string
   status: string | number | null
-  status_name: string
   count: number
   link: string
   log_query: string

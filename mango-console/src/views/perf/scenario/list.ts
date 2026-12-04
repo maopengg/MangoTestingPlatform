@@ -1,3 +1,4 @@
+import type { PerfScenarioQuery } from '@/api/perf/scenario-types'
 import { normalizeEmptyListTotal } from '@/utils/request/api-response'
 import { formatModulePath } from '@/utils/formatting/business-format'
 import { selectionId } from './create'
@@ -30,8 +31,8 @@ export const copyScenarioFilters = (filters: ScenarioFilters): ScenarioFilters =
   name: filters.name, load_type: [...filters.load_type],
   project_product: selectionId(filters.project_product), module: selectionId(filters.module),
 })
-export function scenarioQuery(filters: ScenarioFilters, page: number, pageSize: number): Record<string, unknown> {
-  const result: Record<string, unknown> = { page, pageSize }
+export function scenarioQuery(filters: ScenarioFilters, page: number, pageSize: number): PerfScenarioQuery {
+  const result: PerfScenarioQuery = { page, pageSize }
   if (filters.name !== '') result.name = filters.name
   if (filters.load_type.length) result.load_type__in = filters.load_type.join(',')
   if (filters.project_product !== null) result.project_product = filters.project_product

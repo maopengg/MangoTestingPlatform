@@ -19,6 +19,20 @@ from src.apps.user.middleware.permission import MenuActionPermission
 
 
 class PublicationReviewTests(SimpleTestCase):
+    def test_sql_environment_scope_survives_configuration_projection(self):
+        for environments in ([0, 3], [], None):
+            with self.subTest(environments=environments):
+                result = publication_configuration_summary({
+                    'api_case': {'posterior_sql': [{'value': 'SELECT 1', 'test_envs': environments,
+                                                   'password': 'private-password'}]},
+                    'api_case_detailed': [{'api_case_detailed_parameter': [
+                        {'front_sql': [{'value': 'SELECT 2', 'test_envs': environments}]}]}],
+                })
+                self.assertEqual(result['sql_count'], 2)
+                for item in result['configuration_details']:
+                    self.assertEqual(item['configuration']['test_envs'], environments)
+                    self.assertNotIn('password', item['configuration'])
+
     def test_configuration_items_show_sql_location_and_content_without_verdict(self):
         result = publication_configuration_summary({
             'api_case': {'front_sql': [{'sql': 'select id from example_table'}]},

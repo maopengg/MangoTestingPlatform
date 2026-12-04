@@ -24,6 +24,7 @@
   import { readUserSelectedEnvironment } from '@/utils/preferences/interface-preferences'
   import { reportLoadError } from '@/utils/request/load-error'
   import { useEnum } from '@/store/modules/get-enum'
+  import type { ApiOption } from '@/api/option-response'
 
   const enumStore = useEnum()
 
@@ -51,14 +52,14 @@
     }
   }
 
-  function setTitle(key: any) {
+  function setTitle(key: number | string | null) {
     userStore.selected_environment = key
     if (key === null) {
       userStore.selected_environment_title = '请选择测试环境'
       return
     }
     if (enumStore.environment_type) {
-      enumStore.environment_type.forEach((item: any) => {
+      enumStore.environment_type.forEach((item: ApiOption) => {
         if (item.value === key) {
           userStore.selected_environment_title = item.label
         }

@@ -25,6 +25,14 @@ class TestSuiteRetentionService:
         )
 
     @classmethod
+    def has_cleanup_responsibility(cls, suite):
+        from src.apps.auto_api.selectors.resource_cleanup import ApiResourceCleanupSelector
+        from src.apps.data_factory.selectors.querysets import DataFactoryQuerySelector
+        return (ApiResourceCleanupSelector.has_unfinished_for_report(suite.id)
+                or DataFactoryQuerySelector.has_unfinished_cleanup_for_details(
+                    TestSuiteDetails.objects.filter(test_suite_id=suite.id).values('id'), suite.project_product_id))
+
+    @classmethod
     @transaction.atomic
     def cleanup(cls, suite_id):
         suite = TestSuite.objects.select_for_update().filter(id=suite_id).first()
@@ -32,8 +40,11 @@ class TestSuiteRetentionService:
             return False
         details = TestSuiteDetails.objects.filter(test_suite_id=suite_id)
         rows = list(details.values('status', 'case_sum', 'success', 'fail', 'warning',
-            'is_excluded', 'failure_reason', 'failure_description', 'error_message'))
+            'is_excluded', 'failure_reason', 'failure_description', 'error_message', 'summary_data'))
         if not cls.eligible(suite, rows):
+            return False
+        # 业务已通过不代表辅助清理完成；报告明细仍是后台任务归属及恢复证据。
+        if cls.has_cleanup_responsibility(suite):
             return False
         snapshot = {
             'version': 1,

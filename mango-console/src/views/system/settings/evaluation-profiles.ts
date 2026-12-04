@@ -1,14 +1,6 @@
-export type EvaluationAiProvider = 'openai_compatible' | 'openai' | 'azure_openai'
-export interface EvaluationAiProfile {
-  id: string
-  name: string
-  provider_type: EvaluationAiProvider
-  base_url: string
-  model: string
-  api_key: string
-  timeout: number
-  enabled: boolean
-}
+import type { EvaluationAiProvider } from '@/api/system/operations/ai'
+import type { EvaluationAiProfile } from '@/api/system/operations/cache-data'
+
 export function createEvaluationAiProfile(id: string): EvaluationAiProfile {
   return { id, name: '', provider_type: 'openai_compatible', base_url: '', model: '', api_key: '', timeout: 120, enabled: true }
 }

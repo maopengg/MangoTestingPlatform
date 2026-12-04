@@ -183,7 +183,7 @@ class ModuleCoverageOverviewMixin:
                 interfaces = interfaces.filter(**{field: value})
                 cases = cases.filter(**{field: value})
                 scans = scans.filter(**{field: value})
-        interfaces = list(interfaces.select_related("module_interface__last_seen_scan", "scan", "api_info").filter(
+        interfaces = list(interfaces.select_related("module_interface__last_seen_scan", "scan", "api_info", "api_info__http_config").filter(
             lifecycle_status=ModuleCoverageInterfaceStatus.ACTIVE, removed_at__isnull=True,
         ).filter(
             Q(module_interface__current_snapshot_id=F("id"))

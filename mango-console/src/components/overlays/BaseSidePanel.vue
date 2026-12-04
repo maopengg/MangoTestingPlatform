@@ -62,7 +62,7 @@
     visible?: boolean
     title: string
     width?: string | number
-    data?: any
+    data?: unknown
     showConfirmButton?: boolean
     confirmLoading?: boolean
     confirmButtonText?: string

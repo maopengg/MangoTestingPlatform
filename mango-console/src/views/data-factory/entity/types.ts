@@ -17,19 +17,19 @@ export interface EntityRecord {
   name: string
   project_product: Reference | Id
   module: Reference | Id | null
-  datasource_alias: Reference | Id
+  datasource_alias: Reference | Id | null
   description?: string | null
-  table_name: string
+  table_name: string | null
   schema_name?: string
   primary_key?: string
-  unique_key?: string
+  unique_key?: string | null
   create_type?: number
   delete_type?: number
   cleanup_order?: number
   status: number
   status_change_source?: number
   status_change_reason?: string
-  status_changed_at?: string
+  status_changed_at?: string | null
 }
 export interface EntityDraft {
   project_product: Selection
@@ -134,7 +134,7 @@ export interface StatusLog {
   source_name?: string
   reason?: string
   operator?: { name?: string; username?: string } | null
-  source_record_type?: string
+  source_record_type?: string | null
   source_record_id?: Id | null
 }
 export interface BatchDraft {

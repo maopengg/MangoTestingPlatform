@@ -1,6 +1,11 @@
 from src.common.enums.base import BaseEnum
 
 
+class ApiCountingVersionEnum(BaseEnum):
+    ALL_SCENARIOS = (1, '历史全场景统计')
+    TEST_POINTS = (2, '标记测试点统计')
+
+
 class ReportExecutionPhaseEnum(BaseEnum):
     INFRASTRUCTURE_BLOCKED = ('infrastructure_blocked', '平台受阻')
     AUTOMATIC_RECOVERY = ('automatic_recovery', '自动恢复中')

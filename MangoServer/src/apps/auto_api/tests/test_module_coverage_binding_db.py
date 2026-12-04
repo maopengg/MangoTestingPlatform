@@ -2,16 +2,17 @@ from django.test import TestCase
 
 from src.apps.auto_api.models import ApiInfo, ApiInfoHttpConfig, ApiCase, ApiCaseRevision, ModuleCoverageCase
 from src.apps.auto_api.services.coverage.module_coverage import ModuleCoverageService as Service
-from src.apps.auto_api.tests.test_module_coverage import ModuleCoverageLifecycleTests as Helpers
+from src.apps.auto_api.tests import test_module_coverage as helpers
 from src.apps.test_center.models import ProductModule
 from src.apps.user.models import User
 
 
 class HistoricalBindingDatabaseTests(TestCase):
-    setUp = Helpers.setUp
-    run_scan = Helpers.run_scan
-    case_item = staticmethod(Helpers.case_item)
-    interface_item = staticmethod(Helpers.interface_item)
+    setUp = helpers.ModuleCoverageLifecycleTests.setUp
+    run_scan = helpers.ModuleCoverageLifecycleTests.run_scan
+    case_item = staticmethod(helpers.ModuleCoverageLifecycleTests.case_item)
+    interface_item = helpers.ModuleCoverageLifecycleTests.interface_item
+    fixture_revision = staticmethod(helpers.ModuleCoverageLifecycleTests.fixture_revision)
 
     def test_eight_historical_bindings_survive_reupload_completion_and_direct_rebind(self):
         api = ApiInfo.objects.create(project_product=self.product, module=self.module,
@@ -21,7 +22,7 @@ class HistoricalBindingDatabaseTests(TestCase):
         items = [self.case_item(f'AUTO_{index}', f'AUTO场景{index}') for index in range(8)]
         self.run_scan('a' * 40, items)
         owner_module = self.module
-        consumer_module = ProductModule.objects.create(project_product=self.product, name='AUTO复用模块', level=1)
+        consumer_module = ProductModule.objects.create(project_product=self.product, name='AUTO复用模块', level=3)
         self.module = consumer_module
         self.run_scan('b' * 40, [self.case_item('AUTO_CONSUMER', 'AUTO消费者场景')])
         self.module = owner_module

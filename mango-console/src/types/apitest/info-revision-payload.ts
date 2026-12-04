@@ -1,4 +1,4 @@
-export type ApiInfoSnapshotRecord = Record<string, any>
+export type ApiInfoSnapshotRecord = Record<string, unknown>
 
 export interface ApiInfoRevisionRuntimeSnapshot extends ApiInfoSnapshotRecord {}
 
@@ -7,7 +7,7 @@ export interface ApiInfoRevisionPayload {
   runtime: ApiInfoRevisionRuntimeSnapshot
 }
 
-function isRecord(value: unknown): value is Record<string, any> {
+function isRecord(value: unknown): value is Record<string, unknown> {
   return Object.prototype.toString.call(value) === '[object Object]'
 }
 

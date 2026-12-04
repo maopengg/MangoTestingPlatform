@@ -60,7 +60,7 @@
 
 <script setup lang="ts">
   import { computed, reactive, ref, toRaw, watch } from 'vue'
-  import type { TestTargetConfig } from '../target-config'
+  import type { TestTargetConfig } from '@/api/system/resources/test-object'
   const props = defineProps<{ modelValue: TestTargetConfig; disabled?: boolean }>()
   const emit = defineEmits<{ 'update:modelValue': [value: TestTargetConfig] }>()
   const draft = reactive({ default: props.modelValue.default, selector: props.modelValue.selector })

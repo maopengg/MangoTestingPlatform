@@ -229,6 +229,7 @@ class ApiCaseDetailedParameter(models.Model):
     error_retry = models.SmallIntegerField(verbose_name="失败重试", null=True, blank=True)
     retry_interval = models.SmallIntegerField(verbose_name="重试间隔", null=True, blank=True)
     allow_failure = models.BooleanField(verbose_name="允许失败", default=False)
+    is_test_point = models.BooleanField(verbose_name='计入测试点', default=False)
     name = models.CharField(verbose_name="步骤名称", max_length=128)
     headers = models.JSONField(verbose_name="请求头", default=list, blank=True)
     params = models.TextField(verbose_name="参数", null=True, blank=True)

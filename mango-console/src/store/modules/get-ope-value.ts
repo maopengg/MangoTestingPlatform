@@ -1,52 +1,23 @@
 import { defineStore } from 'pinia'
-import { getSystemCacheDataKeyValue } from '@/api/system/operations/cache-data'
+import { getSystemCacheDataKeyValue, type MethodCacheGroup, type MethodCacheNode } from '@/api/system/operations/cache-data'
 import { mergeUiMethodCatalog } from '@/utils/assertion/assertion-catalog'
 
-// 参数配置项类型
-interface ParameterItem {
-  f: string // 字段名
-  n: string // 名称
-  p: string // 提示信息
-  d: boolean // 是否默认
-  v: unknown // 默认值
-  value_type?: string
-  input_type?: string
-}
-
-// 子项类型
-interface ChildrenItem {
-  value: string // 值
-  label: string // 标签
-  parameter: ParameterItem[] // 参数配置
-  sort: number // 排序
-  children?: ChildrenItem[] // 子项列表
-}
-
-// 主项类型
-interface SelectValueItem {
-  label: string // 标签
-  value: string // 值
-  children: ChildrenItem[] // 子项列表
-}
-
-type StateValueType = SelectValueItem[]
-
-interface SlsectValueState {
-  data: StateValueType
-  dataList: ChildrenItem[]
-  webOpe: ChildrenItem[]
-  androidOpe: ChildrenItem[]
-  iosOpe: ChildrenItem[]
-  assAndroid: (ChildrenItem | SelectValueItem)[]
-  assWeb: (ChildrenItem | SelectValueItem)[]
-  assIos: (ChildrenItem | SelectValueItem)[]
-  ass: SelectValueItem[]
+interface SelectValueState {
+  data: MethodCacheGroup[]
+  dataList: MethodCacheNode[]
+  webOpe: MethodCacheNode[]
+  androidOpe: MethodCacheNode[]
+  iosOpe: MethodCacheNode[]
+  assAndroid: MethodCacheNode[]
+  assWeb: MethodCacheNode[]
+  assIos: MethodCacheNode[]
+  ass: MethodCacheGroup[]
 }
 
 let selectValueRequest: Promise<void> | null = null
 
 export const useSelectValueStore = defineStore('get-select-value', {
-  state: (): SlsectValueState => ({
+  state: (): SelectValueState => ({
     data: [],
     dataList: [],
     webOpe: [],
@@ -73,7 +44,7 @@ export const useSelectValueStore = defineStore('get-select-value', {
             Array.isArray(assertions.data) ? assertions.data : []
           )
           this.dataList = []
-          const appendChildren = (items: any[]) => {
+          const appendChildren = (items: MethodCacheNode[]) => {
             for (const item of items) {
               if (!item) continue
               this.dataList.push(item)
@@ -90,7 +61,7 @@ export const useSelectValueStore = defineStore('get-select-value', {
           this.assWeb = []
           this.assIos = []
           this.ass = []
-          this.data.forEach((item: SelectValueItem) => {
+          this.data.forEach((item: MethodCacheGroup) => {
             const children = Array.isArray(item.children) ? item.children : []
             if (item.value === 'web') {
               this.webOpe.push(...children)
@@ -130,20 +101,20 @@ export const useSelectValueStore = defineStore('get-select-value', {
       if (type === 3) return this.assIos
       return this.assAndroid
     },
-    getSelectLabel(value: string): ChildrenItem[] {
+    getSelectLabel(value: string): string | undefined {
       // 如果数据为空，则调用初始化函数
       if (!this.dataList || this.dataList.length === 0) {
         this.getSelectValue()
       }
-      return this.dataList.find((item: any) => item.value === value)?.label
+      return this.dataList.find((item: MethodCacheNode) => item.value === value)?.label
     },
-    findItemByValue(value: string): ChildrenItem | undefined {
+    findItemByValue(value: string): MethodCacheNode | undefined {
       // 检查数据是否存在
       if (!this.data || !Array.isArray(this.data)) {
         return undefined
       }
 
-      const findItem = (data: SelectValueItem[], targetValue: string): ChildrenItem | undefined => {
+      const findItem = (data: MethodCacheNode[], targetValue: string): MethodCacheNode | undefined => {
         if (!data || !Array.isArray(data)) {
           return undefined
         }
@@ -162,7 +133,7 @@ export const useSelectValueStore = defineStore('get-select-value', {
               }
             }
             // 递归查找子项的children（如果存在）
-            const foundChild = findItem(item.children as any, targetValue)
+            const foundChild = findItem(item.children, targetValue)
             if (foundChild) {
               return foundChild
             }
@@ -179,7 +150,7 @@ export const useSelectValueStore = defineStore('get-select-value', {
      * @param value 子项的值
      * @returns 顶级对象的label，如果未找到则返回undefined
      */
-    getTopLevelLabelByValue(value: string): object {
+    getTopLevelLabelByValue(value: string): MethodCacheGroup | undefined {
       // 检查数据是否存在
       if (!this.data || !Array.isArray(this.data)) {
         return undefined
@@ -201,7 +172,7 @@ export const useSelectValueStore = defineStore('get-select-value', {
           }
 
           // 递归检查嵌套的子项
-          const findInNestedChildren = (children: ChildrenItem[]): boolean => {
+          const findInNestedChildren = (children: MethodCacheNode[]): boolean => {
             for (const child of children) {
               if (child.value === value) {
                 return true

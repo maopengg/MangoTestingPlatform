@@ -156,7 +156,9 @@ import { requestFailureMessage } from '@/utils/request/load-error'
     savingId.value = id
     saveError.value = false
     try {
-      const data: unknown = (await putManualSuite(payload)).data
+      const { priority, status } = payload
+      if (priority === null || status === null) throw Error('排期状态或优先级无效')
+      const data = (await putManualSuite({ ...payload, priority, status })).data
       if (!current(version)) return false
       if (
         !data ||

@@ -5,7 +5,7 @@ import { Message } from '@arco-design/web-vue'
  * @param items - 需要格式化的对象，可以为 null。
  * @returns 格式化后的 JSON 字符串，如果 items 为 null，则返回 null。
  */
-export function formatJson(items: any) {
+export function formatJson(items: unknown) {
   if (items === null) {
     return null
   }

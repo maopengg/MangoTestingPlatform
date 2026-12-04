@@ -3,6 +3,7 @@ import { get } from '@/api/http'
 
 export interface PublicPlatformConfig {
   allow_registration: boolean
+  allow_non_email_registration: boolean
   disabled_message: string
   show_author_info: boolean
   show_home_author_popup: boolean

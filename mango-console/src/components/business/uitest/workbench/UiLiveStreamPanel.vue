@@ -245,18 +245,14 @@ import { requestFailureMessage } from '@/utils/request/load-error'
     closeUiLiveStreamSession,
     createUiLiveStreamSession,
     startUiLiveStreamSession,
+    type UiLiveExecutionType,
   } from '@/api/uitest/live-stream'
   import useUserStore from '@/store/modules/user'
   import usePermissionStore from '@/store/modules/permission'
 
   const props = defineProps<{
     visible: boolean
-    executionType:
-      | 'ui_case'
-      | 'page_step_debug'
-      | 'element_check'
-      | 'element_workspace'
-      | 'page_step_workspace'
+    executionType: UiLiveExecutionType
     executionId: string | number
     resourceId?: string | number
     readOnly?: boolean
@@ -268,13 +264,24 @@ import { requestFailureMessage } from '@/utils/request/load-error'
   }>()
   const emit = defineEmits<{
     (event: 'update:visible', value: boolean): void
-    (event: 'command-result', value: any): void
+    (event: 'command-result', value: Record<string, unknown>): void
     (event: 'stream-ready'): void
     (event: 'stream-connection', value: boolean): void
     (event: 'reconnect-workspace'): void
     (event: 'workspace-expired', executionId: string | number): void
     (event: 'interaction-mode', value: 'select' | 'operate' | 'record'): void
   }>()
+
+  interface UiBrowserPage {
+    page_id: string
+    index: number
+    title: string
+    url: string
+    active: boolean
+    [key: string]: unknown
+  }
+
+  type UiRecordEvent = Record<string, unknown>
 
   const socket = ref<WebSocket | null>(null)
   const userStore = useUserStore(), permissionStore = usePermissionStore(), route = useRoute(), pagePath = route.path
@@ -318,7 +325,7 @@ import { requestFailureMessage } from '@/utils/request/load-error'
   const controlSuspended = ref(false)
   type InteractionMode = 'select' | 'operate' | 'record'
   const interactionMode = ref<InteractionMode>('select')
-  const browserPages = ref<any[]>([])
+  const browserPages = ref<UiBrowserPage[]>([])
   const activePageId = ref('')
   const pageLoading = ref(false)
   const errorMessage = ref('')
@@ -344,7 +351,7 @@ import { requestFailureMessage } from '@/utils/request/load-error'
   let controlAcquireResolver: ((acquired: boolean) => void) | null = null
   let controlAcquireTimer: number | null = null
   const pendingControlEvents = new Map<number, string>()
-  const queuedRecordEvents: any[] = []
+  const queuedRecordEvents: UiRecordEvent[] = []
   let lastMouseMoveAt = 0
   let lastPointer = { x: 0.5, y: 0.5 }
   let wheelDeltaX = 0
@@ -355,7 +362,7 @@ import { requestFailureMessage } from '@/utils/request/load-error'
   let recordedTextBuffer = ''
   let recordedTextTimer: number | null = null
   let recordedClickTimer: number | null = null
-  let pendingRecordedClick: any = null
+  let pendingRecordedClick: UiRecordEvent | null = null
   let imeComposing = false
   let skipNextImeInput = false
   let pendingMouseDown:
@@ -402,7 +409,7 @@ import { requestFailureMessage } from '@/utils/request/load-error'
   const browserPagesValue = computed(() => browserPages.value)
   const pageLoadingValue = computed(() => pageLoading.value)
 
-  function liveLog(message: string, extra: Record<string, any> = {}) {
+  function liveLog(message: string, extra: Record<string, unknown> = {}) {
     console.info('[UI实时画面]', message, {
       executionType: props.executionType,
       executionId: props.executionId,
@@ -515,9 +522,9 @@ import { requestFailureMessage } from '@/utils/request/load-error'
       replaceFrame(event.data)
       return
     }
-    let message: any
+    let message: Record<string, unknown>
     try {
-      message = JSON.parse(event.data)
+      message = JSON.parse(event.data) as Record<string, unknown>
     } catch (_) {
       return
     }
@@ -529,7 +536,7 @@ import { requestFailureMessage } from '@/utils/request/load-error'
         await startUiLiveStreamSession(streamId.value, readyTicket.value)
         if (!current()) return
         startPublisherWaitTimeout()
-      } catch (error: any) {
+      } catch (error: unknown) {
         if (!current()) return
         errorMessage.value = requestFailureMessage(error, normalizeErrorMessage(error, '启动实时画面失败'))
         if (workspaceExecutionMode.value && isWorkspaceExpiredMessage(errorMessage.value)) {
@@ -787,11 +794,11 @@ import { requestFailureMessage } from '@/utils/request/load-error'
     publisherWaitTimer.value = null
   }
 
-  function sendJson(data: any) {
+  function sendJson(data: Record<string, unknown>) {
     if (socket.value?.readyState === WebSocket.OPEN) socket.value.send(JSON.stringify(data))
   }
 
-  function sendControl(data: any) {
+  function sendControl(data: Record<string, unknown>) {
     if (controlling.value) {
       const eventType = data?.event_type || ''
       if (
@@ -935,57 +942,57 @@ import { requestFailureMessage } from '@/utils/request/load-error'
     else finishPageRequest()
   }
 
-  function resolvePagePayload(message: any) {
+  function resolvePagePayload(message: Record<string, unknown>) {
     const candidates = [
       message?.data,
-      message?.data?.data,
-      message?.data?.result,
+      (message?.data as Record<string, unknown>)?.data,
+      (message?.data as Record<string, unknown>)?.result,
       message?.result,
       message?.payload,
     ]
-    return candidates.find((item) => Array.isArray(item?.pages)) || null
+    return candidates.find((item) => Array.isArray((item as Record<string, unknown>)?.pages)) || null
   }
 
-  function resolveCommandPayload(message: any) {
+  function resolveCommandPayload(message: Record<string, unknown>) {
     const candidates = [
       message?.data,
-      message?.data?.data,
-      message?.data?.result,
+      (message?.data as Record<string, unknown>)?.data,
+      (message?.data as Record<string, unknown>)?.result,
       message?.result,
       message?.payload,
     ]
     return candidates.find((item) => item && typeof item === 'object') || null
   }
 
-  function normalizePage(item: any, index: number) {
+  function normalizePage(item: Record<string, unknown>, index: number): UiBrowserPage {
     const pageId = String(item?.page_id ?? item?.pageId ?? item?.id ?? item?.guid ?? index)
     return {
       ...item,
       page_id: pageId,
       index: Number.isFinite(Number(item?.index)) ? Number(item.index) : index,
-      title: item?.title || '',
-      url: item?.url || '',
+      title: (item?.title as string) || '',
+      url: (item?.url as string) || '',
       active: Boolean(item?.active || item?.current),
-    }
+    } as UiBrowserPage
   }
 
-  function syncPages(data: any) {
-    if (!Array.isArray(data?.pages)) {
+  function syncPages(data: Record<string, unknown>) {
+    if (!Array.isArray((data as Record<string, unknown>)?.pages)) {
       finishPageRequest()
       return
     }
-    const pages = data.pages.map(normalizePage)
+    const pages = ((data as Record<string, unknown>).pages as Record<string, unknown>[]).map(normalizePage)
     browserPages.value = pages
-    activePageId.value = pages.find((page: any) => page.active)?.page_id || pages[0]?.page_id || ''
+    activePageId.value = pages.find((page) => page.active)?.page_id || pages[0]?.page_id || ''
     finishPageRequest()
   }
 
-  function pageTitle(page: any) {
+  function pageTitle(page: UiBrowserPage) {
     const title = page?.title || page?.url || `页面 ${Number(page?.index || 0) + 1}`
     return `${page?.active ? '当前 / ' : ''}${title}`
   }
 
-  async function sendWorkspaceCommand(eventType: string, data: Record<string, any> = {}) {
+  async function sendWorkspaceCommand(eventType: string, data: Record<string, unknown> = {}) {
     if (readOnlyMode.value) return false
     const current = captureConnection()
     if (!controlling.value) {
@@ -1254,12 +1261,16 @@ import { requestFailureMessage } from '@/utils/request/load-error'
     return keyMap[event.key] || event.key
   }
 
-  function normalizeErrorMessage(error: any, fallback: string) {
+  function normalizeErrorMessage(error: unknown, fallback: string) {
+    const record = error as Record<string, unknown>
+    const response = record?.response as Record<string, unknown> | undefined
+    const responseData = response?.data as Record<string, unknown> | undefined
+    const data = record?.data as Record<string, unknown> | undefined
     return (
-      error?.msg ||
-      error?.response?.data?.msg ||
-      error?.data?.msg ||
-      error?.message ||
+      (record?.msg as string) ||
+      (responseData?.msg as string) ||
+      (data?.msg as string) ||
+      (record?.message as string) ||
       fallback
     )
   }
@@ -1314,7 +1325,7 @@ import { requestFailureMessage } from '@/utils/request/load-error'
       await startUiLiveStreamSession(streamId.value, readyTicket.value)
       if (!current()) return
       startPublisherWaitTimeout()
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (!current()) return
       errorMessage.value = requestFailureMessage(error, normalizeErrorMessage(error, '重新启动推流失败'))
       schedulePublisherRestart()

@@ -27,7 +27,7 @@
 </template>
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import type { EndpointEffect, EndpointGroup, EndpointOverrides } from '../endpoint-permissions'
+import type { EndpointEffect, EndpointGroup, EndpointOverrides } from '@/api/user/role-types'
 const props = defineProps<{ groups: EndpointGroup[]; menuKey: string; permissions: EndpointOverrides; readonly: boolean }>()
 const emit = defineEmits<{ change: [id: string, effect: EndpointEffect] }>()
 const protocol = ref('http'), keyword = ref(''), page = ref(1)

@@ -1,3 +1,4 @@
+import type { EvaluationCaseQuery } from '@/api/evaluation/case-types'
 import type { CaseForm, CaseFilters, EvaluationRows, RelationSelection } from '../types'
 
 export const createCaseForm = (): CaseForm => ({
@@ -32,7 +33,7 @@ export function caseListQuery(
   page: number,
   pageSize: number,
   environment: string | number | null | undefined
-): Record<string, unknown> {
+): EvaluationCaseQuery {
   const query = {
     page,
     pageSize,

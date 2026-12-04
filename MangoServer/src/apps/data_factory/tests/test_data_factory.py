@@ -7,7 +7,6 @@ from django.utils import timezone
 from mangotools.enums import StatusEnum
 from rest_framework import serializers
 
-from src.apps.data_factory.api.serializers.template import DataFactoryTemplateSerializer
 from src.apps.data_factory.api.views.field import DataFactoryFieldSerializer
 from src.apps.data_factory.enums import (
     DataFactoryCaseSourceTypeEnum,
@@ -1498,7 +1497,7 @@ class DataFactoryPreviewTests(SimpleTestCase):
         self.assertEqual(result[0]["path"], "订单类型 / 订单类型角色")
 
 
-class DataFactoryTemplateSerializerTests(SimpleTestCase):
+class DataFactoryTemplateConfigurationTests(SimpleTestCase):
     def test_post_insert_update_schema_rejects_arbitrary_sql(self):
         with self.assertRaises(Exception):
             DataFactoryPostInsertUpdates.model_validate([{
@@ -1557,16 +1556,23 @@ class DataFactoryTemplateSerializerTests(SimpleTestCase):
         engine.dispose()
 
     def test_entity_module_mismatch_raises_data_factory_error(self):
-        serializer = DataFactoryTemplateSerializer()
+        from src.apps.data_factory.services.assets.template_mutation import DataFactoryTemplateMutationService
+
         attrs = {
-            "project_product": SimpleNamespace(id=3),
-            "module": SimpleNamespace(id=217, project_product_id=3),
-            "entity": SimpleNamespace(id=18, project_product_id=3, module_id=213),
+            "project_product": 3,
+            "module": 217,
+            "entity": 18,
             "name": "文件信息表场景",
         }
 
-        with self.assertRaises(DataFactoryError) as error:
-            serializer.validate(attrs)
+        with (
+            patch('src.apps.data_factory.services.assets.template_mutation.TestCenterQuerySelector.product_module') as modules,
+            patch('src.apps.data_factory.services.assets.template_mutation.DataFactoryEntity.objects.get',
+                  return_value=SimpleNamespace(project_product_id=3, module_id=213)),
+            self.assertRaises(DataFactoryError) as error,
+        ):
+            modules.return_value.get.return_value = SimpleNamespace(project_product_id=3)
+            DataFactoryTemplateMutationService._validated_payload(attrs)
 
         self.assertEqual(error.exception.msg, "实体不属于当前模块")
 

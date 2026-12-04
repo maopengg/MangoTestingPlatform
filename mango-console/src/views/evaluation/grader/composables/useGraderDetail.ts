@@ -32,7 +32,7 @@ export function useGraderDetail() {
     visible.value = true
     detailLoading.value = true
     try {
-      const response: { data: GraderCatalogEntry } = await getGrader(
+      const response = await getGrader(
         selection.grader_key,
         selection.grader_version
       )

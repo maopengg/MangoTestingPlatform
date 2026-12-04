@@ -44,6 +44,7 @@ def _create_case_step(
         api_info_id: int,
         case_sort: int | None = None,
         *,
+        is_test_point: bool,
         record_config: bool = True,
         operator_id: int | None = None,
         pinned_api_info_revision_id: int | None = None,
@@ -60,6 +61,7 @@ def _create_case_step(
             operator_id=operator_id or mcp_current_user_id(),
             pinned_api_info_revision_id=pinned_api_info_revision_id,
             execution_config=execution_config,
+            is_test_point=is_test_point,
         )
         return {
             "step_id": result.step.id,

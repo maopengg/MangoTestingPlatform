@@ -49,9 +49,9 @@ export function useDefectRowMutations(options: {
     error.value = ''
     try {
       const payload = { id, [kind]: selected }
-      const data: unknown = (
-        await (kind === 'status'
-          ? transitionFunctionalDefect(payload)
+      const data = (
+        await (kind === 'status' && selected !== null
+          ? transitionFunctionalDefect({ id, status: selected })
           : putFunctionalDefect(payload))
       ).data
       if (!current(version, context)) return

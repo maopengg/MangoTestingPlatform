@@ -33,7 +33,7 @@
 
   const props = withDefaults(
     defineProps<{
-      data?: Record<string, any> | null
+      data?: Record<string, unknown> | null
       fallbackMatchCount?: number | string | null
       fallbackText?: string | null
       runtimeTime?: string | null

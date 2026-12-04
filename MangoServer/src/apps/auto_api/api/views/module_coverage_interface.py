@@ -14,6 +14,7 @@ from src.apps.auto_api.api.views.module_coverage_common import (
     scope_queryset,
 )
 from src.apps.auto_api.models import ModuleCoverageInterfaceSnapshot
+from src.apps.auto_api.selectors.querysets import ApiQuerySelector
 from src.apps.auto_api.services.coverage.module_coverage import ModuleCoverageService
 from src.apps.auto_api.services.coverage.module_coverage_diff import build_structured_diff
 from src.apps.test_center.services.project.product_module import ProductModuleService
@@ -35,7 +36,7 @@ class ModuleCoverageInterfaceViews(ViewSet):
             ModuleCoverageInterfaceSnapshot.objects.all(),
         ).select_related(
             "project_product", "project_product__project", "module", "scan",
-            "api_info", "api_info__module", "api_info_revision", "module_interface",
+            "api_info", "api_info__module", "api_info__http_config", "module_interface",
         )
         queryset = ProductModuleService.with_full_paths(queryset, "module")
         queryset = ProductModuleService.with_full_paths(queryset, "api_info__module")
@@ -47,7 +48,9 @@ class ModuleCoverageInterfaceViews(ViewSet):
                 queryset = queryset.filter(**{lookup: value})
         keyword = request.query_params.get("name")
         if keyword:
-            queryset = queryset.filter(Q(interface_name__icontains=keyword) | Q(url__icontains=keyword))
+            queryset = ApiQuerySelector.with_coverage_request_definition(queryset).filter(
+                Q(api_info__name__icontains=keyword) | Q(definition_url__icontains=keyword),
+            )
         resolution_status = request.query_params.get("resolution_status")
         api_info_binding_status = request.query_params.get("api_info_binding_status")
         if api_info_binding_status:
@@ -80,7 +83,7 @@ class ModuleCoverageInterfaceViews(ViewSet):
         """获取模块接口覆盖记录详情"""
         queryset = scope_queryset(request, ModuleCoverageInterfaceSnapshot.objects.all()).select_related(
             "project_product", "module", "scan", "api_info", "api_info__module",
-            "api_info_revision", "module_interface",
+            "api_info__http_config", "module_interface",
         )
         queryset = ProductModuleService.with_full_paths(queryset, "module")
         queryset = ProductModuleService.with_full_paths(queryset, "api_info__module")
@@ -111,7 +114,7 @@ class ModuleCoverageInterfaceViews(ViewSet):
             repository_key=interface_snapshot.repository_key,
             branch=interface_snapshot.branch,
             source_key_hash=interface_snapshot.source_key_hash,
-        ).select_related("scan", "module", "api_info", "api_info_revision").order_by("-id")
+        ).select_related("scan", "module", "api_info", "api_info__http_config").order_by("-id")
         return ResponseData.success(
             RESPONSE_MSG_0001,
             page_response(queryset, request, ModuleCoverageInterfaceSnapshotSerializer),
@@ -162,7 +165,6 @@ class ModuleCoverageInterfaceViews(ViewSet):
         data = ModuleCoverageService.preview_interface_binding_correction(
             interface_snapshot.id,
             request.query_params.get("api_info_id"),
-            request.query_params.get("api_info_revision_id"),
         )
         return ResponseData.success(RESPONSE_MSG_0001, data)
 
@@ -176,7 +178,6 @@ class ModuleCoverageInterfaceViews(ViewSet):
         data = ModuleCoverageService.update_interface_binding(
             interface_snapshot.id,
             request.data.get("api_info_id"),
-            request.data.get("api_info_revision_id"),
             request_user_id(request),
         )
         return ResponseData.success(RESPONSE_MSG_0001, data)

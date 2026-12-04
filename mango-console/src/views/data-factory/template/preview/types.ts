@@ -9,10 +9,10 @@ export type JsonValue =
 export interface EntityRecord {
   id: Id
   name?: string
-  table_name?: string
+  table_name?: string | null
 }
 export interface GeneratorConfig {
-  reason?: string
+  reason?: string | null
   value?: unknown
   prefix?: string
   length?: number
@@ -86,7 +86,7 @@ export interface SceneItem {
 export interface TemplateRecord {
   id: Id
   name?: string
-  description?: string
+  description?: string | null
   project_product?: Id | EntityRecord | null
   module?: Id | EntityRecord | null
   entity?: Id | EntityRecord | null
@@ -123,7 +123,7 @@ export interface PreviewNode {
   template_name?: string
   entity_id?: number | null
   entity_name?: string
-  table_name?: string
+  table_name?: string | null
   alias?: string
   field?: string
   target_field?: string
@@ -153,7 +153,7 @@ export interface EditableNode {
 export interface DebugResult {
   execution_no?: string
   execution_id?: number
-  context?: JsonValue
+  context?: Record<string, unknown>
 }
 export interface DebugHandle {
   run(id: Id, overrides: Overrides, environment: Id | null): Promise<boolean>

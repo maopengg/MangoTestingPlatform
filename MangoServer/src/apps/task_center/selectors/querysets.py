@@ -4,6 +4,18 @@ from src.apps.task_center.models import ExecutorTask, Tasks, TasksDetails, TimeT
 
 class TaskCenterQuerySelector:
     @staticmethod
+    def has_live_cleanup(execution_id):
+        from django.db.models import Q
+        from django.utils import timezone
+        from src.apps.system.enums.executor import ExecutorTaskTypeEnum, ExecutorTaskStatusEnum
+        return ExecutorTask.objects.filter(
+            Q(status=ExecutorTaskStatusEnum.PENDING.value)
+            | Q(status=ExecutorTaskStatusEnum.RUNNING.value, lease_expires_at__gt=timezone.now()),
+            task_type=ExecutorTaskTypeEnum.DATA_FACTORY_CLEANUP.value,
+            business_id=execution_id,
+        ).exists()
+
+    @staticmethod
     def ui_cleanup_failed(case_id, execution_id, cleanup_ids):
         from src.apps.system.enums.executor import ExecutorTaskTypeEnum, ExecutorTaskStatusEnum
         from src.apps.task_center.enums.execution import ExecutorTaskErrorCodeEnum

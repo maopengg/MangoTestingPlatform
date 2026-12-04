@@ -1,7 +1,7 @@
 import { RouteRecordRaw } from 'vue-router'
 import { defineStore } from 'pinia'
 import router from '@/router'
-import { post } from '@/api/http'
+import { getPermissionMenu } from '@/api/user/menu'
 import { findRootPathRoute, generatorRoutes, mapTwoLevelRouter } from '@/store/modules/help'
 import { constantRoutes } from '@/router/routes/constants'
 import { hasPermissionKeys, PermissionRequirement } from '@/utils/permission'
@@ -46,16 +46,15 @@ const usePermissionStore = defineStore('permission-route', {
     },
   },
   actions: {
-    async getRoutes(isCurrent: () => boolean = () => true) {
+    async getRoutes(isCurrent: () => boolean = () => true): Promise<RouteRecordRaw[]> {
       try {
-        const res = await post({
-          url: '/menu',
-          data: {},
-        })
+        const { data } = await getPermissionMenu()
         if (!isCurrent()) return []
-        const routeData = Array.isArray(res.data) ? res.data : res.data?.menus || []
-        this.permissionKeys = Array.isArray(res.data?.permissions) ? res.data.permissions : []
-        this.isSuperAdmin = !!res.data?.is_super_admin
+        const snapshot = Array.isArray(data) ? undefined : data
+        const routeData = Array.isArray(data) ? data : snapshot?.menus || []
+        const permissionKeys = snapshot?.permissions
+        this.permissionKeys = Array.isArray(permissionKeys) ? permissionKeys : []
+        this.isSuperAdmin = !!snapshot?.is_super_admin
         return generatorRoutes(routeData)
       } catch (error) {
         console.error(
@@ -84,7 +83,7 @@ const usePermissionStore = defineStore('permission-route', {
       // 首页路径必须在路由展平后计算，避免得到 `home` 这类相对路径。
       const homePath = findRootPathRoute(mapRoutes)
       this.homePath = homePath
-      mapRoutes.forEach((it: any) => {
+      mapRoutes.forEach((it: RouteRecordRaw) => {
         removePermissionRoutes.push(router.addRoute(it))
       })
       // 配置 `/` 路由的默认跳转地址

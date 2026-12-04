@@ -5,6 +5,7 @@ from rest_framework.viewsets import ViewSet
 from src.apps.user.api.serializers.department import DepartmentSerializers, \
     DepartmentProjectProductPermissionSerializersC
 from src.apps.user.models import Department, DepartmentProjectProductPermission
+from src.apps.user.services.authorization.department_scope import DepartmentProductScopeService
 from src.common.decorators.error_response import error_response
 from src.common.responses.model_crud import ModelCRUD
 from src.common.responses.response_data import ResponseData
@@ -36,14 +37,10 @@ class DepartmentViews(ViewSet):
         """保存部门项目产品授权范围"""
         department_id = request.data.get('department_id')
         project_product_ids = request.data.get('project_product_ids') or []
-        DepartmentProjectProductPermission.objects.filter(department_id=department_id).delete()
         update_user_id = request.user.get('id') if isinstance(request.user, dict) else None
-        DepartmentProjectProductPermission.objects.bulk_create([
-            DepartmentProjectProductPermission(
-                department_id=department_id,
-                project_product_id=project_product_id,
-                update_user_id=update_user_id,
-            )
-            for project_product_id in project_product_ids
-        ])
+        DepartmentProductScopeService.replace(
+            department_id=department_id,
+            project_product_ids=project_product_ids,
+            update_user_id=update_user_id,
+        )
         return ResponseData.success(RESPONSE_MSG_0209)

@@ -19,7 +19,7 @@
             </header>
             <dl class="mango-actuator-info">
               <div
-                ><dt>IP地址</dt><dd :title="record.ip">{{ record.ip }}</dd></div
+                ><dt>IP地址</dt><dd :title="record.ip ?? undefined">{{ record.ip }}</dd></div
               >
               <div
                 ><dt>类型</dt
@@ -101,8 +101,8 @@ import { reportLoadError } from '@/utils/request/load-error'
   import ActuatorConfigDrawer from './components/ActuatorConfigDrawer.vue'
   import { getTypeLabel, getTypeClass } from './config'
   import { useActuatorScope } from './composables/useActuatorScope'
-  import type { ActuatorRecord, ConfigHandle } from './types'
-  const rows = ref<ActuatorRecord[]>([]),
+  import type { ActuatorRow, ConfigHandle } from './types'
+  const rows = ref<ActuatorRow[]>([]),
     listLoading = ref(false),
     loadError = ref(false),
     configRef = ref<ConfigHandle | null>(null)
@@ -149,7 +149,7 @@ import { reportLoadError } from '@/utils/request/load-error'
       configPending.delete(username)
     }
   }
-  function handleEditConfig(record: ActuatorRecord) {
+  function handleEditConfig(record: ActuatorRow) {
     if (scope.isActive() && !isBusy(record.username)) configRef.value?.open(record)
   }
   async function changeRuntime(

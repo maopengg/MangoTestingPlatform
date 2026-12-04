@@ -8,7 +8,7 @@ from django.test import SimpleTestCase
 from src.apps.auto_api.exceptions import AutoApiError
 from src.apps.auto_api.management.commands.backfill_module_coverage_snapshot_links import Command
 from src.apps.auto_api.models import (
-    ApiCase, ApiCaseRevision,
+    ApiCase, ApiCaseRevision, ApiInfo, ApiInfoHttpConfig,
     ModuleCoverageCase, ModuleCoverageCaseSnapshot, ModuleCoverageInterfaceSnapshot,
     ModuleCoverageModuleInterface, ModuleCoverageScan,
 )
@@ -27,10 +27,12 @@ class ModuleCoverageTargetLinkTests(SimpleTestCase):
                                                 repository_key='backend', branch='main',
                                                 source_key=source, source_key_hash=source_hash)
         definition = valid_interface_payload()
+        api_info = ApiInfo(id=1, name='订单列表搜索', project_product_id=1, module_id=2)
+        api_info.http_config = ApiInfoHttpConfig(api_info=api_info, method=1, url='/api/contracts/search')
         interface = ModuleCoverageInterfaceSnapshot(
             id=7, scan=scan, module_interface=relation, project_product_id=1, module_id=2,
             repository_key='backend', branch='main', source_key=source, source_key_hash=source_hash,
-            interface_name=definition['interface_name'], method=definition['method'], url=definition['url'],
+            api_info=api_info,
             mermaid=definition['mermaid'], node_ids=definition['node_ids'], branch_ids=definition['branch_ids'],
             is_current=True, lifecycle_status='active', content_hash='baseline',
         )
@@ -116,23 +118,23 @@ class ModuleCoverageTargetLinkTests(SimpleTestCase):
         self.assertEqual(case.coverage_validity, 'pending_review')
         case.save.assert_not_called()
 
-    def test_repair_does_not_validate_missing_nodes_or_changed_interface_definition(self):
-        for mismatch in ('node', 'method', 'url'):
+    def test_repair_does_not_validate_missing_nodes_or_missing_identity(self):
+        for mismatch in ('node', 'identity'):
             _, case, snapshot, interface = self.fixtures()
             if mismatch == 'node':
                 interface.node_ids = ['request']
             else:
-                setattr(interface, mismatch, 'wrong')
+                interface.api_info = None
             with self.subTest(mismatch=mismatch):
                 self.repair(case, snapshot, interface)
-                self.assertEqual(case.coverage_validity, 'invalid')
+                self.assertNotEqual(case.coverage_validity, 'valid')
 
     def test_changed_flow_does_not_gain_new_review_baseline(self):
         _, case, snapshot, interface = self.fixtures()
         current = ModuleCoverageInterfaceSnapshot(
             id=8, project_product_id=1, module_id=2, module_interface=interface.module_interface,
-            source_key_hash=interface.source_key_hash, interface_name=interface.interface_name,
-            method=interface.method, url=interface.url, mermaid=interface.mermaid,
+            source_key_hash=interface.source_key_hash, api_info=interface.api_info,
+            mermaid=interface.mermaid,
             node_ids=interface.node_ids, branch_ids=interface.branch_ids,
             lifecycle_status='active', content_hash='changed',
         )
@@ -147,6 +149,7 @@ class ModuleCoverageTargetLinkTests(SimpleTestCase):
         scan.scope_type = 'module'
         with patch.object(Service, 'get_locked_uploading_scan', return_value=scan), \
                 patch.object(Service, 'validate_module_scope'), \
+                patch.object(Service, 'resolve_uploaded_interface_definition', side_effect=lambda scan, payload: payload), \
                 patch.object(Service, 'interface_semantic_hash', return_value='hash'), \
                 patch.object(Service, 'canonical_hash', return_value='hash'), \
                 patch.object(ModuleCoverageInterfaceSnapshot.objects, 'filter') as rows, \

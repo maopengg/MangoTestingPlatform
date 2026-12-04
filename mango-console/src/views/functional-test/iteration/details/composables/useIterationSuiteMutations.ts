@@ -35,20 +35,20 @@ export function useIterationSuiteMutations(options: {
       row.id !== snapshot.id ||
       !options.owns(row) ||
       !options.available(row.id) ||
-      busy.has(row.id)
+      busy.has(row.id) ||
+      (kind === 'transition' && status === undefined)
     )
       return false
     const id = row.id
-    const payload = { id, status, expected_update_time: snapshot.update_time }
     busy.set(id, kind)
     writeScopes.set(id, context)
     error.value = ''
     state.value = 'saving'
     try {
-      const data: unknown = (
-        await (kind === 'submit'
+      const data = (
+        await (kind === 'submit' || status === undefined
           ? confirmManualSuiteSubmit(id)
-          : transitionManualSuiteStatus(payload))
+          : transitionManualSuiteStatus({ id, status, expected_update_time: snapshot.update_time }))
       ).data
       if (!current(context)) return false
       const response = iterationObject(data)

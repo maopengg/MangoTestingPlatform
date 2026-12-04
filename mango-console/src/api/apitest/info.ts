@@ -1,8 +1,10 @@
 import { readApiOptionResponse, type ApiOption } from '@/api/option-response'
 import { deleted, get, post, put } from '@/api/http'
+import type { ExecutionResultSummary } from '@/api/system/reports/execution-result-types'
+import type * as InfoContract from './info-types'
 
-export function postApiImportUrl(data: object) {
-  return post({
+export function postApiImportUrl(data: InfoContract.ApiInfoCurlImport) {
+  return post<InfoContract.ApiInfoDetail>({
     url: '/api/info/import/api',
     data: () => {
       return data
@@ -27,8 +29,8 @@ export function getApiInfoName(moduleId: string | number) {
   }).then(readApiOptionResponse)
 }
 
-export function getApiInfo(data: object) {
-  return get({
+export function getApiInfo(data: InfoContract.ApiInfoListQuery) {
+  return get<InfoContract.ApiInfoListRecord[]>({
     url: '/api/info',
     losslessJson: true,
     data: () => {
@@ -38,15 +40,15 @@ export function getApiInfo(data: object) {
 }
 
 export async function getApiInfoOptions(projectProductId: number | string, isCurrent: () => boolean = () => true) {
-  const items: any[] = []
+  const items: InfoContract.ApiInfoListRecord[] = []
   const seen = new Set<string>()
   const pageSize = 200
   for (let page = 1; isCurrent(); page += 1) {
     const response = await getApiInfo({ project_product: projectProductId, summary: true, page, pageSize })
     if (!isCurrent()) return []
     const batch = response.data || []
-    const fresh = batch.filter((item: any) => !seen.has(String(item.id)))
-    fresh.forEach((item: any) => seen.add(String(item.id)))
+    const fresh = batch.filter((item) => !seen.has(String(item.id)))
+    fresh.forEach((item) => seen.add(String(item.id)))
     items.push(...fresh)
     if (!fresh.length || batch.length < pageSize || items.length >= Number(response.totalSize)) break
   }
@@ -54,7 +56,7 @@ export async function getApiInfoOptions(projectProductId: number | string, isCur
 }
 
 export function getApiInfoBoundCases(id: number | string) {
-  return get({
+  return get<InfoContract.ApiInfoBoundCase[]>({
     url: '/api/info/bound/cases',
     data: () => {
       return {
@@ -64,8 +66,8 @@ export function getApiInfoBoundCases(id: number | string) {
   })
 }
 
-export function postApiInfo(data: object) {
-  return post({
+export function postApiInfo(data: InfoContract.ApiInfoCreate) {
+  return post<InfoContract.ApiInfoDetail>({
     url: '/api/info',
     losslessJson: true,
     data: () => {
@@ -74,8 +76,8 @@ export function postApiInfo(data: object) {
   })
 }
 
-export function putApiInfo(data: object) {
-  return put({
+export function putApiInfo(data: InfoContract.ApiInfoUpdate) {
+  return put<InfoContract.ApiInfoDetail>({
     url: '/api/info',
     losslessJson: true,
     data: () => {
@@ -85,7 +87,7 @@ export function putApiInfo(data: object) {
 }
 
 export function deleteApiInfo(id: number | string | Array<number | string>) {
-  return deleted({
+  return deleted<null>({
     url: '/api/info',
     data: () => {
       return {
@@ -96,11 +98,11 @@ export function deleteApiInfo(id: number | string | Array<number | string>) {
 }
 
 export function getApiInfoExecutionParameters(target: { id: number | string; revision_id?: number; release_id?: number }) {
-  return get({ url: '/api/info/execution/parameters', data: () => target })
+  return get<{ variables: string[] }>({ url: '/api/info/execution/parameters', data: () => target })
 }
 
-export function getApiCaseInfoRun(id: number | string[] | string, testObj: any, version?: object, runtimeParameters?: Record<string, unknown>) {
-  return post({
+export function getApiCaseInfoRun(id: number | string[] | string, testObj: number | string, version?: InfoContract.ApiInfoExecutionVersion, runtimeParameters?: Record<string, unknown>) {
+  return post<ExecutionResultSummary>({
     url: '/api/info/test',
     data: () => {
       return {
@@ -118,7 +120,7 @@ export function postApiInfoBatchRun(
   testEnv: number | string,
   runtimeParameters?: Record<string, unknown>
 ) {
-  return post({
+  return post<{ total: number; success_count: number; fail_count: number; results: ExecutionResultSummary[] }>({
     url: '/api/info/batch',
     data: () => ({
       api_items: apiItems,
@@ -129,7 +131,7 @@ export function postApiInfoBatchRun(
 }
 
 export function putSetSchema(id: number) {
-  return put({
+  return put<never>({
     url: '/api/info/schema',
     data: () => {
       return {
@@ -145,7 +147,7 @@ export function postApiUploadApi(file?: File) {
     formData.append('file', file)
   }
 
-  return post({
+  return post<null>({
     url: '/api/upload/api',
     data: () => formData,
     headers: {
@@ -154,29 +156,29 @@ export function postApiUploadApi(file?: File) {
   })
 }
 
-export function getGrpcServices(data: object) {
-  return get({
+export function getGrpcServices(data: InfoContract.GrpcDefinitionQuery) {
+  return get<InfoContract.GrpcServiceDefinition[]>({
     url: '/api/grpc/service',
     data: () => data,
   })
 }
 
-export function getGrpcMethods(data: object) {
-  return get({
+export function getGrpcMethods(data: InfoContract.GrpcDefinitionQuery) {
+  return get<InfoContract.GrpcMethodDefinition[]>({
     url: '/api/grpc/method',
     data: () => data,
   })
 }
 
-export function postGrpcMethodSync(data: object) {
-  return post({
+export function postGrpcMethodSync(data: { grpc_service_id: number | string } | { service_id: number | string }) {
+  return post<InfoContract.GrpcMethodSyncResult>({
     url: '/api/grpc/method/sync',
     data: () => data,
   })
 }
 
-export function postGrpcMethodImportApiInfo(data: object) {
-  return post({
+export function postGrpcMethodImportApiInfo(data: InfoContract.GrpcMethodImport) {
+  return post<InfoContract.GrpcMethodImportResult>({
     url: '/api/grpc/method/import/api-info',
     data: () => data,
   })

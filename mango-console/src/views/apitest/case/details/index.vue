@@ -705,8 +705,16 @@
     CaseWorkspaceRecord,
     CaseResourceOptions,
     ScenarioPatch,
-    CaseExecutionSummary,
     CallbackRuleDraft,
+    ExecutionResultData,
+    ExecutionResultStep,
+    ApiCaseConfigurationSummaryItem,
+    ApiCaseTaskItem,
+    AssertionMethodOption,
+    DatasourceAliasOption,
+    HeaderReferenceItem,
+    ScenarioDataFactoryCount,
+    LatestExecutionResultSummary,
   } from './types'
   import { createCaseRequestScope } from './request-scope'
   import { getApiCase, getApiCaseRunRaw, postApiCaseStepDebugRaw } from '@/api/apitest/case'
@@ -749,7 +757,7 @@
     callbackAssertionCount,
     callbackResultsFromAssertions,
   } from './components/callback-results'
-  import { latestScenarioAttempts } from './execution-results'
+  import { latestScenarioAttempts, readCaseExecutionResult } from './execution-results'
   import ApiCaseScenarioHeader from './components/ApiCaseScenarioHeader.vue'
   import ApiCaseScenarioWorkspace from './components/ApiCaseScenarioWorkspace.vue'
   import ApiCaseScenarioFrontPanel from './components/ApiCaseScenarioFrontPanel.vue'
@@ -778,7 +786,9 @@
   import {
     getExecutionResultDetailResolved,
     getExecutionResultList,
+    type ExecutionResultQuery,
   } from '@/api/system/reports/execution-result'
+  import type { ExecutionResultSummary } from '@/api/system/reports/execution-result-types'
 
   const requests = createCaseRequestScope()
   let pageActive = true
@@ -861,7 +871,7 @@
   ])
   const versionPanelRef = ref<InstanceType<typeof ApiCaseVersionPanel> | null>(null)
   const selectedExecutionVersion = ref<ApiCaseExecutionVersion | null>(null)
-  const selectedExecutionResultSummary = ref<CaseExecutionSummary | null>(null)
+  const selectedExecutionResultSummary = ref<ExecutionResultSummary | null>(null)
   const selectedCaseVersionDetail = ref<ApiCaseRevisionDetail | null>(null)
   const snapshotParametersByStep = new Map<string, ApiCaseScenario[]>()
   const liveCaseRecord = ref<CaseWorkspaceRecord | null>(null)
@@ -954,7 +964,10 @@
     const version = selectedCaseVersionDetail.value
     callbackSavePending.value = true
     try {
-      const response = await saveCase({ id: caseId, callback_checks: rules })
+      const response = await saveCase({
+        id: caseId,
+        callback_checks: rules,
+      })
       if (!response) return true
       if (!Array.isArray(response.data?.callback_checks)) {
         Message.error('服务端尚未支持回调配置，请确认后端版本及数据库迁移')
@@ -1002,14 +1015,14 @@
   })
   const frontPublicCheckedValues = computed({
     get: () => mergeCheckedOptionValues(caseRecord.value.front_public, optionLists.publicOptions),
-    set: (value: any[]) => {
+    set: (value: number[]) => {
       caseRecord.value.front_public = filterOptionalOptionValues(value, optionLists.publicOptions)
     },
   })
   const frontAuthConfigCheckedValues = computed({
     get: () =>
       mergeCheckedOptionValues(caseRecord.value.front_auth_config, optionLists.authConfigOptions),
-    set: (value: any[]) => {
+    set: (value: number[]) => {
       caseRecord.value.front_auth_config = filterOptionalOptionValues(
         value,
         optionLists.authConfigOptions
@@ -1023,7 +1036,7 @@
     if (!step?.api_info) {
       return '从左侧选择接口后，可为同一个接口扩展多组场景参数、断言和执行结果'
     }
-    const method = formatMethodTitle(step.api_info.method)
+    const method = formatMethodTitle(step.api_info.method ?? '')
     const url = step.api_info.url || '-'
     const name = step.api_info.name || '未命名接口'
     return `${name} / ${method} ${url} / 可扩展多组场景参数、前后置处理、断言和结果`
@@ -1031,7 +1044,7 @@
   const selectedRuntimeResultOutdated = computed(
     () =>
       Boolean(selectedStep.value?.runtime_result_outdated) ||
-      scenarios.value.some((item: any) => item.runtime_result_outdated)
+      scenarios.value.some((item: ApiCaseScenario) => item.runtime_result_outdated)
   )
   const latestScenarioExecutionLabel = computed(() => {
     const testTime = latestExecutionResultData?.test_time || getLatestScenarioTestTime()
@@ -1059,7 +1072,8 @@
   )
   const dataFactoryConfigCache = reactive(new Map<string, number>())
   const parameterCacheByStep = new Map<string, ApiCaseScenario[]>()
-  let latestExecutionResultData: any = null
+  let latestExecutionResultData: ExecutionResultData | null = null
+
   const {
     nextParameterLoadToken,
     invalidateParameterLoad,
@@ -1092,7 +1106,7 @@
 
   const sqlEnvironmentOptions = computed(() => enumStore.environment_type || [])
 
-  function formatMethodTitle(method: any) {
+  function formatMethodTitle(method: number | string) {
     const methods = Array.isArray(enumStore.method) ? enumStore.method : []
     const found = methods.find((item) => item.value === method)
     return found?.label || method || '-'
@@ -1150,7 +1164,7 @@
     return workspaceTabs.caseDetailsTypeKey === '2' || workspaceTabs.caseDetailsTypeKey === '6'
   }
 
-  async function switchType(key: any) {
+  async function switchType(key: string | number) {
     if (key === '1') {
       workspaceTabs.apiSonType = '15'
     } else if (key === '3') {
@@ -1180,7 +1194,7 @@
     if (selectedExecutionVersion.value?.revisionId !== detail.id) return
     caseVersionEditUnlocked.value = false
     selectedCaseVersionDetail.value = detail
-    applyCaseVersionPayload(detail.payload, detail.api_revision_dependencies)
+    applyCaseVersionPayload({ ...detail.payload }, detail.api_revision_dependencies)
     void refreshSelectedRuntimeResult()
   }
 
@@ -1217,7 +1231,7 @@
     return value == null ? value : cloneLosslessJson(value)
   }
 
-  function pickCaseEditablePayload(record: Record<string, any>) {
+  function pickCaseEditablePayload(record: Record<string, unknown>) {
     const fields = [
       'id',
       'name',
@@ -1230,14 +1244,15 @@
       'posterior_sql',
       'parametrize',
     ]
-    return fields.reduce<Record<string, any>>((result, field) => {
+    return fields.reduce<Record<string, unknown>>((result, field) => {
       result[field] = cloneVersionValue(record?.[field])
       return result
     }, {})
   }
 
-  function pickCaseStepEditablePayload(row: Record<string, any>, index: number) {
-    const apiInfoId = getSnapshotApiInfoId(row) || getApiInfoId(row)
+  function pickCaseStepEditablePayload(row: ApiCaseStep, index: number) {
+    const source: Record<string, unknown> = { ...row }
+    const apiInfoId = getSnapshotApiInfoId(source) || getApiInfoId(row)
     const fields = [
       'id',
       'logical_id',
@@ -1246,22 +1261,22 @@
       'api_info_revision_id',
       'execution_config',
     ]
-    const step = fields.reduce<Record<string, any>>((result, field) => {
-      result[field] = cloneVersionValue(row?.[field])
+    const step = fields.reduce<Record<string, unknown>>((result, field) => {
+      result[field] = cloneVersionValue(source?.[field])
       return result
     }, {})
     step.id = step.id || `step-${index + 1}`
     step.logical_id = step.logical_id || `step-${step.id}`
     step.case_sort = step.case_sort ?? index + 1
-    if (!Object.keys(step.execution_config || {}).length) {
+    if (!Object.keys((step.execution_config || {}) as object).length) {
       delete step.execution_config
     }
     step.api_info_id = apiInfoId
-    step.api_case_detailed_parameter = getCurrentStepParameters(row)
+    step.api_case_detailed_parameter = getCurrentStepParameters(source)
     return step
   }
 
-  function getCurrentStepParameters(row: Record<string, any>) {
+  function getCurrentStepParameters(row: Record<string, unknown>) {
     const snapshotParameters = snapshotParametersByStep.get(String(row?.id))
     if (snapshotParameters) return cloneVersionValue(snapshotParameters)
     if (Array.isArray(row?.api_case_detailed_parameter)) {
@@ -1275,19 +1290,19 @@
 
   function buildApiCaseCompareCurrentPayload() {
     return {
-      api_case: pickCaseEditablePayload(caseRecord.value || {}),
+      api_case: pickCaseEditablePayload({ ...(caseRecord.value || {}) }),
       api_case_detailed: (Array.isArray(caseSteps.value) ? caseSteps.value : []).map(
-        (row: Record<string, any>, index: number) => pickCaseStepEditablePayload(row, index)
+        (row, index) => pickCaseStepEditablePayload(row, index)
       ),
     }
   }
 
-  function getSnapshotApiInfoId(step: Record<string, any>) {
+  function getSnapshotApiInfoId(step: Record<string, unknown>) {
     return step.api_info ?? step.api_info_id ?? ''
   }
 
   function applyCaseVersionPayload(
-    payload: Record<string, any>,
+    payload: Record<string, unknown>,
     dependencies: ApiCaseRevisionDetail['api_revision_dependencies'] = []
   ) {
     if (!payload || typeof payload !== 'object') return
@@ -1319,12 +1334,12 @@
     })
     const dependencyByLogicalId = new Map(dependencies.map((item) => [item.step_logical_id, item]))
     snapshotParametersByStep.clear()
-    const rows = steps.map((step: any, index: number) => {
+    const rows = steps.map((step: ApiCaseStep, index: number) => {
       const apiInfoId = getSnapshotApiInfoId(step)
       const sourceId = String(step.id || '').replace(/^step-/, '')
       const current: Partial<ApiCaseStep> =
-        currentRows.find((row: any) => String(row.id) === sourceId) ||
-        currentRows.find((row: any) => String(getApiInfoId(row)) === String(apiInfoId)) ||
+        currentRows.find((row: ApiCaseStep) => String(row.id) === sourceId) ||
+        currentRows.find((row: ApiCaseStep) => String(getApiInfoId(row)) === String(apiInfoId)) ||
         {}
       const apiInfoSnapshot = step.api_info_snapshot || {}
       const apiRuntimePayload = apiInfoSnapshot.payload?.api_info || {}
@@ -1357,7 +1372,7 @@
       normalizeCaseRecord({
         ...caseRecord.value,
         ...cloneVersionValue(casePayload),
-        callback_checks: cloneVersionValue(casePayload.callback_checks || []),
+        callback_checks: Array.isArray(casePayload.callback_checks) ? cloneVersionValue(casePayload.callback_checks) : [],
       })
     )
     optionLists.caseHeadersList = caseRecord.value.front_headers
@@ -1374,7 +1389,7 @@
     caseRun(null, version)
   }
 
-  async function ensureCasePanelLoaded(panelKey: string, record: any = selectedStep.value) {
+  async function ensureCasePanelLoaded(panelKey: string, record: ApiCaseStep | ApiCaseScenario | null = selectedStep.value) {
     if (panelKey === 'case-public') {
       await loadCasePublicOptions()
     } else if (panelKey === 'case-auth') {
@@ -1384,11 +1399,12 @@
     } else if (panelKey === 'datasource-aliases') {
       await loadDatasourceAliases()
     } else if (panelKey === 'parameter-headers') {
-      await loadParameterHeaders(record?.api_info?.project_product)
+      const apiInfo = record?.api_info
+      await loadParameterHeaders(typeof apiInfo === 'object' ? apiInfo?.project_product : undefined)
     }
   }
 
-  async function ensureActiveCasePanelLoaded(record: any = selectedStep.value) {
+  async function ensureActiveCasePanelLoaded(record: ApiCaseStep | ApiCaseScenario | null = selectedStep.value) {
     if (workspaceTabs.apiType === '1') {
       if (workspaceTabs.apiSonType === '15') {
         await ensureCasePanelLoaded('case-public', record)
@@ -1421,7 +1437,7 @@
     }
   }
 
-  function hasConfigValue(value: any) {
+  function hasConfigValue(value: unknown) {
     if (value === undefined || value === null) return false
     if (typeof value === 'string') {
       const text = value.trim()
@@ -1432,20 +1448,20 @@
     return Boolean(value)
   }
 
-  function hasDisplayValue(value: any) {
+  function hasDisplayValue(value: unknown) {
     if (value === undefined || value === null || value === '') return false
     if (Array.isArray(value)) return value.length > 0
     if (typeof value === 'object') return Object.keys(value).length > 0
     return true
   }
 
-  function configuredItemCount(value: any) {
+  function configuredItemCount(value: unknown) {
     if (!hasConfigValue(value)) return 0
     if (Array.isArray(value)) return value.length
     return 1
   }
 
-  function resultItemCount(value: any) {
+  function resultItemCount(value: unknown) {
     if (!hasDisplayValue(value)) return 0
     if (Array.isArray(value)) return value.length
     if (typeof value === 'object') return Object.keys(value).length
@@ -1488,7 +1504,7 @@
     dataFactoryConfigCache.set(String(id), Math.max(0, Number(count) || 0))
   }
 
-  async function loadScenarioDataFactoryCounts(items: any[]) {
+  async function loadScenarioDataFactoryCounts(items: ApiCaseScenario[]) {
     const isCurrent = requests.capture()
     await Promise.allSettled(
       items.map(async (item) => {
@@ -1502,7 +1518,7 @@
   }
 
   function getScenarioTabCount(
-    item: any,
+    item: ApiCaseScenario,
     tab:
       | 'front'
       | 'request'
@@ -1562,12 +1578,12 @@
     )
   }
 
-  function getResultRequestParams(item: any) {
+  function getResultRequestParams(item: ApiCaseScenario) {
     const result = item?.result_data || {}
     return result.response?.request_params ?? result.request?.params
   }
 
-  function getResultRequestBody(item: any) {
+  function getResultRequestBody(item: ApiCaseScenario) {
     const result = item?.result_data || {}
     return (
       result.response?.request_body ??
@@ -1577,12 +1593,12 @@
     )
   }
 
-  function getResultRequestFiles(item: any) {
+  function getResultRequestFiles(item: ApiCaseScenario) {
     const result = item?.result_data || {}
     return result.response?.request_file ?? result.request?.request_files ?? result.request?.file
   }
 
-  function scenarioProtocolLabel(value: any) {
+  function scenarioProtocolLabel(value: unknown) {
     const protocol = String(value || 'http').toLowerCase()
     const labels: Record<string, string> = {
       http: 'HTTP',
@@ -1594,7 +1610,7 @@
     return labels[protocol] || String(value || '-').toUpperCase()
   }
 
-  function scenarioBodyTypeLabel(value: any) {
+  function scenarioBodyTypeLabel(value: unknown) {
     const bodyType = String(value || 'none').toLowerCase()
     const labels: Record<string, string> = {
       none: '无请求体',
@@ -1606,19 +1622,19 @@
     return labels[bodyType] || String(value || '-')
   }
 
-  function responseHeaderValue(headers: any, name: string) {
+  function responseHeaderValue(headers: Record<string, unknown>, name: string) {
     if (!headers || typeof headers !== 'object' || Array.isArray(headers)) return ''
     const targetName = name.toLowerCase()
     const entry = Object.entries(headers).find(([key]) => key.toLowerCase() === targetName)
     return entry?.[1] === undefined || entry?.[1] === null ? '' : String(entry[1])
   }
 
-  function hasResultResponseJson(item: any) {
+  function hasResultResponseJson(item: ApiCaseScenario) {
     const value = item?.result_data?.response?.json
     return value !== undefined && value !== null && value !== ''
   }
 
-  function getScenarioResponseMode(item: any) {
+  function getScenarioResponseMode(item: ApiCaseScenario) {
     const mode =
       item?.result_data?.response?.response_mode ||
       item?.result_data?.response?.request_protocol_type ||
@@ -1626,17 +1642,17 @@
     return String(mode || 'http').toLowerCase()
   }
 
-  function isScenarioResponseMode(item: any, mode: string) {
+  function isScenarioResponseMode(item: ApiCaseScenario, mode: string) {
     return getScenarioResponseMode(item) === mode
   }
 
-  function getResultResponseTabKey(item: any) {
+  function getResultResponseTabKey(item: ApiCaseScenario) {
     if (isScenarioResponseMode(item, 'sse')) return '26'
     if (isScenarioResponseMode(item, 'websocket')) return '27'
     return hasResultResponseJson(item) ? '23' : '24'
   }
 
-  async function switchApiInfoType(key: any, item: any) {
+  async function switchApiInfoType(key: string | number, item: ApiCaseScenario) {
     if (panelLoading.caseDetailTabLoading) {
       return
     }
@@ -1707,7 +1723,7 @@
     })
   }
 
-  async function switchFrontProcessTab(item: any) {
+  async function switchFrontProcessTab(item: ApiCaseScenario) {
     if (item?.front_sql && item.front_sql.length > 0) {
       workspaceTabs.tabsKey = '10'
       assertionEditingAllowed.value = true
@@ -1737,12 +1753,12 @@
     assertionEditingAllowed.value = true
   }
 
-  async function switchSonType(key: any) {
+  async function switchSonType(key: string | number) {
     workspaceTabs.apiSonType = key
     await runCaseConfigLoading(() => ensureActiveCasePanelLoaded())
   }
 
-  function fillDefaultFunc(item: any, key: string | number) {
+  function fillDefaultFunc(item: ApiCaseScenario, key: string | number) {
     if (caseEditLocked.value) return
     if (!item) return
     if (key === '11' && !item.front_func) {
@@ -1752,7 +1768,7 @@
     }
   }
 
-  async function tabsChange(key: string | number, item: any = null) {
+  async function tabsChange(key: string | number, item: ApiCaseScenario | null = null) {
     if (panelLoading.caseDetailTabLoading) {
       return
     }
@@ -1811,7 +1827,7 @@
     const isCurrent = requests.capture()
     schemaLoadingId.value = id
     putSetSchema(id)
-      .then((res) => {
+      .then((res: { code: number; msg: string; data: unknown }) => {
         Message.success(res.msg)
         if (stepId && isCurrent() && String(selectedStep.value?.id) === String(stepId))
           void doRefreshParameter(stepId, { force: true })
@@ -1822,37 +1838,37 @@
       })
   }
 
-  function parseAssertionJsonValue(label: string, value: any) {
+  function parseAssertionJsonValue(label: string, value: unknown) {
     if (value === null || value === undefined || value === '') {
       return null
     }
     if (typeof value === 'object') {
       return value
     }
-    const parsedValue = formatJsonObj(label, value)
+    const parsedValue: unknown = formatJsonObj(label, String(value))
     if (parsedValue === false) {
       throw new Error(`${label}格式不正确`)
     }
-    return parsedValue
+    return parsedValue && typeof parsedValue === 'object' ? parsedValue : null
   }
 
-  function getAssertionResultData(item: any) {
+  function getAssertionResultData(item: ApiCaseScenario) {
     if (Array.isArray(item?.__assertion_verify_result)) {
-      return item.__assertion_verify_result.filter((assertion: any) => assertion.source_type !== 'assertion_group')
+      return item.__assertion_verify_result.filter((assertion: Record<string, unknown>) => assertion.source_type !== 'assertion_group')
     }
     return Array.isArray(item?.result_data?.ass)
-      ? item.result_data.ass.filter((assertion: any) => !assertion.callback && assertion.source_type !== 'assertion_group')
+      ? item.result_data.ass.filter((assertion: Record<string, unknown>) => !assertion.callback && assertion.source_type !== 'assertion_group')
       : []
   }
 
-  function getCallbackAssertionResults(item: any) {
+  function getCallbackAssertionResults(item: ApiCaseScenario) {
     return callbackResultsFromAssertions(
       Array.isArray(item?.result_data?.ass) ? item.result_data.ass : [],
       Array.isArray(item?.result_data?.callback_results) ? item.result_data.callback_results : []
     )
   }
 
-  function getAssertionVerifySignature(item: any) {
+  function getAssertionVerifySignature(item: ApiCaseScenario) {
     return JSON.stringify([
       Number(userStore.selected_environment ?? 0),
       item.ass_json_all,
@@ -1864,7 +1880,7 @@
     ])
   }
 
-  function isAssertionVerifyStale(item: any) {
+  function isAssertionVerifyStale(item: ApiCaseScenario) {
     return (
       Boolean(item?.__assertion_verify_result) &&
       (Boolean(item.__assertion_verify_stale) ||
@@ -1873,7 +1889,7 @@
   }
 
   function clearAssertionVerifyResults() {
-    scenarios.value.forEach((item: any) => {
+    scenarios.value.forEach((item: ApiCaseScenario) => {
       item.__assertion_verify_result = null
       item.__assertion_verify_signature = null
       item.__assertion_verify_stale = false
@@ -1881,10 +1897,10 @@
     })
   }
 
-  async function verifyAssertions(item: any) {
+  async function verifyAssertions(item: ApiCaseScenario) {
     if (!item?.id || assertionVerifyLoadingId.value !== null) return
-    let assJsonAll: any
-    let assSchema: any
+    let assJsonAll: ReturnType<typeof parseAssertionJsonValue>
+    let assSchema: ReturnType<typeof parseAssertionJsonValue>
     try {
       assJsonAll = parseAssertionJsonValue('JSON一致断言', item.ass_json_all)
       assSchema = parseAssertionJsonValue('结构化断言', item.ass_schema)
@@ -1955,7 +1971,7 @@
     if (String(selectedStep.value?.id) === String(stepId))
       void doRefreshParameter(Number(stepId), { force: true })
   }
-  function parameterDelete(item: any) {
+  function parameterDelete(item: ApiCaseScenario) {
     if (!ensureCaseEditable()) return
     const stepId = selectedStep.value?.id
     const isCurrent = requests.capture()
@@ -1966,7 +1982,7 @@
       okText: '删除',
       onBeforeOk: () => {
         return deleteApiCaseDetailedParameter(item.id)
-          .then((res) => {
+          .then((res: { code: number; msg: string; data: unknown }) => {
             Message.success(res.msg)
             if (stepId && isCurrent()) onScenarioSaved(stepId)
           })
@@ -1976,7 +1992,7 @@
     })
   }
 
-  function removeFrontSql1(item: any, index: number, refreshScenario = true) {
+  function removeFrontSql1(item: ApiCaseScenario, index: number, refreshScenario = true) {
     if (!ensureCaseEditable()) return
     item.splice(index, 1)
 
@@ -2019,7 +2035,7 @@
     }
   }
 
-  function changeHeaders(selectedValues: any) {
+  function changeHeaders(selectedValues: number[]) {
     if (!ensureCaseEditable()) return
     const value = {
       id: caseRecord.value.id,
@@ -2062,14 +2078,14 @@
     }
   }
 
-  function filterOptionalOptionValues(values: any[], options: any[]) {
+  function filterOptionalOptionValues(values: number[], options: CaseGlobalOption[]) {
     const disabledValues = new Set(
       (options || []).filter((item) => item.disabled).map((item) => item.value)
     )
     return (values || []).filter((item) => !disabledValues.has(item))
   }
 
-  function mergeCheckedOptionValues(values: any[], options: any[]) {
+  function mergeCheckedOptionValues(values: number[], options: CaseGlobalOption[]) {
     const result = new Set(values || [])
     ;(options || []).forEach((item) => {
       if (item.disabled) result.add(item.value)
@@ -2077,7 +2093,7 @@
     return Array.from(result)
   }
 
-  function getEnumTitle(options: any, value: any, fallback = '-') {
+  function getEnumTitle(options: CaseGlobalOption[], value: unknown, fallback = '-') {
     if (value === null || value === undefined || value === '') return fallback
     if (!Array.isArray(options)) return fallback
     return (
@@ -2086,20 +2102,20 @@
     )
   }
 
-  function formatEnvironmentText(value: any) {
+  function formatEnvironmentText(value: unknown) {
     if (value === null || value === undefined || value === '') return '环境通用'
     return getEnumTitle(enumStore.environment_type, value, `环境${value}`)
   }
 
-  function getVariableEnvironmentValue(item: any) {
+  function getVariableEnvironmentValue(item: ApiCaseScenario) {
     return toEnvironmentSelectValue(item?.test_envs)
   }
 
-  function setVariableEnvironmentValue(value: any, item: any) {
+  function setVariableEnvironmentValue(value: unknown, item: ApiCaseScenario) {
     item.test_envs = normalizeEnvironmentValues(normalizeEnvironmentSelectChange(value))
   }
 
-  function normalizeEnvironmentList(value: any) {
+  function normalizeEnvironmentList(value: unknown) {
     return Array.isArray(value)
       ? value
       : value === null || value === undefined || value === ''
@@ -2107,7 +2123,7 @@
       : [value]
   }
 
-  function formatDefaultStatusText(status: any) {
+  function formatDefaultStatusText(status: number) {
     return Number(status) === 1 ? '默认开启' : '可选'
   }
 
@@ -2170,7 +2186,7 @@
         'ass_sql',
       ].includes(key)
     ) {
-      const currentItem = scenarios.value.find((scenario: any) => scenario.id === id)
+      const currentItem = scenarios.value.find((scenario: ApiCaseScenario) => scenario.id === id)
       if (
         currentItem?.__assertion_verify_result &&
         currentItem.__assertion_verify_signature !== getAssertionVerifySignature(currentItem)
@@ -2188,7 +2204,7 @@
       'params',
     ]
     const in_serialize = ['ass_json_all', 'ass_schema']
-    const payload: any = {
+    const payload: Record<string, unknown> = {
       id: id,
       [key]: null,
     }
@@ -2226,28 +2242,28 @@
       .catch(console.log)
   }
 
-  function getScenarioProtocolType(item: any) {
+  function getScenarioProtocolType(item: ApiCaseScenario) {
     return selectedStep.value?.api_info?.protocol_type || item?.api_info?.protocol_type || 'http'
   }
 
-  function getScenarioBodyType(item: any) {
+  function getScenarioBodyType(item: ApiCaseScenario) {
     return selectedStep.value?.api_info?.body_type || item?.api_info?.body_type || 'none'
   }
 
   // 通用断言测试方法
   /*
-function testGeneralAssertion(item: any, index: number) {
+function testGeneralAssertion(item: ApiCaseScenario, index: number) {
 // 这里可以添加通用断言的测试逻辑
 Message.info('通用断言测试功能待实现')
 }
 
 // 通用断言保存方法
-function saveGeneralAssertion(item: any, index: number) {
+function saveGeneralAssertion(item: ApiCaseScenario, index: number) {
 blurSave('ass_general', item.ass_general, item.id)
 }
 
 // 通用断言删除方法
-function removeGeneralAssertion(item: any, index: number) {
+function removeGeneralAssertion(item: ApiCaseScenario, index: number) {
 removeFrontSql(item.ass_general, index, 'ass_general', item.id)
 }
 */
@@ -2255,13 +2271,13 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
   function getCacheDataKeyValue() {
     getSystemCacheDataKeyValue('ass_select_value')
       .then((res) => {
-        filterDeprecatedAssertionMethods(res.data).forEach((item: any) => {
+        filterDeprecatedAssertionMethods(Array.isArray(res.data) ? res.data : []).forEach((item) => {
           optionLists.ass.push(item)
           if (item.value === '内容断言') {
-            optionLists.textAss.push(...item.children)
+            optionLists.textAss.push(...(item.children || []))
           }
           if (item.value === '自定义断言') {
-            optionLists.textAss.push(...item.children)
+            optionLists.textAss.push(...(item.children || []))
           }
         })
       })
@@ -2271,7 +2287,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
   function setCaseRecord(record: CaseWorkspaceRecord) {
     caseRecord.value = record
   }
-  function normalizeCaseRecord(record: any) {
+  function normalizeCaseRecord(record: Partial<CaseWorkspaceRecord>) {
     return {
       ...defaultCaseRecord(),
       ...(record || {}),
@@ -2284,7 +2300,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
     }
   }
 
-  function normalizeCaseDetailRow(row: any) {
+  function normalizeCaseDetailRow(row: ApiCaseStep) {
     return {
       ...(row || {}),
       front_sql: Array.isArray(row?.front_sql) ? row.front_sql : [],
@@ -2365,7 +2381,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
       .then(
         (res) =>
           new Promise<boolean>((resolve) => {
-            const formattedItems: any[] = []
+            const formattedItems: ApiCaseScenario[] = []
             if (!isCurrentSelection()) {
               resolve(false)
               return
@@ -2418,18 +2434,20 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
       })
   }
 
-  function normalizeExecutionResultSteps(resultData: any) {
-    if (Array.isArray(resultData)) return resultData
-    return Array.isArray(resultData?.steps) ? resultData.steps : []
+  function normalizeExecutionResultSteps(resultData: ExecutionResultData | null | undefined) {
+    return resultData?.steps ?? []
   }
 
-  function findScenarioResult(resultData: any, scenarioId: any) {
+  function findScenarioResult(
+    resultData: ExecutionResultData | null | undefined,
+    scenarioId: string | number
+  ) {
     const steps = latestScenarioAttempts(normalizeExecutionResultSteps(resultData))
     return (
-      steps.find((step: any) => String(step?.parameter_id) === String(scenarioId)) ||
+      steps.find((step: ExecutionResultStep) => String(step?.parameter_id) === String(scenarioId)) ||
       steps
-        .flatMap((step: any) => (Array.isArray(step?.parameters) ? step.parameters : []))
-        .find((parameter: any) => String(parameter?.id) === String(scenarioId)) ||
+        .flatMap((step: ExecutionResultStep) => (Array.isArray(step?.parameters) ? step.parameters : []))
+        .find((parameter: ApiCaseScenario) => String(parameter?.id) === String(scenarioId)) ||
       null
     )
   }
@@ -2440,12 +2458,12 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
     lastTraceId.value = ''
     parameterCacheByStep.clear()
     selectedExecutionResultSummary.value = null
-    caseSteps.value.forEach((row: any) => {
+    caseSteps.value.forEach((row: ApiCaseStep) => {
       row.status = 2
       row.error_message = null
       row.runtime_result_outdated = false
     })
-    scenarios.value.forEach((parameter: any) => {
+    scenarios.value.forEach((parameter: ApiCaseScenario) => {
       parameter.status = 2
       parameter.result_data = null
       parameter.error_message = null
@@ -2455,7 +2473,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
 
   async function getLatestCaseExecutionResult() {
     if (!apiCaseId.value) return null
-    const query: any = {
+    const query: ExecutionResultQuery = {
       target_type: 'api_case',
       target_id: apiCaseId.value,
       page: 1,
@@ -2473,7 +2491,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
     const detailRes = await getExecutionResultDetailResolved(latest.id)
     return {
       summary: latest,
-      resultData: detailRes.data?.result_data || null,
+      resultData: readCaseExecutionResult(detailRes.data?.result_data),
     }
   }
 
@@ -2482,10 +2500,10 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
     if (!silent) {
       latestExecutionResultData = null
       selectedExecutionResultSummary.value = null
-      caseSteps.value.forEach((row: any) => {
+      caseSteps.value.forEach((row: ApiCaseStep) => {
         row.runtime_result_outdated = false
       })
-      scenarios.value.forEach((parameter: any) => {
+      scenarios.value.forEach((parameter: ApiCaseScenario) => {
         parameter.result_data = null
         parameter.error_message = null
         parameter.runtime_result_outdated = false
@@ -2509,22 +2527,22 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
     }
   }
 
-  function applyLatestExecutionResultToSnapshot(resultData: any) {
+  function applyLatestExecutionResultToSnapshot(resultData: ExecutionResultData) {
     const resultSteps = normalizeExecutionResultSteps(resultData)
     const configChangedAfterExecution =
       Boolean(caseRecord.value?.update_time) &&
       Boolean(selectedExecutionResultSummary.value?.create_time) &&
       String(caseRecord.value.update_time) >
         String(selectedExecutionResultSummary.value?.create_time)
-    caseSteps.value.forEach((row: any) => {
+    caseSteps.value.forEach((row: ApiCaseStep) => {
       const stepResults = latestScenarioAttempts(
-        resultSteps.filter((item: any) => String(item?.id) === String(row?.id))
+        resultSteps.filter((item) => String(item?.id) === String(row?.id))
       )
       row.runtime_result_outdated = !stepResults.length && configChangedAfterExecution
       if (!stepResults.length) return
-      const failed = stepResults.find((item: any) => Number(item?.status) === 0)
-      const warning = stepResults.find((item: any) => Number(item?.status) === 4)
-      const running = stepResults.find((item: any) => Number(item?.status) === 3)
+      const failed = stepResults.find((item) => Number(item?.status) === 0)
+      const warning = stepResults.find((item) => Number(item?.status) === 4)
+      const running = stepResults.find((item) => Number(item?.status) === 3)
       const result = failed || warning || running || stepResults[stepResults.length - 1]
       row.status = result.status
       row.error_message = result.error_message
@@ -2532,7 +2550,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
         selectedStep.value = row
       }
     })
-    scenarios.value.forEach((parameter: any) => {
+    scenarios.value.forEach((parameter: ApiCaseScenario) => {
       const result = findScenarioResult(resultData, parameter.id)
       parameter.runtime_result_outdated = !result && configChangedAfterExecution
       if (!result) return
@@ -2582,14 +2600,14 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
     }
   }
 
-  function mergeCaseStepRows(rows: any[]) {
+  function mergeCaseStepRows(rows: ApiCaseStep[]) {
     caseSteps.value = rows
     const selectedId = selectedStep.value?.id
     if (!selectedId) {
       if (rows.length > 0) selectedStep.value = rows[0]
       return
     }
-    const latestSelected = rows.find((item: any) => String(item.id) === String(selectedId))
+    const latestSelected = rows.find((item: ApiCaseScenario) => String(item.id) === String(selectedId))
     if (latestSelected) selectedStep.value = latestSelected
   }
 
@@ -2641,7 +2659,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
     }
   }
 
-  function saveStepDebugContextId(contextId: any) {
+  function saveStepDebugContextId(contextId: string | null) {
     const key = getStepDebugContextStorageKey()
     if (!key || !contextId) return
     try {
@@ -2661,20 +2679,32 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
     }
   }
 
-  function handleStepDebugResponse(res: any) {
-    const payload = res?.data || {}
-    const runResult = payload.run_result || {}
-    if (payload.context_id) saveStepDebugContextId(payload.context_id)
-    if (runResult.trace_id) lastTraceId.value = runResult.trace_id
-    if ([1117, 1118].includes(Number(res?.code))) clearStepDebugContextId()
-    if (Number(res?.code) === 200) {
-      Message.success(res.msg || '当前步骤调试完成')
+  function readDebugField(value: unknown, field: string): unknown {
+    return value !== null && typeof value === 'object'
+      ? (value as Record<string, unknown>)[field]
+      : undefined
+  }
+
+  function handleStepDebugResponse(res: unknown) {
+    const payload = readDebugField(res, 'data')
+    const runResult = readDebugField(payload, 'run_result')
+    const contextId = readDebugField(payload, 'context_id')
+    const traceId = readDebugField(runResult, 'trace_id')
+    const code = Number(readDebugField(res, 'code'))
+    const message = readDebugField(res, 'msg')
+    const errorMessage = readDebugField(runResult, 'error_message')
+    if (typeof contextId === 'string' && contextId) saveStepDebugContextId(contextId)
+    if (typeof traceId === 'string' && traceId) lastTraceId.value = traceId
+    if ([1117, 1118].includes(code)) clearStepDebugContextId()
+    const messageText = typeof message === 'string' ? message : ''
+    if (code === 200) {
+      Message.success(messageText || '当前步骤调试完成')
     } else {
-      Message.error(res?.msg || runResult.error_message || '当前步骤调试失败')
+      Message.error(messageText || (typeof errorMessage === 'string' && errorMessage) || '当前步骤调试失败')
     }
   }
 
-  function formatParameterJsonFields(item: any) {
+  function formatParameterJsonFields(item: ApiCaseScenario) {
     const propertiesToFormat = ['ass_json_all', 'file', 'ass_schema']
     propertiesToFormat.forEach((prop) => {
       if (item && typeof item[prop] === 'object' && item[prop] !== null) {
@@ -2692,7 +2722,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
   }
 
   // 在 collapse 展开时懒格式化当前 item，避免首次渲染时阻塞主线程
-  function onCollapseChange(keys: any[]) {
+  function onCollapseChange(keys: (string | number)[]) {
     if (keys.length === 0) {
       scenarioViewport.activeCollapseKey = []
       scenarioViewport.expandingIndex = -1
@@ -2712,7 +2742,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
     }
   }
 
-  function getProjectProductId(value: any = apiProjectProductId.value) {
+  function getProjectProductId(value: number | string | null = apiProjectProductId.value) {
     if (value && typeof value === 'object') return value.id
     return value
   }
@@ -2721,7 +2751,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
     documents: ConfigSearchDocument[],
     location: string,
     fieldLabel: string,
-    value: any,
+    value: unknown,
     target: ConfigSearchTarget = {}
   ) {
     if (!hasConfigValue(value)) return
@@ -2765,8 +2795,8 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
 
   function appendScenarioSearchDocuments(
     documents: ConfigSearchDocument[],
-    step: any,
-    parameter: any
+    step: ApiCaseStep,
+    parameter: ApiCaseScenario
   ) {
     const stepName = step?.api_info?.name || `步骤 ${step?.id || '-'}`
     const scenarioName = parameter?.name || `场景 ${parameter?.id || '-'}`
@@ -2783,9 +2813,9 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
 
   function appendScenarioExecutionSearchDocuments(
     documents: ConfigSearchDocument[],
-    step: any,
-    parameter: any,
-    resultData: any
+    step: ApiCaseStep,
+    parameter: ApiCaseScenario,
+    resultData: ExecutionResultData | null | undefined
   ) {
     // 优先使用刚查询到的最近执行结果；页面已经展示结果时保留当前场景结果作为兜底，
     // 避免版本筛选或历史接口短暂失败造成“看得到却搜不到”。
@@ -2802,7 +2832,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
     const responseTab = getResultResponseTabKey(runtimeItem)
     const request = runtimeResult?.request || {}
     const response = runtimeResult?.response || {}
-    const append = (label: string, value: any, detailType: string, detailTab: string) => {
+    const append = (label: string, value: unknown, detailType: string, detailTab: string) => {
       addConfigSearchDocument(documents, location, label, value, {
         ...target,
         detailType,
@@ -2890,7 +2920,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
     configSearch.completed = 0
     await mapWithConcurrency(steps, async (step) => {
       const stepKey = String(step.id)
-      let parameters: any[] = []
+      let parameters: ApiCaseScenario[] = []
       if (caseVersionPayloadActive.value) {
         parameters = cloneVersionValue(snapshotParametersByStep.get(stepKey) || [])
       } else if (parameterCacheByStep.has(stepKey)) {
@@ -2933,7 +2963,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
           documents,
           stepName,
           '请求方法',
-          { value: apiInfo.method, label: formatMethodTitle(apiInfo.method) },
+          { value: apiInfo.method, label: formatMethodTitle(apiInfo.method ?? '') },
           { stepId: step.id, detailType: '2', detailTab: '20' }
         )
       }
@@ -3016,20 +3046,14 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
           getDataFactoryCaseConfig({ source_type: 1, source_id: apiCaseId.value }),
         ]
       )
-      const responseData = (result: PromiseSettledResult<any>) =>
+      const responseData = <T,>(result: PromiseSettledResult<{ data: T[] }>): T[] =>
         result.status === 'fulfilled' && Array.isArray(result.value?.data) ? result.value.data : []
-      const headerMap = new Map<string, any>(
-        responseData(headersResult).map((item: any): [string, any] => [String(item.id), item])
-      )
-      const publicMap = new Map<string, any>(
-        responseData(publicResult).map((item: any): [string, any] => [String(item.id), item])
-      )
-      const authMap = new Map<string, any>(
-        responseData(authResult).map((item: any): [string, any] => [String(item.id), item])
-      )
+      const headerMap = new Map(responseData(headersResult).map(({ id, key, value }) => [String(id), { key, value }] as const))
+      const publicMap = new Map(responseData(publicResult).map((item) => [String(item.id), item] as const))
+      const authMap = new Map(responseData(authResult).map((item) => [String(item.id), item] as const))
       const appendReferencedConfig = (
-        ids: any[],
-        source: Map<string, any>,
+        ids: Array<string | number>,
+        source: ReadonlyMap<string, { key?: string; value?: string; name?: string; type?: number; test_envs?: number[]; auth_type?: number; api_info?: unknown; custom_code?: string | null }>,
         location: string,
         label: string,
         target: ConfigSearchTarget
@@ -3078,7 +3102,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
         '授权配置',
         { caseApiType: '1', caseApiSonType: '16' }
       )
-      responseData(caseFactoryResult).forEach((item: any) => {
+      responseData(caseFactoryResult).forEach((item) => {
         addConfigSearchDocument(documents, `${caseLocation} / 数据工厂`, '数据工厂配置', item, {
           caseApiType: '1',
           caseApiSonType: '14',
@@ -3094,7 +3118,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
             source_type: 3,
             source_id: parameter.id,
           })
-          ;(Array.isArray(response.data) ? response.data : []).forEach((item: any) => {
+          ;(Array.isArray(response.data) ? response.data : []).forEach((item: ApiCaseScenario) => {
             addConfigSearchDocument(
               documents,
               `${step?.api_info?.name || '步骤'} / ${parameter?.name || '场景'} / 数据工厂`,
@@ -3152,13 +3176,13 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
       return
     }
     if (!result.stepId) return
-    const step = caseSteps.value.find((item: any) => String(item.id) === String(result.stepId))
+    const step = caseSteps.value.find((item: ApiCaseStep) => String(item.id) === String(result.stepId))
     if (!step) return
     workspaceTabs.apiType = '2'
     await select(step)
     if (result.scenarioId) {
       const scenarioIndex = scenarios.value.findIndex(
-        (item: any) => String(item.id) === String(result.scenarioId)
+        (item: ApiCaseScenario) => String(item.id) === String(result.scenarioId)
       )
       if (scenarioIndex >= 0) onCollapseChange([scenarioIndex])
     }
@@ -3167,7 +3191,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
     await runCaseDetailTabLoading(() => ensureActiveCasePanelLoaded(step))
   }
 
-  function loadCaseHeaders(project_product_id: any = apiProjectProductId.value) {
+  function loadCaseHeaders(project_product_id: number | string | null = apiProjectProductId.value) {
     const isCurrent = requests.capture()
     const productId = getProjectProductId(project_product_id)
     if (!productId) return Promise.resolve()
@@ -3179,7 +3203,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
       project_product_id: productId,
     }
     return getApiHeaders(value)
-      .then((res) => {
+      .then((res: { code: number; msg: string; data: unknown }) => {
         if (!isCurrent()) return
         optionLists.headers_list = res.data
         markPanelLoaded(cacheKey)
@@ -3187,7 +3211,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
       .catch(console.log)
   }
 
-  function loadParameterHeaders(project_product_id: any) {
+  function loadParameterHeaders(project_product_id: number | string) {
     const isCurrent = requests.capture()
     const productId = getProjectProductId(project_product_id)
     if (!productId) return Promise.resolve()
@@ -3199,7 +3223,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
       project_product_id: productId,
     }
     return getApiHeaders(value)
-      .then((res) => {
+      .then((res: { code: number; msg: string; data: unknown }) => {
         if (!isCurrent()) return
         optionLists.parameter_headers_list = res.data
         markPanelLoaded(cacheKey)
@@ -3207,7 +3231,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
       .catch(console.log)
   }
 
-  function loadCasePublicOptions(project_product_id: any = apiProjectProductId.value) {
+  function loadCasePublicOptions(project_product_id: number | string | null = apiProjectProductId.value) {
     const isCurrent = requests.capture()
     const productId = getProjectProductId(project_product_id)
     if (!productId) return Promise.resolve()
@@ -3219,9 +3243,9 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
       project_product_id: productId,
     }
     return getApiPublic(params)
-      .then((res) => {
+      .then((res: { code: number; msg: string; data: unknown }) => {
         if (!isCurrent()) return
-        optionLists.publicOptions = (res.data || []).map((item: any) => ({
+        optionLists.publicOptions = (res.data || []).map((item: ApiCaseScenario) => ({
           value: item.id,
           name: item.name || item.key || `全局变量 ${item.id}`,
           key: item.key || '-',
@@ -3237,7 +3261,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
       .catch(console.log)
   }
 
-  function loadCaseAuthOptions(project_product_id: any = apiProjectProductId.value) {
+  function loadCaseAuthOptions(project_product_id: number | string | null = apiProjectProductId.value) {
     const isCurrent = requests.capture()
     const productId = getProjectProductId(project_product_id)
     if (!productId) return Promise.resolve()
@@ -3249,9 +3273,9 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
       project_product_id: productId,
     }
     return getApiAuthConfig(params)
-      .then((res) => {
+      .then((res: { code: number; msg: string; data: unknown }) => {
         if (!isCurrent()) return
-        optionLists.authConfigOptions = (res.data || []).map((item: any) => ({
+        optionLists.authConfigOptions = (res.data || []).map((item: ApiCaseScenario) => ({
           value: item.id,
           name: item.name || `授权配置 ${item.id}`,
           authType: item.auth_type,
@@ -3301,16 +3325,17 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
         executionVersion?.releaseId
       )
       if (!isCurrent()) return
-      const res = response.data || {}
-      lastTraceId.value = res.data?.trace_id || ''
-      saveStepDebugContextId(res.data?.execution_context_id)
-      if (res.code === 200) {
+      const res = response.data
+      lastTraceId.value = res?.data?.trace_id || ''
+      const contextId = readDebugField(res?.data, 'execution_context_id')
+      saveStepDebugContextId(typeof contextId === 'string' ? contextId : null)
+      if (res?.code === 200) {
         Message.success(res.msg)
-      } else if (Number(res.code) === 1125) {
+      } else if (Number(res?.code) === 1125) {
         await versionPanelRef.value?.selectPreferredRevision()
         Message.warning('当前用例尚未发布，已定位到版本盒子；请先创建或选择修订')
       } else {
-        Message.error(res.msg || '执行失败')
+        Message.error(res?.msg || '执行失败')
       }
     } catch (e) {
       console.log(e)
@@ -3324,7 +3349,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
     }
   }
 
-  const debugCaseStep = async (record: any) => {
+  const debugCaseStep = async (record: ApiCaseStep) => {
     if (!apiCaseId.value || !record?.id) return
     if (userStore.selected_environment == null) {
       Message.error('请先选择用例执行的环境')
@@ -3344,9 +3369,9 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
         context_id: getStepDebugContextId(),
       })
       if (isCurrent()) handleStepDebugResponse(response.data || {})
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (!isCurrent()) return
-      const res = error?.response?.data
+      const res = readDebugField(readDebugField(error, 'response'), 'data')
       if (res) {
         handleStepDebugResponse(res)
       } else {
@@ -3370,27 +3395,27 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
   async function showExecutionTrace(query: {
     result_id?: number | string
     trace_id?: string
-    test_suite_detail_id?: any
-    case_id?: any
+    test_suite_detail_id?: string | number
+    case_id?: string | number
   }) {
     await traceDrawerRef.value?.open(query)
   }
 
-  function runtimeStatusText(record: any) {
+  function runtimeStatusText(record: ApiCaseStep) {
     if (record?.runtime_result_outdated) return '配置变更后未执行'
     return enumStore.task_status[record?.status]?.label || '-'
   }
 
-  function runtimeStatusColor(record: any) {
+  function runtimeStatusColor(record: ApiCaseStep) {
     if (record?.runtime_result_outdated) return 'orange'
     return enumStore.status_colors[record?.status]
   }
 
-  function isRuntimeFailure(record: any) {
+  function isRuntimeFailure(record: ApiCaseStep) {
     return !record?.runtime_result_outdated && [0, 4].includes(Number(record?.status))
   }
 
-  function runtimeFailureMessage(record: any) {
+  function runtimeFailureMessage(record: ApiCaseStep) {
     return (
       record?.error_message || record?.result_data?.error_message || '执行失败，暂无详细错误信息'
     )
@@ -3406,9 +3431,9 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
       project_product: productId,
       status: 1,
     })
-      .then((res) => {
+      .then((res: { code: number; msg: string; data: unknown }) => {
         if (!isCurrent()) return
-        optionLists.datasourceAliasOptions = (res.data || []).map((item: any) => ({
+        optionLists.datasourceAliasOptions = (res.data || []).map((item: ApiCaseScenario) => ({
           label: item.name,
           value: item.id,
           dbType: item.db_type,
@@ -3436,7 +3461,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
     }
   }
 
-  function onDelete(record: any) {
+  function onDelete(record: ApiCaseStep) {
     if (!ensureCaseEditable()) return
     const caseId = apiCaseId.value,
       isCurrent = requests.capture()
@@ -3447,7 +3472,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
       okText: '删除',
       onBeforeOk: () => {
         return deleteApiCaseDetailed(record.id, caseId)
-          .then((res) => {
+          .then((res: { code: number; msg: string; data: unknown }) => {
             Message.success(res.msg)
           })
           .then(() => {
@@ -3468,7 +3493,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
       okText: '同步',
       onBeforeOk: () => {
         return putApiPutRefreshApiInfo(id)
-          .then((res) => {
+          .then((res: { code: number; msg: string; data: unknown }) => {
             Message.success(res.msg)
             doRefresh()
           })
@@ -3478,12 +3503,12 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
     })
   }
 
-  function getApiInfoId(record: any) {
+  function getApiInfoId(record: ApiCaseStep) {
     const apiInfo = record?.api_info
     return apiInfo?.id || apiInfo || ''
   }
 
-  function openApiInfoDetail(record: any) {
+  function openApiInfoDetail(record: ApiCaseStep) {
     const apiInfoId = getApiInfoId(record)
     if (!apiInfoId) {
       Message.error('未找到接口ID')
@@ -3492,7 +3517,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
     apiInfoDetailPanelRef.value?.open(apiInfoId)
   }
 
-  function select(record: any, options: { loadParameters?: boolean } = {}): Promise<void> {
+  function select(record: ApiCaseStep, options: { loadParameters?: boolean } = {}): Promise<void> {
     if (!record?.api_info) {
       selectedStep.value = record || null
       scenarios.value = []
@@ -3508,7 +3533,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
     }
     if (caseVersionPayloadActive.value) {
       const parameters = snapshotParametersByStep.get(String(record.id)) || []
-      scenarios.value = parameters.map((item: any) => formatParameterJsonFields(item))
+      scenarios.value = parameters.map((item: ApiCaseScenario) => formatParameterJsonFields(item))
       if (latestExecutionResultData) applyLatestExecutionResultToSnapshot(latestExecutionResultData)
       switchApiInfoType(workspaceTabs.caseDetailsTypeKey, scenarios.value[0] || record)
       onCollapseChange(scenarios.value.length ? [0] : [])
@@ -3605,10 +3630,10 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
   onUnmounted(invalidatePageContext)
 
   function updateArrayItem(
-    array: any[],
+    array: unknown[],
     index: number,
-    value: any,
-    item: any,
+    value: unknown,
+    item: ApiCaseScenario,
     fieldName: string,
     saveCallback?: () => void
   ) {
@@ -3630,7 +3655,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
 
   type AssertionType = 'jsonpath' | 'regex' | 'cache'
 
-  function normalizeAssertionType(value: any): AssertionType {
+  function normalizeAssertionType(value: unknown): AssertionType {
     const assertionType = String(value || 'jsonpath').toLowerCase()
     if (assertionType === 'regex' || assertionType === 'cache') {
       return assertionType
@@ -3638,10 +3663,10 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
     return 'jsonpath'
   }
 
-  function filterDeprecatedAssertionMethods(items: any[]): any[] {
+  function filterDeprecatedAssertionMethods(items: AssertionMethodOption[]): AssertionMethodOption[] {
     return (Array.isArray(items) ? items : [])
-      .filter((item: any) => !deprecatedRegexAssertionMethods.has(item?.value))
-      .map((item: any) => ({
+      .filter((item) => !deprecatedRegexAssertionMethods.has(item?.value))
+      .map((item) => ({
         ...item,
         children: Array.isArray(item?.children)
           ? filterDeprecatedAssertionMethods(item.children)
@@ -3649,53 +3674,65 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
       }))
   }
 
-  function normalizeAssGeneral(assGeneral: any) {
-    if (!Array.isArray(assGeneral)) {
-      return []
-    }
-    return assGeneral.map((assItem: any) => ({
-      group_name: assItem?.group_name || '',
-      group_logic: normalizeGroupLogic(assItem?.group_logic),
-      method: assItem?.method || assItem?.value?.value || '',
-      value: normalizeAssGeneralValue(assItem?.value),
-    }))
+  function assertionRecord(value: unknown): Record<string, unknown> {
+    return value && typeof value === 'object' && !Array.isArray(value) ? { ...value } : {}
   }
 
-  function normalizeAssJsonpath(assJsonpath: any) {
-    if (!Array.isArray(assJsonpath)) {
-      return []
-    }
-    return assJsonpath.map((assItem: any) => ({
-      group_name: assItem?.group_name || '',
-      group_logic: normalizeGroupLogic(assItem?.group_logic),
-      assertion_type: normalizeAssertionType(assItem?.assertion_type),
-      actual: assItem?.actual || '',
-      method: assItem?.method || '',
-      expect: assItem?.expect ?? null,
-    }))
+  function assertionText(value: unknown) {
+    return typeof value === 'string' ? value : ''
   }
 
-  function normalizeAssSql(assSql: any) {
-    if (!Array.isArray(assSql)) {
-      return []
-    }
-    return assSql.map((assItem: any) => ({
-      actual: assItem?.actual || '',
-      method: assItem?.method || '',
-      expect: assItem?.expect ?? '',
-      datasource_alias: assItem?.datasource_alias ?? null,
-    }))
+  function normalizeAssGeneral(assGeneral: unknown[]) {
+    if (!Array.isArray(assGeneral)) return []
+    return assGeneral.map((entry) => {
+      const item = assertionRecord(entry)
+      const value = normalizeAssGeneralValue(item.value)
+      return {
+        group_name: assertionText(item.group_name),
+        group_logic: normalizeGroupLogic(item.group_logic),
+        method: assertionText(item.method) || value.value,
+        value,
+      }
+    })
+  }
+
+  function normalizeAssJsonpath(assJsonpath: unknown[]) {
+    if (!Array.isArray(assJsonpath)) return []
+    return assJsonpath.map((entry) => {
+      const item = assertionRecord(entry)
+      return {
+        group_name: assertionText(item.group_name),
+        group_logic: normalizeGroupLogic(item.group_logic),
+        assertion_type: normalizeAssertionType(item.assertion_type),
+        actual: assertionText(item.actual),
+        method: assertionText(item.method),
+        expect: item.expect ?? null,
+      }
+    })
+  }
+
+  function normalizeAssSql(assSql: unknown[]) {
+    if (!Array.isArray(assSql)) return []
+    return assSql.map((entry) => {
+      const item = assertionRecord(entry)
+      return {
+        actual: assertionText(item.actual),
+        method: assertionText(item.method),
+        expect: assertionText(item.expect),
+        datasource_alias: typeof item.datasource_alias === 'number' ? item.datasource_alias : null,
+      }
+    })
   }
 
   const sqlAssertionDatasourceOptions = computed(() =>
-    optionLists.datasourceAliasOptions.filter((item: any) =>
+    optionLists.datasourceAliasOptions.filter((item: ApiCaseScenario) =>
       [0, 1, 2].includes(Number(item.dbType))
     )
   )
 
   const sqlAssertionMethodOptions = computed(() => {
     const result: Array<{ label: string; value: string }> = []
-    const walk = (items: any[]) => {
+    const walk = (items: ApiCaseScenario[]) => {
       for (const item of items || []) {
         if (String(item?.value || '').startsWith('assert_sql_')) {
           result.push({
@@ -3710,18 +3747,22 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
     return result
   })
 
-  function normalizeAssGeneralValue(value: any) {
+  function normalizeAssGeneralValue(value: unknown) {
+    const entry = assertionRecord(value)
     return {
-      value: value?.value || '',
-      label: value?.label || '',
-      parameter: Array.isArray(value?.parameter)
-        ? value.parameter.map((param: any) => ({
-            f: param?.f || '',
-            n: param?.n || '',
-            p: param?.p || '',
-            d: Boolean(param?.d),
-            v: param?.v ?? '',
-          }))
+      value: assertionText(entry.value),
+      label: assertionText(entry.label),
+      parameter: Array.isArray(entry.parameter)
+        ? entry.parameter.map((parameter) => {
+            const item = assertionRecord(parameter)
+            return {
+              f: assertionText(item.f),
+              n: assertionText(item.n),
+              p: assertionText(item.p),
+              d: Boolean(item.d),
+              v: assertionText(item.v),
+            }
+          })
         : [],
     }
   }

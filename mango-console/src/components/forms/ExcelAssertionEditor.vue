@@ -78,6 +78,8 @@
     inputType: 'input' | 'json'
   }
 
+  type ExcelFileOption = Record<string, unknown>
+
   const props = withDefaults(
     defineProps<{
       methodKey: string
@@ -86,7 +88,7 @@
       actualValue?: unknown
       expectValue?: unknown
       disabled?: boolean
-      fileOptions?: any[]
+      fileOptions?: ExcelFileOption[]
       fileLoading?: boolean
     }>(),
     {
@@ -105,9 +107,9 @@
     (event: 'update:expectValue', value: string): void
   }>()
 
-  function parseObject(value: unknown): Record<string, any> {
+  function parseObject(value: unknown): Record<string, unknown> {
     if (value && typeof value === 'object' && !Array.isArray(value)) {
-      return { ...(value as Record<string, any>) }
+      return { ...(value as Record<string, unknown>) }
     }
     if (typeof value !== 'string' || !value.trim()) return {}
     try {
@@ -192,7 +194,7 @@
     }
   }
 
-  function emitObject(field: AssertionField, value: Record<string, any>) {
+  function emitObject(field: AssertionField, value: Record<string, unknown>) {
     const serialized = JSON.stringify(value)
     if (field === 'actual') emit('update:actualValue', serialized)
     else emit('update:expectValue', serialized)
@@ -210,7 +212,7 @@
     const matched = filePath.match(/^\$\{\{get_file_by_id\((.+)\)\}\}$/)
     if (!matched) return []
     const target = `file:${matched[1]}`
-    const findPath = (options: any[], parentPath: string[] = []): string[] => {
+    const findPath = (options: ExcelFileOption[], parentPath: string[] = []): string[] => {
       for (const option of options || []) {
         const currentPath = [...parentPath, option.value]
         if (option.value === target) return currentPath
@@ -222,7 +224,7 @@
     return findPath(props.fileOptions)
   })
 
-  function selectTestFile(value: any) {
+  function selectTestFile(value: unknown) {
     if (!value) return
     const fileValue = getUiUploadFileValueFromCascader(value, props.fileOptions)
     const filePath = fileValue?.local_path || fileValue?.download_url

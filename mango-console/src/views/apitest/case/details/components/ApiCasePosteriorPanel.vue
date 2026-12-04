@@ -101,15 +101,17 @@
 
 <script setup lang="ts">
   import { useApiCaseScenarioDraft } from '../composables/useApiCaseScenarioDraft'
-  import type { ApiCaseScenario, ScenarioPatch } from '../types'
+  import type { ApiCaseScenario, DatasourceAliasOption, ScenarioPatch } from '../types'
   import { computed } from 'vue'
   import { Message } from '@arco-design/web-vue'
   import { postCaseDetailedParameterTestExtractResponseAfter } from '@/api/apitest/case-detailed-parameter'
+  import type { ApiOption } from '@/api/option-response'
   import { useApiCaseParameterSave } from '../composables/useApiCaseAutoSave'
   import CodeEditor from '@/components/editors/CodeEditor.vue'
   import DataSourceOperationList from '@/components/forms/DataSourceOperationList.vue'
   import KeyValueList from '@/components/forms/KeyValueList.vue'
   import TipMessage from '@/components/feedback/TipMessage.vue'
+  import type { ApiKeyValueItem } from '@/types/apitest/case'
 
   type PosteriorListField = 'posterior_response' | 'posterior_response_text' | 'posterior_sql'
   type PosteriorField = PosteriorListField | 'posterior_sleep' | 'posterior_func'
@@ -118,8 +120,8 @@
       item: ApiCaseScenario
       activeKey: string
       editLocked: boolean
-      datasourceOptions?: any[]
-      environmentOptions?: any[]
+      datasourceOptions?: DatasourceAliasOption[]
+      environmentOptions?: ApiOption[]
       projectProductId?: string | number
       testEnv?: string | number
     }>(),
@@ -198,7 +200,7 @@
     draft.value[field].splice(index, 1)
     void saveField(field)
   }
-  function updateItem(field: PosteriorListField, index: number, value: any) {
+  function updateItem(field: PosteriorListField, index: number, value: ApiKeyValueItem) {
     if (props.editLocked) return
     draft.value[field][index] = value
     void saveField(field)

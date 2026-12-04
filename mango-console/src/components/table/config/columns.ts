@@ -1,4 +1,6 @@
-export function sortColumns(originColumns: any[], newColumns: any[]) {
+import type { TableColumnData } from '@arco-design/web-vue'
+
+export function sortColumns(originColumns: TableColumnData[], newColumns: TableColumnData[]) {
   if (!originColumns || !newColumns) {
     return
   }

@@ -13,7 +13,7 @@ export interface ApiSqlAssertionItem {
   actual: string
   method: string
   expect: string
-  datasource_alias: number
+  datasource_alias: number | null
 }
 
 export interface ApiGeneralAssertionParameter {
@@ -43,6 +43,7 @@ export interface ApiRequestFileItem {
 }
 
 export interface ApiCaseParameterPayload {
+  is_test_point?: boolean | null
   id?: number
   protocol_expectation?: ApiProtocolExpectation
   case_detailed?: number | string
@@ -159,10 +160,10 @@ export interface ApiCaseStepResult {
 export interface ApiAssertionVerifyPayload {
   id: number
   test_env: number
-  assertions: Pick<
-    ApiCaseParameterPayload,
-    'ass_json_all' | 'ass_text_all' | 'ass_jsonpath' | 'ass_schema' | 'ass_general'
-  >
+  assertions: Pick<ApiCaseParameterPayload, 'ass_text_all' | 'ass_jsonpath' | 'ass_general' | 'ass_sql'> & {
+    ass_json_all?: object | null
+    ass_schema?: object | null
+  }
 }
 
 export interface ApiAssertionVerifyResult {

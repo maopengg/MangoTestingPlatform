@@ -5,6 +5,7 @@ import type { ApiCaseConfigurationSummary } from '@/types/apitest/case'
 export function useCaseConfigurationSummary() {
   const summaries = ref<Record<number, ApiCaseConfigurationSummary>>({})
   const loading = ref(false)
+  const testPointCountingEnabled = ref(false)
   let version = 0
 
   function reset(pending = false) {
@@ -17,13 +18,13 @@ export function useCaseConfigurationSummary() {
     reset()
     const request = version
     const ids = [...new Set(caseIds)].filter((id) => Number.isSafeInteger(id) && id > 0)
-    if (!ids.length) return
     loading.value = true
     try {
-      for (let start = 0; start < ids.length; start += 200) {
+      for (let start = 0; start < Math.max(ids.length, 1); start += 200) {
         const res = await getApiCaseConfigurationSummary(ids.slice(start, start + 200))
         if (request !== version) return
-        for (const summary of res.data as ApiCaseConfigurationSummary[]) {
+        testPointCountingEnabled.value = res.data.test_point_counting_enabled === true
+        for (const summary of res.data.items) {
           summaries.value[summary.id] = summary
         }
       }
@@ -35,5 +36,5 @@ export function useCaseConfigurationSummary() {
   }
 
   onScopeDispose(reset)
-  return { summaries, loading, load, reset }
+  return { summaries, loading, testPointCountingEnabled, load, reset }
 }

@@ -197,6 +197,7 @@
   import { getSystemNoticeName } from '@/api/system/resources/notice-group'
   import { getUserName } from '@/api/user/user'
   import ProductModuleSelect from '@/components/business/navigation/ProductModuleSelect.vue'
+  import { TaskGroupFilters } from '../task-group-list-records'
   import {
     deleteSystemTaskGroup,
     getSystemTaskModuleConfig,
@@ -204,14 +205,67 @@
     putSystemTaskGroup,
   } from '@/api/system/scheduling/tasks'
 
-  const props = defineProps<{ projectProductId: number | null; filters: Record<string, any> }>()
+  interface TaskGroupModule {
+    id: number
+    name: string
+    full_path: string
+    parent_id: number | null
+    level: number
+  }
+
+  interface TaskGroupApiRow {
+    task_id?: number | null
+    local_key?: string
+    project_product_id?: number | null
+    module_id?: number | null
+    module?: TaskGroupModule | null
+    name?: string
+    timing_strategies?: unknown
+    test_envs?: unknown
+    case_types?: unknown
+    execution_scenes?: unknown
+    api_concurrency_limit?: number | null
+    case_people?: unknown
+    status?: number
+    is_notice?: number
+    fail_notice?: number
+    notice_group?: unknown
+    update_user_name?: string
+    update_time?: string
+  }
+
+  interface TaskGroupRow {
+    task_id: number | null
+    local_key: string
+    project_product_id: number | null
+    module_id: number | null
+    module: TaskGroupModule | null
+    name: string
+    timing_strategies: number[]
+    test_envs: number[]
+    case_types: number[]
+    execution_scenes: string[]
+    api_concurrency_limit: number | null
+    case_people: number | null
+    status: number
+    is_notice: number
+    fail_notice: number
+    notice_group: number | null
+    update_user_name: string
+    update_time: string
+    saving: boolean
+    save_error: boolean
+    saved_signature: string | null
+  }
+
+  const props = defineProps<{ projectProductId: number | null; filters: TaskGroupFilters }>()
   const enumStore = useEnum()
   const loading = ref(false)
-  const rows = ref<any[]>([])
-  const modules = ref<any[]>([])
+  const rows = ref<TaskGroupRow[]>([])
+  const modules = ref<TaskGroupModule[]>([])
   const timingOptions = ref<ApiOption[]>([])
-  const userOptions = ref<any[]>([])
-  const noticeOptions = ref<any[]>([])
+  const userOptions = ref<ApiOption[]>([])
+  const noticeOptions = ref<ApiOption[]>([])
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
   let draftSeed = 0
   const pagination = usePagination(() => undefined, ref(false))
@@ -222,14 +276,14 @@
   ]
   const environmentOptions = computed(() => enumStore.environment_type || [])
   const caseTypeOptions = computed(() =>
-    (enumStore.test_case_type || []).map((item: any) => ({
+    (enumStore.test_case_type || []).map((item: ApiOption) => ({
       ...item,
       disabled: [3, 4].includes(Number(item.value)),
     }))
   )
   const sceneOptions = computed(() =>
     (enumStore.automation_execution_scene || []).filter(
-      (item: any) =>
+      (item: ApiOption) =>
         ![
           'unclassified',
           'effectiveness_test',
@@ -246,7 +300,7 @@
       if (
         navigationModuleIds.length &&
         !navigationModuleIds.includes(Number(row.module_id)) &&
-        !navigationModuleIds.some((moduleId: number) => ancestorIds(moduleId).has(row.module_id))
+        !navigationModuleIds.some((moduleId) => ancestorIds(moduleId).has(Number(row.module_id)))
       )
         return false
       if (filter.test_envs?.length && !intersects(row.test_envs, filter.test_envs)) return false
@@ -303,7 +357,7 @@
     { immediate: true }
   )
 
-  function createDraft(module: any) {
+  function createDraft(module: TaskGroupModule): TaskGroupRow {
     return {
       task_id: null,
       local_key: `draft-${++draftSeed}`,
@@ -334,10 +388,25 @@
       saved_signature: null,
     }
   }
-  function normalizeArray(value: any[]) {
-    return [...new Set((value || []).map((item: any) => item?.id ?? item?.key ?? item))]
+  function normalizeArrayValue(value: unknown): unknown {
+    if (value && typeof value === 'object') {
+      const record = value as Record<string, unknown>
+      return record.id ?? record.key ?? value
+    }
+    return value
   }
-  function signature(row: any) {
+  function normalizeArray(value: unknown): unknown[] {
+    return [...new Set((Array.isArray(value) ? value : []).map(normalizeArrayValue))]
+  }
+  function optionId(value: unknown): number | null {
+    if (value == null) return null
+    if (typeof value === 'object') {
+      const id = (value as { id?: number | string }).id
+      return id == null ? null : Number(id)
+    }
+    return Number(value)
+  }
+  function signature(row: TaskGroupRow) {
     return JSON.stringify({
       name: row.name,
       module_id: Number(row.module_id),
@@ -353,7 +422,7 @@
       notice_group: row.notice_group?.id ?? row.notice_group,
     })
   }
-  function moduleById(id: number) {
+  function moduleById(id: number | null): TaskGroupModule | undefined {
     return modules.value.find((item) => Number(item.id) === Number(id))
   }
   function ancestorIds(id: number) {
@@ -365,23 +434,29 @@
     }
     return result
   }
-  function intersects(left: any[], right: any[]) {
+  function intersects(left: unknown, right: unknown) {
     const values = new Set(normalizeArray(left).map(String))
     return normalizeArray(right).some((item) => values.has(String(item)))
   }
-  function normalizeRow(item: any) {
+  function normalizeRow(item: TaskGroupApiRow): TaskGroupRow {
     const row = {
       ...item,
       local_key: item.local_key || `task-${item.task_id}`,
-      timing_strategies: normalizeArray(item.timing_strategies),
+      timing_strategies: normalizeArray(item.timing_strategies).map(Number),
       test_envs: normalizeArray(item.test_envs).map(Number),
       case_types: normalizeArray(item.case_types).map(Number),
       execution_scenes: normalizeArray(item.execution_scenes).map(String),
-      case_people: item.case_people?.id ?? item.case_people,
-      notice_group: item.notice_group?.id ?? item.notice_group,
+      case_people: optionId(item.case_people),
+      notice_group: optionId(item.notice_group),
+      name: item.name ?? '',
+      status: item.status ?? 0,
+      is_notice: item.is_notice ?? 0,
+      fail_notice: item.fail_notice ?? 0,
+      update_user_name: item.update_user_name ?? '',
+      update_time: item.update_time ?? '',
       saving: false,
       save_error: false,
-    }
+    } as TaskGroupRow
     return { ...row, saved_signature: signature(row) }
   }
   async function load() {
@@ -398,38 +473,39 @@
         getUserName(),
         getSystemNoticeName(props.projectProductId),
       ])
-      modules.value = matrix.data?.modules || []
-      const savedRows = (matrix.data?.items || [])
-        .filter((item: any) => item.task_id)
+      modules.value = ((matrix.data?.modules as TaskGroupModule[]) || [])
+      const savedRows = ((matrix.data?.items as TaskGroupApiRow[]) || [])
+        .filter((item) => item.task_id)
         .map(normalizeRow)
-        .sort((a: any, b: any) =>
-          String(a.module?.full_path).localeCompare(String(b.module?.full_path), 'zh-CN', {
-            numeric: true,
-          })
+        .sort(
+          (a: TaskGroupRow, b: TaskGroupRow) =>
+            String(a.module?.full_path).localeCompare(String(b.module?.full_path), 'zh-CN', {
+              numeric: true,
+            })
         )
       rows.value = [...drafts, ...savedRows]
       timingOptions.value = timing.data || []
       userOptions.value = users.data || []
-      noticeOptions.value = notices.data || []
+      noticeOptions.value = (notices.data || []) as ApiOption[]
     } finally {
       loading.value = false
     }
   }
-  function saveState(row: any) {
+  function saveState(row: TaskGroupRow) {
     if (row.saving) return 'saving'
     if (row.save_error) return 'error'
     return row.saved_signature === signature(row) ? 'saved' : 'unsaved'
   }
-  function saveStateText(row: any) {
+  function saveStateText(row: TaskGroupRow) {
     return { saving: '保存中', error: '保存失败', saved: '已保存', unsaved: '未保存' }[
       saveState(row)
     ]
   }
-  function saveStateColor(row: any) {
+  function saveStateColor(row: TaskGroupRow) {
     return { saving: 'blue', error: 'red', saved: 'green', unsaved: 'orange' }[saveState(row)]
   }
-  function missing(row: any) {
-    const result = []
+  function missing(row: TaskGroupRow) {
+    const result: string[] = []
     if (!row.module_id) result.push('模块')
     if (!row.name?.trim()) result.push('任务名称')
     if (!row.timing_strategies?.length) result.push('定时策略')
@@ -438,7 +514,7 @@
     if (!row.case_people) result.push('负责人')
     return result
   }
-  function queueSave(row: any) {
+  function queueSave(row: TaskGroupRow) {
     if (!row.task_id && missing(row).length) return
     const key = String(row.local_key)
     const old = timers.get(key)
@@ -451,7 +527,7 @@
       }, 350)
     )
   }
-  async function save(row: any) {
+  async function save(row: TaskGroupRow) {
     if (row.saving || row.saved_signature === signature(row)) return
     const fields = missing(row)
     if (fields.length) {
@@ -482,7 +558,7 @@
       if (row.saved_signature !== signature(row) && !row.save_error) queueSave(row)
     }
   }
-  async function createRow(row: any) {
+  async function createRow(row: TaskGroupRow) {
     if (!props.projectProductId || row.saving) return
     row.saving = true
     row.save_error = false
@@ -490,7 +566,7 @@
       const response = await postSystemTaskGroups(props.projectProductId, [
         JSON.parse(JSON.stringify(row)),
       ])
-      const created = response.data?.items?.[0]
+      const created = (response.data as { items?: TaskGroupApiRow[] } | null)?.items?.[0]
       if (!created) throw new Error('任务组创建接口未返回任务数据')
       const localKey = row.local_key
       Object.assign(row, normalizeRow(created), { local_key: localKey })
@@ -512,27 +588,27 @@
     const hasProd = envs.includes(2)
     const hasOther = envs.some((item) => item !== 2)
     if (hasProd && hasOther) return sceneOptions.value
-    return sceneOptions.value.filter((item: any) => {
+    return sceneOptions.value.filter((item: ApiOption) => {
       const scene = String(item.value)
       if (hasProd) return productionScenes.includes(scene)
       return scene !== 'stability_monitoring'
     })
   }
-  function onEnvironmentChange(row: any) {
+  function onEnvironmentChange(row: TaskGroupRow) {
     const allowed = new Set(
-      scenesForEnvironments(row.test_envs).map((item: any) => String(item.value))
+      scenesForEnvironments(row.test_envs).map((item: ApiOption) => String(item.value))
     )
-    row.execution_scenes = row.execution_scenes.filter((item: any) => allowed.has(String(item)))
+    row.execution_scenes = row.execution_scenes.filter((item) => allowed.has(String(item)))
     queueSave(row)
   }
-  function supportsApi(row: any) {
-    return !row.case_types?.length || row.case_types.map(Number).includes(1)
+  function supportsApi(row: TaskGroupRow) {
+    return !row.case_types.length || row.case_types.map(Number).includes(1)
   }
-  function onCaseTypeChange(row: any) {
+  function onCaseTypeChange(row: TaskGroupRow) {
     if (!supportsApi(row)) row.api_concurrency_limit = null
     queueSave(row)
   }
-  function onModuleChange(row: any) {
+  function onModuleChange(row: TaskGroupRow) {
     const module = moduleById(row.module_id)
     row.module = module
       ? {
@@ -545,7 +621,7 @@
       : null
     queueSave(row)
   }
-  function copyRow(row: any) {
+  function copyRow(row: TaskGroupRow) {
     const module = moduleById(row.module_id)
     if (!module) {
       Message.error('当前任务缺少可复制的模块')
@@ -598,7 +674,7 @@
       }`
     )
   }
-  function remove(row: any) {
+  function remove(row: TaskGroupRow) {
     if (!row.task_id) {
       const key = String(row.local_key)
       const timer = timers.get(key)

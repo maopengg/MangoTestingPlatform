@@ -140,10 +140,11 @@ import { reportLoadError } from '@/utils/request/load-error'
   import usePermissionStore from '@/store/modules/permission'
   import { useLatestRequest } from '@/hooks/request/use-latest-request'
   import { getRuntimeOverview } from '@/api/system/operations/runtime-center'
+  import type { RuntimeDiagnostic, RuntimeSummary } from '@/api/system/operations/runtime-center'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import { serviceColumns, serviceOnlineDiagnosticKeys, tableScrollX } from './config'
   import { runtimeOverviewData, parseRuntimeSummary, parseRuntimeServices, parseRuntimeDiagnostics, serviceMetadata, serviceInstanceSummary, serviceInstanceNames, runtimeLogUrl } from './runtime-overview'
-  import type { RuntimeService, RuntimeSummary, RuntimeDiagnostic } from './runtime-overview'
+  import type { RuntimeService } from './runtime-overview'
 
   const route = useRoute(), user = useUserStore(), permission = usePermissionStore(), pagePath = route.path
   const summary = ref<RuntimeSummary | null>(null), services = ref<RuntimeService[]>([]), diagnostics = ref<RuntimeDiagnostic[]>([])

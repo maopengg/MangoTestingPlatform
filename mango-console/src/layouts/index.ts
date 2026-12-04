@@ -1,5 +1,5 @@
 import '../styles/transition.css'
-import { App } from 'vue'
+import { App, Component, Plugin } from 'vue'
 import { TinyEmitter } from 'tiny-emitter'
 
 import { toHump } from '@/utils/string'
@@ -35,10 +35,10 @@ function getComponentName(key: string) {
 export function registerComponents(app: App) {
   const components = import.meta.glob('./**/**.{vue,tsx}', { eager: true })
   Object.keys({ ...components }).forEach((it: string) => {
-    const component = components[it]
+    const moduleComponent = components[it] as { default?: { name?: string } } | undefined
     app.component(
-      (component as any).default.name || toHump(getComponentName(it)),
-      (component as any).default
+      moduleComponent?.default?.name || toHump(getComponentName(it)),
+      moduleComponent?.default as Component
     )
   })
 }
@@ -57,7 +57,7 @@ function install(app: App) {
         typeof component.install === 'function'
     )
   )
-  for (const plugin of arcoPlugins) app.use(plugin as any)
+  for (const plugin of arcoPlugins) app.use(plugin as Plugin)
   app.use(ArcoVueIcon)
   app.use(ArcoTreeSelect)
   registerDensityComponents(app)

@@ -6,7 +6,7 @@ export const usePageData = defineStore({
     record: null, // 在 store 中存储对象的属性
   }),
   actions: {
-    setRecord(record: any) {
+    setRecord(record: unknown) {
       this.record = record // 设置 store 中对象的值
     },
   },

@@ -728,7 +728,7 @@ import { requestFailureMessage } from '@/utils/request/load-error'
     const target = suiteId.value
     return readList(
       'plans',
-      () => getRelatedFunctionalPlans({ requirement_version_id: target }),
+      () => getRelatedFunctionalPlans({ requirement_version_id: target ?? undefined }),
       parseRequirementPlan,
       plans
     )
@@ -746,7 +746,7 @@ import { requestFailureMessage } from '@/utils/request/load-error'
     const target = suiteId.value
     return readList(
       'resources',
-      () => getFunctionalContextResource({ suite: target, page: 1, pageSize: 200 }),
+      () => getFunctionalContextResource({ suite: target ?? undefined, page: 1, pageSize: 200 }),
       parseRequirementResource,
       resources
     )

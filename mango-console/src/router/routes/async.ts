@@ -15,7 +15,7 @@ export const asyncRoutes = [
       {
         path: 'home',
         name: 'Home',
-        component: (): any => import('@/views/index/main.vue'),
+        component: () => import('@/views/index/main.vue'),
         meta: {
           title: '首页',
           affix: true,

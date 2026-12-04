@@ -202,6 +202,8 @@ import { reportLoadError } from '@/utils/request/load-error'
   import usePlatformBrandingStore from '@/store/modules/platform-branding'
   import { useHomeMenuIcon } from '@/views/index/composables/use-home-menu-icon'
   import { getCurrentUserApiKey, putUserApiKey } from '@/api/user/user'
+  import type { Response } from '@/api/http'
+  import type { UserApiKey } from '@/api/user/profile-types'
   import { baseURL } from '@/api/axios.config'
   import { displayDensityScale, scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
 
@@ -426,7 +428,7 @@ Authorization: ${authHeader.value}
     if (available()) configVisible.value = true
   }
 
-  function readApiKey(value: unknown): string {
+  function readApiKey(value: Response<UserApiKey>): string {
     if (!value || typeof value !== 'object' || !('code' in value) || value.code !== 200 || !('data' in value)) throw Error('Invalid APIKey response')
     const data = value.data
     if (!data || typeof data !== 'object' || !('api_key' in data) || typeof data.api_key !== 'string' || !data.api_key.trim()) throw Error('Invalid APIKey response')

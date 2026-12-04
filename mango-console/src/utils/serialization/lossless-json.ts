@@ -31,9 +31,9 @@ function nodeValue(
   source: string,
   path: Array<string | number>,
   preserveNumber: PreserveNumber
-): any {
+): unknown {
   if (node.type === 'object') {
-    const result: Record<string, any> = {}
+    const result: Record<string, unknown> = {}
     ;(node.children || []).forEach((property) => {
       const keyNode = property.children?.[0]
       const valueNode = property.children?.[1]
@@ -64,7 +64,7 @@ function nodeValue(
   return node.value
 }
 
-function parseJson(source: string, preserveNumber: PreserveNumber): any {
+function parseJson(source: string, preserveNumber: PreserveNumber): unknown {
   const errors: ParseError[] = []
   const node = parseTree(source, errors, {
     allowTrailingComma: false,
@@ -76,11 +76,11 @@ function parseJson(source: string, preserveNumber: PreserveNumber): any {
   return nodeValue(node, source, [], preserveNumber)
 }
 
-export function parseLosslessJson(source: string): any {
+export function parseLosslessJson(source: string): unknown {
   return parseJson(source, () => true)
 }
 
-export function parseApiConfigLosslessJson(source: string): any {
+export function parseApiConfigLosslessJson(source: string): unknown {
   return parseJson(source, (path) => path.includes('body_config'))
 }
 
@@ -112,16 +112,16 @@ export function containsLosslessJsonNumber(value: unknown, seen = new WeakSet<ob
   return Object.values(value).some((item) => containsLosslessJsonNumber(item, seen))
 }
 
-export function cloneLosslessJson<T>(value: T, seen = new WeakMap<object, any>()): T {
+export function cloneLosslessJson<T>(value: T, seen = new WeakMap<object, unknown>()): T {
   if (isLosslessJsonNumber(value)) {
     return new LosslessJsonNumber(value.value) as T
   }
   if (!value || typeof value !== 'object') return value
-  if (seen.has(value)) return seen.get(value)
-  const result: any = Array.isArray(value) ? [] : {}
+  if (seen.has(value)) return seen.get(value) as T
+  const result: Record<string, unknown> | unknown[] = Array.isArray(value) ? [] : {}
   seen.set(value, result)
   Object.entries(value).forEach(([key, item]) => {
-    result[key] = cloneLosslessJson(item, seen)
+    ;(result as Record<string, unknown>)[key] = cloneLosslessJson(item, seen)
   })
-  return result
+  return result as T
 }

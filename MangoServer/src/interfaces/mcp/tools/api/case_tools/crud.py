@@ -4,6 +4,7 @@ from typing import Any
 
 from django.db import transaction
 from django.db.models import Q
+from pydantic import StrictBool
 
 from src.apps.auto_api.models import (
     ApiInfoRelease,
@@ -15,6 +16,7 @@ from src.apps.auto_api.services.api_case.mutation_io import (
 )
 from src.apps.auto_api.services.api_case.snapshot import ApiExecutableSnapshotService
 from src.apps.auto_api.services.api_case.step import ApiCaseStepService
+from src.apps.auto_api.services.api_case.parameter_validation import ApiCaseParameterValidationService
 from src.common.exceptions import MangoServerError
 from src.interfaces.mcp.audit import (
     mcp_current_user_id,
@@ -139,6 +141,7 @@ def register_case_crud_tools(mcp):
     ) -> dict:
         """创建 API case 主体。
 
+        随机测试数据先调用 list_test_data_methods 查询方法和参数，再调用 evaluate_test_data_expression 试算；需要复用时，在 front_custom 保存表达式，一次生成并缓存，请求、断言和清理引用同一变量，不仅为生成随机值使用 SQL 或自定义函数。
         复杂字段格式见 get_api_case_schema.api_case_fields。front_headers 只传 ApiHeaders.id 数组，
         默认开启的请求头无需重复勾选：场景 headers 和 front_headers 都为空时，编辑态自动使用当前产品 status=1 的 ApiHeaders。
         front_headers 非空时仅使用所选项，不合并产品默认项；场景 headers 非空时再整体替代 Case 请求头，不合并。
@@ -209,6 +212,7 @@ def register_case_crud_tools(mcp):
     ) -> dict:
         """更新 API case 主体配置。module_id 可修改所属模块，case_people_id 可修改负责人；复杂字段格式见 get_api_case_schema.api_case_fields。
 
+        随机测试数据先调用 list_test_data_methods 查询方法和参数，再调用 evaluate_test_data_expression 试算；需要复用时，在 front_custom 保存表达式，一次生成并缓存，请求、断言和清理引用同一变量。
         scenario_tags：常规验证可多选并搭配生产巡检或生产回归，两种生产标签互斥；稳定性监测、临时验证、性能测试、效果评测须单独选择。
         默认开启的请求头无需重复勾选；front_headers=[] 时回退产品默认项，非空时仅使用所选项、不合并默认项；场景 headers 非空时整体替代 Case 请求头。
         本工具修改编辑态，不更新已有修订的请求头快照；固定修订中的变量仍在运行时替换。
@@ -262,6 +266,7 @@ def register_case_crud_tools(mcp):
     @mcp.tool()
     def add_api_case_step(
             case_id: int,
+            is_test_point: StrictBool,
             api_info_id: int | None = None,
             case_sort: int | None = None,
             api_info_release_id: int | None = None,
@@ -272,6 +277,8 @@ def register_case_crud_tools(mcp):
     ) -> dict:
         """给 API case 添加接口步骤，并自动创建默认场景参数。
 
+        is_test_point 为默认场景的必填布尔标记：独立业务验证 true，准备/辅助查询/清理 false；不接受省略或 null。
+
         支持同一项目下跨产品接口；执行时按每个接口所属产品加载被测地址、公共变量和授权，不支持跨项目。
         推荐传 api_info_release_id 或 api_info_revision_id，步骤会固定到对应 API Revision。
         只传 api_info_id 时，默认固定当前已发布 API Revision；如果接口尚未发布，会拒绝添加。
@@ -279,6 +286,7 @@ def register_case_crud_tools(mcp):
         正确流程是先 delete_api_case_step 删除旧步骤，再 add_api_case_step 新增目标接口，最后 sort_api_case_steps 排序。
         如果 Case 已有已发布版本，必须先调用 preview_modify_published_api_case_impact 并传回 preview_token/confirm_text。
         """
+        ApiCaseParameterValidationService.require_test_point_selection({'is_test_point': is_test_point})
         try:
             confirm_error = _require_published_api_case_modify_confirmation(case_id, preview_token, confirm_text)
             if confirm_error:
@@ -306,6 +314,7 @@ def register_case_crud_tools(mcp):
                     case_id,
                     api_info_id,
                     case_sort,
+                    is_test_point=is_test_point,
                     pinned_api_info_revision_id=pinned_revision_id,
                     execution_config=execution_config,
                 )

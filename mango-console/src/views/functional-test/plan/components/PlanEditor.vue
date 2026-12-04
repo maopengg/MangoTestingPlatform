@@ -271,15 +271,16 @@
     if (!active || !visible.value || saving.value) return false
     const id = recordId.value,
       version = generation,
-      payload = planEditorPayload(form, id)
+      payload = planEditorPayload(form, id),
+      { project_product, owner } = payload
     if (id !== null && props.busyIds?.includes(id)) {
       Message.warning('该计划正在删除确认或处理中')
       return false
     }
     if (
       !payload.name ||
-      !payload.project_product ||
-      !payload.owner ||
+      !project_product ||
+      !owner ||
       !Number.isInteger(payload.scope_type) ||
       (payload.scope_type === 0 && !payload.requirement_version) ||
       (payload.scope_type === 1 && !payload.iteration)
@@ -292,8 +293,8 @@
     saveError.value = false
     try {
       const response = await (id === null
-        ? postFunctionalPlan(payload)
-        : putFunctionalPlan(payload))
+        ? postFunctionalPlan({ ...payload, project_product, owner })
+        : putFunctionalPlan({ ...payload, project_product, owner, id }))
       if (!current(version)) return false
       const savedId = planIdValue(planObject(response.data).id)
       if (id !== null && savedId !== id) throw Error('保存结果未确认')

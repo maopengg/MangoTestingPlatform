@@ -580,12 +580,16 @@ import { reportLoadError } from '@/utils/request/load-error'
           : { revision_id_isnull: 1 }),
       })
       if (request === resultRequest && isCurrent(token))
-        executionResult.value = response.data?.result_data || null
+        executionResult.value = readInfoExecutionResult(response.data?.result_data)
     } catch {
       /* 查询失败保留当前结果。 */
     } finally {
       if (request === resultRequest) resultLoading.value = false
     }
+  }
+  function readInfoExecutionResult(value: unknown): ApiResponseData | null {
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return null
+    return value
   }
   async function onRunCase() {
     if (!apiInfoId.value || !recordReady.value || caseRunning.value) return
@@ -615,7 +619,7 @@ import { reportLoadError } from '@/utils/request/load-error'
       if (response.data?.id) {
         const detail = await getExecutionResultDetailResolved(response.data.id)
         if (!isCurrent(token) || request !== resultRequest) return
-        executionResult.value = detail.data?.result_data || null
+        executionResult.value = readInfoExecutionResult(detail.data?.result_data)
       }
       if (response.data?.error_message) Message.error(response.data.error_message)
       else Message.success(response.msg)

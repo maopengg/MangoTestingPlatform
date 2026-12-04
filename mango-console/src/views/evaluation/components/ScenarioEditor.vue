@@ -109,18 +109,18 @@
     })
   }
   function setTurn(index: number, value: Partial<DatasetScenarioTurn>) {
-    if (!props.modelValue.turns[index]) return
+    if (!props.modelValue.turns?.[index]) return
     update({
       turns: props.modelValue.turns.map((turn, i) => (i === index ? { ...turn, ...value } : turn)),
     })
   }
   function remove(index: number) {
-    if (!props.modelValue.turns[index]) return
+    if (!props.modelValue.turns?.[index]) return
     update({ turns: props.modelValue.turns.filter((_, i) => i !== index) })
   }
   function move(index: number) {
-    if (index <= 0 || index >= props.modelValue.turns.length) return
-    const turns = [...props.modelValue.turns]
+    if (index <= 0 || index >= (props.modelValue.turns?.length ?? 0)) return
+    const turns = [...(props.modelValue.turns || [])]
     ;[turns[index], turns[index - 1]] = [turns[index - 1], turns[index]]
     update({ turns })
   }

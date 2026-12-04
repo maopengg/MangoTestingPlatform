@@ -11,6 +11,7 @@ from typing import Any
 from mcp.client.session import ClientSession
 
 from src.apps.auto_api.services.protocols.mcp_client import ExternalMcpClient
+from src.apps.auto_api.services.protocols.mcp_diagnostics import mcp_call_error, safe_mcp_endpoint
 from src.apps.auto_api.enums.execution_trace import ApiCaseTraceStepType
 from src.apps.auto_api.exceptions import API_MCP_SESSION_CLOSED, AutoApiError
 from src.common.logging import log
@@ -47,7 +48,7 @@ class McpSessionManager:
                 ApiCaseTraceStepType.MCP_CONNECT,
                 "初始化 MCP Session",
                 {
-                    "server_url": server_url,
+                    "server_url": safe_mcp_endpoint(server_url),
                     "transport_type": transport_type,
                     "headers_fingerprint": self.headers_fingerprint(headers),
                     "reused": False,
@@ -67,15 +68,16 @@ class McpSessionManager:
                     "protocol_version": (initialize_result or {}).get("protocolVersion"),
                 })
             except Exception as error:
-                self._fail_trace_step(connect_step, str(error))
-                raise
+                failure = mcp_call_error(error, stage='initialize', server_url=server_url)
+                self._fail_trace_step(connect_step, failure.msg)
+                raise failure from error
         else:
             initialize_result = self._sessions[session_key].get("initialize")
             reuse_step = self._start_trace_step(
                 ApiCaseTraceStepType.MCP_CONNECT,
                 "复用 MCP Session",
                 {
-                    "server_url": server_url,
+                    "server_url": safe_mcp_endpoint(server_url),
                     "transport_type": transport_type,
                     "headers_fingerprint": self.headers_fingerprint(headers),
                     "reused": True,
@@ -101,8 +103,9 @@ class McpSessionManager:
             self._finish_trace_step(call_step, self.tool_call_summary(result))
             return result
         except Exception as error:
-            self._fail_trace_step(call_step, str(error))
-            raise
+            failure = mcp_call_error(error, stage='tool_call', server_url=server_url)
+            self._fail_trace_step(call_step, failure.msg)
+            raise failure from error
 
     def close(self):
         if self._closed:
@@ -118,13 +121,14 @@ class McpSessionManager:
             self._run(self._close_all())
             self._finish_trace_step(close_step)
         except Exception as error:
-            self._fail_trace_step(close_step, str(error))
-            log.api.error(f'MCP Session关闭失败：{error}')
+            failure = mcp_call_error(error, stage='teardown', server_url=None)
+            self._fail_trace_step(close_step, failure.msg)
+            log.api.error('MCP Session关闭失败：%s', failure.details)
         try:
             self._loop.call_soon_threadsafe(self._loop.stop)
             self._thread.join(timeout=3)
         except Exception as error:
-            log.api.error(f'MCP Session事件循环停止失败：{error}')
+            log.api.error('MCP Session事件循环停止失败：%s', type(error).__name__)
 
     def _run_loop(self):
         asyncio.set_event_loop(self._loop)
@@ -181,7 +185,8 @@ class McpSessionManager:
             try:
                 await session_data["stack"].aclose()
             except Exception as error:
-                log.api.error(f'MCP Session关闭单个连接失败：{error}')
+                failure = mcp_call_error(error, stage='teardown', server_url=None)
+                log.api.error('MCP Session关闭单个连接失败：%s', failure.details)
 
     @staticmethod
     def session_key(server_url: str, transport_type: int, headers: dict) -> str:

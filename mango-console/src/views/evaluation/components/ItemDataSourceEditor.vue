@@ -142,11 +142,6 @@ import { reportLoadError } from '@/utils/request/load-error'
     label: string
     disabled?: boolean
   }
-  interface ResourceRecord {
-    id: number
-    name: string
-    available: boolean
-  }
   interface SqlRow {
     datasource_alias: number | string | null
     value: string
@@ -220,7 +215,7 @@ import { reportLoadError } from '@/utils/request/load-error'
   function update(value: Partial<DatasetItemSource>) {
     if (!props.disabled && active) emit('update:modelValue', { ...source.value, ...value })
   }
-  function changeKind(kind: string) {
+  function changeKind(kind: DatasetItemSource['kind']) {
     if (!props.disabled && active) emit('update:modelValue', { kind, query: '', binding: null })
   }
   function setProduct(value: unknown) {
@@ -358,7 +353,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     if (
       !active ||
       !product ||
-      !['sql', 'api_info'].includes(kind) ||
+      (kind !== 'sql' && kind !== 'api_info') ||
       (kind === 'api_info' && !source.value.module_id) ||
       (append && (loading.value || page.value * 20 >= count.value))
     )
@@ -370,11 +365,11 @@ import { reportLoadError } from '@/utils/request/load-error'
     loadError.value = ''
     retryAppend = append
     try {
-      const response: { data: { items?: ResourceRecord[]; count?: number } } =
+      const response =
         await getDatasetWorkflowResources(props.versionId, {
           action: kind,
           project_product_id: product,
-          ...(kind === 'api_info' ? { module_id: source.value.module_id } : {}),
+          ...(kind === 'api_info' ? { module_id: source.value.module_id ?? undefined } : {}),
           search: value,
           page: nextPage,
         })

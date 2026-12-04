@@ -32,7 +32,7 @@
         :pagination="false"
         :bordered="false"
         :expandable="{}"
-        :scroll="{ x: 1000, y: '100%' }"
+        :scroll="{ x: 1200, y: '100%' }"
       >
         <template #kind="{ record }">
           <a-tag size="small" :color="record.kind === 'sql' ? 'orange' : 'blue'">{{
@@ -40,6 +40,7 @@
           }}</a-tag>
         </template>
         <template #content="{ record }">{{ contentPreview(record) }}</template>
+        <template #environments="{ record }">{{ executionEnvironments(record) }}</template>
         <template #enabled="{ record }">
           <span v-if="record.enabled === null">—</span>
           <a-tag v-else size="small" :color="record.enabled ? 'green' : 'gray'">{{
@@ -79,6 +80,7 @@ import { reportLoadError } from '@/utils/request/load-error'
   import { configurationColumns as columns } from '../config'
   import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
   import { getApiCaseConfigurationDetails } from '@/api/apitest/case'
+  import { useEnum } from '@/store/modules/get-enum'
 
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
   import type { ApiCaseConfigurationDetails, ApiCaseConfigurationItem } from '@/types/apitest/case'
@@ -109,6 +111,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     }
   }
   const visible = ref(false)
+  const enumStore = useEnum()
   const loading = ref(false)
   const failed = ref(false)
   const caseId = ref(0)
@@ -138,6 +141,17 @@ import { reportLoadError } from '@/utils/request/load-error'
     )
   }
 
+  function executionEnvironments(item: ApiCaseConfigurationItem) {
+    if (item.kind !== 'sql') return '—'
+    if (item.configuration.global_variable_id != null) return '见全局变量配置'
+    const environments = item.configuration.test_envs ?? []
+    if (environments.length === 0) return '全部环境'
+    return environments.map(value =>
+      enumStore.environment_type.find(option => String(option.value) === String(value))?.label
+        ?? `环境 ${value}`
+    ).join('、')
+  }
+
   function onVisibilityChange(nextVisible: boolean) {
     visible.value = nextVisible
     if (!nextVisible) {
@@ -161,8 +175,8 @@ import { reportLoadError } from '@/utils/request/load-error'
         pagination.pageSize
       )
       if (!isLatestRequest(request)) return
-      summary.value = res.data as ApiCaseConfigurationDetails
-      pagination.setTotalSize((res as any).totalSize)
+      summary.value = res.data
+      pagination.setTotalSize(res.totalSize as number)
     } catch (loadFailure0) {
       if (isLatestRequest(request)) (reportLoadError(loadFailure0, "加载失败，请重试", false), failed.value = true)
     } finally {

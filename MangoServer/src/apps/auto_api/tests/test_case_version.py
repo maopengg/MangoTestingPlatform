@@ -375,11 +375,12 @@ class ApiCaseRevisionServiceTests(TestCase):
     def test_mcp_add_step_helper_updates_editing_state_without_revision(self):
         from src.interfaces.mcp.tools.api.helper_parts.execution import _create_case_step
 
-        result = _create_case_step(self.case.id, self.api_info.id, case_sort=2)
+        result = _create_case_step(self.case.id, self.api_info.id, case_sort=2, is_test_point=False)
 
         self.case.refresh_from_db()
         self.assertFalse(ApiCaseRevision.objects.filter(api_case=self.case).exists())
         self.assertTrue(ApiCaseDetailedParameter.objects.filter(id=result['default_parameter_id']).exists())
+        self.assertFalse(ApiCaseDetailedParameter.objects.get(id=result['default_parameter_id']).is_test_point)
 
     def test_mcp_complete_case_creation_keeps_case_in_editing_state(self):
         from src.interfaces.mcp.tools.api.case import register_case_tools
@@ -411,8 +412,8 @@ class ApiCaseRevisionServiceTests(TestCase):
                 case_name='MCP 完整版本用例',
                 api={'api_info_id': self.api_info.id},
                 scenarios=[
-                    {'name': 'MCP 正常场景', 'body_config': {'json': {'version': 1}}},
-                    {'name': 'MCP 边界场景', 'body_config': {'json': {'version': 2}}},
+                    {'name': 'MCP 正常场景', 'is_test_point': True, 'body_config': {'json': {'version': 1}}},
+                    {'name': 'MCP 边界场景', 'is_test_point': False, 'body_config': {'json': {'version': 2}}},
                 ],
                 case_people_id=self.owner.id,
                 user_id=self.owner.id,
@@ -424,6 +425,11 @@ class ApiCaseRevisionServiceTests(TestCase):
         self.assertEqual(revisions.count(), 0)
         self.assertIsNone(result['data']['revision_id'])
         created_step = ApiCaseDetailed.objects.get(case=created_case)
+        self.assertEqual(
+            list(ApiCaseDetailedParameter.objects.filter(case_detailed=created_step)
+                 .order_by('id').values_list('is_test_point', flat=True)),
+            [True, False],
+        )
         self.assertEqual(
             ApiCaseDetailedParameter.objects.filter(case_detailed=created_step).count(),
             2,
@@ -461,7 +467,7 @@ class ApiCaseRevisionServiceTests(TestCase):
                 case_name='MCP 创建后执行版本用例',
                 api={'api_info_id': self.api_info.id},
                 scenarios=[
-                    {'name': 'MCP 创建后执行场景', 'body_config': {'json': {'version': 1}}},
+                    {'name': 'MCP 创建后执行场景', 'is_test_point': True, 'body_config': {'json': {'version': 1}}},
                 ],
                 case_people_id=self.owner.id,
                 run_after_create=True,
@@ -784,6 +790,7 @@ class ApiCaseRevisionServiceTests(TestCase):
         result = registry.tools['create_api_case_scenario'](
             self.step.id,
             'MCP 新增场景',
+            is_test_point=True,
             body_config={'json': {'version': 2}},
         )
 

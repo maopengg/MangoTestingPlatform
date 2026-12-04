@@ -1,5 +1,6 @@
 import { createDefaultLoadConfiguration, loadProfileHints } from './config'
-import type { LoadConfiguration, LoadConfigurationChange, LoadConfigurationDraft, LoadProfile, LoadType } from './types'
+import type { LoadConfiguration, LoadProfile, LoadType } from '../../../../api/perf/scenario-types'
+import type { LoadConfigurationChange, LoadConfigurationDraft } from './types'
 
 const numericFields = [
   'duration_seconds', 'target_users', 'target_rate', 'preallocated_vus', 'max_vus',

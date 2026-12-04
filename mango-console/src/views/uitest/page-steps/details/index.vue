@@ -451,8 +451,9 @@
   import FlowChart from './FlowChart.vue'
   import type { UIEdge, UiStepControl } from '@/types/components'
   import { createNodeDraft, readStepDetail, readStepRecord, readStepFlow, readStepResult, stepResponse, stepArray, defaultStepControl, requiredStepId, readStepFiles, type StepDetail, type StepElement, type StepField, type StepId, type StepRecord, type StepResult, type StepFlow as FlowData, type StepNode as UINode, type StepSql, type StepDatasource, type StepFileOption, type StepCanvasPort } from '@/components/business/uitest/steps/ui-page-step'
+  import type { MethodCacheParameter } from '@/api/system/operations/cache-data'
   import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
-  import type { UiPageStepsDetailPayload } from '@/types/uitest/case'
+  import type { UiPageStepsDetailPayload } from '@/api/uitest/page-steps-detailed'
   import { useRoute } from 'vue-router'
   import { getFormItems } from '@/utils/forms/values'
   import { usePageData } from '@/store/modules/page-data'
@@ -1246,7 +1247,7 @@
               ? 'key-value'
               : 'textarea',
             required: true,
-            placeholder: isFileParam ? '请选择测试文件' : select.p,
+            placeholder: isFileParam ? '请选择测试文件' : (select.p ?? undefined),
             validator: function () {
               if (isEmptyStepField(this.value)) {
                 Message.error(this.placeholder || '')
@@ -1466,7 +1467,7 @@
     // 清空表单项，重新构建
     nodeFields.value = []
     if (hasPreviousCondition.value) {
-      let placeholder: string | null = null
+      let placeholder: string | null | undefined = null
       const conditionDraft = nodeFormDrafts.get(previousConditionNodeId.value)
       const hasDraftMethod = Boolean(
         conditionDraft && Object.prototype.hasOwnProperty.call(conditionDraft, 'ope_key')
@@ -1803,18 +1804,7 @@
     const detailSnapshot = cloneDraftValue(nodeDraft.value), typeSnapshot = nodeType.value, flowSnapshot = cloneDraftValue(flowData.value)
     clearFlowSaveTimer()
     try {
-      const value: UiPageStepsDetailPayload = { ...inputSnapshot, page_step: pageStepId }
-      value['page_step'] = pageStepId
-      value['type'] = typeSnapshot
-      if (detailSnapshot.id !== null) {
-        value['id'] = detailSnapshot.id
-      }
-      value['flow_data'] = flowSnapshot
-      value['node_id'] = savingNodeId
-      value['step_sort'] = 0
-      value['precondition'] = detailSnapshot.precondition || { operator: 'all', conditions: [] }
-      value['postcondition'] = detailSnapshot.postcondition || { operator: 'all', conditions: [] }
-      value['page_type'] = Number(currentPageType.value)
+      const value: Record<string, unknown> = { ...inputSnapshot }
       if (value.condition_value !== undefined && value.condition_value !== null && value.condition_value !== '') {
         value['condition_value'] = { expect: value.condition_value }
       }
@@ -1837,8 +1827,30 @@
       }
 
       Object.assign(value, processOptionData(value))
-      const fields = ['id', 'type', 'flow_data', 'node_id', 'step_sort', 'precondition', 'postcondition', 'page_type', 'condition_value', 'custom', 'sql_execute', 'func', 'ope_key', 'ope_value', 'ele_name'] as const
-      const payload: UiPageStepsDetailPayload = { page_step: pageStepId, ...Object.fromEntries(fields.filter(key => value[key] !== undefined).map(key => [key, value[key]])) }
+      const { condition_value, custom, sql_execute, func, ope_key, ope_value, ele_name } = value
+      if (
+        (func != null && typeof func !== 'string') ||
+        (ope_key != null && typeof ope_key !== 'string') ||
+        (ele_name != null && typeof ele_name !== 'number' && typeof ele_name !== 'string')
+      ) throw Error('节点配置字段格式不正确')
+      const payload: UiPageStepsDetailPayload = {
+        page_step: pageStepId,
+        id: detailSnapshot.id ?? undefined,
+        type: typeSnapshot,
+        flow_data: flowSnapshot,
+        node_id: savingNodeId,
+        step_sort: 0,
+        precondition: detailSnapshot.precondition || { operator: 'all', conditions: [] },
+        postcondition: detailSnapshot.postcondition || { operator: 'all', conditions: [] },
+        page_type: Number(currentPageType.value),
+        condition_value,
+        custom,
+        sql_execute,
+        func,
+        ope_key,
+        ope_value,
+        ele_name,
+      }
       await flowSave.wait()
       if (!current()) return
       const res = await postUiPageStepsDetailed(payload, pageStepId)
@@ -1864,13 +1876,14 @@
     }
   }
 
-  function processOptionData(value: UiPageStepsDetailPayload) {
-    const extractedValues: Array<{ f: string; n: string; p: string; d: boolean; v: unknown; value_type?: string; input_type?: string }> = []
+  function processOptionData(value: Record<string, unknown>) {
+    type EditableMethodParameter = Omit<MethodCacheParameter, 'v'> & { v?: unknown }
+    const extractedValues: EditableMethodParameter[] = []
     if (!value.ope_key) {
       return {}
     }
     const method = typeof value.ope_key === 'string' ? value.ope_key : ''
-    const parameter = cloneDraftValue(useSelectValue.findItemByValue(method)?.parameter)
+    const parameter: EditableMethodParameter[] | null | undefined = cloneDraftValue(useSelectValue.findItemByValue(method)?.parameter)
     if (!parameter) {
       return {}
     }

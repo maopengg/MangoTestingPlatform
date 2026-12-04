@@ -1,8 +1,4 @@
-export interface ExecutionSceneConstraints {
-  exclusive_tags: string[]
-  exclusive_pairs: string[][]
-  description: string
-}
+import type { ExecutionSceneConstraints } from '@/api/system/operations/system'
 
 export function readExecutionSceneConstraints(value: unknown): ExecutionSceneConstraints | null {
   if (!value || typeof value !== 'object') return null

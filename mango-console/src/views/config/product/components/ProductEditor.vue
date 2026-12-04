@@ -165,22 +165,23 @@
       !formItems.every((item) => !item.validator || item.validator())
     )
       return false
+    const { project, ui_client_type, api_client_type } = draft
+    if (project === null || ui_client_type === null || api_client_type === null) return false
     const current = session,
       version = scope.snapshot(),
       id = editingId.value,
       payload = {
-        project: draft.project,
+        project,
         name: draft.name,
         owners: [...draft.owners],
-        ui_client_type: draft.ui_client_type,
-        api_client_type: draft.api_client_type,
+        ui_client_type,
+        api_client_type,
         description: draft.description.trim(),
       }
     saving.value = true
     try {
-      const res = await (id === null
-        ? postUserProduct({ ...payload, status: 1 })
-        : putUserProduct({ ...payload, id }))
+      const createPayload = { ...payload, status: 1 }
+      const res = await (id === null ? postUserProduct(createPayload) : putUserProduct({ ...payload, id }))
       projectStore.invalidateProjectOptionsCache()
       if (current !== session || !scope.current(version)) return false
       Message.success(res.msg)

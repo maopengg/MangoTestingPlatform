@@ -14,6 +14,25 @@ from src.apps.test_center.services.reporting.test_suite.retention import TestSui
 
 
 class ReportRetentionTests(SimpleTestCase):
+    def setUp(self):
+        guard = patch.object(TestSuiteRetentionService, 'has_cleanup_responsibility', return_value=False)
+        self.cleanup_guard = guard.start()
+        self.addCleanup(guard.stop)
+
+    def test_successful_report_keeps_evidence_while_auxiliary_cleanup_is_pending(self):
+        self.cleanup_guard.return_value = True
+        with patch('src.apps.test_center.services.reporting.test_suite.retention.TestSuite') as suites, \
+                patch('src.apps.test_center.services.reporting.test_suite.retention.TestSuiteDetails') as details, \
+                patch('src.apps.test_center.services.reporting.test_suite.retention.ExecutionResult') as results, \
+                patch('src.apps.test_center.services.reporting.test_suite.retention.default_storage') as storage:
+            suites.objects.select_for_update.return_value.filter.return_value.first.return_value = self.suite()
+            details.objects.filter.return_value.values.return_value = self.rows()
+            self.assertFalse(TestSuiteRetentionService.cleanup.__wrapped__(TestSuiteRetentionService, 1))
+        details.objects.filter.return_value.delete.assert_not_called()
+        results.objects.filter.assert_not_called()
+        storage.delete.assert_not_called()
+
+
     def test_recent_quality_keeps_success_counts_without_a_report_link(self):
         from django.utils import timezone
         from src.apps.test_center.services.reporting.test_suite.summary import TestSuiteSummaryService
@@ -22,7 +41,8 @@ class ReportRetentionTests(SimpleTestCase):
                  'create_time': now, 'update_time': now, 'retained_summary': {
                      'execution_summary': TestSuiteSummaryService.effective_summary_from_rows(self.rows())}}
         with patch('src.apps.task_center.services.selection.recent_results.TestSuite') as suites, \
-             patch('src.apps.task_center.services.selection.recent_results.TestSuiteDetails') as details:
+             patch('src.apps.task_center.services.selection.recent_results.TestSuiteDetails') as details, \
+             patch('src.apps.test_center.enums.environment.EnvironmentEnum.obj', return_value={0: '测试环境'}):
             suites.objects.filter.return_value.values.return_value.order_by.return_value.iterator.return_value = iter([suite])
             details.objects.filter.return_value.values.return_value = []
             result = TaskRecentResultService.get_recent_results([2])['2'][0]

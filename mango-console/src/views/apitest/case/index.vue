@@ -138,6 +138,14 @@
                 <template v-if="item.key === 'execution_configuration'" #title>
                   <CaseExecutionConfigurationTitle />
                 </template>
+                <template v-else-if="item.key === 'test_point_count'" #title>
+                  <a-space :size="4">
+                    <span>用例个数</span>
+                    <a-tooltip :trigger="['hover', 'focus']" content="按当前发布状态对应配置统计：未发布取编辑态，预发布取预发布修订，已发布取已发布版本。用例个数 = 测试点场景数（至少按 1 个 Case 兜底）× 参数化组数（无参数化按 1 组）；辅助场景、null 或未标记场景不单独增加数量，不代表执行次数。">
+                      <IconQuestionCircle tabindex="0" aria-label="用例个数统计来源说明" />
+                    </a-tooltip>
+                  </a-space>
+                </template>
                 <template v-else-if="item.key === 'status'" #title>
                   <CaseResultTitle />
                 </template>
@@ -205,6 +213,13 @@
                     </a-tag>
                     <a-tag v-else :color="enumStore.status_colors[2]" size="small">待测试</a-tag>
                   </CaseVersionResultPopover>
+                </template>
+                <template v-else-if="item.key === 'test_point_count'" #cell="{ record }">
+                  <a-spin v-if="configurationLoading && !configurationSummaries[record.id]" />
+                  <a-button v-else-if="configurationSummaries[record.id]?.test_point_count == null" type="text" size="mini" @click="reloadConfigurationSummaries">重试</a-button>
+                  <a-tooltip v-else :content="testPointCountDescription(configurationSummaries[record.id])">
+                    <span>{{ configurationSummaries[record.id].test_point_count }}</span>
+                  </a-tooltip>
                 </template>
                 <template v-else-if="item.key === 'execution_configuration'" #cell="{ record }">
                   <a-spin v-if="configurationLoading && !configurationSummaries[record.id]" />
@@ -354,6 +369,8 @@
 </template>
 
 <script lang="ts" setup>
+  import type { ApiCaseRecord } from '@/api/apitest/case-types'
+  import type { ApiCaseConfigurationSummary } from '@/types/apitest/case'
   import { usePagePolling } from '@/hooks/request/use-page-polling'
   import CasePublicationReviewModal from '@/components/business/publication/CasePublicationReviewModal.vue'
   import ApiCaseConfigurationDrawer from './components/ApiCaseConfigurationDrawer.vue'
@@ -388,8 +405,9 @@
   import ApiCaseSearchFilters from './components/ApiCaseSearchFilters.vue'
   import TestExecutionModal from '@/components/overlays/TestExecutionModal.vue'
   import ApiCaseExecutionTraceDrawer from './details/components/ApiCaseExecutionTraceDrawer.vue'
-  import type { ApiCaseExecutionTraceQuery } from './details/types'
-  import { tableColumns, createConditionItems, publicationTabs } from './config'
+  import type { ReportTraceQuery } from '@/api/system/reports/test-suite-detail-types'
+  import { tableColumns as allTableColumns, createConditionItems, publicationTabs } from './config'
+  import { IconQuestionCircle } from '@arco-design/web-vue/es/icon'
   import type { CaseListRow, UserOption } from './types'
   import ApiCaseMetadataEditor from './components/ApiCaseMetadataEditor.vue'
   import ApiCaseTaskBindingModal from './components/ApiCaseTaskBindingModal.vue'
@@ -431,7 +449,19 @@
     loading: configurationLoading,
     load: loadConfigurationSummaries,
     reset: resetConfigurationSummaries,
+    testPointCountingEnabled,
   } = useCaseConfigurationSummary()
+  const tableColumns = computed(() => allTableColumns.filter(
+    (column) => column.key !== 'test_point_count' || testPointCountingEnabled.value
+  ))
+  function testPointCountDescription(summary: ApiCaseConfigurationSummary) {
+    const scenes = (summary.test_point_scene_count ?? 0) > 0
+      ? `${summary.test_point_scene_count} 个测试点场景`
+      : '未标记测试点，按 1 个 Case 兜底'
+    return (summary.parametrize_count ?? 0) > 1
+      ? `${scenes} × ${summary.parametrize_count} 组参数化`
+      : scenes
+  }
   function reloadConfigurationSummaries() {
     void loadConfigurationSummaries(table.dataList.map((row) => Number(row.id)))
   }
@@ -455,7 +485,7 @@
   let pageVersion = 0
   const copyingIds = reactive(new Set<number>())
   const batchRunModalRef = ref<InstanceType<typeof TestExecutionModal> | null>(null)
-  const table = useTable()
+  const table = useTable<ApiCaseRecord>()
   const pagination = usePagination(
     () => doRefresh(null, false, true),
     () => table.tableLoading
@@ -467,7 +497,7 @@
     onSelectionChange: onApiCaseSelectionChange,
     validateSingleProject,
   } = useProjectLockedRowSelection<ApiCaseVersionListRow>(
-    () => table.dataList as ApiCaseVersionListRow[],
+    () => table.dataList,
     (row) => row?.project_product?.project
   )
   const { beginRequest, isLatestRequest, invalidateRequests } = useLatestRequest()
@@ -591,7 +621,7 @@
         if (!isLatestRequest(requestId)) return
         table.handleSuccess(res)
         if (showLoading || !pagePolling.isRunning())
-          void loadConfigurationSummaries((res.data || []).map((row: any) => Number(row.id)))
+          void loadConfigurationSummaries((res.data || []).map((row: CaseListRow) => Number(row.id)))
         pagination.setTotalSize(res.totalSize)
         const hasRunningItem =
           res.data && Array.isArray(res.data) && res.data.some((row: CaseListRow) =>
@@ -657,7 +687,7 @@
       Message.error('请选择要添加定时任务的用例')
       return
     }
-    const rows = (table.dataList as CaseListRow[]).filter((row) => selectedIds.has(String(row.id)))
+    const rows = (table.dataList).filter((row) => selectedIds.has(String(row.id)))
     const plan = buildPublishedBatchItems(rows)
     if (rows.length !== selectedIds.size || plan.blocked.length) {
       Message.warning('所选用例必须全部存在可执行的已发布版本')
@@ -811,7 +841,7 @@
       Message.warning('请选择要处理的用例')
       return
     }
-    const selectedRows = (table.dataList as ApiCaseVersionListRow[]).filter((row) =>
+    const selectedRows = (table.dataList).filter((row) =>
       selectedIds.has(String(row.id))
     )
     if (selectedRows.length !== selectedIds.size) {
@@ -907,7 +937,7 @@
     const selectedKeys = [...selectedRowKeys.value]
     const ids = new Set(selectedKeys.map(String))
     if (!ids.size) { Message.warning('请选择要提交预发布的用例'); return }
-    const selected = (table.dataList as ApiCaseVersionListRow[]).filter(row => ids.has(String(row.id)))
+    const selected = (table.dataList).filter(row => ids.has(String(row.id)))
     if (selected.length !== ids.size) { Message.warning('部分选中用例已不在当前列表，请重新选择'); return }
     const warning = batchPrepublicationWarning(selected)
     if (warning) { Message.warning(warning); return }
@@ -933,7 +963,7 @@
       onClose() { open = false },
       async onBeforeOk() {
         if (!current() || publicationActionCaseId.value !== null || batchPublicationAction.value !== null) return false
-        const latest = (table.dataList as ApiCaseVersionListRow[]).filter(row => ids.has(String(row.id)))
+        const latest = (table.dataList).filter(row => ids.has(String(row.id)))
         if (latest.length !== frozen.length || latest.some(row =>
           frozen.find(item => item.id === Number(row.id))?.fingerprint !== fingerprint(row))) {
           Message.warning('用例状态已变化，请重新选择后提交'); return false
@@ -1098,8 +1128,11 @@
         apiConcurrencyLimit: null,
         executionVersion: 'editing',
       })
-    } catch (error: any) {
-      Message.error(error?.msg || '获取平台并发配置失败')
+    } catch (error: unknown) {
+      const message = typeof error === 'object' && error !== null && 'msg' in error
+        ? String((error as Record<string, unknown>).msg)
+        : ''
+      Message.error(message || '获取平台并发配置失败')
     } finally {
       caseRunning.value = false
     }
@@ -1180,8 +1213,11 @@
       pendingBatchRunCaseIds.value = []
       batchRunModalRef.value?.close()
       doRefresh()
-    } catch (error: any) {
-      Message.error(error?.msg || '批量执行任务创建失败')
+    } catch (error: unknown) {
+      const message = typeof error === 'object' && error !== null && 'msg' in error
+        ? String((error as Record<string, unknown>).msg)
+        : ''
+      Message.error(message || '批量执行任务创建失败')
     } finally {
       caseRunning.value = false
       batchRunModalRef.value?.setConfirmLoading(false)
@@ -1203,7 +1239,7 @@
     resultHistory.visible = true
   }
 
-  async function showExecutionTrace(query: ApiCaseExecutionTraceQuery) {
+  async function showExecutionTrace(query: ReportTraceQuery) {
     await traceDrawerRef.value?.open(query)
   }
 

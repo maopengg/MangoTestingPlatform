@@ -87,7 +87,7 @@ import { requestFailureMessage } from '@/utils/request/load-error'
     savingDataset.value = true
     savingId = form.id
     try {
-      if (form.id !== null) await updateEvaluationDataset(payload)
+      if (form.id !== null) await updateEvaluationDataset({ ...payload, id: form.id })
       else await createEvaluationDataset(payload)
       if (current !== generation || !visible.value) return false
       visible.value = false

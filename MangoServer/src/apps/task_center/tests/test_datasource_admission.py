@@ -7,13 +7,18 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from django.db import connections, transaction
+from django.db import DatabaseError, connections, transaction
 from django.utils import timezone
 from mangotools.enums import TaskEnum
 
+from src.apps.auto_api.exceptions import API_VERSION_CASE_VERSION_EXECUTION_INVALID, AutoApiError
+from src.apps.auto_api.services.api_case.version import ApiCaseRevisionService
 from src.apps.data_factory.schemas.performance import DatasourcePerformancePolicy
 from src.apps.data_factory.services.governance.datasource_governor import DatasourceGovernorService as Governor
 from src.apps.task_center.services.execution.claim import ApiTaskClaimService as Claim
+from src.apps.task_center.services.execution.add_tasks import AddTasks
+from src.apps.data_factory.models import DataFactoryExecution, SqlExecutionRecord
+from src.apps.task_center.services.selection.api_case_binding import ApiCaseTaskBindingService
 from src.apps.test_center.enums import TestCaseTypeEnum
 from src.apps.test_center.models import TestSuite, TestSuiteDetails
 from src.apps.test_center.services.reporting.test_suite.infrastructure import TestSuiteInfrastructureService as Infrastructure
@@ -21,6 +26,13 @@ from src.apps.test_center.services.reporting.test_suite.disposition import TestS
 from src.apps.test_center.services.reporting.test_suite.update_test_suite import UpdateTestSuite
 from src.apps.test_center.services.reporting.test_suite.retry import TestSuiteRetryService
 from src.apps.auto_api.models import ApiCaseExecutionTrace, ApiCaseExecutionStep
+from src.apps.auto_api.selectors.dispatch_eligibility import ApiDispatchEligibilitySelector as Eligibility
+from src.apps.auto_api.services.api_case.dispatch_eligibility import ApiDispatchEligibilityService
+from src.apps.data_factory.selectors.execution_audit import ExecutionAuditSelector
+from src.apps.test_center.models import ExecutionResult
+from src.apps.evaluation.models import EvaluationCaseExecution
+from src.apps.task_center.models import ScheduleFire
+from src.apps.test_center.services.reporting.test_suite.unstarted_detail import UnstartedDetailService as Unstarted
 
 
 class DatasourceClaimTests(TestCase):
@@ -41,6 +53,11 @@ class DatasourceClaimTests(TestCase):
             editor.create_model(TestSuiteDetails)
             editor.create_model(ApiCaseExecutionTrace)
             editor.create_model(ApiCaseExecutionStep)
+            editor.create_model(ExecutionResult)
+            editor.create_model(EvaluationCaseExecution)
+            editor.create_model(ScheduleFire)
+            editor.create_model(DataFactoryExecution)
+            editor.create_model(SqlExecutionRecord)
         cls.connection.disable_constraint_checking()
 
     @classmethod
@@ -54,6 +71,10 @@ class DatasourceClaimTests(TestCase):
     def setUp(self):
         self.suites = TestSuite.objects.db_manager(self.alias)
         self.details = TestSuiteDetails.objects.db_manager(self.alias)
+        ExecutionResult.objects.using(self.alias).all()._raw_delete(self.alias)
+        ScheduleFire.objects.using(self.alias).all()._raw_delete(self.alias)
+        DataFactoryExecution.objects.using(self.alias).all()._raw_delete(self.alias)
+        SqlExecutionRecord.objects.using(self.alias).all()._raw_delete(self.alias)
         ApiCaseExecutionStep.objects.using(self.alias).all()._raw_delete(self.alias)
         ApiCaseExecutionTrace.objects.using(self.alias).all()._raw_delete(self.alias)
         self.details.all()._raw_delete(self.alias)
@@ -67,6 +88,15 @@ class DatasourceClaimTests(TestCase):
         guards = [
             patch.object(TestSuite, 'objects', self.suites),
             patch.object(TestSuiteDetails, 'objects', self.details),
+            patch.object(ExecutionResult, 'objects', ExecutionResult.objects.db_manager(self.alias)),
+            patch.object(ScheduleFire, 'objects', ScheduleFire.objects.db_manager(self.alias)),
+            patch.object(DataFactoryExecution, 'objects', DataFactoryExecution.objects.db_manager(self.alias)),
+            patch.object(SqlExecutionRecord, 'objects', SqlExecutionRecord.objects.db_manager(self.alias)),
+            patch.object(ApiDispatchEligibilityService, 'lock_case'),
+            patch.object(Eligibility, 'case_exists', return_value=True),
+            patch.object(Eligibility, 'has_publication', return_value=True),
+            patch.object(Eligibility, 'has_report_trace', side_effect=lambda detail_id:
+                ApiCaseExecutionTrace.objects.using(self.alias).filter(test_suite_detail_id=detail_id).exists()),
             patch('src.apps.task_center.services.execution.claim.transaction.atomic',
                   side_effect=lambda *args, **kwargs: original_atomic(using=self.alias)),
             patch.object(Infrastructure, 'block', side_effect=lambda *args, **kwargs: block(Infrastructure, *args, **kwargs)),
@@ -89,6 +119,232 @@ class DatasourceClaimTests(TestCase):
     def claim(self):
         now = timezone.now()
         return Claim.claim_with_platform_lock(now, now - timedelta(hours=1), 100, max_attempts=3)
+
+    def test_unpublished_task_removed_without_dispatch_and_next_poll_claims_valid_task(self):
+        self.suites.filter(pk=self.suite.id).update(tasks_id=10)
+        self.add_cases(2)
+        bad, good = self.details.order_by('id')
+        with patch.object(Eligibility, 'has_publication', side_effect=[False, True]), \
+                patch.object(ApiCaseTaskBindingService, 'report_detail_version_policy', return_value='published'), \
+                patch.object(ApiCaseRevisionService, 'resolve_current_published', side_effect=[
+                    SimpleNamespace(case_revision_id=81, case_release_id=82, checksum='fixture'),
+                ]) as resolve:
+            self.assertIsNone(self.claim())
+            self.assertFalse(self.details.filter(id=bad.id).exists())
+            resolve.assert_not_called()
+            self.assertEqual(self.suites.get(pk=self.suite.id).status, TaskEnum.STAY_BEGIN.value)
+            command = self.claim()
+        self.assertEqual((command.test_suite_details, command.case_revision_id, command.attempt), (good.id, 81, 1))
+
+    def test_database_error_keeps_task_pending_and_last_version_failure_finishes_report(self):
+        self.suites.filter(pk=self.suite.id).update(tasks_id=10)
+        self.add_cases(1)
+        with patch.object(ApiCaseTaskBindingService, 'report_detail_version_policy', return_value='published'), \
+                patch.object(ApiCaseRevisionService, 'resolve_current_published', side_effect=[
+                    DatabaseError('fixture'), AutoApiError(API_VERSION_CASE_VERSION_EXECUTION_INVALID),
+                ]), patch('src.apps.test_center.services.reporting.test_suite.infrastructure.transaction.on_commit') as on_commit:
+            with self.assertRaises(DatabaseError):
+                self.claim()
+            self.assertEqual(self.details.get().status, TaskEnum.STAY_BEGIN.value)
+            on_commit.assert_not_called()
+            self.assertIsNone(self.claim())
+        self.assertEqual(self.suites.get(pk=self.suite.id).status, TaskEnum.FAIL.value)
+        on_commit.assert_called_once()
+        with patch.object(Infrastructure, 'finish_notice') as finish_notice:
+            on_commit.call_args.args[0]()
+        finish_notice.assert_called_once_with(self.suite.id)
+
+    def test_unstarted_missing_case_physically_removes_last_report(self):
+        self.add_cases(1)
+        with patch.object(Eligibility, 'case_exists', return_value=False):
+            self.assertIsNone(self.claim())
+        self.assertFalse(self.details.exists())
+        self.assertFalse(self.suites.exists())
+
+    def test_unstarted_manual_editing_does_not_require_publication(self):
+        self.add_cases(1)
+        with patch.object(Eligibility, 'has_publication', return_value=False) as published:
+            command = self.claim()
+        self.assertIsNotNone(command)
+        published.assert_not_called()
+
+    def test_unstarted_pinned_old_publication_is_not_replaced(self):
+        self.add_cases(1)
+        self.details.update(api_case_revision_id=11, api_case_release_id=12)
+        with patch.object(Eligibility, 'release_status', return_value='deprecated'), \
+                patch.object(ApiCaseRevisionService, 'resolve_revision', return_value=SimpleNamespace(
+                    case_revision_id=11, case_release_id=12, checksum='frozen')):
+            command = self.claim()
+        self.assertEqual((command.case_revision_id, command.case_release_id), (11, 12))
+
+    def test_unstarted_prepublication_does_not_require_publication(self):
+        self.add_cases(1)
+        self.details.update(api_case_revision_id=11, api_case_release_id=12)
+        with patch.object(Eligibility, 'release_status', return_value='prepublished'), \
+                patch.object(Eligibility, 'has_publication', return_value=False) as published, \
+                patch.object(ApiCaseRevisionService, 'resolve_revision', return_value=SimpleNamespace(
+                    case_revision_id=11, case_release_id=12, checksum='prepublished')):
+            self.assertIsNotNone(self.claim())
+        published.assert_not_called()
+
+    def test_unstarted_any_execution_marker_preserves_record(self):
+        from src.apps.test_center.selectors.unstarted_detail import UnstartedDetailSelector
+        self.add_cases(1)
+        detail = self.details.get()
+        for meta in ({'dispatch_started_at': 'fixture'}, {'worker_owner': {'process_token': 'fixture'}},
+                     {'ever_dispatched': True}, {'resource_wait': {'suspended': True}},
+                     {'retry_confirmation': {'previous_attempt': 1}}):
+            with self.subTest(meta=meta):
+                detail.summary_data = {'children': None, 'meta': meta}
+                self.assertTrue(UnstartedDetailSelector.has_execution_evidence(detail))
+                with patch.object(Eligibility, 'case_exists', return_value=False):
+                    self.assertFalse(Unstarted.delete_locked(self.suite, detail))
+        self.assertTrue(self.details.filter(id=detail.id).exists())
+
+    def test_unstarted_existing_result_even_cleaned_preserves_record(self):
+        self.add_cases(1)
+        detail = self.details.get()
+        result = ExecutionResult.objects.create(source_type='test_report', target_type='api_case',
+            target_id=detail.case_id, test_suite_id=self.suite.id, test_suite_detail_id=detail.id,
+            result_cleaned=True)
+        for summary in (None, [], {'children': None, 'meta': {}}):
+            with self.subTest(summary=summary), patch.object(Eligibility, 'case_exists', return_value=False):
+                detail.summary_data = summary
+                self.assertFalse(Unstarted.delete_locked(self.suite, detail))
+        self.assertTrue(ExecutionResult.objects.filter(id=result.id).exists())
+
+    def test_unstarted_trace_or_datasource_evidence_preserves_record(self):
+        self.add_cases(1)
+        detail = self.details.get()
+        for selector, method in ((Eligibility, 'has_report_trace'), (ExecutionAuditSelector, 'has_report_evidence')):
+            with self.subTest(method=method), patch.object(Eligibility, 'case_exists', return_value=False), \
+                    patch.object(selector, method, return_value=True):
+                self.assertFalse(Unstarted.delete_locked(self.suite, detail))
+
+    def test_unstarted_factory_owner_key_with_leading_underscores_is_protected(self):
+        self.add_cases(1)
+        detail = self.details.get()
+        DataFactoryExecution.objects.create(execution_no='fixture', project_product_id=1,
+            context={'__platform_cleanup_report': {'parent_case_detail_id': detail.id}})
+        self.assertTrue(ExecutionAuditSelector.has_report_evidence(detail.id, created_at=detail.create_time))
+        with patch.object(Eligibility, 'case_exists', return_value=False):
+            self.assertFalse(Unstarted.delete_locked(self.suite, detail))
+
+    def test_unstarted_datasource_audit_after_creation_is_protected(self):
+        self.add_cases(1)
+        detail = self.details.get()
+        SqlExecutionRecord.objects.create(request_id='fixture', source_type='api_case', source_stage='front',
+            sql_text='SELECT 1', sql_fingerprint='fixture', source_detail={'case_detail_id': detail.id})
+        self.assertTrue(ExecutionAuditSelector.has_report_evidence(detail.id, created_at=detail.create_time))
+
+    def test_unstarted_running_and_completed_are_never_deleted(self):
+        self.add_cases(1)
+        detail = self.details.get()
+        with patch.object(Eligibility, 'case_exists', return_value=False):
+            for status in (TaskEnum.PROCEED.value, TaskEnum.SUCCESS.value, TaskEnum.FAIL.value):
+                detail.status = status
+                self.assertFalse(Unstarted.delete_locked(self.suite, detail))
+
+    def test_unstarted_historical_failure_recomputes_report_without_notifications(self):
+        self.add_cases(2)
+        bad, good = self.details.order_by('id')
+        self.details.filter(id=bad.id).update(status=0, summary_data={'children': None, 'meta': {
+            'termination': {'type': 'dispatch_version_unavailable', 'has_test_result': False}}})
+        self.details.filter(id=good.id).update(status=1, success=1, case_sum=1)
+        self.suites.filter(id=self.suite.id).update(status=0)
+        self.suite.refresh_from_db(using=self.alias)
+        bad.refresh_from_db(using=self.alias)
+        with patch.object(Eligibility, 'case_exists', return_value=False), \
+                patch.object(Infrastructure, 'finish_notice') as notice:
+            self.assertTrue(Unstarted.delete_locked(self.suite, bad, historical=True))
+        self.assertEqual(self.suites.get().status, TaskEnum.SUCCESS.value)
+        self.assertEqual(self.details.count(), 1)
+        notice.assert_not_called()
+
+    def test_unstarted_delete_rolls_back_with_enclosing_transaction(self):
+        self.add_cases(2)
+        bad = self.details.order_by('id').first()
+        with patch.object(Eligibility, 'case_exists', return_value=False):
+            with self.assertRaises(DatabaseError), transaction.atomic(using=self.alias):
+                self.assertTrue(Unstarted.delete_locked(self.suite, bad))
+                raise DatabaseError('fixture rollback')
+        self.assertEqual(self.details.count(), 2)
+
+    def test_unstarted_prune_detaches_empty_fire_without_deleting_schedule(self):
+        self.add_cases(1)
+        fire = ScheduleFire.objects.create(task_id=10, planned_at=timezone.now(), test_suite_id=self.suite.id)
+        with patch.object(Eligibility, 'case_exists', return_value=False):
+            self.assertIsNone(self.claim())
+        fire.refresh_from_db(using=self.alias)
+        self.assertIsNone(fire.test_suite_id)
+        self.assertEqual(fire.task_id, 10)
+        from src.apps.task_center.services.scheduling.task_group_execution import ScheduledTaskGroupExecutionService
+        self.assertFalse(ScheduledTaskGroupExecutionService._fire_failed(fire))
+
+    def test_unstarted_retry_preserves_ever_dispatched_marker(self):
+        from src.apps.test_center.services.reporting.api_counting import ApiReportCountingService
+        detail = SimpleNamespace(summary_data={'children': None, 'meta': {'dispatch_started_at': 'fixture'}},
+            push_time=None)
+        empty = ApiReportCountingService.empty_summary(detail)
+        self.assertTrue(empty['meta']['ever_dispatched'])
+
+    def test_unstarted_claim_rechecks_candidate_after_competing_claim(self):
+        self.add_cases(1)
+        def competing_claim(_case_id):
+            self.details.update(status=TaskEnum.PROCEED.value, push_time=timezone.now(),
+                summary_data={'children': None, 'meta': {'ever_dispatched': True}})
+        with patch.object(ApiDispatchEligibilityService, 'lock_case', side_effect=competing_claim):
+            self.assertIsNone(self.claim())
+        self.assertEqual(self.details.get().status, TaskEnum.PROCEED.value)
+
+    def test_unstarted_lock_order_is_case_then_suite_then_detail(self):
+        self.add_cases(1)
+        events = []
+        suite_lock = self.suites.select_for_update
+        detail_lock = self.details.select_for_update
+        with patch.object(ApiDispatchEligibilityService, 'lock_case', side_effect=lambda _: events.append('case')), \
+                patch.object(self.suites, 'select_for_update', side_effect=lambda: (
+                    events.append('suite') or suite_lock())), \
+                patch.object(self.details, 'select_for_update', side_effect=lambda: (
+                    events.append('detail') or detail_lock())):
+            self.assertIsNotNone(self.claim())
+        self.assertEqual(events[:3], ['case', 'suite', 'detail'])
+
+    def test_unstarted_checksum_error_is_not_misclassified_as_deleted_case(self):
+        from src.apps.auto_api.exceptions import API_VERSION_CASE_REVISION_CONFIG_FAILED
+        self.add_cases(1)
+        self.details.update(api_case_revision_id=11)
+        with patch.object(ApiCaseRevisionService, 'resolve_revision', side_effect=AutoApiError(
+                API_VERSION_CASE_REVISION_CONFIG_FAILED)):
+            with self.assertRaises(AutoApiError):
+                self.claim()
+        self.assertEqual(self.details.get().status, TaskEnum.STAY_BEGIN.value)
+
+    def test_unstarted_cancel_publication_prunes_pending_but_keeps_running_and_finished(self):
+        self.add_cases(3)
+        self.suites.update(tasks_id=10)
+        pending, running, finished = self.details.order_by('id')
+        self.details.update(case_id=1)
+        self.details.filter(id=running.id).update(status=TaskEnum.PROCEED.value, push_time=timezone.now())
+        self.details.filter(id=finished.id).update(status=TaskEnum.SUCCESS.value, success=1)
+        with patch.object(Eligibility, 'has_publication', return_value=False):
+            Unstarted.prune_case_locked(1)
+        self.assertFalse(self.details.filter(id=pending.id).exists())
+        self.assertEqual(self.details.count(), 2)
+        self.assertEqual(self.details.get(id=finished.id).success, 1)
+
+    def test_unstarted_generation_skips_missing_or_unpublished_before_creating_detail(self):
+        from src.apps.test_center.services.reporting.test_suite.create import TestSuiteCreateService
+        builder = AddTasks.__new__(AddTasks)
+        builder.tasks_id = 10
+        with patch.object(Eligibility, 'case_exists', return_value=False), \
+                patch.object(TestSuiteCreateService, 'create_detail') as create:
+            self.assertFalse(AddTasks.add_test_suite_details.__wrapped__(builder, 1, TestCaseTypeEnum.API))
+        create.assert_not_called()
+        with patch.object(Eligibility, 'has_publication', return_value=False), \
+                patch.object(TestSuiteCreateService, 'create_detail') as create:
+            self.assertFalse(AddTasks.add_test_suite_details.__wrapped__(builder, 1, TestCaseTypeEnum.API))
+        create.assert_not_called()
 
     def test_ten_workers_ten_slots_ten_thousand_cases_use_configured_concurrency_not_fixture_window(self):
         self.add_cases(10000)

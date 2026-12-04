@@ -424,12 +424,99 @@
   import { cloneLosslessJson, parseLosslessJson, stringifyLosslessJson } from '@/utils/serialization/lossless-json'
   import JsonDisplay from '@/components/display/JsonDisplay.vue'
   import MangoJsonEditDrawer from '@/components/editors/MangoJsonEditDrawer.vue'
+  import type { ApiKeyValueItem, JsonObject } from '@/types/apitest/case'
+
+  type ApiFileCascaderValue = string | number | (string | number)[] | null | undefined
+
+  interface ApiSseConfig {
+    max_duration_seconds?: number
+    max_event_count?: number
+    end_event?: string
+    end_jsonpath?: string
+  }
+
+  interface ApiWebSocketConnectConfig {
+    connect_timeout_seconds?: number
+    read_greeting?: boolean
+    greeting_timeout_seconds?: number
+    ping_interval_seconds?: number | null
+    ping_timeout_seconds?: number | null
+  }
+
+  interface ApiWebSocketCloseConfig {
+    enabled?: boolean
+    code?: number
+    reason?: string
+  }
+
+  interface ApiWebSocketMessage {
+    name?: string
+    direction?: 'send' | 'receive' | 'sleep' | 'ping'
+    message_type?: 'json' | 'text' | 'binary'
+    payload_text?: string
+    payload?: unknown
+    timeout_seconds?: number
+    max_message_count?: number
+    seconds?: number
+    until?: {
+      type?: string
+      expression?: string
+      method?: string
+      expect?: string
+    }
+    [key: string]: unknown
+  }
+
+  interface ApiRequestBodyFileRow {
+    key: string
+    file_id?: number | string | null
+    file_name?: string
+    project_product?: string | number
+    file_path?: string
+    [key: string]: unknown
+  }
+
+  type ApiRequestBodyRow = ApiKeyValueItem | ApiRequestBodyFileRow
+
+  interface ApiRequestBodyConfigState {
+    source_type?: 'template' | 'value'
+    body_text?: string
+    body?: JsonObject
+    grpc_config?: unknown
+    fields?: ApiKeyValueItem[]
+    files?: ApiRequestBodyFileRow[]
+    content_type?: string
+    messages?: ApiWebSocketMessage[]
+    connect?: ApiWebSocketConnectConfig
+    close?: ApiWebSocketCloseConfig
+    mode?: string
+    [key: string]: unknown
+  }
+
+  interface ApiFileCascaderOption {
+    value: string
+    label?: string
+    disabled?: boolean
+    isLeaf?: boolean
+    children?: ApiFileCascaderOption[]
+    raw_product_id?: number | string
+    raw_file_id?: number | string
+    raw_file_name?: string
+    [key: string]: unknown
+  }
+
+  interface ApiUserFileItem {
+    id: number | string
+    name: string
+    project_product?: { id?: number | string } | null
+    project_product_id?: number | string
+  }
 
   const props = defineProps<{
     protocolType?: string | null
     bodyType?: string | null
-    bodyConfig?: Record<string, any> | null
-    sseConfig?: Record<string, any> | null
+    bodyConfig?: Record<string, unknown> | null
+    sseConfig?: Record<string, unknown> | null
     projectProductId?: string | number | null
     saving?: boolean
     bodyTypeReadonly?: boolean
@@ -441,8 +528,8 @@
       event: 'save',
       value: {
         body_type: string
-        body_config: Record<string, any> | null
-        sse_config: Record<string, any> | null
+        body_config: Record<string, unknown> | null
+        sse_config: Record<string, unknown> | null
       }
     ): void
   }>()
@@ -475,11 +562,11 @@
   const local = reactive({
     protocol_type: 'http',
     body_type: 'none',
-    body_config: {} as Record<string, any>,
-    sse_config: {} as Record<string, any>,
+    body_config: {} as ApiRequestBodyConfigState,
+    sse_config: {} as ApiSseConfig,
   })
   const projectInfo = useProject()
-  const fileOptions = ref<any[]>([])
+  const fileOptions = ref<ApiUserFileItem[]>([])
   const fileLoading = ref(false)
   let fileRequest = 0
   const fileResourcesLoaded = ref(false)
@@ -494,7 +581,7 @@
   const readonly = computed(() => props.readonly === true)
   const fileCascaderOptions = computed(() => buildFileCascaderOptions())
 
-  function defaultBodyConfig(bodyType: string, source?: Record<string, any> | null) {
+  function defaultBodyConfig(bodyType: string, source?: ApiRequestBodyConfigState | null) {
     const config = source && typeof source === 'object' ? cloneLosslessJson(source) : {}
     if (local.protocol_type === 'websocket') return defaultWebSocketConfig(config)
     if (bodyType === 'json') {
@@ -526,7 +613,7 @@
     return {}
   }
 
-  function defaultWebSocketConfig(source?: Record<string, any> | null) {
+  function defaultWebSocketConfig(source?: ApiRequestBodyConfigState | null) {
     const config = source && typeof source === 'object' ? { ...source } : {}
     const messages = Array.isArray(config.messages) ? config.messages : []
     return {
@@ -549,11 +636,11 @@
     }
   }
 
-  function defaultWsMessage(direction = 'send') {
+  function defaultWsMessage(direction: ApiWebSocketMessage['direction'] = 'send') {
     return normalizeWsMessage({ direction })
   }
 
-  function normalizeWsMessage(message: Record<string, any>) {
+  function normalizeWsMessage(message: ApiWebSocketMessage): ApiWebSocketMessage {
     const direction = message.direction || 'send'
     const payload = message.payload ?? {}
     return {
@@ -583,12 +670,22 @@
     return normalizeFileRow({ key: '', file_id: null, file_name: '' })
   }
 
-  function normalizeFileRow(file: Record<string, any>) {
+  function normalizeFileRow(file: ApiRequestBodyFileRow): ApiRequestBodyFileRow {
     return {
       ...file,
       project_product: file.project_product || '',
       file_path: file.file_path || (file.file_id ? `file:${file.file_id}` : ''),
     }
+  }
+
+  function readNumber(source: Record<string, unknown> | null | undefined, key: string, fallback: number) {
+    const value = source?.[key]
+    return typeof value === 'number' ? value : fallback
+  }
+
+  function readText(source: Record<string, unknown> | null | undefined, key: string, fallback: string) {
+    const value = source?.[key]
+    return typeof value === 'string' ? value : fallback
   }
 
   function syncLocal() {
@@ -599,10 +696,10 @@
       local.body_config = defaultBodyConfig(local.body_type, props.bodyConfig)
       jsonValueText.value = stringifyLosslessJson(local.body_config.body ?? {}, 2)
       local.sse_config = {
-        max_duration_seconds: props.sseConfig?.max_duration_seconds ?? 30,
-        max_event_count: props.sseConfig?.max_event_count ?? 100,
-        end_event: props.sseConfig?.end_event || '',
-        end_jsonpath: props.sseConfig?.end_jsonpath || '',
+        max_duration_seconds: readNumber(props.sseConfig, 'max_duration_seconds', 30),
+        max_event_count: readNumber(props.sseConfig, 'max_event_count', 100),
+        end_event: readText(props.sseConfig, 'end_event', ''),
+        end_jsonpath: readText(props.sseConfig, 'end_jsonpath', ''),
       }
     } finally {
       nextTick(() => {
@@ -636,14 +733,14 @@
     save()
   }
 
-  function handleWsDirectionChange(message: any) {
+  function handleWsDirectionChange(message: ApiWebSocketMessage) {
     if (readonly.value) return
     Object.assign(message, normalizeWsMessage(message))
     save()
   }
 
-  function removeRow(rows: any[], index: number) {
-    if (readonly.value) return
+  function removeRow(rows: ApiRequestBodyRow[] | undefined, index: number) {
+    if (readonly.value || !rows) return
     rows.splice(index, 1)
     if (rows === local.body_config.files && rows.length === 0) {
       rows.push(defaultFileRow())
@@ -675,7 +772,7 @@
         pageSize: 10000,
       })
       if (request !== fileRequest) return
-      fileOptions.value = Array.isArray(res.data) ? res.data : []
+      fileOptions.value = (Array.isArray(res.data) ? res.data : []).filter(isApiUserFileItem)
       fileResourcesLoaded.value = true
     } catch {
       /* 公共请求层反馈错误，保留当前选择供重试。 */
@@ -684,28 +781,36 @@
     }
   }
 
+  function isApiUserFileItem(value: unknown): value is ApiUserFileItem {
+    if (typeof value !== 'object' || value === null) return false
+    const record = value as Record<string, unknown>
+    return typeof record.id !== 'undefined' && typeof record.name !== 'undefined'
+  }
+
   function buildFileCascaderOptions() {
-    const options = (projectInfo.projectProduct || []).map((project: any) => ({
-      ...project,
-      value: `project:${project.value}`,
-      children: (project.children || []).map((product: any) => ({
-        ...product,
-        value: `project_product:${product.value}`,
-        raw_product_id: product.value,
-        children: [],
-      })),
-    }))
-    const productMap = new Map<string, any>()
-    options.forEach((project: any) => {
-      ;(project.children || []).forEach((product: any) => {
+    const options: ApiFileCascaderOption[] = (projectInfo.projectProduct || []).map(
+      (project): ApiFileCascaderOption => ({
+        ...project,
+        value: `project:${project.value}`,
+        children: (project.children || []).map((product): ApiFileCascaderOption => ({
+          ...product,
+          value: `project_product:${product.value}`,
+          raw_product_id: product.value,
+          children: [],
+        })),
+      })
+    )
+    const productMap = new Map<string, ApiFileCascaderOption>()
+    options.forEach((project) => {
+      ;(project.children || []).forEach((product) => {
         productMap.set(String(product.raw_product_id), product)
       })
     })
-    fileOptions.value.forEach((item: any) => {
+    fileOptions.value.forEach((item) => {
       const productId = getFileProjectProductId(item)
       const product = productMap.get(String(productId))
       if (!product) return
-      product.children.push({
+      ;(product.children ?? (product.children = [])).push({
         label: `${item.name} / ID:${item.id}`,
         value: `file:${item.id}`,
         raw_file_id: item.id,
@@ -714,20 +819,23 @@
         isLeaf: true,
       })
     })
-    options.forEach((project: any) => {
-      project.children = (project.children || []).map((product: any) => ({
+    options.forEach((project) => {
+      project.children = (project.children || []).map((product) => ({
         ...product,
-        disabled: !product.children.length,
+        disabled: !product.children?.length,
       }))
     })
     return options
   }
 
-  function getFileProjectProductId(item: any) {
+  function getFileProjectProductId(item: ApiUserFileItem) {
     return item?.project_product?.id ?? item?.project_product_id ?? item?.project_product ?? ''
   }
 
-  function findFileOption(value: any, options = fileCascaderOptions.value): any {
+  function findFileOption(
+    value: ApiFileCascaderValue,
+    options: ApiFileCascaderOption[] = fileCascaderOptions.value
+  ): ApiFileCascaderOption | null {
     for (const item of options || []) {
       if (item.value === value) return item
       const matched = findFileOption(value, item.children || [])
@@ -736,14 +844,14 @@
     return null
   }
 
-  function parseFileId(value: any) {
+  function parseFileId(value: ApiFileCascaderValue) {
     const leafValue = Array.isArray(value) ? value[value.length - 1] : value
     if (typeof leafValue !== 'string' || !leafValue.startsWith('file:')) return null
     const fileId = Number(leafValue.replace('file:', ''))
     return Number.isNaN(fileId) ? null : fileId
   }
 
-  function handleFileChange(file: any, value: any) {
+  function handleFileChange(file: ApiRequestBodyFileRow, value: ApiFileCascaderValue) {
     if (readonly.value) return
     const leafValue = Array.isArray(value) ? value[value.length - 1] : value
     const selected = findFileOption(leafValue)
@@ -759,7 +867,7 @@
     save()
   }
 
-  function handleFileClear(file: any) {
+  function handleFileClear(file: ApiRequestBodyFileRow) {
     if (readonly.value) return
     file.file_id = null
     file.file_name = ''
@@ -768,7 +876,7 @@
     save()
   }
 
-  function saveCompletedFile(file: any) {
+  function saveCompletedFile(file: ApiRequestBodyFileRow) {
     if (readonly.value) return
     if (file.key && file.file_id) {
       save()
@@ -788,7 +896,7 @@
     save()
   }
 
-  function buildBodyConfig() {
+  function buildBodyConfig(): ApiRequestBodyConfigState | null | false {
     if (local.protocol_type === 'websocket') {
       return buildWebSocketConfig()
     }
@@ -822,10 +930,10 @@
     }
     if (local.body_type === 'multipart') {
       return {
-        fields: (local.body_config.fields || []).filter((item: any) => item.key),
+        fields: (local.body_config.fields || []).filter((item) => item.key),
         files: (local.body_config.files || [])
-          .filter((item: any) => item.key && item.file_id)
-          .map((item: any) => ({
+          .filter((item) => item.key && item.file_id)
+          .map((item) => ({
             key: item.key,
             file_id: item.file_id,
             file_name: item.file_name || undefined,
@@ -834,7 +942,7 @@
       }
     }
     if (local.body_type === 'form') {
-      return { fields: (local.body_config.fields || []).filter((item: any) => item.key) }
+      return { fields: (local.body_config.fields || []).filter((item) => item.key) }
     }
     if (local.body_type === 'raw') {
       return {
@@ -845,10 +953,10 @@
     return null
   }
 
-  function buildWebSocketConfig() {
-    const messages = (local.body_config.messages || []).map((message: any) => {
+  function buildWebSocketConfig(): ApiRequestBodyConfigState {
+    const messages = (local.body_config.messages || []).map((message): ApiWebSocketMessage => {
       const direction = message.direction || 'send'
-      const result: any = {
+      const result: ApiWebSocketMessage = {
         name: message.name || undefined,
         direction,
       }

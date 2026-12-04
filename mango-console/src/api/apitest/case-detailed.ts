@@ -1,8 +1,8 @@
 import { deleted, get, post, put } from '@/api/http'
-import type { ApiCaseDetailedPayload } from '@/types/apitest/case'
+import type { ApiCaseDetailedPayload, ApiCaseStepRecord, ApiCaseStepSaved, ApiCaseStepConfigSaved } from './case-types'
 
-export function getApiCaseDetailed(caseId: any) {
-  return get({
+export function getApiCaseDetailed(caseId: number | string) {
+  return get<ApiCaseStepRecord[]>({
     url: '/api/case/detailed',
     losslessJson: true,
     data: () => {
@@ -13,38 +13,34 @@ export function getApiCaseDetailed(caseId: any) {
   })
 }
 
-export function postApiCaseDetailed(data: ApiCaseDetailedPayload, parent_id: any) {
-  // @ts-ignore
-  data['parent_id'] = parent_id
-  return post({
+export function postApiCaseDetailed(data: ApiCaseDetailedPayload, parent_id: number | string) {
+  return post<ApiCaseStepSaved>({
     url: '/api/case/detailed',
     losslessJson: true,
     data: () => {
-      return data
+      return { ...data, parent_id }
     },
   })
 }
 
-export function putApiCaseDetailed(data: ApiCaseDetailedPayload, parent_id: any) {
-  // @ts-ignore
-  data['parent_id'] = parent_id
-  return put({
+export function putApiCaseDetailed(data: ApiCaseDetailedPayload, parent_id: number | string) {
+  return put<ApiCaseStepSaved | ApiCaseStepConfigSaved>({
     url: '/api/case/detailed',
     losslessJson: true,
     data: () => {
-      return data
+      return { ...data, parent_id }
     },
   })
 }
 
-export function deleteApiCaseDetailed(id: number | string[] | number[], parentId: any) {
-  const data: any = {
+export function deleteApiCaseDetailed(id: number | string[] | number[], parentId?: number | string) {
+  const data: { id: typeof id; parent_id?: number | string } = {
     id: id,
   }
   if (parentId) {
     data['parent_id'] = parentId
   }
-  return deleted({
+  return deleted<null>({
     url: '/api/case/detailed',
     data: () => {
       return data
@@ -53,7 +49,7 @@ export function deleteApiCaseDetailed(id: number | string[] | number[], parentId
 }
 
 export function putApiPutCaseSort(data: Array<{ id: number | string; case_sort: number }>) {
-  return put({
+  return put<null>({
     url: '/api/case/detailed/sort',
     data: () => {
       return {
@@ -64,7 +60,7 @@ export function putApiPutCaseSort(data: Array<{ id: number | string; case_sort: 
 }
 
 export function putApiPutRefreshApiInfo(id: number) {
-  return put({
+  return put<null>({
     url: '/api/case/detailed/refresh',
     data: () => {
       return {

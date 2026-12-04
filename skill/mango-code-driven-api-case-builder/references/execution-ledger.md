@@ -22,7 +22,7 @@
 
 已有且真实的未绑定场景行因无页面调用暂不实施时，保持实际测试归属，使用 `deferred/not_applicable`，在 `payload.remark` 写原因及重新启用条件；不进入有效目标场景实现率分母，但仍计入页面饼图的暂不处理数量，不算已完成。没有实际场景则只上传接口，不造占位 Case 凑说明。已有绑定及历史不得静默清空或降级，单独交接；前端调用状态变化须重新核查，不能只看后端 diff。该范围过滤不减少后端已发现接口数，零 Case 不代表自动化已全覆盖。
 
-平台模式每接口每扫描不可变快照，每独立场景一个当前Case加不可变快照。`batch_upsert_module_coverage_interfaces`一次上传完整Mermaid及稳定节点/边，Case只含interface_source_key/covered_node_ids/covered_branch_ids，不自带Mermaid。整数schema_version3、准确预期数量，续传查双接收键，hash平台算。仅扫描可不绑定；真实自动化只用API资产流真实Case/修订。数量身份拓扑路径链质量全过才完成，计数标记验证不够；回读图及各路径。重扫同范围稳定键，语义未变保completed绑定；全量可移除缺项，增量只增改。扫描产物字符串"3.0"与平台契约独立。
+平台模式每接口每扫描不可变快照，每独立场景一个当前Case加不可变快照。`batch_upsert_module_coverage_interfaces`上传api_info_id接口身份与完整Mermaid及稳定节点/边，不另传名称、方法、URL。Case只引用interface_source_key及覆盖节点/分支，不自带Mermaid或接口定义。整数schema_version4、准确预期数量，续传查双接收键，hash平台算。仅扫描可不绑定ApiCase，但接口只需绑定ApiInfo，不要求接口修订或发布版本；缺引用时保留工作证据，不能凭扫描授权创建或发布ApiInfo。真实自动化只用API资产流真实Case/修订。数量身份拓扑路径链质量全过才完成，计数标记验证不够；回读图及各路径。重扫同范围稳定键，语义未变保completed绑定；全量可移除缺项，增量只增改。扫描产物字符串"3.0"与平台契约独立。手动ApiInfo不强制纳入覆盖，也不要求两边数量相等。
 
 ## 受控字段与工作范围
 
@@ -140,7 +140,7 @@ Sheet/Excel默认恰两业务表：基础统计、Case明细。用户未要求�
 
 ## 更新协议
 
-阶段二先分页查全当前接口的扫描与场景，使用 `scope_type=interface`、目标接口 ID、`expected_interface_count=1`、准确的场景数量及整数 `schema_version=3` 创建扫描，续传时核对两类已接收键。先上传接口，再上传 Case；不提交 `automation_decision` 或 `case_no`。内部链路未解析的接口必须提供 `gap_reason`、`next_action` 和 `resumption_point`。
+阶段二先分页查全当前接口的扫描与场景，使用 `scope_type=interface`、目标接口 ID、`expected_interface_count=1`、准确的场景数量及整数 `schema_version=4` 创建扫描，续传时核对两类已接收键。先核实并上传 ApiInfo 身份引用，再上传 Case；不提交独立接口定义、`automation_decision` 或 `case_no`。内部链路未解析的接口必须提供 `gap_reason`、`next_action` 和 `resumption_point`。
 
 仅维护扫描台账时，新建且未绑定的 Case 使用 `pending_create` 或 `deferred`；已有绑定且语义未变的 Case，重扫必须保留 `completed`、`api_case_id` 和对应修订，不得静默清空或降级。同一次上传中的同一 `source_key` 不得从未绑定改为已绑定；扫描结束后，如需实施自动化，先创建或复用真实 ApiCase、回读 ID，再调用 `update_module_coverage_case_binding`，由平台自动改为 `completed`。
 

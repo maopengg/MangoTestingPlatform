@@ -108,6 +108,21 @@ class McpDrainTests(SimpleTestCase):
                 self.assertTrue(asyncio.run(server.on_tick(2)))
             close.assert_called_once()
 
+    def test_server_failure_closes_idle_pools_before_persisting_exit(self):
+        import uvicorn
+        events = []
+        server = DrainingMcpServer(uvicorn.Config('example:app'))
+        with patch('src.processes.mcp.runner.Thread'), \
+                patch('src.apps.data_factory.services.governance.datasource_governor.DatasourceGovernorService.policy'), \
+                patch('src.apps.auto_api.services.protocols.downloads.ApiDownloadScope.recover_at_startup'), \
+                patch.object(uvicorn.Server, 'run', side_effect=RuntimeError('AUTO_SERVER_EXIT')), \
+                patch('src.apps.data_factory.services.pool.pool_maintenance.DatasourcePoolMaintenance.close_idle_pools',
+                    side_effect=lambda: events.append('closed')), \
+                patch.object(Lifecycle, 'record_drained', side_effect=lambda: events.append('exit')), \
+                self.assertRaises(RuntimeError):
+            server.run()
+        self.assertEqual(events, ['closed', 'exit'])
+
     def test_readiness_turns_unavailable_during_drain(self):
         from src.processes.mcp.asgi import application
         async def ready():

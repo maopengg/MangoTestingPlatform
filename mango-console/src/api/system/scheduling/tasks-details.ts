@@ -1,8 +1,13 @@
-import { readApiOptionResponse, type ApiOption } from '@/api/option-response'
+import { readApiOptionResponse } from '@/api/option-response'
 import { deleted, get, post, put } from '@/api/http'
 
-export function getSystemTasksRunCase(data: object) {
-  return get({
+import type {
+  ScheduledCaseBindingResult, ScheduledCaseCreate, ScheduledCaseIdRow, ScheduledCaseOption,
+  ScheduledCaseOptionFilters, ScheduledCaseQuery, ScheduledCaseRow, ScheduledCaseSaved, ScheduledCaseUpdate,
+} from './task-case-types'
+
+export function getSystemTasksRunCase(data: ScheduledCaseQuery) {
+  return get<Array<ScheduledCaseRow | ScheduledCaseIdRow>>({
     url: 'system/tasks/details',
     data: () => {
       return data
@@ -10,16 +15,17 @@ export function getSystemTasksRunCase(data: object) {
   })
 }
 
-export function postSystemTasksRunCase(data: object) {
-  return post({
+export function postSystemTasksRunCase(data: ScheduledCaseCreate) {
+  return post<ScheduledCaseBindingResult>({
     url: 'system/tasks/details',
     data: () => {
       return data
     },
   })
 }
-export function putSystemTasksRunCase(data: object) {
-  return put({
+
+export function putSystemTasksRunCase(data: ScheduledCaseUpdate) {
+  return put<ScheduledCaseSaved>({
     url: 'system/tasks/details',
     data: () => {
       return data
@@ -28,7 +34,7 @@ export function putSystemTasksRunCase(data: object) {
 }
 
 export function deleteSystemTasksRunCase(id: number | string | string[] | number[]) {
-  return deleted({
+  return deleted<null>({
     url: 'system/tasks/details',
     data: () => {
       return {
@@ -37,12 +43,13 @@ export function deleteSystemTasksRunCase(id: number | string | string[] | number
     },
   })
 }
+
 export function postSystemTasksBatchSetCases(
   caseIdList: Array<string | number>,
   scheduledTasksId: string | number,
   type: number
 ) {
-  return post({
+  return post<ScheduledCaseBindingResult>({
     url: 'system/tasks/details/batch/set/cases',
     data: () => {
       return {
@@ -56,10 +63,10 @@ export function postSystemTasksBatchSetCases(
 
 export function postSystemTasksBatchSetCaseVersions(
   caseItems: Array<{ case_id: number; case_release_id: number }>,
-  scheduledTasksId: any,
+  scheduledTasksId: string | number,
   type: number
 ) {
-  return post({
+  return post<ScheduledCaseBindingResult>({
     url: 'system/tasks/details/batch/set/cases',
     data: () => ({
       case_items: caseItems,
@@ -70,14 +77,14 @@ export function postSystemTasksBatchSetCaseVersions(
 }
 
 export function getSystemTasksTypeCaseName(
-  type: any,
+  type: number,
   moduleId?: number | string,
-  projectProductId?: any,
+  projectProductId?: number | string | null,
   moduleIds?: Array<number | string>,
-  filters: Record<string, any> = {},
+  filters: ScheduledCaseOptionFilters = {},
   taskId?: number | string
 ) {
-  return get<ApiOption[]>({
+  return get<ScheduledCaseOption[]>({
     url: 'system/tasks/details/type/case/name',
     data: () => {
       return {

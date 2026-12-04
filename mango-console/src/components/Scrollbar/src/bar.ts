@@ -12,6 +12,11 @@ import { on, off } from './util'
 
 import { renderThumbStyle, BAR_MAP } from './util'
 
+function readNumericProperty(source: unknown, key: string): number {
+  const value = (source as Record<string, unknown>)[key]
+  return typeof value === 'number' ? value : Number(value)
+}
+
 export default defineComponent({
   name: 'Bar',
 
@@ -24,36 +29,44 @@ export default defineComponent({
   setup(props) {
     const instance = getCurrentInstance()
     const thumb = ref()
-    const wrap = inject('scroll-bar-wrap', {} as Ref<HTMLElement>) as any
+    // Scrollbar wrap exposes dynamic scroll metrics (scrollTop/scrollLeft/scrollHeight/scrollWidth).
+    const wrap = inject<Ref<HTMLElement & Record<string, number>>>(
+      'scroll-bar-wrap',
+      {} as Ref<HTMLElement & Record<string, number>>
+    )
     const bar = computed(() => {
       return BAR_MAP[props.vertical ? 'vertical' : 'horizontal']
     })
-    const barStore = ref<Record<string, any>>({})
+    const barStore = ref<Record<string, number>>({})
     const cursorDown = ref()
-    const clickThumbHandler = (e: any) => {
+    const clickThumbHandler = (e: MouseEvent) => {
       // prevent click event of right button
       if (e.ctrlKey || e.button === 2) {
         return
       }
       window.getSelection()?.removeAllRanges()
       startDrag(e)
+      const thumbTarget = e.currentTarget as HTMLElement
       barStore.value[bar.value.axis] =
-        e.currentTarget[bar.value.offset] -
-        (e[bar.value.client] - e.currentTarget.getBoundingClientRect()[bar.value.direction])
+        readNumericProperty(thumbTarget, bar.value.offset) -
+        (readNumericProperty(e, bar.value.client) -
+          readNumericProperty(thumbTarget.getBoundingClientRect(), bar.value.direction))
     }
 
-    const clickTrackHandler = (e: any) => {
+    const clickTrackHandler = (e: MouseEvent) => {
+      const trackTarget = e.target as HTMLElement
       const offset = Math.abs(
-        e.target.getBoundingClientRect()[bar.value.direction] - e[bar.value.client]
+        readNumericProperty(trackTarget.getBoundingClientRect(), bar.value.direction) -
+          readNumericProperty(e, bar.value.client)
       )
       const thumbHalf = thumb.value[bar.value.offset] / 2
       const thumbPositionPercentage =
-        ((offset - thumbHalf) * 100) / instance?.vnode.el?.[bar.value.offset]
+        ((offset - thumbHalf) * 100) / readNumericProperty(instance?.vnode.el, bar.value.offset)
 
       wrap.value[bar.value.scroll] =
         (thumbPositionPercentage * wrap.value[bar.value.scrollSize]) / 100
     }
-    const startDrag = (e: any) => {
+    const startDrag = (e: MouseEvent) => {
       e.stopImmediatePropagation()
       cursorDown.value = true
       on(document, 'mousemove', mouseMoveDocumentHandler)
@@ -61,18 +74,18 @@ export default defineComponent({
       document.onselectstart = () => false
     }
 
-    const mouseMoveDocumentHandler = (e: any) => {
+    const mouseMoveDocumentHandler = (e: MouseEvent) => {
       if (cursorDown.value === false) return
       const prevPage = barStore.value[bar.value.axis]
 
       if (!prevPage) return
 
       const offset =
-        (instance?.vnode.el?.getBoundingClientRect()[bar.value.direction] - e[bar.value.client]) *
-        -1
+        (readNumericProperty(instance?.vnode.el, bar.value.direction) -
+          readNumericProperty(e, bar.value.client)) * -1
       const thumbClickPosition = thumb.value[bar.value.offset] - prevPage
       const thumbPositionPercentage =
-        ((offset - thumbClickPosition) * 100) / instance?.vnode.el?.[bar.value.offset]
+        ((offset - thumbClickPosition) * 100) / readNumericProperty(instance?.vnode.el, bar.value.offset)
       wrap.value[bar.value.scroll] =
         (thumbPositionPercentage * wrap.value[bar.value.scrollSize]) / 100
     }

@@ -1,3 +1,5 @@
+import type { DataFactorySqlExecution, DataFactoryStorageSnapshot, DataFactoryResourceCleanup, DataFactoryCleanupHistoryEntry } from '@/api/data-factory/types'
+
 export type JsonValue =
   | string
   | number
@@ -31,59 +33,22 @@ export interface ExecutionRecord {
   stage: number
   source_info?: SourceInfo | null
   source_display?: string
-  error_message?: string
+  error_message?: string | null
   project_product?: { id: number; name?: string }
-  module?: { id: number; name?: string; full_path?: string }
+  module?: { id: number; name?: string; full_path?: string } | null
 }
-export interface SqlRecord {
-  id: number
-  source_stage: string
-  status: string
-  sql_text: string
-  duration_ms: number | null
-  is_slow?: boolean
-  affected_rows?: number
-  error_message?: string
-  result_preview?: string
-}
-export interface CleanupSnapshot {
-  rule?: {
-    datasource_alias_id?: number
-    mode?: string
-    document_id_field?: string
-    tenant_lineage?: JsonValue
-  }
-  index?: string
-  document_id?: string
-}
-export interface CleanupResult {
-  snapshot_index?: number | null
-  index?: string
-  document_id?: string
-  success?: boolean
-  checked_at?: string
-  error?: string
-}
+export type SqlRecord = Pick<DataFactorySqlExecution, 'id' | 'source_stage' | 'status' | 'sql_text' | 'duration_ms' | 'is_slow' | 'affected_rows' | 'error_message' | 'result_preview'>
 export interface ExecutionItem {
   id: number
   alias: string
   cleanup_status: number
-  cleanup_error?: string
+  cleanup_error?: string | null
   cleanup_order?: number
   primary_value?: JsonValue
   data?: JsonValue
-  storage_snapshot?: {
-    database_name?: string
-    database_id?: number
-    table_name?: string
-    primary_key?: string
-  }
+  storage_snapshot?: DataFactoryStorageSnapshot
   sql_executions?: SqlRecord[]
-  cleanup_resources?: {
-    sql_cleaned?: boolean
-    snapshots?: CleanupSnapshot[]
-    results?: CleanupResult[]
-  }
+  cleanup_resources?: DataFactoryResourceCleanup
 }
 export interface ExecutionDetail {
   execution: ExecutionRecord
@@ -91,15 +56,7 @@ export interface ExecutionDetail {
   context?: JsonValue
   sql_executions?: SqlRecord[]
   cleanup_history?: {
-    items: Array<{
-      id: string
-      create_time: string
-      factory_item_id: number
-      operator_id?: number
-      kind: string
-      kind_label?: string
-      evidence: { message?: string; sql_verified?: boolean; es_verified?: boolean }
-    }>
+    items: DataFactoryCleanupHistoryEntry[]
     count: number
     page: number
     page_size: number

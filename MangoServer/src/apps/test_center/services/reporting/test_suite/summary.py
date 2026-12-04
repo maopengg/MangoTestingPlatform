@@ -3,6 +3,7 @@ from mangotools.enums import TaskEnum
 from src.apps.test_center.enums import TestCaseTypeEnum
 from src.apps.test_center.models import TestSuite, TestSuiteDetails
 from src.apps.test_center.services.reporting.test_suite.detail_result import TestSuiteExecutionResultService
+from src.apps.test_center.services.reporting.api_counting import ApiReportCountingService
 
 
 class TestSuiteSummaryService:
@@ -31,8 +32,21 @@ class TestSuiteSummaryService:
         included = [row for row in rows if not cls._excluded(row)]
         excluded = [row for row in rows if cls._excluded(row)]
         counts = cls.execution_status_counts_from_rows(included)
+        execution_failures = sum(
+            1 for row in included
+            if ApiReportCountingService.test_point_mode(row)
+            and (row.get('status') if isinstance(row, dict) else row.status) == TaskEnum.FAIL.value)
+        execution_active = sum(1 for row in included if
+            (row.get('status') if isinstance(row, dict) else row.status)
+            in (TaskEnum.STAY_BEGIN.value, TaskEnum.PROCEED.value)) if any(
+                ApiReportCountingService.test_point_mode(row) for row in included) else 0
+        execution_warnings = sum(1 for row in included if ApiReportCountingService.test_point_mode(row)
+            and (row.get('status') if isinstance(row, dict) else row.status) == TaskEnum.WARNING.value)
         return {
             **counts,
+            **({'execution_failures': execution_failures} if execution_failures else {}),
+            **({'execution_active': execution_active} if execution_active else {}),
+            **({'execution_warnings': execution_warnings} if execution_warnings else {}),
             'total': sum(counts.values()),
             'excluded_count': sum(cls.execution_status_counts_from_rows(excluded).values()),
             'excluded_items': len(excluded),
@@ -42,6 +56,11 @@ class TestSuiteSummaryService:
     @staticmethod
     def conclusion_status(status, counts, total):
         status = TestSuiteSummaryService.public_status(status)
+        if status != TaskEnum.STOPPED.value and not counts.get('execution_active') and not counts.get('proceed') and not counts.get('stay_begin'):
+            if counts.get('execution_failures'):
+                return TaskEnum.FAIL.value
+            if counts.get('execution_warnings'):
+                return TaskEnum.WARNING.value
         if status in (TaskEnum.STAY_BEGIN.value, TaskEnum.PROCEED.value):
             return status
         if counts.get('proceed') or counts.get('stay_begin'):
@@ -71,6 +90,9 @@ class TestSuiteSummaryService:
             value = row.get('case_sum')
         else:
             value = getattr(row, 'case_sum', 0)
+        from src.apps.test_center.services.reporting.api_counting import ApiReportCountingService
+        if ApiReportCountingService.test_point_mode(row) or isinstance(row, dict) and row.get('statistics_test_points'):
+            return max(int(value or 0), 0)
         return max(int(value or 0), 1)
 
     @classmethod
@@ -118,6 +140,13 @@ class TestSuiteSummaryService:
 
             missing = max(case_sum - recorded, 0)
             status_key = 'blocked' if blocked else status_keys.get(int(getter('status', TaskEnum.FAIL.value)))
+            from src.apps.test_center.services.reporting.api_counting import ApiReportCountingService
+            if (ApiReportCountingService.test_point_mode(row)
+                    or isinstance(row, dict) and row.get('statistics_test_points')) and missing \
+                    and ApiReportCountingService.metadata(row).get('api_test_point_fallback') is not True \
+                    and status_key in ('success', 'fail', 'warning'):
+                result['not_executed'] = result.get('not_executed', 0) + missing
+                continue
             if not status_key:
                 status_key = 'fail'
             result[status_key] += missing
@@ -126,7 +155,7 @@ class TestSuiteSummaryService:
     @staticmethod
     def completed_execution_count(counts: dict) -> int:
         # 历史 blocked 字段只为旧快照兼容，新增统计不再产生此分类。
-        return sum(counts[key] for key in ('success', 'fail', 'warning', 'stopped', 'blocked'))
+        return sum(counts[key] for key in ('success', 'fail', 'warning', 'stopped', 'blocked')) + counts.get('not_executed', 0)
 
     @classmethod
     def unique_case_count(cls, queryset):
@@ -253,6 +282,7 @@ class TestSuiteSummaryService:
 
         return {
             'excluded_count': sum(cls.execution_status_counts_from_rows([row for row in raw_rows if cls._excluded(row)]).values()),
+            'api_counting_label': ApiReportCountingService.label(raw_rows),
             'excluded_items': sum(1 for row in raw_rows if cls._excluded(row)),
             'raw_case_sum': sum(cls.execution_status_counts_from_rows(raw_rows).values()),
             'raw_api_case_sum': sum(cls.effective_case_sum(row) for row in raw_rows if row.get('type') == TestCaseTypeEnum.API.value),
@@ -291,6 +321,8 @@ class TestSuiteSummaryService:
         counter = cls.counter_data(test_suite_id)
         return {
             'count': counter['case_sum'],
+            'api_counting_label': counter.get('api_counting_label', ''),
+            'not_executed_count': counter.get('not_executed', 0),
             'excluded_count': counter['excluded_count'],
             'excluded_items': counter['excluded_items'],
             'raw_count': counter['raw_case_sum'],

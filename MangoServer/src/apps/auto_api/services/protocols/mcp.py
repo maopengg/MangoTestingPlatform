@@ -8,14 +8,14 @@ import time
 from django.conf import settings
 
 from src.apps.auto_api.services.protocols.mcp_client import ExternalMcpClient
+from src.apps.auto_api.services.protocols.mcp_diagnostics import mcp_call_error
 from src.apps.auto_api.enums import ApiProtocolTypeEnum
 from src.apps.auto_api.exceptions import (
     AutoApiError,
-    API_TARGET_CONNECTION_FAILED,
     MCP_API_API_INFO_VERSION_RECORD_EXECUTION_BINDING_REQUIRED,
-    MCP_API_FAILED,
     MCP_API_JSON_PARAMETER_INVALID,
     MCP_API_PARAMETER_INVALID,
+    McpRuntimeCallError,
 )
 from src.apps.auto_api.schemas.execution import ApiExecutionRequest, ApiExecutionResponse
 from src.apps.auto_api.services.protocols.utils import loads_json_text, positive_int
@@ -25,9 +25,10 @@ from src.common.logging import log
 class McpProtocolClient:
     """API 自动化中的 MCP Tool 协议执行器。"""
 
-    def __init__(self, *, timeout, session_manager=None):
+    def __init__(self, *, timeout, session_manager=None, api_info_id: int | None = None):
         self.timeout = timeout
         self.session_manager = session_manager
+        self.api_info_id = api_info_id
 
     def request(self, request_data: ApiExecutionRequest, prepared_body, start_time: float) -> ApiExecutionResponse:
         arguments = prepared_body.request_body
@@ -60,12 +61,13 @@ class McpProtocolClient:
                     arguments=arguments,
                     timeout_seconds=timeout,
                 )
-        except OSError as error:
-            log.api.error(f'MCP请求网络异常，错误数据：{request_data.model_dump_json()}，报错内容：{error}')
-            raise AutoApiError(API_TARGET_CONNECTION_FAILED, value=(str(error),)) from error
+        except McpRuntimeCallError as error:
+            self.log_failure(error)
+            raise
         except Exception as error:
-            log.api.error(f'MCP Tool调用失败，错误数据：{request_data.model_dump_json()}，报错内容：{error}')
-            raise AutoApiError(MCP_API_FAILED, value=(str(error),)) from error
+            wrapped = mcp_call_error(error, stage='dispatch', server_url=request_data.url)
+            self.log_failure(wrapped)
+            raise wrapped from error
         initialize_result = result.get('_initialize') if isinstance(result, dict) else {}
         content = result.get('content') if isinstance(result, dict) else None
         summarized_content = self.content_summary(content)
@@ -105,6 +107,10 @@ class McpProtocolClient:
             mcp_notifications=result.get('notifications') if isinstance(result, dict) else None,
             mcp_task=result.get('task') if isinstance(result, dict) else None,
         )
+
+    def log_failure(self, error: McpRuntimeCallError):
+        log.api.error('event=mcp_tool_call_failed api_info_id=%s code=%s diagnostics=%s',
+                      self.api_info_id, error.code, error.details)
 
     @staticmethod
     def validate_arguments(arguments: dict, mcp_config: dict):

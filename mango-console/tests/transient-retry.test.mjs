@@ -82,3 +82,18 @@ test('last retry decides each scenario without hiding failures in different scen
   assert.match(header, /automatic_retry_condition/)
   assert.match(header, /自动重试后/)
 })
+
+test('case result reader accepts historical step arrays and preserves current result metadata', () => {
+  const { readCaseExecutionResult } = load('views/apitest/case/details/execution-results.ts')
+  const step = { id: 1, parameter_id: 2, status: 0, error_message: 'time out' }
+  assert.deepEqual(readCaseExecutionResult([step]), { steps: [step] })
+  const current = {
+    trace_id: 'trace-1',
+    test_time: '2026-01-01 12:00:00',
+    callback_results: [{ rule_key: 'rule-1' }],
+    steps: [step],
+  }
+  assert.deepEqual(readCaseExecutionResult(current), current)
+  assert.deepEqual(readCaseExecutionResult({ ...current, steps: [null, step, 'invalid'] }), current)
+  assert.equal(readCaseExecutionResult(null), null)
+})

@@ -65,7 +65,8 @@
             :loading="catalogLoading"
             class="mango-evaluation-grader-loading"
             ><GraderEditor
-              v-model="itemForm.grading_config.graders"
+              :model-value="itemForm.grading_config.graders || []"
+              @update:model-value="itemForm.grading_config.graders = $event"
               :disabled="itemSaving"
               :catalog="graderCatalog"
               :loading="catalogLoading"
@@ -191,7 +192,7 @@ import { requestFailureMessage } from '@/utils/request/load-error'
     itemSaving.value = true
     try {
       const payload = itemPayload(itemForm)
-      if (payload.id) await updateEvaluationDatasetItem(payload)
+      if (payload.id) await updateEvaluationDatasetItem({ ...payload, id: payload.id })
       else await createEvaluationDatasetItem(versionId, payload)
       if (current !== generation || !itemEditorVisible.value) return false
       itemEditorVisible.value = false

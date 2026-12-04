@@ -27,6 +27,32 @@ from src.common.logging import log
 class UpdateTestSuite:
 
     @classmethod
+    def fail_before_dispatch(cls, test_suite: TestSuite, detail: TestSuiteDetails, message: str, now) -> bool:
+        """领取者持有报告行锁；标记未实际发出的执行项，不创建结果或消耗尝试次数。"""
+        _, meta = TestSuiteExecutionResultService.unpack_summary_data(detail.summary_data)
+        summary = TestSuiteExecutionResultService.pack_summary_data(None, {
+            **(meta or {}),
+            'termination': {
+                'type': 'dispatch_version_unavailable',
+                'attempt': detail.retry,
+                'terminated_at': now.isoformat(),
+                'message': message,
+                'has_test_result': False,
+            },
+        })
+        if not TestSuiteDetails.objects.filter(
+                id=detail.id, test_suite_id=test_suite.id, status=TaskEnum.STAY_BEGIN.value,
+                retry=detail.retry,
+        ).update(
+            status=TaskEnum.FAIL.value, error_message=message, summary_data=summary,
+            success=0, fail=0, warning=0, update_time=now,
+        ):
+            return False
+        from src.apps.test_center.services.reporting.test_suite.infrastructure import TestSuiteInfrastructureService
+        TestSuiteInfrastructureService.finish_suite_if_terminal(test_suite)
+        return True
+
+    @classmethod
     def update_test_suite(cls, test_suite_id: int, status: int):
         return bool(TestSuite.objects.filter(id=test_suite_id).exclude(
             status=TaskEnum.STOPPED.value,

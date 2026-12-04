@@ -1,4 +1,5 @@
 import { getOptionId } from '@/utils/formatting/business-format'
+import type { ApiHeaderCreate } from '@/api/apitest/header-types'
 import type { HeaderDraft, HeaderEntityId, HeaderRecord } from './types'
 
 export function createHeaderDraft(
@@ -12,9 +13,11 @@ export function createHeaderDraft(
   }
 }
 
-export function headerPayload(draft: HeaderDraft) {
+export function headerPayload(draft: HeaderDraft): ApiHeaderCreate | null {
+  const product: unknown = getOptionId(draft.project_product)
+  if (typeof product !== 'number' && typeof product !== 'string') return null
   return {
-    project_product: getOptionId(draft.project_product),
+    project_product: product,
     key: draft.key,
     value: draft.value,
   }

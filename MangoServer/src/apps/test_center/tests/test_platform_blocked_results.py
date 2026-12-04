@@ -60,7 +60,7 @@ class PlatformBlockedResultsTests(SimpleTestCase):
                 patch('src.apps.test_center.services.reporting.test_suite.infrastructure.TestSuite.objects') as suites, \
                 patch('src.apps.test_center.services.reporting.test_suite.infrastructure.transaction.on_commit'), \
                 patch.object(Infrastructure, 'close_interrupted_trace'), \
-                patch.object(Infrastructure, '_finish_suite'):
+                patch.object(Infrastructure, 'finish_suite_if_terminal'):
             details.filter.return_value.values_list.return_value.get.return_value = 1
             details.select_for_update.return_value.get.return_value = detail
             suites.select_for_update.return_value.get.return_value = suite

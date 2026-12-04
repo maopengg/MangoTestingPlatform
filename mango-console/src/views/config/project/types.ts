@@ -1,11 +1,6 @@
-export interface ProjectRecord {
-  id: number
-  name: string
-  status: number
-  create_time?: string
-  update_time?: string
-  update_user?: { id?: number; name?: string; username?: string } | null
-}
+import type { ProjectCatalogRecord } from '@/api/system/projects/catalog-types'
+
+export type ProjectRecord = ProjectCatalogRecord
 export interface ProjectDraft {
   name: string
 }

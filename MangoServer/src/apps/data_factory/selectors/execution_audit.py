@@ -6,6 +6,20 @@ from src.apps.user.services.authorization.permission import PermissionMenuServic
 
 class ExecutionAuditSelector:
     @staticmethod
+    def has_report_evidence(detail_id, *, created_at=None):
+        from src.apps.data_factory.models import DataFactoryExecution
+        from src.apps.data_factory.constants import CLEANUP_REPORT_CONTEXT_KEY
+        from django.db.models.fields.json import KeyTransform
+        records = SqlExecutionRecord.objects.all()
+        if created_at is not None:
+            # 审计不可能早于所属报告明细的创建；利用时间索引，避免无证据项扫描全库。
+            records = records.filter(create_time__gte=created_at)
+        return (records.filter(source_detail__case_detail_id=detail_id).exists()
+                or DataFactoryExecution.objects.annotate(
+                    report_owner=KeyTransform(CLEANUP_REPORT_CONTEXT_KEY, 'context')).filter(
+                        report_owner__parent_case_detail_id=detail_id).exists())
+
+    @staticmethod
     def search_batch(query, start, end, cursor=None, limit=25, *, product_ids=None):
         rows = SqlExecutionRecord.objects.filter(create_time__gte=start, create_time__lt=end)
         scope = [query.project_product_id] if query.project_product_id is not None else product_ids

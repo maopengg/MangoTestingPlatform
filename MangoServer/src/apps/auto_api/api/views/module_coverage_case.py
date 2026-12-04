@@ -43,6 +43,7 @@ class ModuleCoverageCaseViews(ViewSet):
             "project_product", "project_product__project", "module", "api_case",
             "api_case_revision", "last_seen_scan", "current_snapshot",
             "last_reviewed_scan", "module_interface", "module_interface__current_snapshot",
+            "current_snapshot__interface_snapshot__api_info", "current_snapshot__interface_snapshot__api_info__http_config",
         )
         return ProductModuleService.with_full_paths(queryset, "module")
 
@@ -73,7 +74,7 @@ class ModuleCoverageCaseViews(ViewSet):
             queryset = queryset.filter(name__icontains=keyword)
         interface_name = request.query_params.get("interface_name")
         if interface_name:
-            queryset = queryset.filter(interface_name__icontains=interface_name)
+            queryset = queryset.filter(current_snapshot__interface_snapshot__api_info__name__icontains=interface_name)
         if change_status == ModuleCoverageCaseStatus.REMOVED:
             queryset = queryset.filter(removed_at__isnull=False)
         elif change_status in ModuleCoverageSyncAction.values:

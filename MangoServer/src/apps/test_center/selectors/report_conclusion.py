@@ -2,7 +2,7 @@ from django.db.models import BooleanField, Case, ExpressionWrapper, F, IntegerFi
 from django.db.models.functions import Coalesce, Greatest
 from mangotools.enums import TaskEnum
 
-from src.apps.test_center.enums.reporting import ReportExecutionPhaseEnum
+from src.apps.test_center.enums.reporting import ReportExecutionPhaseEnum, ApiCountingVersionEnum
 from src.apps.test_center.models import TestSuiteDetails
 
 
@@ -41,6 +41,11 @@ class ReportConclusionSelector:
             '_stopped': missing & Q(status=TaskEnum.STOPPED.value),
             '_passed': Q(_blocked=False, _success__gt=0) | (missing & Q(status=TaskEnum.SUCCESS.value)),
         }
+        point_mode = Q(summary_data__meta__api_counting_version=ApiCountingVersionEnum.TEST_POINTS.value,
+                       summary_data__meta__api_count_by_scenario=True)
+        flags['_active'] |= point_mode & Q(status__in=(TaskEnum.STAY_BEGIN.value, TaskEnum.PROCEED.value))
+        flags['_failure'] |= point_mode & Q(status=TaskEnum.FAIL.value)
+        flags['_warn'] |= point_mode & Q(status=TaskEnum.WARNING.value)
 
         def any_row(condition):
             return Max(Case(When(condition, then=Value(1)), default=Value(0), output_field=IntegerField()))

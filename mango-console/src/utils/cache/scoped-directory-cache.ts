@@ -3,16 +3,16 @@ import useUserStore from '@/store/modules/user'
 import type { Response } from '@/api/http'
 
 const CACHE_TTL = 5 * 60 * 1000
-type Entry = { response: Response; expiresAt: number }
+type Entry<T> = { response: Response<T>; expiresAt: number }
 
-export function createDirectoryCache(cacheable: (response: Response) => boolean, now = Date.now) {
-  const entries = new Map<string, Entry>()
-  const pending = new Map<string, Promise<Response>>()
+export function createDirectoryCache<T>(cacheable: (response: Response<T>) => boolean, now = Date.now) {
+  const entries = new Map<string, Entry<T>>()
+  const pending = new Map<string, Promise<Response<T>>>()
   let version = 0
   return {
     expiresAt: (key: string) => entries.get(key)?.expiresAt ?? 0,
     invalidate() { version++; entries.clear(); pending.clear() },
-    async read(key: string, fetch: () => Promise<Response>, force = false): Promise<Response> {
+    async read(key: string, fetch: () => Promise<Response<T>>, force = false): Promise<Response<T>> {
       const generation = version
       const running = pending.get(key)
       if (running) {
@@ -37,8 +37,8 @@ export function createDirectoryCache(cacheable: (response: Response) => boolean,
   }
 }
 
-export function createScopedDirectoryCache(cacheable: (response: Response) => boolean) {
-  type OwnerCache = { identity: string; cache: ReturnType<typeof createDirectoryCache> }
+export function createScopedDirectoryCache<T>(cacheable: (response: Response<T>) => boolean) {
+  type OwnerCache = { identity: string; cache: ReturnType<typeof createDirectoryCache<T>> }
   const owners = new WeakMap<object, OwnerCache>()
   function ownerCache() {
     const user = useUserStore(), owner = toRaw(user)
@@ -58,7 +58,7 @@ export function createScopedDirectoryCache(cacheable: (response: Response) => bo
     return entry.cache
   }
   return {
-    read: (key: string, fetch: () => Promise<Response>, force = false) => ownerCache().read(key, fetch, force),
+    read: (key: string, fetch: () => Promise<Response<T>>, force = false) => ownerCache().read(key, fetch, force),
     invalidate: () => ownerCache().invalidate(),
     expiresAt: (key: string) => ownerCache().expiresAt(key),
   }

@@ -379,7 +379,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     if (!polling.isAvailable() || handlingTodoId.value !== null || navigatingTodoId.value !== null) return
     const generation = actionGeneration, context = contextKey.value
     const path =
-      item.source_type === 7 ? '/report/system/details' : item.source_type === 6 ? '/apitest/case/index' : item.source_type === 1
+      item.event_type === 11 ? '/apitest/case/details' : item.source_type === 7 ? '/report/system/details' : item.source_type === 6 ? '/apitest/case/index' : item.source_type === 1
         ? '/uitest/auth-config/index'
         : item.source_type === 2
         ? '/apitest/auth-config/index'
@@ -387,7 +387,7 @@ import { reportLoadError } from '@/utils/request/load-error'
         ? '/data-factory/execution/index'
         : '/data-factory/entity/index'
     const query =
-      item.source_type === 6 ? { publication_status: 'prepublished', project_product: String(item.source_id) } : item.source_type === 4
+      item.event_type === 11 ? { id: String(item.source_id) } : item.source_type === 6 ? { publication_status: 'prepublished', project_product: String(item.source_id) } : item.source_type === 4
         ? { execution_no: String(item.details.execution_no ?? '') }
         : { id: String(item.source_id) }
     navigatingTodoId.value = item.id

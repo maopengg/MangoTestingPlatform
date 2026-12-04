@@ -19,7 +19,11 @@
   const sourceId = ref<number>()
   const databaseName = ref('')
   const suggestion = ref('')
-  const sources = ref<any[]>([])
+  interface DataSourceAliasOption {
+    value: number
+    label: string
+  }
+  const sources = ref<DataSourceAliasOption[]>([])
   const loading = reactive({ sources: false, suggest: false })
   let version = 0
   watch(() => props.sourceType, async (type) => {
@@ -29,13 +33,15 @@
     loading.sources = true
     try {
       const res = await getSystemDataSource({ db_type: type, page: 1, pageSize: 999 })
-      if (current === version) sources.value = (res.data || []).map((item: any) => ({ value: item.id, label: item.display_name }))
+      if (current === version) sources.value = (res.data || []).map(item => ({ value: item.id, label: item.display_name }))
     } finally { if (current === version) loading.sources = false }
   }, { immediate: true })
   async function suggest() {
+    const id = sourceId.value
+    if (id === undefined) return
     loading.suggest = true
     try {
-      const res = await suggestDataSourceAlias({ data_source_id: sourceId.value, name: databaseName.value })
+      const res = await suggestDataSourceAlias({ data_source_id: id, name: databaseName.value })
       suggestion.value = res.data?.alias || ''
       if (!suggestion.value) Message.warning('未获得可用别名，请手动填写')
     } finally { loading.suggest = false }

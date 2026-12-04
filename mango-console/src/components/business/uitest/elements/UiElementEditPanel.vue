@@ -592,7 +592,7 @@
     buildExpectedEventParams(value)
   }
 
-  function buildPayload() {
+  function buildPayload(page: number | string) {
     const {
       latest_match_count,
       latest_element_text,
@@ -602,6 +602,7 @@
     } = form
     return {
       ...editableForm,
+      page,
       name: String(form.name || '').trim(),
       sub: normalizeNumber(form.sub),
       sub2: normalizeNumber(form.sub2),
@@ -704,7 +705,12 @@
         return
       }
       if (!current()) return
-      const payload = cloneLosslessJson(buildPayload())
+      const page = form.page
+      if (page === null) {
+        Message.error('当前元素缺少所属页面')
+        return
+      }
+      const payload = cloneLosslessJson(buildPayload(page))
       const targetId = mode.value === 'edit' ? form.id : identityCheck.record?.id
       if (mode.value === 'edit' && (targetId == null || targetId === '')) {
         Message.error('当前编辑元素缺少ID，请关闭后重新打开')
@@ -712,7 +718,9 @@
       }
       const updating = targetId != null && targetId !== ''
       const submitted = updating ? { ...payload, id: targetId } : payload
-      const res = updating ? await putUiElement(submitted) : await postUiElement(submitted)
+      const res = updating
+        ? await putUiElement({ ...submitted, id: targetId })
+        : await postUiElement(submitted)
       if (!current()) return
       Message.success(res.msg)
       emit('saved', res.data || submitted)

@@ -223,12 +223,13 @@ class MysqlSessionRecoveryService:
                 [row['key'] for row in page['items'] if row['key'].endswith(':control')], using=store.using))
         for row in sorted(rows, key=lambda item: item.id):
             state = Governor.read_state(row.value['data'])
-            if not any(value.kind == DatasourcePermitKindEnum.OPERATION or value.mysql_session is not None
-                       for value in state.permits.values()):
+            if not state.permits:
                 continue
             group = row.key.split(':')[1]
             from src.apps.data_factory.services.recovery.permit_reconciliation import DatasourcePermitReconciliationService
-            recovered = DatasourcePermitReconciliationService.recover_confirmed(group)
+            # ES/Redis 同样消费精确关闭证明，不能只依赖低频运维巡检。
+            recovered = DatasourcePermitReconciliationService.recover_closed_connections(group)
+            recovered += DatasourcePermitReconciliationService.recover_confirmed(group)
             if any(value.mysql_session is not None and (
                     value.state == DatasourcePermitStateEnum.SUSPECT or value.expires_at <= time.time())
                    for value in state.permits.values()):

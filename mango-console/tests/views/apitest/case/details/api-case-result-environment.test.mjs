@@ -32,6 +32,7 @@ test('published and editing results ignore execution environment but retain revi
         apiCaseId: { value: 2014 },
         userStore: { selected_environment: environment },
         selectedExecutionVersion: { value: version },
+        readCaseExecutionResult: value => value,
         getExecutionResultList: async query => {
           calls.push(query)
           return { data: [{ id: 27064, test_env: 2 }] }

@@ -22,7 +22,7 @@ class ModuleCoverageBindingTests(SimpleTestCase):
         self.revision.payload['api_case_detailed'][0].update(
             api_info_revision_id=71,
             api_info_snapshot={'id': 1166, 'project_product_id': 3, 'revision_id': 71,
-                'payload': {'api_info': {'protocol_type': 'http', 'method': 1, 'url': self.evidence['url']}}},
+                'payload': {'api_info': {'protocol_type': 'http', 'method': 1, 'url': '/api/contracts/search'}}},
         )
         source_hash = hashlib.sha256(self.evidence['interface_source_key'].encode()).hexdigest()
         self.previous = SimpleNamespace(id=1556, project_product_id=3, module_id=1089,
@@ -31,7 +31,7 @@ class ModuleCoverageBindingTests(SimpleTestCase):
         self.interface = SimpleNamespace(project_product_id=3, module_id=1089,
             api_info_id=1166, api_info_binding_status='bound', source_key_hash=source_hash,
             lifecycle_status='active', removed_at=None,
-            method=self.evidence['method'], url=self.evidence['url'],
+            method='POST', url='/api/contracts/search',
             node_ids=self.evidence['covered_node_ids'], branch_ids=self.evidence['covered_branch_ids'],
             repository_key='backend', branch='test',
             api_info=SimpleNamespace(id=1166, project_product_id=3, module_id=1089, protocol_type='http'))
@@ -86,7 +86,7 @@ class ModuleCoverageBindingTests(SimpleTestCase):
             self.assertEqual(self.validate(previous=False, evidence=self.evidence), (self.case, self.revision))
         self.assertEqual(before, (vars(self.case), vars(self.revision), vars(self.previous)))
 
-    def test_repeated_target_calls_validate_every_frozen_identity(self):
+    def test_pinned_call_definitions_do_not_need_to_match_current_api_definition(self):
         original = deepcopy(self.revision.payload['api_case_detailed'][0])
         for index in (0, 1):
             for field, value in (('protocol_type', 'grpc'), ('method', 0), ('url', '/different')):
@@ -94,8 +94,8 @@ class ModuleCoverageBindingTests(SimpleTestCase):
                     targets = [deepcopy(original), deepcopy(original)]
                     targets[index]['api_info_snapshot']['payload']['api_info'][field] = value
                     self.revision.payload['api_case_detailed'] = targets
-                    with self.assertRaises(AutoApiError):
-                        self.validate(previous=False, evidence=self.evidence)
+                    self.assertEqual(self.validate(previous=False, evidence=self.evidence),
+                                     (self.case, self.revision))
 
     def test_repeated_target_calls_reject_missing_or_mismatched_frozen_revision(self):
         original = deepcopy(self.revision.payload['api_case_detailed'][0])
@@ -110,15 +110,12 @@ class ModuleCoverageBindingTests(SimpleTestCase):
         with self.assertRaises(AutoApiError):
             self.validate(previous=False, evidence=self.evidence)
 
-    def test_frozen_target_must_match_product_protocol_method_and_path(self):
+    def test_frozen_target_must_match_product_and_its_own_revision(self):
         target = self.revision.payload['api_case_detailed'][0]
         original = deepcopy(target)
         changes = (
             lambda row: row['api_info_snapshot'].update(project_product_id=99),
             lambda row: row['api_info_snapshot'].update(revision_id=99),
-            lambda row: row['api_info_snapshot']['payload']['api_info'].update(protocol_type='grpc'),
-            lambda row: row['api_info_snapshot']['payload']['api_info'].update(method=0),
-            lambda row: row['api_info_snapshot']['payload']['api_info'].update(url='/different'),
         )
         for change in changes:
             target.clear(); target.update(deepcopy(original)); change(target)
@@ -131,6 +128,14 @@ class ModuleCoverageBindingTests(SimpleTestCase):
         with patch.object(ApiCase.objects, 'create') as create:
             self.assertEqual(self.validate(), (self.case, self.revision))
             create.assert_not_called()
+
+    def test_current_interface_edits_do_not_force_the_published_case_to_rebind(self):
+        original = deepcopy(vars(self.revision))
+        self.interface.method = 'DELETE'
+        self.interface.url = '/current-configuration'
+        self.assertEqual(self.validate(previous=False, evidence=self.evidence),
+                         (self.case, self.revision))
+        self.assertEqual(vars(self.revision), original)
 
     def test_missing_product_module_and_revision_errors_are_distinct(self):
         scenarios = ((None, self.revision, 31227),
@@ -176,9 +181,35 @@ class ModuleCoverageBindingTests(SimpleTestCase):
         self.interface.api_info.module_id = 1098
         self.assertEqual(self.validate(consumer=False), (self.case, self.revision))
 
-    def test_same_module_preserves_existing_binding_behavior(self):
+    def test_same_module_revision_must_reference_target(self):
         self.case.module_id = 1089
         self.assertEqual(self.validate(previous=False, consumer=False), (self.case, self.revision))
+        self.revision.payload = {'api_case_detailed': [{'api_info_id': 99}]}
+        with self.assertRaises(AutoApiError) as raised:
+            self.validate(previous=False, consumer=False)
+        self.assertEqual(raised.exception.code, 31231)
+        self.assertIn('1166', raised.exception.msg)
+
+    def test_same_module_editing_steps_must_reference_target(self):
+        from src.apps.auto_api.selectors.coverage_binding import CoverageBindingSelector
+        self.case.module_id = 1089
+        with patch.object(CoverageBindingSelector, 'case_uses_api_info', return_value=True) as uses:
+            self.assertEqual(self.validate(revision_id=None), (self.case, None))
+            uses.assert_called_once_with(4055, 1166)
+        with patch.object(CoverageBindingSelector, 'case_uses_api_info', return_value=False):
+            with self.assertRaises(AutoApiError) as raised:
+                self.validate(revision_id=None)
+        self.assertIn('编辑态', raised.exception.msg)
+        self.assertEqual(raised.exception.code, 31231)
+
+    def test_same_module_missing_interface_or_malformed_revision_is_rejected(self):
+        self.case.module_id = 1089
+        for payload in ({}, {'api_case_detailed': None}, {'api_case_detailed': [None]}, []):
+            with self.subTest(payload=payload), self.assertRaises(AutoApiError):
+                self.revision.payload = payload
+                self.validate()
+        with self.assertRaises(AutoApiError):
+            Binding.validate(3, 1089, 4055, None, api_case=self.case)
 
     def test_unpinned_history_requires_explicit_revision_and_does_not_guess_latest(self):
         self.previous.api_case_revision_id = None
@@ -186,6 +217,42 @@ class ModuleCoverageBindingTests(SimpleTestCase):
             self.validate(revision_id=None)
         self.assertIn('不会自动选择最新版本', raised.exception.msg)
         self.assertEqual(self.validate(), (self.case, self.revision))
+
+    def test_editing_target_lookup_is_scoped_to_both_case_and_api_info(self):
+        from src.apps.auto_api.models import ApiCaseDetailed
+        from src.apps.auto_api.selectors.coverage_binding import CoverageBindingSelector
+        with patch.object(ApiCaseDetailed.objects, 'filter') as rows:
+            rows.return_value.exists.return_value = True
+            self.assertTrue(CoverageBindingSelector.case_uses_api_info(4055, 1166))
+            rows.assert_called_once_with(case_id=4055, api_info_id=1166)
+
+    def test_direct_binding_rejects_auto_selected_revision_without_target_before_save(self):
+        from src.apps.auto_api.models import ModuleCoverageCase
+        from src.apps.test_center.models import ProjectProduct
+        self.case.module_id = 1089
+        self.case.revisions = Mock()
+        self.revision.payload = {'api_case_detailed': [{'api_info_id': 99}]}
+        self.case.revisions.filter.return_value.first.return_value = self.revision
+        item = self.previous
+        item.api_case_id = None
+        item.current_snapshot_id = 10
+        item.current_snapshot = SimpleNamespace(interface_snapshot=self.interface)
+        item.save = Mock()
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(ModuleCoverageCase.objects, 'get', return_value=item))
+            locked = stack.enter_context(patch.object(ModuleCoverageCase.objects, 'select_for_update'))
+            locked.return_value.get.return_value = item
+            stack.enter_context(patch.object(ProjectProduct.objects, 'select_for_update'))
+            stack.enter_context(patch('src.apps.test_center.services.project.product_module.ProductModuleService.validate_business_binding'))
+            stack.enter_context(patch.object(Service, 'repair_case_target'))
+            stack.enter_context(patch.object(Service, 'interface_analysis_blocked', return_value=False))
+            stack.enter_context(patch.object(ApiCase.objects, 'filter')).return_value.first.return_value = self.case
+            stack.enter_context(patch('src.apps.auto_api.selectors.coverage_binding.CoverageBindingSelector.case_uses_api_info', return_value=True))
+            stack.enter_context(patch.object(Service, 'latest_api_case_execution', return_value=('passed', 7937)))
+            with self.assertRaises(AutoApiError) as raised:
+                Service.bind_api_case.__wrapped__(Service, 1556, 4055)
+        self.assertEqual(raised.exception.code, 31231)
+        item.save.assert_not_called()
 
     def test_upload_entry_uses_shared_validator(self):
         scan = SimpleNamespace(project_product_id=3)
@@ -295,13 +362,23 @@ class ModuleCoverageBindingTests(SimpleTestCase):
             self.assertTrue(result['success'])
             bind.assert_called_once_with(1556, **params)
 
+        from src.apps.auto_api.exceptions import MODULE_COVERAGE_CASE_TARGET_MISMATCH
+        error = AutoApiError(MODULE_COVERAGE_CASE_TARGET_MISMATCH, value=(4055, 7937, 1166))
+        with patch.object(Service, 'bind_api_case', side_effect=error):
+            response = view.binding(SimpleNamespace(data={'id': 1556, **params}))
+            self.assertEqual(response.data['code'], 31231)
+            self.assertIn('未引用覆盖目标接口 ApiInfo 1166', response.data['msg'])
+            with self.assertRaises(AutoApiError) as raised:
+                registry.tools['update_module_coverage_case_binding'](coverage_case_id=1556, **params)
+            self.assertEqual(raised.exception.msg, error.msg)
+
     def test_upload_stores_consumer_target_and_identical_retry_is_idempotent(self):
         from src.apps.auto_api.models import ModuleCoverageCase, ModuleCoverageCaseSnapshot, ModuleCoverageInterfaceSnapshot
         from src.apps.test_center.models import ProjectProduct
 
         scan = SimpleNamespace(id=3, project_product_id=3, module_id=1089,
                                repository_key='backend', branch='test')
-        self.interface.interface_name = self.evidence['interface_name']
+        self.interface.interface_name = '订单列表搜索'
         self.interface.module_interface = SimpleNamespace(id=7)
         self.interface.id = 8
         item = SimpleNamespace(**{**vars(self.previous), 'api_case_id': None, 'api_case_revision_id': None,

@@ -17,6 +17,7 @@ def preview_cleanup_rules(rules, primary_key, payload):
             'document_id': str(document) if document_valid else None,
             'tenant_field': rule.tenant_field, 'tenant_path': rule.tenant_path,
             'tenant_lineage': rule.tenant_lineage.model_dump(mode='json') if rule.tenant_lineage else None,
+            'member_ownership': rule.member_ownership.model_dump(mode='json') if rule.member_ownership else None,
             'index_template': rule.index_template, 'resolved_index': index,
             'mode': rule.mode.value, 'will_delete': rule.mode.value == 'delete_and_verify',
             'mode_description': rule.mode.label, 'environment_checked': False,
@@ -39,6 +40,8 @@ def cleanup_diagnostics(raw):
         resources.append({'snapshot_index': index, 'index': snapshot.index, 'document_id': snapshot.document_id,
             'document_id_field': snapshot.document_id_field or snapshot.rule.document_id_field,
             'tenant_path': snapshot.rule.tenant_path, 'mode': snapshot.rule.mode.value,
+            'member_ownership_required': snapshot.rule.member_ownership is not None,
+            'frozen_member_count': len(snapshot.member_rows),
             'compensation_authorized': grant is not None, 'es_verified': verified,
             'status': 'verified' if verified else 'unconfirmed', 'residual_count': 0 if verified else None})
     return {'snapshot_valid': True, 'sql_verified': state.sql_cleaned, 'sql_residual_count': 0 if state.sql_cleaned else None,

@@ -12,6 +12,7 @@ from src.apps.auto_api.services.protocols.errors import raise_request_error
 from src.apps.auto_api.services.protocols.grpc import GrpcProtocolClient
 from src.apps.auto_api.services.protocols.http_sse import HttpSseProtocolClient
 from src.apps.auto_api.services.protocols.mcp import McpProtocolClient
+from src.apps.auto_api.services.protocols.mcp_diagnostics import safe_mcp_endpoint
 from src.apps.auto_api.services.protocols.utils import headers_with_content_type, positive_int, resolve_http_path_params
 from src.apps.auto_api.services.protocols.websocket import WebSocketProtocolClient
 from src.apps.system.enums import CacheDataKeyEnum
@@ -54,7 +55,8 @@ class BaseRequest:
         request_data.request_body = prepared_body.request_body
         request_data.request_files = prepared_body.request_files
         request_data.request_content_type = prepared_body.content_type
-        if request_data.protocol_type == ApiProtocolTypeEnum.MCP.value:
+        is_mcp = request_data.protocol_type == ApiProtocolTypeEnum.MCP.value
+        if is_mcp:
             request_data.headers = McpProtocolClient.business_headers(request_data.headers)
         elif request_data.protocol_type == ApiProtocolTypeEnum.GRPC.value:
             request_data.headers = dict(GrpcProtocolClient.business_metadata(request_data.headers))
@@ -63,7 +65,9 @@ class BaseRequest:
         else:
             request_data.headers = headers_with_content_type(request_data.headers, prepared_body.content_type)
         try:
-            if prepared_body.request_files:
+            if is_mcp:
+                log.api.debug('开始执行 MCP：target=%s', safe_mcp_endpoint(request_data.url))
+            elif prepared_body.request_files:
                 log.api.debug(f'开始执行接口：{request_data.model_dump()}')
             else:
                 log.api.debug(f'开始执行接口：{request_data.model_dump_json()}')
@@ -81,7 +85,10 @@ class BaseRequest:
             raise AutoApiError(API_RESPONSE_DECODE_FAILED, value=(str(error),)) from error
         finally:
             prepared_body.close()
-        log.api.debug(f'API响应数据：{response.model_dump_json()}')
+        if is_mcp:
+            log.api.debug('MCP 已返回：is_error=%s', response.mcp_is_error)
+        else:
+            log.api.debug(f'API响应数据：{response.model_dump_json()}')
         recorder = getattr(self, 'trace_recorder', None)
         if recorder is not None:
             recorder.record_request_progress()
@@ -98,6 +105,7 @@ class BaseRequest:
             response = McpProtocolClient(
                 timeout=self.timeout,
                 session_manager=getattr(self, 'mcp_session_manager', None),
+                api_info_id=getattr(self, 'resource_cleanup_api_info_id', None),
             ).request(request_data, prepared_body, start_time)
         elif request_data.protocol_type == ApiProtocolTypeEnum.GRPC.value:
             response = GrpcProtocolClient(

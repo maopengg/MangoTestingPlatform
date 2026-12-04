@@ -153,7 +153,10 @@ import ExecutionSceneSelect from '@/components/business/execution/ExecutionScene
       return false
     const token = session,
       id = editingId.value,
-      payload = metadataPayload(draft)
+      values = metadataPayload(draft)
+    const { project_product, module, case_people } = values
+    if (project_product == null || module == null || case_people == null) return false
+    const payload = { ...values, project_product, module, case_people }
     saving.value = true
     try {
       const response = await (id === null ? postApiCase(payload) : putApiCase({ ...payload, id }))

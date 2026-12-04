@@ -1,11 +1,12 @@
 import { deleted, get, post } from '@/api/http'
+import type { ApiInfoRelease, ApiInfoRevisionDetail, ApiInfoRevisionListItem } from '@/types/apitest/info-version'
 
 export function getApiInfoRevisionList(apiInfoId: number | string) {
-  return get({ url: '/api/info/revision', data: () => ({ api_info_id: apiInfoId }) })
+  return get<ApiInfoRevisionListItem[]>({ url: '/api/info/revision', data: () => ({ api_info_id: apiInfoId }) })
 }
 
 export function getApiInfoRevisionDetail(revisionId: number) {
-  return get({
+  return get<ApiInfoRevisionDetail>({
     url: '/api/info/revision/detail',
     losslessJson: true,
     data: () => ({ id: revisionId }),
@@ -13,7 +14,7 @@ export function getApiInfoRevisionDetail(revisionId: number) {
 }
 
 export function createApiInfoRevision(apiInfoId: number | string, summary?: string) {
-  return post({
+  return post<ApiInfoRevisionListItem>({
     url: '/api/info/revision',
     data: () => ({ api_info_id: Number(apiInfoId), summary }),
   })
@@ -24,7 +25,7 @@ export function publishApiInfoRevision(
   revisionId: number,
   releaseNote?: string
 ) {
-  return post({
+  return post<ApiInfoRelease>({
     url: '/api/info/release',
     data: () => ({
       api_info_id: Number(apiInfoId),
@@ -39,14 +40,14 @@ export function checkoutApiInfoRevision(
   revisionId: number,
   summary?: string
 ) {
-  return post({
+  return post<{ api_info_id: number }>({
     url: '/api/info/revision/checkout',
     data: () => ({ api_info_id: Number(apiInfoId), revision_id: revisionId, summary }),
   })
 }
 
 export function deleteApiInfoRevision(apiInfoId: number | string, revisionId: number) {
-  return deleted({
+  return deleted<{ revision_id: number; revision_no: number }>({
     url: '/api/info/revision',
     data: () => ({ api_info_id: Number(apiInfoId), revision_id: revisionId }),
   })

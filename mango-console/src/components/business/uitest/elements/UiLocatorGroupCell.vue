@@ -28,7 +28,7 @@
 
   const props = withDefaults(
     defineProps<{
-      locator?: Record<string, any> | null
+      locator?: Record<string, unknown> | null
       typeLabel?: string
       typeColor?: string
       matchCount?: number | string | null

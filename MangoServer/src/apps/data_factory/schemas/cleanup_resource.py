@@ -1,4 +1,5 @@
 import re
+from typing import Literal
 
 from pydantic import Field, field_validator
 
@@ -33,6 +34,41 @@ class EsCleanupLineageRow(StrictSchema):
     document_id: str = Field(min_length=1, max_length=256, pattern=r'^[A-Za-z0-9_-]+$')
 
 
+class EsCleanupMemberRule(StrictSchema):
+    """整组删除所需的成员映射；所有实体必须属于根记录的SQL绑定。"""
+    entity_ids: list[int] = Field(min_length=1, max_length=10)
+    id_field: str = Field(default='id', pattern=r'^[A-Za-z_][A-Za-z0-9_]*$', max_length=128)
+    group_field: str = Field(default='group_id', pattern=r'^[A-Za-z_][A-Za-z0-9_]*$', max_length=128)
+    tenant_field: str = Field(default='tenant_id', pattern=r'^[A-Za-z_][A-Za-z0-9_]*$', max_length=128)
+    collection_path: str = Field(pattern=r'^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$', max_length=256)
+    document_id_path: str = Field(pattern=r'^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$', max_length=256)
+    document_group_path: str = Field(pattern=r'^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$', max_length=256)
+    document_tenant_path: str = Field(pattern=r'^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$', max_length=256)
+
+    @field_validator('entity_ids', mode='before')
+    @classmethod
+    def unique_entities(cls, value):
+        if (not isinstance(value, list) or any(type(item) is not int or item <= 0 for item in value)
+                or len(set(value)) != len(value)):
+            raise ValueError('成员实体必须是非重复的正整数')
+        return value
+
+    @field_validator('id_field', 'group_field', 'tenant_field', 'collection_path',
+                     'document_id_path', 'document_group_path', 'document_tenant_path')
+    @classmethod
+    def reject_credentials(cls, value):
+        if re.search(r'password|passwd|pwd|token|secret|cookie|authorization|credential', value, re.IGNORECASE):
+            raise ValueError('成员归属路径不能包含凭据字段')
+        return value
+
+
+class EsCleanupMemberSource(StrictSchema):
+    entity_id: int = Field(gt=0)
+    table_name: str = Field(pattern=r'^[A-Za-z_][A-Za-z0-9_]*$', max_length=128)
+    primary_key: str = Field(pattern=r'^[A-Za-z_][A-Za-z0-9_]*$', max_length=128)
+    schema_name: str = Field(default='', pattern=r'^(?:[A-Za-z_][A-Za-z0-9_]*)?$', max_length=128)
+
+
 class EsCleanupRule(StrictSchema):
     datasource_alias_id: int = Field(gt=0)
     document_id_field: str | None = Field(
@@ -49,6 +85,8 @@ class EsCleanupRule(StrictSchema):
     poll_seconds: int = Field(default=1, ge=1, le=5)
     tenant_lineage: EsCleanupLineageRule | None = Field(default=None,
         description='仅用于根租户字段缺失的局部ES文档：以同执行、同数据库绑定的已创建子记录证明租户和父子归属；必须匹配完整且无重复的子ID集合。不能使用存量行或修改历史冻结规则。')
+    member_ownership: EsCleanupMemberRule | None = Field(default=None,
+        description='整组文档删除的强制成员核验：同执行SQL身份、组及租户与ES成员逐项核对；删除前按冻结表结构回查整个组SQL为零。')
 
     @field_validator('tenant_field', 'tenant_path', 'document_id_field')
     @classmethod
@@ -77,6 +115,8 @@ class EsCleanupSnapshot(StrictSchema):
     requested_index: str | None = Field(default=None, max_length=255, pattern=r'^[a-z0-9][a-z0-9_-]*$')
     index_uuid: str | None = Field(default=None, min_length=1, max_length=128)
     lineage_rows: list[EsCleanupLineageRow] = Field(default_factory=list, max_length=100)
+    member_sources: list[EsCleanupMemberSource] = Field(default_factory=list, max_length=10)
+    member_rows: list[EsCleanupLineageRow] = Field(default_factory=list, max_length=1000)
 
 
 class EsCleanupCheckResult(StrictSchema):
@@ -183,16 +223,33 @@ class CleanupReportOwner(StrictSchema):
     parent_attempt: int = Field(ge=1)
 
 
+class FactoryProcessTerminationEvidence(StrictSchema):
+    """运维独立核实的容器终止证据；不代表业务请求成功或资源无残留。"""
+    owner: FactoryExecutionOwner
+    source: Literal['kubelet_container_terminated']
+    namespace: str = Field(min_length=1, max_length=128)
+    pod_name: str = Field(min_length=1, max_length=128)
+    pod_uid: str = Field(pattern=r'^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$')
+    container_id: str = Field(pattern=r'^[a-z0-9]+://[a-f0-9]{64}$')
+    container_started_at: float = Field(ge=0)
+    terminated_at: float = Field(ge=0)
+    source_event_ref: str = Field(min_length=1, max_length=128)
+    evidence_sha256: str = Field(pattern=r'^[a-f0-9]{64}$')
+    reviewed_by: str = Field(min_length=1, max_length=64)
+
+
 class FactoryExecutionReconciliation(StrictSchema):
     checked_at: str
     reason: str
     previous_error: str | None = Field(default=None, max_length=1000)
+    process_termination: FactoryProcessTerminationEvidence | None = None
 
 
 class CleanupTaskProgress(StrictSchema):
     started_at: float | None = None
     sql_done: bool = False
     active_seconds: float = Field(default=0, ge=0)
+    resource_wait_seconds: float = Field(default=0, ge=0)
     sql_seconds: float = Field(default=0, ge=0)
     es_seconds: float = Field(default=0, ge=0)
     verification_failed: bool = False

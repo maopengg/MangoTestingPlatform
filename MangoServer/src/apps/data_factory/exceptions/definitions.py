@@ -288,6 +288,7 @@ DATA_FACTORY_TEMPLATE_DELETE_REFERENCED = ErrorDefinition(
 )
 DATA_FACTORY_TEMPLATE_NOT_FOUND = ErrorDefinition(code=34170, message='场景模板不存在或已删除，请刷新后重试')
 DATASOURCE_LIMIT_RETIREMENT_BLOCKED = ErrorDefinition(code=34200, message='旧数据源限流配置尚不能退役：{}')
+DATA_FACTORY_CLEANUP_RESOURCE_WAIT_TIMEOUT = ErrorDefinition(code=34201, message='清理任务资源等待预算已耗尽：{}')
 DATA_SOURCE_ELASTICSEARCH_AUTHENTICATION_FAILED = ErrorDefinition(
     code=34171, message='Elasticsearch账号认证失败，请检查账号和密码：{}',
 )

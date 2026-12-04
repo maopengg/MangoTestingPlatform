@@ -99,9 +99,10 @@
     if (error) { Message.error(error); dialog.value?.setConfirmLoading(false); return }
     const valid = guard(), id = record.value?.id ?? null, context = props.contextKey
     try {
-      const payload = id === null ? userRegistrationPayload(draft) : userUpdatePayload(id, draft)
       saving.value = true; emit('busy', true); saveError.value = ''; dialog.value?.setConfirmLoading(true)
-      const response = id === null ? await registerUser(payload) : await putUserInfo(payload)
+      const response = id === null
+        ? await registerUser(userRegistrationPayload(draft))
+        : await putUserInfo(userUpdatePayload(id, draft))
       const message = userSuccess(response, id === null ? '注册成功' : '保存成功')
       emit('committed', id, context)
       if (!valid()) return

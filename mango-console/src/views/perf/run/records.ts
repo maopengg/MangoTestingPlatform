@@ -1,12 +1,13 @@
 import { normalizeEmptyListTotal } from '@/utils/request/api-response'
 import { formatModulePath } from '@/utils/formatting/business-format'
 import { normalizeMultiSelectSearchParams } from '@/utils/search/search-condition'
+import type { PerfRunQuery } from '../../../api/perf/run-types'
 import type { RunHistoryFilters, RunHistoryRecord } from './types'
 
 export const createRunHistoryFilters = (): RunHistoryFilters => ({ name: '', status: [], verdict: [] })
 export const copyRunHistoryFilters = (filters: RunHistoryFilters): RunHistoryFilters => ({ name: filters.name, status: [...filters.status], verdict: [...filters.verdict] })
 
-export function runHistoryQuery(filters: RunHistoryFilters, page: number, pageSize: number) {
+export function runHistoryQuery(filters: RunHistoryFilters, page: number, pageSize: number): PerfRunQuery {
   const params = normalizeMultiSelectSearchParams({ ...copyRunHistoryFilters(filters), page, pageSize }, ['status', 'verdict'])
   return Object.fromEntries(Object.entries(params).filter(([, value]) => value !== '' && value !== null && value !== undefined))
 }

@@ -297,7 +297,7 @@ import { reportLoadError } from '@/utils/request/load-error'
           const data: unknown = (
             await (row.id === null
               ? postFunctionalRequirementTask(payload)
-              : putFunctionalRequirementTask(payload))
+              : putFunctionalRequirementTask({ ...payload, id: row.id }))
           ).data
           if (!current(version) || !rows.value.includes(row)) return false
           const ack = parseRequirementTask(data, target)

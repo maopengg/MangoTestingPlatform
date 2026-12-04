@@ -177,6 +177,7 @@ class ApiCaseRevisionEditingMixin:
                 ApiCaseDetailedParameter.objects.create(
                     case_detailed=step,
                     update_user_id=operator_id,
+                    is_test_point=values.pop('is_test_point', None) is True,
                     **values,
                 )
         api_case.callback_checks = deepcopy(case_payload.get('callback_checks') or [])

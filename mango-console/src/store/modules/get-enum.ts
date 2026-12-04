@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { getSystemEnum, getSystemEnumShare } from '@/api/system/operations/system'
-import { readExecutionSceneConstraints, type ExecutionSceneConstraints } from '@/components/business/execution/execution-scene-policy'
+import type { ExecutionSceneConstraints } from '@/api/system/operations/system'
+import { readExecutionSceneConstraints } from '@/components/business/execution/execution-scene-policy'
 import { readApiOptions, type ApiOption } from '@/api/option-response'
 
 type StateValueType = ApiOption[]

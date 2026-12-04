@@ -37,7 +37,7 @@ class DataFactoryExecutionViews(ViewSet):
     @error_response('system')
     def detail_view(self, request: Request):
         """获取数据工厂执行详情"""
-        from src.apps.data_factory.models import SqlExecutionRecord
+        from src.apps.data_factory.selectors.execution_audit import ExecutionAuditSelector
         from src.apps.data_factory.api.serializers.execution_item import DataFactoryExecutionItemSerializer, \
             DataFactoryExecutionItemSerializerC
 
@@ -52,16 +52,14 @@ class DataFactoryExecutionViews(ViewSet):
         items = DataFactoryExecutionItemSerializerC.setup_eager_loading(
             DataFactoryExecutionItem.objects.all()
         ).filter(execution=execution).order_by('cleanup_order', 'id')
-        sql_records = SqlExecutionRecord.objects.filter(
-            source_type='data_factory',
-            source_detail__execution_id=execution.id,
-        ).order_by('create_time', 'id')
+        sql_records = ExecutionAuditSelector.factory_records(execution.id)
         from src.apps.data_factory.selectors.cleanup_history import ResourceCleanupHistorySelector
         query = DataFactoryCleanupHistoryQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
         return ResponseData.success(RESPONSE_MSG_0001, {
             "execution": DataFactoryExecutionSerializerC(execution).data,
-            "items": DataFactoryExecutionItemSerializerC(items, many=True).data,
+            "items": DataFactoryExecutionItemSerializerC(
+                items, many=True, context={'factory_sql_records': sql_records}).data,
             "context": execution.context,
             "cleanup_history": ResourceCleanupHistorySelector.for_execution(execution.id,
                 page=query.validated_data['history_page'], page_size=query.validated_data['history_page_size']),

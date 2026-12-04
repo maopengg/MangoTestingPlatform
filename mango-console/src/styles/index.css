@@ -162,7 +162,10 @@ body {
 
 html:has(.mango-report-detail-page.standalone-report-container),
 body:has(.mango-report-detail-page.standalone-report-container),
-#app:has(.mango-report-detail-page.standalone-report-container) {
+#app:has(.mango-report-detail-page.standalone-report-container),
+html:has(.mango-login-surface),
+body:has(.mango-login-surface),
+#app:has(.mango-login-surface) {
   width: 100%;
   min-width: 0;
 }

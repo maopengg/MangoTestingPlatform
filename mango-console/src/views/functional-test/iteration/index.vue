@@ -157,6 +157,7 @@ import { requestFailureMessage } from '@/utils/request/load-error'
   import { getUserName } from '@/api/user/user'
   import { formatProjectProductPath } from '@/utils/formatting/business-format'
   import { deleteFunctionalIteration, getFunctionalIterations } from '@/api/functional-test'
+  import type { FunctionalIterationQuery } from '@/api/functional-test/iteration-types'
   import type { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
   import IterationEditor from './components/IterationEditor.vue'
   import { iterationColumns } from './config'
@@ -177,7 +178,7 @@ import { requestFailureMessage } from '@/utils/request/load-error'
     status: [] as Array<number | string>,
     owner: [] as Array<number | string>,
   })
-  const appliedQuery = ref<Record<string, unknown>>({})
+  const appliedQuery = ref<FunctionalIterationQuery>({})
   const identityKey = computed(() =>
     JSON.stringify([user.userId, user.roleId, user.token, user.selected_environment])
   )
@@ -248,7 +249,7 @@ import { requestFailureMessage } from '@/utils/request/load-error'
     return loaded
   }
   function search() {
-    const query: Record<string, unknown> = {}
+    const query: FunctionalIterationQuery = {}
     if (navigationProjectProduct.value !== null)
       query.project_product = navigationProjectProduct.value
     if (filters.name !== '') query.name = filters.name

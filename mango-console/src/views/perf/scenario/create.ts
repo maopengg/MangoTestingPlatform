@@ -1,6 +1,7 @@
+import type { LoadType, PerfScenarioCreate } from '@/api/perf/scenario-types'
 import type { NavigationCreateSelection } from '@/components/business/navigation/navigation-create-defaults'
 
-export type ScenarioLoadType = 'concurrency' | 'arrival_rate' | 'iteration_rate'
+export type ScenarioLoadType = LoadType
 export type ScenarioProductSelection = string | number | (string | number)[] | null
 export interface ScenarioCreateDraft {
   name: string
@@ -24,7 +25,7 @@ export function createScenarioDraft(selection?: NavigationCreateSelection): Scen
     engine: 'k6', load_type: 'concurrency', default_executor_count: 1, description: '' }
 }
 
-export function scenarioCreatePayload(draft: ScenarioCreateDraft): Record<string, unknown> {
+export function scenarioCreatePayload(draft: ScenarioCreateDraft): PerfScenarioCreate {
   const product = selectionId(draft.project_product), module = selectionId(draft.module)
   if (!draft.name.trim() || draft.name.length > 128) throw new Error('请输入不超过 128 字的场景名称')
   if (!product || !module) throw new Error('请选择项目产品和产品模块')

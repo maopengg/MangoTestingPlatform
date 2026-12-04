@@ -3,6 +3,7 @@ export function scenarioFormValues(scenario?: Partial<ApiCaseScenario>) {
   const item = scenario || {}
   return {
     name: String(item.name || ''),
+    is_test_point: item.is_test_point === true,
     error_retry: item.error_retry ?? '',
     retry_interval: item.retry_interval ?? '',
     allow_failure: Boolean(item.allow_failure),

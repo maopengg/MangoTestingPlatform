@@ -1,12 +1,14 @@
 import { computed, ref } from 'vue'
 import { reportLoadError } from '@/utils/request/load-error'
 import { guideConfigKey, guideKey } from '@/components/overlays/onboarding/config'
-import type { GuidePage } from '@/components/overlays/onboarding/types'
+import type { GuidePage, UserConfigUpdateResponse } from '@/api/user/config-types'
+import type { UserConfigItem } from '@/api/user/profile-types'
+import type { Response } from '@/api/http'
 
 interface Dependencies {
   identity: () => string
-  read: () => Promise<unknown>
-  write: (value: boolean, page?: GuidePage) => Promise<unknown>
+  read: () => Promise<Response<UserConfigItem[]>>
+  write: (value: boolean, page?: GuidePage) => Promise<UserConfigUpdateResponse>
 }
 function entry(response: unknown, key = guideKey): Record<string, unknown> | null {
   if (!response || typeof response !== 'object') throw new Error('Invalid configuration response')

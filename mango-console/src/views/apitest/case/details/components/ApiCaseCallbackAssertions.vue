@@ -115,11 +115,30 @@
     callbackCheckPresentation,
     callbackNeedsDefinitions,
   } from './callback-results'
-  const props = defineProps<{ runs: any[]; caseId?: number | string }>()
-  const emit = defineEmits<{ (event: 'evidence', run: any): void }>()
+  import type { CallbackResultRun } from './callback-results'
+  import type { ApiAssertionResult } from '@/types/apitest/case-parameter'
+
+  type CallbackCheck = {
+    key: string
+    type?: string
+    source?: string
+    field?: string
+    passed: boolean
+    diagnostic?: boolean
+    message: string
+    assertions?: ApiAssertionResult[]
+  }
+  type CallbackCheckDefinition = {
+    key: string
+    type?: string
+    source?: string
+    field?: string
+  }
+  const props = defineProps<{ runs: CallbackResultRun[]; caseId?: number | string }>()
+  const emit = defineEmits<{ (event: 'evidence', run: CallbackResultRun): void }>()
   const enums = useEnum()
-  const presentation = (check: any) => callbackCheckPresentation(check, enums)
-  const definitions = ref<Record<string, any[]>>({})
+  const presentation = (check: CallbackCheck) => callbackCheckPresentation(check, enums)
+  const definitions = ref<Record<string, CallbackCheckDefinition[]>>({})
   const definitionLoading = ref<Record<string, boolean>>({})
   const displayRuns = computed(() =>
     props.runs.map((run) => ({
@@ -155,7 +174,7 @@
             })
             if (version !== requestVersion) return
             const snapshot = response.data?.items?.find(
-              (item: any) => String(item.id) === String(run.id)
+              (item) => String(item.id) === String(run.id)
             )
             if (snapshot?.check_definitions) definitions.value[run.id] = snapshot.check_definitions
           } catch {
@@ -169,7 +188,9 @@
     { immediate: true }
   )
   const statusTitle = (status: string) =>
-    (enums as any).api_callback_status?.find((item: any) => item.value === status)?.label || status
+    (
+      (enums as Record<string, Array<{ value: string; label: string }>>).api_callback_status || []
+    ).find((item) => item.value === status)?.label || status
 </script>
 <style scoped>
   .mango-callback-assertions {

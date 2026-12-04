@@ -33,14 +33,14 @@ export interface DataFactoryUuidGeneratorConfig {
 
 export interface DataFactoryEnumOption {
   label?: string | number | boolean | null
-  value: any
+  value: unknown
 }
 
 export interface DataFactoryEnumGeneratorConfig {
-  values?: any[]
+  values?: unknown[]
   options?: DataFactoryEnumOption[]
   mode?: 'fixed' | 'random'
-  value?: any
+  value?: unknown
 }
 
 export interface DataFactoryEntityDependencyGeneratorConfig {
@@ -105,13 +105,13 @@ export interface DataFactoryFieldRule {
   autoincrement?: boolean
   generator_type?: number
   generator_config?: DataFactoryGeneratorConfig
-  enum_values?: any[]
+  enum_values?: unknown[]
 }
 
 export interface DataFactoryTemplateItem {
   id?: number | string
   child_template: number | null
-  child_template_detail?: any
+  child_template_detail?: unknown
   name: string
   sort: number
   field_overrides: DataFactoryFieldOverrides

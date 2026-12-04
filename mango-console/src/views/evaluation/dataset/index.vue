@@ -205,7 +205,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     loading.value = true
     listError.value = ''
     try {
-      const response: { data?: EvaluationDatasetRecord[]; totalSize?: number } =
+      const response =
         await getEvaluationDatasets(query)
       if (request !== listRequest || !scope.current(current)) return false
       rows.value = (response.data || []).map((record) => ({

@@ -17,9 +17,11 @@ from src.apps.auto_api.api.serializers.module_coverage_interface import ModuleCo
     ModuleCoverageInterfaceSnapshotSerializer
 from src.apps.auto_api.api.serializers.module_coverage_scan import ModuleCoverageScanSerializer
 from src.apps.auto_api.api.views.module_coverage_common import filter_module_scope
-from src.apps.auto_api.exceptions import AutoApiError
+from src.apps.auto_api.exceptions import AutoApiError, MODULE_COVERAGE_SKILL_VERSION_TOO_LONG
 from src.apps.auto_api.formatters import MODULE_COVERAGE_DATETIME_FORMAT
-from src.apps.auto_api.models import ApiCase, ApiInfo, ApiInfoHttpConfig
+from src.apps.auto_api.models import ApiCase, ApiCaseDetailed, ApiInfo, ApiInfoHttpConfig, ApiInfoRevision
+from src.apps.auto_api.services.api_info.runtime import ApiInfoRuntimeService
+from src.apps.auto_api.services.api_info.version import ApiInfoRevisionService
 from src.apps.auto_api.models import (
     ModuleCoverageCase,
     ModuleCoverageCaseSnapshot,
@@ -74,9 +76,6 @@ MODULE_COVERAGE_TOOLS = {
 def valid_payload():
     return {
         "interface_source_key": "post:/api/contracts/search",
-        "interface_name": "订单列表搜索",
-        "method": "POST",
-        "url": "/api/contracts/search",
         "case_title": "默认条件查询订单列表",
         "code_evidence": [
             {"path": "src/controller.py", "symbol": "search", "start_line": 10, "end_line": 30},
@@ -96,9 +95,7 @@ def valid_payload():
 
 def valid_interface_payload():
     return {
-        "interface_name": "订单列表搜索",
-        "method": "POST",
-        "url": "/api/contracts/search",
+        "api_info_id": 1,
         "mermaid": """flowchart TD
     request[\"POST /api/contracts/search\"] --> auth{\"有权限?\"}
     auth authorized@-->|是| result([\"返回订单列表\"])
@@ -109,8 +106,29 @@ def valid_interface_payload():
 
 
 class ModuleCoverageSchemaTests(SimpleTestCase):
+    def test_create_scan_rejects_long_skill_version_before_database_access(self):
+        data = {
+            "project_product_id": 1, "repository_key": "example", "branch": "main",
+            "commit_sha": "a" * 40, "idempotency_key": "example", "scope_type": "project",
+            "expected_case_count": 0, "expected_interface_count": 1,
+        }
+        create_scan = ModuleCoverageService.create_scan.__wrapped__
+        with patch.object(ModuleCoverageScan, "objects") as scans:
+            with self.assertRaises(AutoApiError) as caught:
+                create_scan(ModuleCoverageService, {**data, "skill_version": "版" * 65})
+            self.assertEqual(caught.exception.code, MODULE_COVERAGE_SKILL_VERSION_TOO_LONG.code)
+            self.assertIn("skill_version 最多允许 64 个字符", caught.exception.msg)
+            self.assertNotIn("版" * 65, caught.exception.msg)
+            self.assertEqual(scans.mock_calls, [])
+
+            scans.filter.return_value.first.return_value = None
+            for incoming, expected in (({"skill_version": "版" * 64}, "版" * 64), ({}, "1")):
+                with self.subTest(incoming=incoming):
+                    create_scan(ModuleCoverageService, {**data, **incoming})
+                    self.assertEqual(scans.create.call_args.kwargs["skill_version"], expected)
+
     def test_inventory_payload_allows_omitted_graph_but_not_orphan_nodes(self):
-        payload = {"interface_name": "查询订单", "method": "GET", "url": "/api/contracts"}
+        payload = {"api_info_id": 1}
         self.assertEqual(ModuleCoverageInterfacePayload.model_validate(payload).node_ids, [])
         for extra in ({"node_ids": ["request"]}, {"gap_reason": "未知"}):
             with self.assertRaises(ValidationError):
@@ -523,8 +541,18 @@ class ModuleCoverageLifecycleTests(TestCase):
         self.module = ProductModule.objects.create(
             project_product=self.product,
             name="订单模块",
-            level=1,
+            level=3,
         )
+        self.reference_assets = {}
+
+    @staticmethod
+    def fixture_revision(api_info):
+        revision = api_info.revisions.first()
+        if revision is None:
+            payload = ApiInfoRuntimeService.capture_revision_payload(api_info)
+            revision = ApiInfoRevision.objects.create(api_info=api_info, revision_no=1, payload=payload,
+                                                       checksum=ApiInfoRevisionService.checksum(payload))
+        return revision
 
     @staticmethod
     def case_item(source_key: str, title: str) -> dict:
@@ -536,11 +564,22 @@ class ModuleCoverageLifecycleTests(TestCase):
         })
         return {"source_key": source_key, "payload": payload}
 
-    @staticmethod
-    def interface_item() -> dict:
+    def interface_item(self) -> dict:
+        if self.product.id not in self.reference_assets:
+            candidates = list(ApiInfo.objects.filter(project_product=self.product))
+            if len(candidates) == 1:
+                api_info = candidates[0]
+            else:
+                api_info = ApiInfo.objects.create(project_product=self.product, module=self.module,
+                                                  name='订单列表搜索', url='/api/contracts/search')
+                ApiInfoHttpConfig.objects.create(api_info=api_info, method=1, url='/api/contracts/search')
+            self.reference_assets[self.product.id] = (api_info, self.fixture_revision(api_info))
+        api_info, revision = self.reference_assets[self.product.id]
+        payload = valid_interface_payload()
+        payload.update(api_info_id=api_info.id)
         return {
             "source_key": "post:/api/contracts/search",
-            "payload": valid_interface_payload(),
+            "payload": payload,
         }
 
     def inventory_scan(self, key="inventory", count=1, **overrides):
@@ -566,8 +605,12 @@ class ModuleCoverageLifecycleTests(TestCase):
         conflict = {**item, "payload": {**item["payload"], "interface_name": "冲突名称"}}
         with self.assertRaises(AutoApiError):
             ModuleCoverageService.upload_interfaces(scan.id, [conflict])
+        second_api = ApiInfo.objects.create(project_product=self.product, module=self.module,
+                                            name="查询订单", url="/api/contracts")
+        ApiInfoHttpConfig.objects.create(api_info=second_api, method=0, url="/api/contracts")
+        second_revision = self.fixture_revision(second_api)
         second = {"source_key": "get:/api/contracts", "payload": {
-            "interface_name": "查询订单", "method": "GET", "url": "/api/contracts",
+            "api_info_id": second_api.id,
         }}
         ModuleCoverageService.upload_interfaces(scan.id, [second])
         status = ModuleCoverageService.upload_status(scan, page=2, page_size=1)
@@ -670,7 +713,7 @@ class ModuleCoverageLifecycleTests(TestCase):
             self.inventory_scan(scope_type="module", module_id=self.module.id,
                                 inventory_only=True, expected_case_count=1)
         scan = self.inventory_scan(scope_type="module", module_id=self.module.id, inventory_only=True)
-        other_module = ProductModule.objects.create(project_product=self.product, name="范围外模块", level=1)
+        other_module = ProductModule.objects.create(project_product=self.product, name="范围外模块", level=3)
         with self.assertRaises(AutoApiError):
             ModuleCoverageService.upload_interfaces(scan.id, [{**self.inventory_item(), "module_id": other_module.id}])
         with self.assertRaises(AutoApiError):
@@ -753,7 +796,7 @@ class ModuleCoverageLifecycleTests(TestCase):
             ModuleCoverageService.upload_cases(scan.id, items)
         return ModuleCoverageService.complete_scan(scan.id, confirm_scope_reduction)
 
-    def test_case_can_complete_without_interface_snapshot_and_keeps_ownership(self):
+    def test_case_without_interface_snapshot_is_rejected_without_orphan(self):
         scan = ModuleCoverageService.create_scan({
             "project_product_id": self.product.id,
             "module_id": self.module.id,
@@ -767,19 +810,11 @@ class ModuleCoverageLifecycleTests(TestCase):
             "scan_mode": "incremental",
         })
 
-        ModuleCoverageService.upload_cases(scan.id, [
-            self.case_item("case-external-call", "跨产品接口调用场景"),
-        ])
-        completed = ModuleCoverageService.complete_scan(scan.id)
-
-        coverage_case = ModuleCoverageCase.objects.get(source_key="case-external-call")
-        self.assertEqual(completed.status, "completed")
-        self.assertEqual(coverage_case.project_product_id, self.product.id)
-        self.assertEqual(coverage_case.module_id, self.module.id)
-        self.assertIsNone(coverage_case.module_interface_id)
-        self.assertIsNone(coverage_case.current_snapshot.interface_snapshot_id)
-        self.assertEqual(coverage_case.coverage_validity, "pending_review")
-        self.assertIn("不影响Case归属和接口调用", coverage_case.coverage_validity_reason)
+        with self.assertRaisesMessage(AutoApiError, "请先上传已绑定 ApiInfo 的接口"):
+            ModuleCoverageService.upload_cases(scan.id, [
+                self.case_item("case-external-call", "跨产品接口调用场景"),
+            ])
+        self.assertFalse(ModuleCoverageCase.objects.exists())
 
     def test_repeated_full_scan_tracks_create_update_remove_and_restore(self):
         first_commit = "1" * 40
@@ -793,7 +828,7 @@ class ModuleCoverageLifecycleTests(TestCase):
         self.assertEqual(first.summary["created"], 3)
         self.assertEqual(first.summary["removed"], 0)
         self.assertEqual(first.summary["interface_created"], 1)
-        self.assertEqual(first.schema_version, 3)
+        self.assertEqual(first.schema_version, 4)
         first_case = ModuleCoverageCase.objects.get(source_key="case-a")
         self.assertEqual(first_case.interface_source_key, "post:/api/contracts/search")
 
@@ -834,7 +869,7 @@ class ModuleCoverageLifecycleTests(TestCase):
             "expected_interface_count": 1,
             "scan_mode": "full",
         })
-        payload = valid_interface_payload()
+        payload = self.interface_item()["payload"]
         payload.update({
             "mermaid": (
                 "flowchart TD\n"
@@ -872,7 +907,7 @@ class ModuleCoverageLifecycleTests(TestCase):
             "expected_interface_count": 1,
             "scan_mode": "full",
         })
-        payload = valid_interface_payload()
+        payload = self.interface_item()["payload"]
         payload.update({
             "mermaid": (
                 "flowchart TD\n"
@@ -946,7 +981,7 @@ class ModuleCoverageLifecycleTests(TestCase):
             {item["name"] for item in detail["cases"]},
             {"有权限场景", "无权限场景"},
         )
-        self.assertIn("denied", detail["cases"][1]["node_ids"])
+        self.assertIn("denied", next(item for item in detail["cases"] if item["name"] == "无权限场景")["node_ids"])
 
     def test_metrics_are_isolated_by_repository_and_branch(self):
         self.run_scan("6" * 40, [self.case_item("main-case", "主分支场景")])
@@ -1005,6 +1040,7 @@ class ModuleCoverageLifecycleTests(TestCase):
             name="模块覆盖绑定用例",
             case_people=owner,
         )
+        ApiCaseDetailed.objects.create(case=api_case, api_info=coverage_case.module_interface.api_info)
         bound = ModuleCoverageService.bind_api_case(coverage_case.id, api_case.id)
         self.assertEqual(bound.status, "completed")
         metrics = ModuleCoverageService.metrics(self.product.id, self.module.id)
@@ -1029,6 +1065,7 @@ class ModuleCoverageLifecycleTests(TestCase):
             name="执行同步用例",
             case_people=owner,
         )
+        ApiCaseDetailed.objects.create(case=api_case, api_info=coverage_case.module_interface.api_info)
         with patch.object(
                 ExecutionResultService,
                 "prepare_result_payload",
@@ -1071,6 +1108,7 @@ class ModuleCoverageLifecycleTests(TestCase):
                 result_data={"status": 0},
             )
 
+        ModuleCoverageService.sync_api_case_execution_result(api_case.id, 0)
         coverage_case.refresh_from_db()
         self.assertEqual(coverage_case.execution_result, "failed")
 
@@ -1088,6 +1126,7 @@ class ModuleCoverageLifecycleTests(TestCase):
             name="接口录入统计用例",
             case_people=owner,
         )
+        ApiCaseDetailed.objects.create(case=api_case, api_info=coverage_case.module_interface.api_info)
         ModuleCoverageService.bind_api_case(coverage_case.id, api_case.id)
         coverage_case.interface_source_key = "post:/api/removed"
         coverage_case.interface_source_key_hash = "f" * 64
@@ -1146,7 +1185,7 @@ class ModuleCoverageLifecycleTests(TestCase):
         other_module = ProductModule.objects.create(
             project_product=other_product,
             name="订单模块",
-            level=1,
+            level=3,
         )
         self.product = other_product
         self.module = other_module
@@ -1370,13 +1409,13 @@ class ModuleCoverageLifecycleTests(TestCase):
         first_module = ProductModule.objects.create(
             project_product=self.product,
             name="旧模块",
-            level=2,
+            level=3,
             parent=root,
         )
         second_module = ProductModule.objects.create(
             project_product=self.product,
             name="新模块",
-            level=2,
+            level=3,
             parent=root,
         )
         scan1 = ModuleCoverageService.create_scan({
@@ -1421,7 +1460,8 @@ class ModuleCoverageLifecycleTests(TestCase):
         snapshots = ModuleCoverageInterfaceSnapshot.objects.filter(
             repository_key="move-backend", source_key_hash=stable_hash,
         )
-        self.assertEqual(snapshots.count(), 2)
+        self.assertEqual(snapshots.count(), 3)
+        self.assertEqual(snapshots.filter(sync_action="removed").count(), 1)
         self.assertEqual(
             snapshots.get(is_current=True, lifecycle_status="active").module_id,
             second_module.id,
@@ -1532,6 +1572,7 @@ class ModuleCoverageLifecycleTests(TestCase):
             sse_config=None,
         )
 
+        revision = self.fixture_revision(api_info)
         preview = ModuleCoverageService.preview_interface_binding_correction(
             original.id,
             api_info.id,
@@ -1546,7 +1587,7 @@ class ModuleCoverageLifecycleTests(TestCase):
         self.assertTrue(result["applied"])
         self.assertNotEqual(result["new_coverage_interface_id"], original.id)
         self.assertFalse(original.is_current)
-        self.assertIsNone(original.api_info_id)
+        self.assertEqual(original.api_info_id, self.reference_assets[self.product.id][0].id)
         self.assertEqual(relation.api_info_id, api_info.id)
         self.assertEqual(relation.api_info.module_id, owner_module.id)
         self.assertEqual(relation.module_id, self.module.id)
@@ -1577,6 +1618,7 @@ class ModuleCoverageLifecycleTests(TestCase):
             sse_config=None,
         )
 
+        revision = self.fixture_revision(api_info)
         first = ModuleCoverageService.update_interface_binding(original.id, api_info.id)
         current_id = first["new_coverage_interface_id"]
         scan_count = ModuleCoverageScan.objects.count()
@@ -1642,7 +1684,7 @@ class ModuleCoverageLifecycleTests(TestCase):
         relation = ModuleCoverageModuleInterface.objects.get(module=self.module)
         self.assertEqual(relation.api_info_id, api_info.id)
         self.assertEqual(relation.api_info_binding_status, "bound")
-        self.assertIn("保留当前", relation.api_info_binding_reason)
+        self.assertIn("ApiInfo 接口身份", relation.api_info_binding_reason)
 
     def test_snapshot_backfill_audits_then_links_historical_case(self):
         self.run_scan("8" * 40, [self.case_item("case-backfill", "历史关系回填")])
@@ -1698,7 +1740,7 @@ class ModuleCoverageLifecycleTests(TestCase):
         self.assertEqual(case_snapshot.interface_snapshot_id, interface_snapshot_id)
         self.assertEqual(interface_snapshot.resolution_status, "placeholder")
         self.assertEqual(coverage_case.coverage_validity, "invalid")
-        self.assertIn("Schema v3", coverage_case.coverage_validity_reason)
+        self.assertIn("Schema v4", coverage_case.coverage_validity_reason)
         metrics = ModuleCoverageService.metrics(self.product.id, self.module.id)
         self.assertEqual(metrics["effective_completed_case_count"], 0)
         self.assertEqual(metrics["interface_resolution_rate"], 0)

@@ -26,6 +26,8 @@ class RecoveryCleanupVerificationTests(SimpleTestCase):
         self.addCleanup(self.stack.close)
         self.inline_recovery = Recovery.recover_inline_cleanup.__wrapped__
         self.stack.enter_context(patch.object(Recovery, 'recover_inline_cleanup', return_value=0))
+        self.stack.enter_context(patch(
+            'src.apps.task_center.selectors.querysets.TaskCenterQuerySelector.has_live_cleanup', return_value=False))
         self.stack.enter_context(patch.object(Recovery, 'reconcile_manual_cleanup_states', return_value={'pending': 0, 'resolved': 0}))
         self.stack.enter_context(patch('src.apps.data_factory.services.recovery.execution_reconciliation.DataFactoryExecutionReconciliation.reconcile', return_value={}))
         self.executions = self.stack.enter_context(patch('src.apps.data_factory.services.recovery.execution_recovery.DataFactoryExecution.objects'))

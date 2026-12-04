@@ -75,7 +75,7 @@
       )
       const allChecked = ref(innerTableProps.every((it) => it.checked))
 
-      function onAllChange(value: any) {
+      function onAllChange(value: boolean) {
         innerTableProps.forEach((it) => (it.checked = value))
         onUpdateValue(innerTableProps.filter((it) => it.checked))
       }

@@ -357,7 +357,8 @@ test('configuration management levels are visible and cautious changes require c
     source,
     /<a-tag\s+v-else-if="item.management_level === MANAGEMENT_LEVEL_STANDARD"\s+size="small"\s*>\s*普通配置\s*<\/a-tag>/
   )
-  assert.match(fs.readFileSync(new URL('../../../../src/views/system/settings/config-records.ts', import.meta.url), 'utf8'), /management_level: number/)
+  const configRecords = fs.readFileSync(new URL('../../../../src/views/system/settings/config-records.ts', import.meta.url), 'utf8')
+  assert.match(configRecords, /typeof item.management_level !== 'number'/)
   assert.match(source, /snapshot\.management_level === MANAGEMENT_LEVEL_CAUTION/)
   assert.match(descriptor.template.content, /谨慎修改/)
   assert.match(source, /Modal\.warning\(\{/)

@@ -30,6 +30,34 @@
         @change="emit('search')"
       />
     </a-form-item>
+    <a-form-item label="绑定Case数">
+      <div class="mango-api-info-count-range mango-table-filter-range">
+        <a-input-number
+          :model-value="caseCountMin"
+          :min="0"
+          :max="caseCountMax"
+          :precision="0"
+          :hide-button="true"
+          placeholder="最少"
+          aria-label="绑定 Case 数最小值"
+          allow-clear
+          @update:model-value="emit('update:caseCountMin', $event)"
+          @change="emit('search')"
+        />
+        <span aria-hidden="true">—</span>
+        <a-input-number
+          :model-value="caseCountMax"
+          :min="caseCountMin ?? 0"
+          :precision="0"
+          :hide-button="true"
+          placeholder="最多"
+          aria-label="绑定 Case 数最大值"
+          allow-clear
+          @update:model-value="emit('update:caseCountMax', $event)"
+          @change="emit('search')"
+        />
+      </div>
+    </a-form-item>
   </a-form>
 </template>
 <script lang="ts" setup>
@@ -51,11 +79,32 @@
     usersLoading?: boolean
     enumStore: ReturnType<typeof useEnum>
     projectProductId?: string | number | null
+    caseCountMin?: number
+    caseCountMax?: number
   }>()
-  const emit = defineEmits(['search', 'reset'])
+  const emit = defineEmits<{
+    (event: 'search' | 'reset'): void
+    (event: 'update:caseCountMin' | 'update:caseCountMax', value: number | undefined): void
+  }>()
   function optionsFor(item: FormItem) {
     return resolveSearchFilterOptions(item, props.userList, props.enumStore, enumKeys, [
       'update_user',
     ])
   }
 </script>
+<style scoped lang="less">
+  .mango-api-info-count-range {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+    color: var(--m-muted);
+
+    :deep(.arco-input-number) {
+      width: 100%;
+      min-width: 0;
+    }
+  }
+</style>

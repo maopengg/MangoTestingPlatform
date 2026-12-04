@@ -1,3 +1,4 @@
+import type { EvaluationDatasetQuery } from '@/api/evaluation/dataset-types'
 import type { DatasetFilters, DatasetForm, EvaluationDatasetRecord } from './types'
 
 export function normalizeLabels(value: unknown): string[] {
@@ -28,7 +29,7 @@ export function createDatasetForm(record?: EvaluationDatasetRecord): DatasetForm
 }
 
 export function datasetQuery(filters: DatasetFilters, page: number, pageSize: number) {
-  const query: Record<string, string | number> = { page, pageSize }
+  const query: EvaluationDatasetQuery = { page, pageSize }
   const labels = normalizeLabels(filters.task_type)
   if (filters.name) query.name = filters.name
   if (labels.length) query.task_types = JSON.stringify(labels)

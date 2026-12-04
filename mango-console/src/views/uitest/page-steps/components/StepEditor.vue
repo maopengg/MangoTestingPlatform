@@ -149,14 +149,15 @@
       return false
     }
     const valid = scope.capture(),
-      version = session,
-      add = editingId.value === null
+      version = session
     const current = () => valid() && version === session && visible.value
     saving.value = true
     error.value = ''
     emit('busy-change', true)
     try {
-      stepListResponse(await (add ? postUiSteps(payload) : putUiSteps(payload)))
+      stepListResponse(await ('id' in payload && payload.id !== undefined
+        ? putUiSteps({ ...payload, id: payload.id })
+        : postUiSteps(payload)))
       if (!current()) {
         if (scope.available()) emit('reconcile')
         return false

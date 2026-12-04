@@ -97,7 +97,7 @@
   import { get } from '@/api/http'
   import { approveApiCasePrepublication } from '@/api/apitest/case-version'
   import { putUiCasePublication } from '@/api/uitest/case'
-  import { putPytestCasePublication } from '@/api/pytest/case'
+  import { getPytestCasePublicationReview, putPytestCasePublication } from '@/api/pytest/case'
   import { useEnum } from '@/store/modules/get-enum'
 
   type Domain = 'api' | 'ui' | 'pytest'
@@ -198,8 +198,10 @@
         const index = cursor++
         const id = ids.value[index]
         try {
-          const res = await get({ url: type === 'api' ? '/api/case/prepublication/review' : `/${type}/case/publication/review`,
-            data: () => ({ case_id: id }), silentError: true })
+          const res = type === 'pytest'
+            ? await getPytestCasePublicationReview(id)
+            : await get<unknown>({ url: type === 'api' ? '/api/case/prepublication/review' : '/ui/case/publication/review',
+                data: () => ({ case_id: id }), silentError: true })
           const summary = readPublicationReview(res, id)
           if (version === requestVersion) rows.value[index] = {
             ...summary, reviewConfirmed: !requiresCaseReview(summary.scenario_tags),

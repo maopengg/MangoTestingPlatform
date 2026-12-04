@@ -1,26 +1,13 @@
-export interface MethodParameter {
-  f: string
-  n?: string | null
-  v?: unknown
-}
+import type { MethodCatalogGroup, MethodCatalogItem } from '@/api/system/operations/system'
 
-export interface MethodItem {
-  label: string
-  value: string
+export type MethodParameter = Pick<NonNullable<MethodCatalogItem['parameter']>[number], 'f' | 'n' | 'v'>
+
+export interface MethodItem extends Pick<MethodCatalogItem, 'label' | 'value'> {
   parameter: MethodParameter[]
 }
 
-export interface MethodClassGroup {
-  label: string
-  value: string
-  children: MethodItem[]
-}
-
-export interface MethodTypeGroup {
-  label: string
-  value: string
-  children: MethodClassGroup[]
-}
+export type MethodClassGroup = MethodCatalogGroup<MethodItem>
+export type MethodTypeGroup = MethodCatalogGroup<MethodClassGroup>
 
 export interface MethodMenuGroup extends MethodClassGroup {
   menuKey: string

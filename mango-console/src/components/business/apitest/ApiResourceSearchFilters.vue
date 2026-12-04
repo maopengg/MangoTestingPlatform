@@ -27,18 +27,31 @@
 
 <script lang="ts" setup>
   import MangoSearchSelect from '@/components/forms/MangoSearchSelect.vue'
+  import type { FormItem, SelectOptionItem } from '@/types/components'
+
+  type SearchFilterItem = FormItem
+
+  interface ApiResourceEnumStore {
+    api_public_type?: Array<SelectOptionItem>
+    environment_type?: Array<SelectOptionItem>
+    api_auth_type?: Array<SelectOptionItem>
+    api_auth_refresh_mode?: Array<SelectOptionItem>
+    api_auth_refresh_status?: Array<SelectOptionItem>
+    api_client?: Array<SelectOptionItem>
+  }
+
   const props = defineProps<{
-    items: any[]
-    enumStore: Record<string, any>
-    userList: any[]
+    items: SearchFilterItem[]
+    enumStore: ApiResourceEnumStore
+    userList: Array<SelectOptionItem>
     usersLoading?: boolean
-    environmentOptions?: any[]
-    optionOverrides?: Record<string, any[]>
+    environmentOptions?: Array<SelectOptionItem>
+    optionOverrides?: Record<string, Array<SelectOptionItem>>
   }>()
   const emit = defineEmits(['search', 'reset'])
 
-  function selectOptions(item: { key: string; optionItems?: any[] }) {
-    const options: Record<string, any[]> = {
+  function selectOptions(item: { key: string; optionItems?: Array<SelectOptionItem> }) {
+    const options: Record<string, Array<SelectOptionItem>> = {
       type: props.enumStore.api_public_type,
       test_envs: props.environmentOptions || [],
       test_env: props.enumStore.environment_type,

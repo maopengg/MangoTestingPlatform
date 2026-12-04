@@ -9,22 +9,22 @@ export type NavigationCreateSource = {
   getCreateDefaults: () => NavigationCreateSelection
 }
 
-type Field = { key: string; value: any }
+type Field = { key: string; value: unknown }
 const pending = new WeakMap<object, symbol>()
 
-function hasValue(value: any) {
+function hasValue(value: unknown) {
   return value !== null && value !== undefined && value !== '' && (!Array.isArray(value) || value.length > 0)
 }
 
-function leaf(value: any) {
+function leaf(value: unknown) {
   return Array.isArray(value) ? value[value.length - 1] : value
 }
 
 async function prefill(
   source: NavigationCreateSource | null | undefined,
   target: object,
-  read: (key: string) => any,
-  write: (key: string, value: any) => void,
+  read: (key: string) => unknown,
+  write: (key: string, value: unknown) => void,
   isCreate: () => boolean
 ) {
   const version = Symbol()
@@ -51,7 +51,7 @@ export function prefillNavigationFormItems(
 
 export function prefillNavigationModel(
   source: NavigationCreateSource | null | undefined,
-  model: Record<string, any>,
+  model: Record<string, unknown>,
   isCreate: () => boolean = () => !model.id
 ) {
   return prefill(source, model, (key) => model[key],

@@ -304,7 +304,7 @@
     listError.value = ''
     try {
       const query = pageQuery(getFormItems(conditionItems), pagination.page, pagination.pageSize)
-      const response: unknown = await getUiPage(query)
+      const response = await getUiPage(query)
       if (!valid() || request !== listSequence) return false
       const result = readPageList(response),
         last = Math.max(1, Math.ceil(result.total / query.pageSize))

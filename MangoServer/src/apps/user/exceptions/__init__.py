@@ -52,3 +52,12 @@ USER_CONFIG_INVALID = ErrorDefinition(code=41019, message='用户配置格式无
 USER_ROLE_AUTHORIZATION_INVALID = ErrorDefinition(code=41020, message='角色授权配置格式无效，请联系管理员检查。')
 USER_ROLE_AUTHORIZATION_TRANSFER_INVALID = ErrorDefinition(code=41021, message='授权备份、角色身份或现有授权冲突，未写入授权，请检查后重试。')
 USER_HTTP_PERMISSION_POLICY_MISSING = ErrorDefinition(code=41022, message='接口未登记权限策略，请联系开发人员补充配置。')
+USER_PASSWORD_TOO_SHORT = ErrorDefinition(code=41023, message='新密码至少需要 {} 个字符。')
+USER_PASSWORD_TOO_EASY_TO_GUESS = ErrorDefinition(
+    code=41024, message='新密码过于常见，或与登录账号、昵称相同。请换一个不易猜的长口令。')
+USER_PASSWORD_PLAINTEXT_REQUIRED = ErrorDefinition(code=41025, message='请输入新密码原文，不要提交密码摘要。')
+USER_NON_EMAIL_REGISTRATION_DISABLED = ErrorDefinition(code=41026, message='当前未开放非邮箱注册，请使用邮箱注册。')
+USER_REGISTRATION_ACCOUNT_INVALID = ErrorDefinition(code=41027, message='请输入有效的非邮箱登录账号，不能使用系统保留账号。')
+USER_REGISTRATION_ACCOUNT_TAKEN = ErrorDefinition(code=41028, message='该登录账号已被使用，请换一个账号。')
+USER_REGISTRATION_NAME_INVALID = ErrorDefinition(code=41029, message='用户名不能为空或超过 {} 个字符。')
+USER_REGISTRATION_NAME_TAKEN = ErrorDefinition(code=41030, message='该用户名已被使用，请换一个用户名。')

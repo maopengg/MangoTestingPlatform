@@ -80,13 +80,13 @@ export function useCaseConfigCollection(options: {
     let snapshot: FactoryConfigWrite
     try { snapshot = factoryConfigWrite(value) } catch { operationError.value = '数据工厂配置格式无效，请检查后重试'; return Promise.resolve(rejected()) }
     const payload = { ...snapshot, ...target }
-    return mutate({ kind: 'save', recordId: snapshot.id }, () => snapshot.id === null ? postDataFactoryCaseConfig(payload) : putDataFactoryCaseConfig(payload), capture(), () => { loaded.value = false })
+    return mutate({ kind: 'save', recordId: snapshot.id }, () => payload.id === null ? postDataFactoryCaseConfig(payload) : putDataFactoryCaseConfig({ ...payload, id: payload.id }), capture(), () => { loaded.value = false })
   }
   function status(recordId: FactoryConfigId, enabled: boolean): Promise<boolean> {
     const row = rows.value.find(row => String(row.id) === String(recordId)), target = owner()
     if (!row?.template || !target) return Promise.resolve(false)
     const payload = { ...factoryConfigWrite({ ...row, template: row.template.id, status: enabled ? 1 : 0 }), ...target }
-    return mutate({ kind: 'status', recordId: row.id }, () => putDataFactoryCaseConfig(payload), capture(), () => { rows.value = rows.value.map(item => String(item.id) === String(payload.id) ? { ...item, status: payload.status } : item) }).then(result => result.accepted && result.current())
+    return mutate({ kind: 'status', recordId: row.id }, () => putDataFactoryCaseConfig({ ...payload, id: row.id }), capture(), () => { rows.value = rows.value.map(item => String(item.id) === String(payload.id) ? { ...item, status: payload.status } : item) }).then(result => result.accepted && result.current())
   }
   function sort(order: FactoryConfigId[]): Promise<FactoryConfigMutationResult> {
     if (order.length !== rows.value.length || new Set(order.map(String)).size !== order.length || !order.every(id => rows.value.some(row => String(row.id) === String(id)))) return Promise.resolve(rejected())

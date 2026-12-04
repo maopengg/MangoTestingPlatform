@@ -32,7 +32,7 @@
   import { Message } from '@arco-design/web-vue'
   import { EVALUATION_AI_PROVIDER_OPTIONS as providers } from '../config'
   import { createEvaluationAiProfile, copyEvaluationAiProfiles, evaluationAiProfilePayload } from '../evaluation-profiles'
-  import type { EvaluationAiProfile } from '../evaluation-profiles'
+  import type { EvaluationAiProfile } from '@/api/system/operations/cache-data'
   const props = defineProps<{ modelValue: unknown; loading?: boolean }>()
   const emit = defineEmits<{ (event: 'update:modelValue', value: EvaluationAiProfile[]): void; (event: 'save'): void }>()
   const draft = ref<EvaluationAiProfile[]>([]), modelError = ref('')

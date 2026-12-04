@@ -27,7 +27,8 @@ import { reportLoadError } from '@/utils/request/load-error'
   import { useSourceScope } from './composables/useSourceScope'
   import { connectionStatusLabels } from './config'
   import { sourceDisplayLabel, sourceError } from './form'
-  import type { DataSourceRecord, SourceEditorHandle, ConnectionResult } from './types'
+  import type { DataSourceRecord } from '@/api/system/resources/data-source'
+  import type { SourceEditorHandle } from './types'
   const sources = ref<DataSourceRecord[]>([])
   const loading = ref(false)
   const loadFailed = ref(false)
@@ -94,7 +95,7 @@ import { reportLoadError } from '@/utils/request/load-error'
         data_source_id: id,
       })
       if (!scope.current(version)) return
-      const result: ConnectionResult = response.data
+      const result = response.data
       const checks = Array.isArray(result?.checks) ? result.checks : []
       const notify = result?.connected ? Notification.success : Notification.error
       notify({

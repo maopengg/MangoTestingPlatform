@@ -57,10 +57,42 @@
   import { computed } from 'vue'
   import KeyValueList from './KeyValueList.vue'
 
+  interface AssertionParameter {
+    f: string
+    n: string
+    v: string
+    p?: string
+    d?: boolean
+  }
+
+  interface AssertionMethodOption {
+    value: string
+    label: string
+    parameter?: AssertionParameter[]
+  }
+
+  interface AssertionMethodCascaderOption {
+    value: string
+    label: string
+    children?: AssertionMethodCascaderOption[]
+    parameter?: AssertionParameter[]
+  }
+
+  interface AssertionItem {
+    group_name: string
+    group_logic: 'AND' | 'OR'
+    method: string
+    value: {
+      value: string
+      label: string
+      parameter: AssertionParameter[]
+    }
+  }
+
   const props = withDefaults(
     defineProps<{
-      modelValue: any[]
-      methods: any[]
+      modelValue: AssertionItem[]
+      methods: AssertionMethodCascaderOption[]
       editLocked: boolean
       showActions?: boolean
       callbackActual?: boolean
@@ -68,7 +100,7 @@
     { showActions: false, callbackActual: false }
   )
   const emit = defineEmits<{
-    (event: 'update:modelValue', value: any[]): void
+    (event: 'update:modelValue', value: AssertionItem[]): void
     (event: 'save'): void
   }>()
   function save() {
@@ -84,17 +116,17 @@
   function add(group: boolean) {
     if (props.editLocked || props.modelValue.length + (group ? 2 : 1) > 30) return
     const name = group ? `或关系${Date.now()}` : ''
-    const entry = () => ({
+    const entry = (): AssertionItem => ({
       group_name: name,
       group_logic: group ? 'OR' : 'AND',
       method: '',
-      value: {},
+      value: { value: '', label: '', parameter: [] },
     })
     props.modelValue.push(entry())
     if (group) props.modelValue.push(entry())
     save()
   }
-  function findMethod(items: any[], value: any): any {
+  function findMethod(items: AssertionMethodCascaderOption[], value: unknown): AssertionMethodCascaderOption | undefined {
     for (const item of items) {
       if (String(item.value) === String(value)) return item
       const child = item.children && findMethod(item.children, value)
@@ -102,14 +134,14 @@
     }
     return undefined
   }
-  function updateMethod(value: any, list: any[], index: number) {
+  function updateMethod(value: unknown, list: AssertionItem[], index: number) {
     if (props.editLocked) return
     const method = findMethod(props.methods, value)
     list[index].value = method
       ? {
           value: method.value || '',
           label: method.label || '',
-          parameter: (method.parameter || []).map((parameter: any) => ({
+          parameter: (method.parameter || []).map((parameter) => ({
             ...parameter,
             v:
               props.callbackActual && parameter.f === 'actual'
@@ -122,7 +154,7 @@
       : { value: '', label: '', parameter: [] }
     save()
   }
-  function updateGroup(value: any, list: any[], index: number) {
+  function updateGroup(value: unknown, list: AssertionItem[], index: number) {
     if (props.editLocked) return
     const logic = value === 'OR' ? 'OR' : 'AND'
     const name = list[index].group_name
@@ -140,7 +172,7 @@
         { label: '且', value: 'AND' },
         { label: '或', value: 'OR' },
       ],
-      onChange: (value: any, _item: any, index: number) =>
+      onChange: (value: unknown, _item: unknown, index: number) =>
         updateGroup(value, props.modelValue, index),
     },
     {

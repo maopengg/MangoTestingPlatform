@@ -33,6 +33,7 @@ from src.common.testing import ObtainAssertion
 
 
 class ApiCaseDetailedParameterSerializers(serializers.ModelSerializer):
+    is_test_point = serializers.BooleanField(required=False, allow_null=True)
     create_time = serializers.DateTimeField(format='%Y-%m-%d %H:%M:%S', read_only=True)
     update_time = serializers.DateTimeField(format='%Y-%m-%d %H:%M:%S', read_only=True)
 
@@ -54,6 +55,8 @@ class ApiCaseDetailedParameterSerializers(serializers.ModelSerializer):
         return validate_body_config(value, 'SSE配置')
 
     def validate(self, attrs):
+        if 'is_test_point' in attrs and attrs['is_test_point'] is None:
+            attrs['is_test_point'] = False
         mcp_config = attrs.pop('mcp_config', None)
         grpc_config = attrs.pop('grpc_config', None)
         protocol_expectation = attrs.pop('protocol_expectation', None)

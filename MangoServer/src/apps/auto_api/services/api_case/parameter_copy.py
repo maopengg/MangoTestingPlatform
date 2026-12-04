@@ -38,6 +38,8 @@ class ApiCaseParameterCopyService:
                     if "allow_failure" in overrides
                     else locked.allow_failure
                 ),
+                is_test_point=(overrides['is_test_point'] is True if 'is_test_point' in overrides
+                               else getattr(locked, 'is_test_point', False) is True),
                 body_config=merge_scenario_protocol_config(
                     payload.get("body_config"),
                     protocol_expectation=overrides.get("protocol_expectation"),

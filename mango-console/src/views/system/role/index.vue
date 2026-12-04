@@ -210,9 +210,9 @@
   import { roleFormFields, roleEditorWidth } from './config'
   import EndpointPermissionEditor from './components/EndpointPermissionEditor.vue'
   import { parseEndpointPermissions } from './endpoint-permissions'
-  import type { EndpointGroup, EndpointOverrides, EndpointEffect } from './endpoint-permissions'
+  import type { EndpointGroup, EndpointOverrides, EndpointEffect, RoleId } from '@/api/user/role-types'
   import { collectTreeKeys, collectPageKeys, collectDisplayOnlyKeys, collectLockedPageKeys, findPermissionNode, findParentKeys, uniqKeys, normalizeKeys, findFirstPageKey, markTreeCheckboxReadonly, homePermissionKey, isGuestRole, createRoleForm, parseRoles, parseRolePermissions, parsePermissionKeys, roleSuccess, roleMessage } from './role-permissions'
-  import type { RoleId, RoleRow, PermissionNode, PageCheckEvent } from './role-permissions'
+  import type { RoleRow, PermissionNode, PageCheckEvent } from './role-permissions'
   import usePermissionStore from '@/store/modules/permission'
   import useUserStore from '@/store/modules/user'
   import { useRoute, useRouter } from 'vue-router'
@@ -440,7 +440,8 @@
     permissionPanel.saving = true
     let succeeded = false
     try {
-      const result = roleSuccess(await putUserRolePermission({ role_id: roleId, menu_keys: keys, endpoint_permissions: endpoints }))
+      const response = await putUserRolePermission({ role_id: roleId, menu_keys: keys, endpoint_permissions: endpoints })
+      const result = roleSuccess(response)
       if (!valid()) {
         if (session === sessionKey() && String(roleId) === String(userStore.roleId)) pendingRouteSession = session
         return
@@ -448,7 +449,7 @@
       succeeded = true
       // The write has succeeded even if its receipt or subsequent route refresh cannot be read.
       try {
-        const receipt = result.data as { menu_keys: unknown; endpoint_permissions: unknown }
+        const receipt = response.data
         permissionPanel.checkedKeys = parsePermissionKeys(receipt.menu_keys)
         endpointOverrides.value = parseEndpointPermissions([], receipt.endpoint_permissions).overrides
       }

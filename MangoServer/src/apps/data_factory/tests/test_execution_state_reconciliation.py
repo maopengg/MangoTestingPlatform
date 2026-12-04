@@ -82,6 +82,49 @@ class ExecutionStateReconciliationTests(SimpleTestCase):
         self.assertEqual(executions.select_for_update.return_value.filter.call_args.kwargs['update_time'],
                          self.execution.update_time)
 
+    def termination(self):
+        from datetime import timedelta
+        owner = {'worker_name': 'AUTO_MCP', 'process_token': 'a' * 32,
+                 'process_started_at': (self.execution.create_time - timedelta(seconds=5)).isoformat()}
+        self.execution.context = {EXECUTION_OWNER_CONTEXT_KEY: owner}
+        return {'owner': owner, 'source': 'kubelet_container_terminated', 'namespace': 'AUTO_TEST',
+            'pod_name': 'AUTO_MCP', 'pod_uid': 'a' * 8 + '-aaaa-aaaa-aaaa-' + 'a' * 12,
+            'container_id': 'containerd://' + 'a' * 64,
+            'container_started_at': self.execution.create_time.timestamp() - 10,
+            'terminated_at': self.execution.create_time.timestamp() + 1,
+            'source_event_ref': 'AUTO_EVENT', 'evidence_sha256': 'a' * 64, 'reviewed_by': 'AUTO_OPERATOR'}
+
+    def test_independent_termination_closes_empty_creation_without_claiming_zero_residue(self):
+        from datetime import timedelta
+        self.execution.create_time = timezone.now() - timedelta(seconds=20)
+        self.execution.status, self.execution.cleanup_status = 3, 0
+        proof = self.termination()
+        path = 'src.apps.data_factory.services.recovery.execution_reconciliation.'
+        with patch(path+'transaction.atomic', return_value=nullcontext()), \
+                patch(path+'DataFactoryExecution.objects') as executions, \
+                patch(path+'DataFactoryExecutionItem.objects') as items:
+            executions.select_for_update.return_value.filter.return_value.first.return_value = self.execution
+            items.filter.return_value.exists.return_value = False
+            self.assertTrue(Reconcile.reconcile_empty(self.execution, termination=proof))
+        self.assertEqual((self.execution.status, self.execution.cleanup_status), (0, 0))
+        saved = self.execution.context[EXECUTION_RECONCILIATION_CONTEXT_KEY]['process_termination']
+        self.assertEqual(saved['evidence_sha256'], proof['evidence_sha256'])
+        self.assertIn('需核查', self.execution.error_message)
+        self.assertTrue(Reconcile.save_evidence(self.execution, 'AUTO subsequent review'))
+        self.assertEqual(self.execution.context[EXECUTION_RECONCILIATION_CONTEXT_KEY]['process_termination'], saved)
+
+    def test_termination_rejects_wrong_owner_container_lifetime_and_future_end(self):
+        from datetime import timedelta
+        self.execution.create_time = timezone.now() - timedelta(seconds=20)
+        proof = self.termination()
+        for changed in ({'pod_name': 'OTHER_MCP'}, {'owner': {**proof['owner'], 'process_token': 'b' * 32}},
+                {'terminated_at': self.execution.create_time.timestamp() - 1},
+                {'container_started_at': self.execution.create_time.timestamp()},
+                {'terminated_at': timezone.now().timestamp() + 1000}):
+            with self.subTest(changed=changed):
+                self.assertFalse(Reconcile.reconcile_empty(self.execution, termination={**proof, **changed}))
+        self.execution.save.assert_not_called()
+
     def test_missing_or_invalid_identity_is_review_only_not_age_based_termination(self):
         self.assertFalse(Reconcile.owner_ended(self.execution))
         self.execution.context[EXECUTION_OWNER_CONTEXT_KEY] = {'process_token': 'forged'}

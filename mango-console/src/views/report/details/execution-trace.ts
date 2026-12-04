@@ -1,9 +1,4 @@
-export interface ReportTraceQuery {
-  result_id?: number | string
-  trace_id?: string
-  test_suite_detail_id?: number | string
-  case_id?: number | string
-}
+import type { ReportTraceQuery } from '@/api/system/reports/test-suite-detail-types'
 
 export interface ReportTrace {
   trace_id: string

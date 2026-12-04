@@ -426,6 +426,7 @@
 </template>
 
 <script setup lang="ts">
+  import type { ApiCallbackDelivery, ApiCallbackDeliveryEvidence } from '@/api/apitest/callback-types'
   import { computed, ref, watch, onBeforeUnmount, onDeactivated } from 'vue'
   import { Message } from '@arco-design/web-vue'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
@@ -436,7 +437,14 @@
   import { getCallbackDeliveries, downloadCallbackEvidence } from '@/api/apitest/callback'
 
   import { useEnum } from '@/store/modules/get-enum'
-  import type { CallbackRuleDraft, CallbackDelivery } from '../types'
+  import type { ApiOption } from '@/api/option-response'
+  import type {
+    CallbackRuleDraft,
+    ApiCaseStep,
+    AssertionMethodOption,
+    CallbackCheckDraft,
+  } from '../types'
+  import type { CallbackResultRun } from './callback-results'
   import {
     createCallbackRuleDraft,
     ruleColumns,
@@ -454,7 +462,7 @@
     caseId: number | string
     productId: number | string
     rules: CallbackRuleDraft[]
-    triggerStep: any
+    triggerStep: ApiCaseStep
     scenarioCount: number
     scenarioRetry?: number
     active: boolean
@@ -462,9 +470,9 @@
     persistRules: (rules: CallbackRuleDraft[]) => Promise<boolean>
     editLocked: boolean
     traceId?: string
-    generalMethods?: any[]
+    generalMethods?: AssertionMethodOption[]
     view?: 'config' | 'results'
-    archivedResults?: any[]
+    archivedResults?: CallbackResultRun[]
   }>()
 
   const canEdit = computed(() => !props.editLocked)
@@ -481,7 +489,9 @@
   )
   const enumStore = useEnum()
   const options = (key: string): Array<{ label: string; value: string }> =>
-    ((enumStore as any)[key] || []).map((item: any) => ({ label: item.label, value: item.value }))
+    ((enumStore as unknown as Record<string, ApiOption[]>)[key] || []).map(
+      (item: ApiOption) => ({ label: item.label, value: item.value as string })
+    )
   const sourceOptions = computed(() =>
     options('api_callback_source').filter((item) => item.value !== 'raw_body')
   )
@@ -506,11 +516,11 @@
   const evidenceVisible = ref(false)
   const evidenceLoading = ref(false)
   const detailLoading = ref(false)
-  const deliveries = ref<CallbackDelivery[]>([])
+  const deliveries = ref<ApiCallbackDelivery[]>([])
   const deliveryPage = ref(1)
   const deliveryTotal = ref(0)
   const runId = ref(0)
-  const evidence = ref<CallbackDelivery | null>(null)
+  const evidence = ref<ApiCallbackDeliveryEvidence | null>(null)
   const downloading = ref(false)
   let deliveryRequest = 0
   let detailRequest = 0
@@ -554,7 +564,7 @@
           callbackRuleName(triggerLabel.value, scopedRules.value),
           newKey
         )
-    form.value.checks.forEach((check: any) => {
+    form.value.checks.forEach((check: CallbackCheckDraft) => {
       check.expected_text = JSON.stringify(check.expected ?? '')
       check.general_editor = Boolean(check.assertions?.length)
     })
@@ -574,7 +584,7 @@
         pageSize: 100,
       })
       if (request === mockRequest)
-        mockOptions.value = (response.data || []).map((item: any) => ({
+        mockOptions.value = (response.data || []).map((item) => ({
           value: item.id,
           label: item.name,
         }))
@@ -606,14 +616,14 @@
   }
   function removeCheck(key: string) {
     if (!canConfigure.value || saving.value || props.savePending) return
-    form.value.checks = form.value.checks.filter((check: any) => check.key !== key)
+    form.value.checks = form.value.checks.filter((check: CallbackCheckDraft) => check.key !== key)
     expandedCheckKeys.value = expandedCheckKeys.value.filter((item) => item !== key)
   }
-  function useGeneralAssertions(check: any) {
+  function useGeneralAssertions(check: CallbackCheckDraft) {
     check.general_editor = true
     check.assertions = [{ group_name: '', group_logic: 'AND', method: '', value: {} }]
   }
-  function changeCheckType(check: any) {
+  function changeCheckType(check: CallbackCheckDraft) {
     check.source = check.type === 'field' ? 'business_json' : 'raw_body'
     check.assertions = []
     check.general_editor = false
@@ -645,14 +655,17 @@
     const rule = JSON.parse(JSON.stringify(form.value))
     if (
       rule.checks.some(
-        (check: any) =>
+        (check: CallbackCheckDraft) =>
           check.type === 'field' &&
           check.general_editor &&
           (!check.assertions?.length ||
             check.assertions.some(
-              (item: any) =>
+              (item: NonNullable<CallbackCheckDraft['assertions']>[number]) =>
                 !item.value?.value ||
-                !item.value?.parameter?.some((parameter: any) => parameter.f === 'actual')
+                !item.value?.parameter?.some(
+                  (parameter: import('@/types/apitest/case-parameter').ApiGeneralAssertionParameter) =>
+                    parameter.f === 'actual'
+                )
             ))
       )
     ) {
@@ -663,7 +676,7 @@
     rule.enabled = true
     rule.trigger_step_key = stepKey.value
     try {
-      rule.checks.forEach((check: any) => {
+      rule.checks.forEach((check: CallbackCheckDraft) => {
         if (check.type === 'field' && !check.assertions?.length && check.operator !== 'exists')
           check.expected = JSON.parse(check.expected_text)
         delete check.expected_text
@@ -683,7 +696,7 @@
     if (!scopedRules.value.some((rule) => rule.key === key)) return
     await persist(props.rules.filter((item) => item.key !== key))
   }
-  async function openDeliveries(run: any) {
+  async function openDeliveries(run: CallbackResultRun) {
     runId.value = run.id
     evidence.value = null
     deliveries.value = []

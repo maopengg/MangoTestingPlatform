@@ -1,5 +1,7 @@
 from django.db import models
 
+from src.apps.auto_api.enums import MethodEnum
+
 from src.apps.auto_api.enums.case import (
     ApiCaseScenarioLayerEnum,
     ApiCaseScenarioTagEnum,
@@ -62,7 +64,7 @@ class ModuleCoverageScan(models.Model):
     summary = models.JSONField(verbose_name="扫描汇总", default=dict, blank=True)
     skill_name = models.CharField(max_length=128, default="mango-code-driven-api-case-builder")
     skill_version = models.CharField(max_length=64, default="1")
-    schema_version = models.PositiveIntegerField(default=3)
+    schema_version = models.PositiveIntegerField(default=4)
     created_by = models.ForeignKey(
         to=User, to_field="id", related_name="created_module_coverage_scans",
         null=True, blank=True, on_delete=models.SET_NULL,
@@ -102,9 +104,6 @@ class ModuleCoverageCase(models.Model):
         default="",
     )
     name = models.CharField(verbose_name="Case标题", max_length=512)
-    interface_name = models.CharField(verbose_name="接口名称", max_length=512)
-    method = models.CharField(verbose_name="请求方法", max_length=16)
-    url = models.CharField(verbose_name="接口URL", max_length=1024)
     test_ownership = models.CharField(
         verbose_name="测试归属",
         max_length=64,
@@ -175,6 +174,27 @@ class ModuleCoverageCase(models.Model):
         on_delete=models.PROTECT,
     )
     removed_at = models.DateTimeField(null=True, blank=True)
+
+    @property
+    def interface_definition(self):
+        if not self.current_snapshot_id or not self.current_snapshot.interface_snapshot_id:
+            return None
+        return self.current_snapshot.interface_snapshot
+
+    @property
+    def interface_name(self):
+        interface = self.interface_definition
+        return interface.interface_name if interface is not None else ""
+
+    @property
+    def method(self):
+        interface = self.interface_definition
+        return interface.method if interface is not None else ""
+
+    @property
+    def url(self):
+        interface = self.interface_definition
+        return interface.url if interface is not None else ""
 
     class Meta:
         db_table = "api_module_coverage_case"
@@ -249,11 +269,7 @@ class ModuleCoverageModuleInterface(models.Model):
     coverage_reason = models.TextField(verbose_name="覆盖策略处理原因", blank=True, default="")
     api_info = models.ForeignKey(
         to="ApiInfo", to_field="id", related_name="module_coverage_consumers",
-        null=True, blank=True, on_delete=models.SET_NULL,
-    )
-    api_info_revision = models.ForeignKey(
-        to="ApiInfoRevision", to_field="id", related_name="module_coverage_consumers",
-        null=True, blank=True, on_delete=models.SET_NULL,
+        null=True, blank=True, on_delete=models.PROTECT,
     )
     current_snapshot = models.ForeignKey(
         to="ModuleCoverageInterfaceSnapshot", related_name="current_for_module_interfaces",
@@ -326,9 +342,6 @@ class ModuleCoverageInterfaceSnapshot(models.Model):
     branch = models.CharField(verbose_name="分支", max_length=256)
     source_key = models.CharField(verbose_name="接口稳定来源Key", max_length=512)
     source_key_hash = models.CharField(verbose_name="接口稳定来源Key哈希", max_length=64, editable=False)
-    interface_name = models.CharField(verbose_name="接口名称", max_length=512)
-    method = models.CharField(verbose_name="请求方法", max_length=16)
-    url = models.CharField(verbose_name="接口URL", max_length=1024)
     mermaid = models.TextField(verbose_name="接口调用流程", blank=True, default="")
     node_ids = models.JSONField(verbose_name="流程节点ID", default=list, blank=True)
     branch_ids = models.JSONField(verbose_name="流程分支ID", default=list, blank=True)
@@ -343,11 +356,7 @@ class ModuleCoverageInterfaceSnapshot(models.Model):
     resumption_point = models.TextField(verbose_name="恢复扫描位置", blank=True, default="")
     api_info = models.ForeignKey(
         to="ApiInfo", to_field="id", related_name="module_coverage_interface_snapshots",
-        null=True, blank=True, on_delete=models.SET_NULL,
-    )
-    api_info_revision = models.ForeignKey(
-        to="ApiInfoRevision", to_field="id", related_name="module_coverage_interface_snapshots",
-        null=True, blank=True, on_delete=models.SET_NULL,
+        on_delete=models.PROTECT,
     )
     api_info_binding_status = models.CharField(
         verbose_name="ApiInfo绑定状态", max_length=16, db_index=True,
@@ -365,6 +374,28 @@ class ModuleCoverageInterfaceSnapshot(models.Model):
     )
     is_current = models.BooleanField(verbose_name="是否当前接口快照", default=False, db_index=True)
     removed_at = models.DateTimeField(null=True, blank=True)
+
+    @property
+    def request_definition(self):
+        if not self.api_info_id:
+            return {}
+        config = getattr(self.api_info, "http_config", None)
+        return {
+            "method": config.method if config else None,
+            "url": config.url if config else self.api_info.url,
+        }
+
+    @property
+    def interface_name(self):
+        return self.api_info.name if self.api_info_id else ""
+
+    @property
+    def method(self):
+        return MethodEnum.obj().get(self.request_definition.get("method"), "")
+
+    @property
+    def url(self):
+        return self.request_definition.get("url", "")
 
     class Meta:
         db_table = "api_module_coverage_interface_snapshot"

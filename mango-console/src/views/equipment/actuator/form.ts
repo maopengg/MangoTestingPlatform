@@ -1,5 +1,6 @@
-import type { ActuatorConfig, PartialConfig } from './types'
-export const normalizeConfig = (config: PartialConfig = {}): ActuatorConfig => ({
+import type { ActuatorConfig, ActuatorConfigSnapshot } from '@/api/system/execution/actuator-types'
+
+export const normalizeConfig = (config: ActuatorConfigSnapshot = {}): ActuatorConfig => ({
   server: {
     host: config.server?.host || '',
     ws: config.server?.ws || '',

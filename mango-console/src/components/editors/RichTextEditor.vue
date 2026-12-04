@@ -47,7 +47,8 @@
       }
       onMounted(init)
       const getHtmlContent = () => {
-        return (document.getElementById('richTextEditor')?.firstChild as any).innerHTML
+        const firstChild = document.getElementById('richTextEditor')?.firstChild as HTMLElement | undefined
+        return firstChild?.innerHTML ?? ''
       }
       const getJsonContent = () => {
         return JSON.stringify(quill?.getContents())

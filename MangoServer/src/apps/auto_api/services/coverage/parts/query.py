@@ -2,6 +2,9 @@ from collections import defaultdict
 
 from django.db.models import Count, F, Min, Q
 
+from src.apps.auto_api.enums import MethodEnum
+from src.apps.auto_api.selectors.querysets import ApiQuerySelector
+
 from src.apps.auto_api.enums.module_coverage import (
     ModuleCoverageApiInfoBindingStatus,
     ModuleCoverageCaseStatus,
@@ -46,7 +49,10 @@ class ModuleCoverageQueryMixin:
             queryset = queryset.filter(repository_key=repository_key)
         if branch:
             queryset = queryset.filter(branch=branch)
-        return queryset.select_related('api_case', 'api_case_revision')
+        return queryset.select_related(
+            'api_case', 'api_case_revision', 'current_snapshot__interface_snapshot__api_info',
+            'current_snapshot__interface_snapshot__api_info__http_config',
+        )
 
     @classmethod
     def interface_page(
@@ -77,7 +83,9 @@ class ModuleCoverageQueryMixin:
             for value in values:
                 cls.validate_choice(field, value, choices)
         if methods:
-            queryset = queryset.filter(method__in=methods)
+            queryset = ApiQuerySelector.with_coverage_request_definition(queryset).filter(
+                definition_method__in=[key for key, value in MethodEnum.obj().items() if value in methods],
+            )
         if sync_actions:
             queryset = queryset.filter(sync_action__in=sync_actions)
         if coverage_reason:
@@ -100,9 +108,9 @@ class ModuleCoverageQueryMixin:
                 removed_at__isnull=True,
             )
         queryset = queryset.order_by(
-            "project_product_id", "module_id", "method", "url", "id",
+            "project_product_id", "module_id", "api_info_id", "id",
         )
-        queryset = queryset.select_related("scan", "module_interface__last_seen_scan")
+        queryset = queryset.select_related("scan", "module_interface__last_seen_scan", "api_info", "api_info__http_config")
         if resolution_statuses or coverage_statuses or analysis_statuses:
             matched_interfaces = [
                 item for item in queryset
@@ -270,7 +278,6 @@ class ModuleCoverageQueryMixin:
                 **cls.interface_policy_fields(item),
                 "removed_at": item.removed_at,
                 "api_info_id": item.api_info_id,
-                "api_info_revision_id": item.api_info_revision_id,
                 "api_info_binding_status": item.api_info_binding_status,
                 "api_info_binding_reason": item.api_info_binding_reason,
                 "module_interface_id": item.module_interface_id,
@@ -405,7 +412,6 @@ class ModuleCoverageQueryMixin:
             "next_action": interface_snapshot.next_action,
             "resumption_point": interface_snapshot.resumption_point,
             "api_info_id": interface_snapshot.api_info_id,
-            "api_info_revision_id": interface_snapshot.api_info_revision_id,
             "api_info_binding_status": interface_snapshot.api_info_binding_status,
             "api_info_binding_reason": interface_snapshot.api_info_binding_reason,
             "module_interface_id": interface_snapshot.module_interface_id,
@@ -532,7 +538,7 @@ class ModuleCoverageQueryMixin:
             interfaces = interfaces.filter(branch=branch)
         excluded_interface_count = interfaces.filter(module_interface__coverage_policy=ModuleCoveragePolicy.EXCLUDED).count()
         interfaces = interfaces.exclude(module_interface__coverage_policy=ModuleCoveragePolicy.EXCLUDED)
-        current_interfaces = list(interfaces)
+        current_interfaces = list(interfaces.select_related('api_info', 'api_info__http_config'))
         interface_usage_total = len(current_interfaces)
         if module_id:
             api_total = interface_usage_total

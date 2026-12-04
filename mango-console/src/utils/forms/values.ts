@@ -1,9 +1,9 @@
 import type { FormItem } from '@/types/components'
 
 // 取出表单中的数据
-export function transformData(data: any) {
-  const result: any = {}
-  data.forEach((item: any) => {
+export function transformData(data: FormItem[]) {
+  const result: Record<string, unknown> = {}
+  data.forEach((item) => {
     if (item.value._value === 0) {
       result[item.key] = 0
     } else {
@@ -14,11 +14,11 @@ export function transformData(data: any) {
 }
 
 type KeyValueObject = {
-  [key: string]: any
+  [key: string]: unknown
 }
 
 export function getFormItems1(formItems: FormItem[]): KeyValueObject {
-  return formItems.reduce((obj: any, item) => {
+  return formItems.reduce((obj: KeyValueObject, item) => {
     if (item.value === '' || item.value === null) {
       obj[item.key] = null
     } else {
@@ -29,12 +29,12 @@ export function getFormItems1(formItems: FormItem[]): KeyValueObject {
 }
 
 export function getFormItems(formItems: FormItem[]): KeyValueObject {
-  const obj: any = {}
-  formItems.forEach((item: any) => {
+  const obj: KeyValueObject = {}
+  formItems.forEach((item) => {
     // 特殊处理多选框，过滤掉空字符串
     if ((item.type === 'select' || item.searchOperator === 'in') && Array.isArray(item.value)) {
       // 过滤掉空字符串和无效值
-      const filteredValues = item.value.filter((val: any) => val !== '' && val != null)
+      const filteredValues = item.value.filter((val) => val !== '' && val != null)
       const queryKey = item.searchOperator === 'in' ? `${item.key}__in` : item.key
       obj[queryKey] =
         filteredValues.length > 0
@@ -48,7 +48,7 @@ export function getFormItems(formItems: FormItem[]): KeyValueObject {
       // 确保input-tag的值是数组格式
       if (Array.isArray(item.value)) {
         // 过滤掉空字符串
-        const filteredValues = item.value.filter((val: any) => val !== '' && val != null)
+        const filteredValues = item.value.filter((val) => val !== '' && val != null)
         obj[item.key] = filteredValues.length > 0 ? filteredValues : []
       } else if (typeof item.value === 'string' && item.value.trim() !== '') {
         // 如果是字符串且非空，则转为包含单个元素的数组

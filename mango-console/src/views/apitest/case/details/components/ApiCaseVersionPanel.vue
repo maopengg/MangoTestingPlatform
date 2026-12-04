@@ -222,7 +222,7 @@
 
   const props = defineProps<{
     caseId: number | string
-    currentPayload?: Record<string, any> | null
+    currentPayload?: Record<string, unknown> | null
   }>()
   const emit = defineEmits<{
     (event: 'select', version: ApiCaseExecutionVersion): void
@@ -301,8 +301,8 @@
       : { revision_id_isnull: 1 }),
   }))
 
-  function unwrap<T>(response: any): T {
-    return (response?.data ?? response) as T
+  function unwrap<T>(response: Record<string, unknown> | unknown): T {
+    return ((response as Record<string, unknown>)?.data ?? response) as T
   }
 
   function revisionStatus(item: ApiCaseRevisionListItem) {
@@ -587,8 +587,8 @@
     }
   }
 
-  function pickCaseCompareFields(payload: Record<string, any>, fields: string[]) {
-    return fields.reduce<Record<string, any>>((result, field) => {
+  function pickCaseCompareFields(payload: Record<string, unknown>, fields: string[]) {
+    return fields.reduce<Record<string, unknown>>((result, field) => {
       if (field === 'execution_config' && !Object.keys(payload.execution_config || {}).length)
         return result
       result[field] = payload?.[field]

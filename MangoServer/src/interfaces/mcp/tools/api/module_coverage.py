@@ -12,7 +12,7 @@ from src.apps.auto_api.exceptions import (
 )
 from src.apps.auto_api.presenters import format_module_coverage_case, format_module_coverage_case_snapshot, \
     format_module_coverage_interface, format_module_coverage_interface_snapshot, format_module_coverage_scan
-from src.apps.auto_api.schemas.module_coverage import ModuleCoverageCaseUploadItem
+from src.apps.auto_api.schemas.module_coverage import ModuleCoverageCaseUploadItem, ModuleCoverageInterfaceUploadItem
 from src.apps.auto_api.selectors.querysets import ApiQuerySelector
 from src.apps.auto_api.services.coverage.module_coverage import ModuleCoverageService
 from src.apps.auto_api.services.coverage.module_coverage_diff import build_structured_diff
@@ -39,10 +39,13 @@ def register_module_coverage_tools(mcp):
             base_commit_sha: str | None = None,
             test_env: int | None = None,
             skill_version: str = "1",
-            schema_version: int = 3,
+            schema_version: int = 4,
             inventory_only: bool = False,
     ) -> dict:
-        """按模块盘点接口：scope_type=module、module_id必填、inventory_only=true、expected_case_count=0，允许省略链路及Case。扫描范围可选父模块，但上传接口、场景必须指定范围内三级模块；project兼容无模块盘点。默认false执行完整链路分析。"""
+        """按模块盘点接口：scope_type=module、module_id必填、inventory_only=true、expected_case_count=0，允许省略链路及Case。扫描范围可选父模块，但上传接口、场景必须指定范围内三级模块；project兼容无模块盘点。默认false执行完整链路分析。
+
+        skill_version 只填写简短版本号，最多 64 个字符，缺省为 "1"。不要传入 Skill 正文或长说明。
+        """
         scan = ModuleCoverageService.create_scan({
             "project_product_id": project_product_id,
             "module_id": module_id,
@@ -66,16 +69,27 @@ def register_module_coverage_tools(mcp):
         return ok(format_module_coverage_scan(scan), "模块覆盖扫描已创建")
 
     @mcp.tool()
-    def batch_upsert_module_coverage_interfaces(scan_id: int, items: list[dict]) -> dict:
-        """分批上传接口快照。inventory_only模块盘点可省略Mermaid/节点/Case，但保留真实模块范围且不清空历史分析；完整分析仍需调用图。"""
-        return ok(ModuleCoverageService.upload_interfaces(scan_id, items), "扫描接口已接收")
+    def batch_upsert_module_coverage_interfaces(scan_id: int, items: list[ModuleCoverageInterfaceUploadItem]) -> dict:
+        """分批上传覆盖证据，payload 只绑定 api_info_id，不绑定接口修订或发布版本。
+
+        先通过接口管理核实 ApiInfo 身份；缺失时仅在获授权后创建，不要求生成修订或发布。
+        覆盖上传不接受 interface_name、method、url；展示从 ApiInfo 当前配置读取。module_id 表示消费模块，
+        不修改 ApiInfo 的归属模块。inventory_only 可省略 Mermaid/节点/Case，完整分析仍需调用图。
+        """
+        normalized_items = [
+            item.model_dump(mode="json") if isinstance(item, ModuleCoverageInterfaceUploadItem) else item
+            for item in items
+        ]
+        return ok(ModuleCoverageService.upload_interfaces(scan_id, normalized_items), "扫描接口已接收")
 
     @mcp.tool()
     def batch_upsert_module_coverage_cases(
             scan_id: int,
             items: list[ModuleCoverageCaseUploadItem],
     ) -> dict:
-        """分批上传 Case。已绑定场景在 item 顶层传 api_case_id 和 api_case_revision_id。
+        """分批上传 Case。先上传接口；payload 仅引用 interface_source_key，不传名称、method 或 url。
+
+        已绑定场景在 item 顶层传 api_case_id 和 api_case_revision_id。
 
         同产品跨模块复用使用已有 Case ID 和精确修订 ID，按接口身份核验修订中的目标步骤、
         正式Owner/Consumer及本消费场景自己的场景/断言/覆盖路径证据，无需额外填写步骤ID。
@@ -206,7 +220,7 @@ def register_module_coverage_tools(mcp):
         if name:
             queryset = queryset.filter(name__icontains=name)
         if interface_name:
-            queryset = queryset.filter(interface_name__icontains=interface_name)
+            queryset = queryset.filter(current_snapshot__interface_snapshot__api_info__name__icontains=interface_name)
         if repository_key:
             queryset = queryset.filter(repository_key=repository_key)
         if branch:
@@ -260,7 +274,7 @@ def register_module_coverage_tools(mcp):
             project_product_id=project_product_id,
         ).select_related(
             "project_product", "project_product__project", "module", "scan",
-            "api_info", "api_info__module", "api_info_revision", "module_interface",
+            "api_info", "api_info__module", "api_info__http_config", "module_interface",
         )
         if module_id is not None:
             queryset = queryset.filter(module_id=module_id)
@@ -271,7 +285,9 @@ def register_module_coverage_tools(mcp):
         queryset = ProductModuleService.with_full_paths(queryset, "module")
         queryset = ProductModuleService.with_full_paths(queryset, "api_info__module")
         if name:
-            queryset = queryset.filter(Q(interface_name__icontains=name) | Q(url__icontains=name))
+            queryset = ApiQuerySelector.with_coverage_request_definition(queryset).filter(
+                Q(api_info__name__icontains=name) | Q(definition_url__icontains=name),
+            )
         if api_info_binding_status in ModuleCoverageApiInfoBindingStatus.values:
             queryset = queryset.filter(api_info_binding_status=api_info_binding_status)
         data = ModuleCoverageService.interface_page(
@@ -320,26 +336,22 @@ def register_module_coverage_tools(mcp):
     def preview_module_coverage_interface_binding(
             coverage_interface_id: int,
             api_info_id: int,
-            api_info_revision_id: int | None = None,
     ) -> dict:
         """预览已完成扫描的ApiInfo绑定修正；只校验变更，不改历史快照、Consumer或ApiInfo Owner。"""
         return ok(ModuleCoverageService.preview_interface_binding_correction(
             coverage_interface_id,
             api_info_id,
-            api_info_revision_id,
         ))
 
     @mcp.tool()
     def update_module_coverage_interface_binding(
             coverage_interface_id: int,
             api_info_id: int,
-            api_info_revision_id: int | None = None,
     ) -> dict:
         """通过新的单接口增量快照修正ApiInfo绑定；历史快照只读，重试不会重复生成快照。"""
         return ok(ModuleCoverageService.update_interface_binding(
             coverage_interface_id,
             api_info_id,
-            api_info_revision_id,
             current_user().id,
         ), "ApiInfo绑定已通过增量快照修正")
 
@@ -357,7 +369,7 @@ def register_module_coverage_tools(mcp):
             repository_key=current.repository_key,
             branch=current.branch,
             source_key_hash=current.source_key_hash,
-        ).select_related("scan", "module", "api_info", "api_info_revision").order_by("-id")
+        ).select_related("scan", "module", "api_info", "api_info__http_config").order_by("-id")
         rows, count, page, page_size = paginate_queryset(queryset, page, page_size)
         return ok({
             "items": format_module_coverage_interface_snapshot(rows, many=True),
@@ -494,6 +506,7 @@ def register_module_coverage_tools(mcp):
                                           api_case_revision_id: int | None = None) -> dict:
         """绑定同产品既有ApiCase，不移动Case或更改其他模块绑定。
 
+        同模块也必须实际调用覆盖目标ApiInfo：指定修订检查冻结步骤，未指定时检查编辑态及最终选取修订。
         跨模块新增/更换复用必填 api_case_revision_id；平台按接口身份核验精确修订中的目标步骤。
         同一接口允许多次调用并共同覆盖，逐个校验冻结接口身份，无需指定步骤或场景参数。
         须有正式Owner/Consumer关系和本消费模块独立上传且有效的场景/断言/覆盖路径，不继承Owner完成状态。

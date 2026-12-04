@@ -1,7 +1,6 @@
 import html
 import secrets
 import smtplib
-import string
 
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
@@ -24,8 +23,9 @@ from src.common.exceptions import MangoServerError
 
 
 class UserCredentialService:
-    PASSWORD_LENGTH = 14
-    PASSWORD_SYMBOLS = "!@#$%&*+-_"
+    PASSWORD_LENGTH = 8
+    # 排除手输时容易混淆的 0/o、1/i/l。
+    PASSWORD_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
 
     @staticmethod
     def is_valid_email(value: str | None) -> bool:
@@ -65,17 +65,7 @@ class UserCredentialService:
 
     @classmethod
     def generate_password(cls) -> str:
-        random_source = secrets.SystemRandom()
-        characters = string.ascii_letters + string.digits + cls.PASSWORD_SYMBOLS
-        password = [
-            secrets.choice(string.ascii_lowercase),
-            secrets.choice(string.ascii_uppercase),
-            secrets.choice(string.digits),
-            secrets.choice(cls.PASSWORD_SYMBOLS),
-        ]
-        password.extend(secrets.choice(characters) for _ in range(cls.PASSWORD_LENGTH - len(password)))
-        random_source.shuffle(password)
-        return "".join(password)
+        return "".join(secrets.choice(cls.PASSWORD_ALPHABET) for _ in range(cls.PASSWORD_LENGTH))
 
     @staticmethod
     def _mail_config() -> tuple[str, str, str]:

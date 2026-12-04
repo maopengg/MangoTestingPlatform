@@ -279,7 +279,7 @@ import { reportLoadError } from '@/utils/request/load-error'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
   import { assertionLogOptions } from '../logs-config'
-  import type { MockLogRecord } from '../types'
+  import type { MockLogQuery, MockLogRecord } from '@/api/apitest/mock'
   import type { ModalReturn } from '@arco-design/web-vue'
   import type { MockAssertionMethodOption } from '@/api/apitest/mock'
   import {
@@ -319,14 +319,18 @@ import { reportLoadError } from '@/utils/request/load-error'
     return labels
   })
 
+  type MockLogViewRecord = Omit<MockLogRecord, 'request_data' | 'response_data'> & {
+    request_data: { query?: unknown; headers?: unknown; body?: unknown }
+    response_data: { content_type?: string; headers?: unknown; body?: unknown }
+  }
   const logs = reactive({
     loading: false,
     exporting: false,
     clearing: false,
     detailVisible: false,
     detailLoading: false,
-    items: [] as MockLogRecord[],
-    selected: null as MockLogRecord | null,
+    items: [] as MockLogViewRecord[],
+    selected: null as MockLogViewRecord | null,
     filters: {
       trace_id: '',
       request_path: '',
@@ -360,7 +364,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     const suffix = path === '/' ? '' : path.startsWith('/') ? path : `/${path}`
     return `/${mockKey}${suffix}`
   }
-  function formatLogResultReason(record: MockLogRecord): string {
+  function formatLogResultReason(record: MockLogViewRecord): string {
     if (record.error_message) return `平台异常：${record.error_message}`
     if (record.assertion_passed) return '-'
     const failures = Array.isArray(record.assertion_results)
@@ -377,7 +381,7 @@ import { reportLoadError } from '@/utils/request/load-error'
       })
       .join('；')}`
   }
-  async function openLogDetail(record: MockLogRecord) {
+  async function openLogDetail(record: MockLogViewRecord) {
     if (!active || !props.visible) return
     detailFailed.value = false
     const requestId = ++detailRequest
@@ -409,12 +413,13 @@ import { reportLoadError } from '@/utils/request/load-error'
     await loadLogs(logs.pagination.page || 1)
   }
   function buildLogQuery(includePage = false) {
-    const params: Record<string, unknown> = { id: props.mockId }
+    const params: MockLogQuery = { id: props.mockId }
     if (includePage)
       Object.assign(params, { page: logs.pagination.page, pageSize: logs.pagination.pageSize })
-    Object.entries(logs.filters).forEach(([key, value]) => {
-      if (value !== '' && value !== undefined && value !== null) params[key] = value
-    })
+    for (const key of ['assertion_passed', 'response_status', 'trace_id', 'request_path'] as const) {
+      const value = logs.filters[key]
+      if (value !== '' && value !== undefined && value !== null) Object.assign(params, { [key]: value })
+    }
     return params
   }
   async function loadLogs(page = 1) {

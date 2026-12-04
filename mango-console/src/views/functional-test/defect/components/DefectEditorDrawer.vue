@@ -639,7 +639,8 @@
   async function save() {
     if (!active || !visible.value || saving.value || detailLoading.value || detailError.value)
       return false
-    if (!form.title || defectId(form.project_product) === null || !form.actual_result) {
+    const productId = defectId(form.project_product)
+    if (!form.title || productId === null || !form.actual_result) {
       Message.warning('请填写必填字段')
       return false
     }
@@ -681,8 +682,10 @@
           ...uploads.flatMap((item) => (item.status === 'fulfilled' ? [item.value] : [])),
         ]),
       ]
-      const data: unknown = (
-        await (created ? postFunctionalDefect(payload) : putFunctionalDefect(payload))
+      const data = (
+        await (payload.id === undefined
+          ? postFunctionalDefect({ ...payload, project_product: productId })
+          : putFunctionalDefect({ ...payload, id: payload.id, project_product: productId }))
       ).data
       if (!current(version)) return false
       const id = defectId(defectFields(data).id)

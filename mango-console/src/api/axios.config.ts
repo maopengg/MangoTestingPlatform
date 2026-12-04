@@ -7,7 +7,11 @@ import { markErrorReported, reportLoadError } from '@/utils/request/load-error'
 import { normalizeEmptyListTotal } from '@/utils/request/api-response'
 
 const deploymentConfig: { apiBase?: string; socketURL?: string; storageBase?: string } =
-  typeof window === 'undefined' ? {} : (window as any).__MANGO_CONFIG__ || {}
+  typeof window === 'undefined'
+    ? {}
+    : ((window as Record<string, unknown>).__MANGO_CONFIG__ as
+        | { apiBase?: string; socketURL?: string; storageBase?: string }
+        | undefined) || {}
 
 function currentWebSocketURL(): string {
   if (typeof window === 'undefined') {
@@ -64,7 +68,11 @@ const HTTP_ERROR_MESSAGE_MAP: Record<number, string> = {
   504: '服务响应超时，请稍后重试',
 }
 
-function getHttpErrorMessage(error: any): string {
+interface HttpErrorLike {
+  response?: { status?: number; data?: { msg?: string } }
+}
+
+function getHttpErrorMessage(error: HttpErrorLike): string {
   const status = error.response?.status
   const responseMessage = error.response?.data?.msg
   if (responseMessage) {

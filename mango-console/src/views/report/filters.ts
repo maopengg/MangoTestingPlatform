@@ -1,14 +1,11 @@
+import type { TestSuiteFilters } from '@/api/system/reports/test-suite-types'
 import type { ReportCondition, ReportSearchId, ReportSearchKey } from './config'
 import { normalizeIdSearchValue } from '@/utils/search/id-search'
 
 export type ReportFilterItem = Pick<ReportCondition, 'key' | 'type' | 'multiple'> & {
   value: ReportSearchId | ReportSearchId[] | null
 }
-type QueryKey = 'id' | 'id__in' | 'project_product' | 'module' | 'module__in' | 'tasks_id'
-  | 'tasks__task_group_id__in' | 'status__in' | 'test_env__in' | 'execution_scene__in'
-  | 'execution_scope__in' | 'case_type__in' | 'user__in' | 'tasks__isnull'
-  | 'create_time__gte' | 'create_time__lte' | 'group_execution_id'
-export type ReportFilters = Partial<Record<QueryKey, ReportSearchId | boolean>>
+export type ReportFilters = TestSuiteFilters
 export type ReportRouteQuery = Readonly<Record<string, unknown>>
 
 function id(value: unknown): ReportSearchId | null {

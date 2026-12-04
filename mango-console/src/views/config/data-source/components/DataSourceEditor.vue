@@ -70,7 +70,7 @@
   import { sourceFormFields, sourceDefaultPorts } from '../config'
   import { createSourceDraft, sourcePayload, sourceExtraConfig } from '../form'
   import { useSourceScope } from '../composables/useSourceScope'
-  import type { DataSourceRecord } from '../types'
+  import type { DataSourceRecord } from '@/api/system/resources/data-source'
   defineProps<{ optionsLoading: boolean }>()
   const emit = defineEmits<{ (event: 'saved'): void }>()
   const enumStore = useEnum()
@@ -134,6 +134,7 @@
       version = scope.snapshot(),
       id = editingId.value,
       payload = sourcePayload(draft)
+    if (payload === null) return false
     saving.value = true
     try {
       const response = await (id === null

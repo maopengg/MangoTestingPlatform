@@ -89,6 +89,7 @@
     const token = session,
       id = editingId.value,
       payload = headerPayload(draft)
+    if (!payload) return false
     saving.value = true
     try {
       const response = await (id === null

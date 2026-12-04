@@ -12,6 +12,7 @@ from mangotools.enums import TaskEnum
 from mangotools.exceptions import MangoToolsError
 
 from src.apps.auto_api.enums import MethodEnum
+from src.apps.auto_api.exceptions import TestSuiteStopped
 from src.apps.auto_api.schemas.recovery import is_recovery_step
 from src.apps.auto_api.enums.execution_trace import ApiCaseTraceStepType
 from src.apps.auto_api.models import ApiCaseDetailed, ApiCase, ApiCaseDetailedParameter
@@ -408,14 +409,18 @@ class ApiTestCaseParameterMixin:
                         parent_step_id=retry_parent_id,
                     )
                     try:
-                        parameter_data_factory.cleanup()
+                        from src.apps.data_factory.services.governance.infrastructure import DatasourceInfrastructureService
+                        with DatasourceInfrastructureService.maintenance_scope():
+                            parameter_data_factory.cleanup()
                         self.trace_recorder.finish_step(cleanup_step)
                     except Exception as error:
+                        if isinstance(error, TestSuiteStopped):
+                            raise
                         cleanup_error = error
-                        self.trace_recorder.fail_step(cleanup_step, str(error))
+                        reference = DatasourceInfrastructureService.log_reference(error, 'api_parameter_factory_cleanup')
+                        self.trace_recorder.fail_step(cleanup_step, f'辅助清理未完成，关联编号 {reference}')
                     if cleanup_error:
-                        status = StatusEnum.FAIL.value
-                        error_message = f'场景数据工厂清理失败：{cleanup_error}'
+                        # 保留本次业务结果，但未清理的写入不能借场景重试再次创建。
                         retry_aborted = True
                     automatic_retry = (
                         not cleanup_error and status == StatusEnum.FAIL.value
@@ -471,8 +476,6 @@ class ApiTestCaseParameterMixin:
                         self.trace_recorder.finish_step(retry_step, retry_summary)
                     else:
                         self.trace_recorder.fail_step(retry_step, error_message, retry_summary)
-                    if cleanup_error:
-                        raise cleanup_error
                 if retry_aborted:
                     break
             if status == StatusEnum.FAIL.value:

@@ -80,6 +80,10 @@ class ProtocolPoolRegistry:
                     cls._entries[key] = entry
                     cls._building.discard(key)
                 break
+            from src.apps.data_factory.services.cleanup.cleanup_persistence import CleanupPersistenceService
+            CleanupPersistenceService.check_resource_wait(
+                started, phase=Phase.LOCAL_POOL.value, limit=policy.cleanup_completion_seconds,
+                database_id=target.id, group=group)
             next_log = Timing.diagnose(started, next_log, phase=Phase.LOCAL_POOL,
                                       database_id=target.id, wait_id=wait_id, group=group)
             with Timing.waiting(Phase.LOCAL_POOL):

@@ -4,11 +4,13 @@ from typing import Literal
 
 from django.forms import model_to_dict
 from genson import SchemaBuilder
+from pydantic import StrictBool
 
 from src.apps.auto_api.selectors.querysets import ApiQuerySelector
 from src.apps.auto_api.services.api_case.mutation import ApiCaseAggregateMutationService
 from src.apps.auto_api.services.api_case.mutation_io import ApiCaseParameterMutationService
 from src.apps.auto_api.services.api_case.schema import ApiCaseScenarioSchemaService
+from src.apps.auto_api.services.api_case.parameter_validation import ApiCaseParameterValidationService
 from src.interfaces.mcp.audit import mcp_current_user_id, mcp_with_update_user
 from src.interfaces.mcp.common import ok, paginate_queryset
 from .helper_parts.execution import _find_json_paths
@@ -39,6 +41,7 @@ def register_scenario_tools(mcp):
     def create_api_case_scenario(
             step_id: int,
             name: str,
+            is_test_point: StrictBool,
             error_retry: int | None = None,
             retry_interval: int | None = None,
             allow_failure: bool = False,
@@ -65,6 +68,8 @@ def register_scenario_tools(mcp):
         """给步骤创建一个场景参数。
 
         复杂字段格式见 get_api_case_schema.api_case_scenario_fields。
+        is_test_point 必填且必须是布尔值 true/false，不接受省略或 null：独立业务验证 true，准备/辅助查询/清理 false。仅影响开启后的统计，不影响执行；历史 null/缺字段按 false 的兼容不适用于新写入。
+        随机测试数据通过 list_test_data_methods 查询、evaluate_test_data_expression 试算；多处复用时在 Case front_custom 生成一次，场景引用同一缓存变量。
         优先平台配置：简单/嵌套 JSON 直接填 body_config，动态值用变量/数据方法；取值用提取器，验证用断言。
         仅现有配置无法表达的请求计算或响应解码/派生计算才用 front_func/posterior_func，并说明能力缺口；不得为 JSON 拼装/序列化或原样返回写函数，也不改响应或吞错刷通过。详见 get_api_case_schema.execution_rules.function_usage。
         allow_failure=true 时，场景在全部重试后仍失败会标记为警告并继续执行后续步骤；默认 false。
@@ -89,6 +94,7 @@ def register_scenario_tools(mcp):
         需要失败后也执行的清理逻辑，请放到 API case.posterior_sql 或数据工厂 cleanup，不要依赖场景后置兜底。
         如果 Case 已有已发布版本，必须先调用 preview_modify_published_api_case_impact 并传回 preview_token/confirm_text。
         """
+        ApiCaseParameterValidationService.require_test_point_selection({'is_test_point': is_test_point})
         sql_error = _validate_api_case_sql_datasources(front_sql, posterior_sql)
         if sql_error:
             return fail(sql_error, "DATASOURCE_ALIAS_REQUIRED")
@@ -102,6 +108,7 @@ def register_scenario_tools(mcp):
             "error_retry": error_retry,
             "retry_interval": retry_interval,
             "allow_failure": allow_failure,
+            "is_test_point": is_test_point,
             "headers": headers or [],
             "params": _json_string(params),
             "body_config": body_config,
@@ -143,7 +150,10 @@ def register_scenario_tools(mcp):
     ) -> dict:
         """更新场景参数。fields 使用 ApiCaseDetailedParameter 字段名。
 
+        随机测试数据通过 list_test_data_methods 查询、evaluate_test_data_expression 试算；多处复用时在 Case front_custom 生成一次，场景引用同一缓存变量。
+
         字段格式见 get_api_case_schema.api_case_scenario_fields。fields.headers 非空时会覆盖 API case 的 front_headers。
+        fields.is_test_point：独立业务验证 true，准备/辅助查询/清理 false；修改该字段必须传布尔值，不接受 null；省略保留原值。历史 null 兼容只用于读取，不用于新的 MCP 写入。
         默认开启的请求头无需重复勾选；headers=[] 时使用 Case front_headers，两者都为空时编辑态自动使用产品默认开启项；任何显式选择均不合并上层请求头。
         修改仅作用于编辑态，固定 Case 修订仍使用冻结的请求头快照，其中变量在运行时替换。
         fields.protocol_expectation 可保存协议断言 JSON：inherit_system=true 跟随系统，false 时 checks 仅使用所选检查项，不叠加默认项；详见 schema。普通名称/重试修改不要传此字段，以保留已有协议配置。
@@ -168,6 +178,7 @@ def register_scenario_tools(mcp):
             return fail(sql_error, "DATASOURCE_ALIAS_REQUIRED")
         payload = {"id": scenario_id, **fields}
         payload = _normalize_scenario_payload(payload)
+        ApiCaseParameterValidationService.require_test_point_selection(fields, required=False)
         scenario = ApiQuerySelector.api_case_detailed_parameter().select_related("case_detailed").get(id=scenario_id)
         confirm_error = _require_published_api_case_modify_confirmation(
             scenario.case_detailed.case_id,

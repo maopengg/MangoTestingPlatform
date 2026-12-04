@@ -50,6 +50,30 @@ class ConnectionClosureProofTests(SimpleTestCase):
         self.assertNotIn(key, self.store.values)
         self.assertEqual(self.store.values[f'group:{self.group}:control']['completed'], 1)
 
+    def test_fast_recovery_consumer_visits_es_connection_only_group(self):
+        from src.apps.data_factory.services.recovery.mysql_session_recovery import MysqlSessionRecoveryService
+        self.defer()
+        row = SimpleNamespace(id=10, key=f'group:{self.group}:control',
+            value={'data': self.store.values[f'group:{self.group}:control']})
+        with patch.object(self.store, 'scan', create=True,
+                return_value={'items': [{'key': row.key}], 'next_cursor': None}), \
+                patch('src.apps.system.selectors.runtime_kv.RuntimeKVSelector.entries', return_value=[row]), \
+                patch.object(MysqlSessionRecoveryService, 'recover_group') as mysql_probe:
+            self.assertEqual(MysqlSessionRecoveryService.tick()['recovered'], 1)
+        mysql_probe.assert_not_called()
+        self.assertFalse(self.store.values[row.key]['permits'])
+
+    def test_fast_recovery_does_not_release_expired_connection_without_proof(self):
+        from src.apps.data_factory.services.recovery.mysql_session_recovery import MysqlSessionRecoveryService
+        self.store.now += 301
+        row = SimpleNamespace(id=10, key=f'group:{self.group}:control',
+            value={'data': self.store.values[f'group:{self.group}:control']})
+        with patch.object(self.store, 'scan', create=True,
+                return_value={'items': [{'key': row.key}], 'next_cursor': None}), \
+                patch('src.apps.system.selectors.runtime_kv.RuntimeKVSelector.entries', return_value=[row]):
+            self.assertEqual(MysqlSessionRecoveryService.tick()['recovered'], 0)
+        self.assertIn(self.owner, self.store.values[row.key]['permits'])
+
     def test_actual_worker_process_exit_recovers_persisted_close_not_parent_memory(self):
         import json
         import subprocess

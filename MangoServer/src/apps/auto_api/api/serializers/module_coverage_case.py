@@ -30,6 +30,9 @@ class ModuleCoverageCaseSnapshotSerializer(serializers.ModelSerializer):
 
 
 class ModuleCoverageCaseSerializer(serializers.ModelSerializer):
+    interface_name = serializers.CharField(read_only=True)
+    method = serializers.CharField(read_only=True)
+    url = serializers.CharField(read_only=True)
     project_product = ProjectProductLiteSerializer(read_only=True)
     module = ModuleLiteSerializer(read_only=True)
     api_case_name = serializers.CharField(source="api_case.name", read_only=True, allow_null=True)

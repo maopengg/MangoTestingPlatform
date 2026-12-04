@@ -17,7 +17,6 @@ from rest_framework.viewsets import ViewSet
 from src.apps.auto_api.models import (
     ApiAuthConfig,
     ApiCase,
-    ApiCaseDetailedParameter,
     ApiHeaders,
     ApiInfo,
     ApiPublic,
@@ -48,6 +47,7 @@ from src.apps.test_center.models import (
 )
 from src.apps.test_center.services.reporting.test_suite.summary import TestSuiteSummaryService
 from src.apps.test_center.services.reporting.api_counting import ApiReportCountingService
+from src.apps.auto_api.selectors.test_points import ApiTestPointSelector
 from src.apps.test_center.selectors.statistics import ReportStatisticsSelector
 from src.apps.user.models import UserLogs, User
 from src.apps.user.services.authorization.permission import PermissionMenuService, ProjectProductScopeService
@@ -65,11 +65,11 @@ from src.common.responses.response_msg import (
 class IndexViews(ViewSet):
     """首页api"""
     INDEX_OVERVIEW_CACHE_ACTIONS = frozenset({
-        'case_result_week_sum_v2',
-        'case_sum_v2',
+        'case_result_week_sum_v3',
+        'case_sum_v3',
         'case_run_sum_v3',
         'activity_level_v3',
-        'statistics_v4',
+        'statistics_v5',
         'project_quality_v1',
     })
 
@@ -101,12 +101,12 @@ class IndexViews(ViewSet):
         scope_key = 'all' if allowed_ids is None else ','.join(map(str, sorted(allowed_ids)))
         key = f'index:{action_name}:user:{user_id}:scope:{scope_key}'
         mode = getattr(request, '_api_statistics_by_scenario', None)
-        return f'{key}:api-scenarios:{int(mode)}' if mode is not None else key
+        return f'{key}:api-test-points-v3-floor:{int(mode)}' if mode is not None else key
 
     @staticmethod
     def _api_statistics_mode(request):
         from src.apps.system.services.configuration.system_config import SystemConfigService
-        mode = bool(SystemConfigService.get('API_REPORT_COUNT_BY_SCENARIO', default=True))
+        mode = bool(SystemConfigService.get('API_REPORT_COUNT_BY_SCENARIO', default=False))
         request._api_statistics_by_scenario = mode
         return mode
 
@@ -203,12 +203,12 @@ class IndexViews(ViewSet):
                     'api_count': counts[TestCaseTypeEnum.API.value],
                     'ui_count': counts[TestCaseTypeEnum.UI.value],
                     'pytest_count': counts[TestCaseTypeEnum.PYTEST.value],
-                    'api_label': 'API 场景' if by_scenario else 'API 用例',
+                    'api_label': 'API用例',
                 }
 
             return self._cached_success(
                 request,
-                'case_result_week_sum_v2',
+                'case_result_week_sum_v3',
                 RESPONSE_MSG_0092,
                 build_data,
             )
@@ -224,15 +224,13 @@ class IndexViews(ViewSet):
         # 使用数据库连接上下文管理器确保连接被正确释放
         with db_connection_context():
             by_scenario = self._api_statistics_mode(request)
-            return self._cached_success(request, 'case_sum_v2', RESPONSE_MSG_0093, lambda: [
+            return self._cached_success(request, 'case_sum_v3', RESPONSE_MSG_0093, lambda: [
                 {'value': self._filter_project_product_queryset(request, UiCase.objects.all()).count(),
                  'name': 'UI 用例'},
-                {'value': self._filter_project_product_queryset(
-                    request,
-                    ApiCaseDetailedParameter.objects.all() if by_scenario else ApiCase.objects.all(),
-                    'case_detailed__case__project_product_id' if by_scenario else 'project_product_id',
-                ).count(),
-                 'name': 'API 场景' if by_scenario else 'API 用例'},
+                {'value': ApiTestPointSelector.total(self._filter_project_product_queryset(
+                    request, ApiCase.objects.all())) if by_scenario else self._filter_project_product_queryset(
+                        request, ApiCase.objects.all()).count(),
+                 'name': 'API用例'},
                 {'value': self._filter_project_product_queryset(
                     request,
                     PytestCase.objects.all(),
@@ -433,6 +431,8 @@ class IndexViews(ViewSet):
         @return:
         """
 
+        by_scenario = self._api_statistics_mode(request)
+
         def build_data():
             allowed_product_ids = self._allowed_product_ids(request)
             project_products = ProjectProduct.objects.all()
@@ -452,6 +452,7 @@ class IndexViews(ViewSet):
                 PytestCase.objects.all(),
                 'project_product__project_product_id',
             )
+            api_cases = self._filter_project_product_queryset(request, ApiCase.objects.all())
             return {
                 'uiStats': {
                     'elementCount': self._filter_project_product_queryset(
@@ -479,14 +480,7 @@ class IndexViews(ViewSet):
                     'interfaceCount': self._filter_project_product_queryset(
                         request, ApiInfo.objects.all()
                     ).count(),
-                    'caseCount': self._filter_project_product_queryset(
-                        request, ApiCase.objects.all()
-                    ).count(),
-                    'scenarioCount': self._filter_project_product_queryset(
-                        request,
-                        ApiCaseDetailedParameter.objects.all(),
-                        'case_detailed__case__project_product_id',
-                    ).count(),
+                    'caseCount': ApiTestPointSelector.total(api_cases) if by_scenario else api_cases.count(),
                     'publicCount': self._filter_project_product_queryset(
                         request, ApiPublic.objects.all()
                     ).count(),
@@ -557,7 +551,7 @@ class IndexViews(ViewSet):
 
         return self._cached_success(
             request,
-            'statistics_v4',
+            'statistics_v5',
             RESPONSE_MSG_0092,
             build_data,
         )

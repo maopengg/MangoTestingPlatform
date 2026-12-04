@@ -229,7 +229,9 @@ import { getApiPublic } from '@/api/apitest/public'
     }
     const token = session,
       id = editingId.value,
-      payload = publicPayload(draft)
+      input = publicPayload(draft)
+    if (input.type === null) return false
+    const payload = { ...input, type: input.type }
     saving.value = true
     try {
       const response = await (id === null

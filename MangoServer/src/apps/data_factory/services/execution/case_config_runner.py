@@ -120,8 +120,12 @@ class DataFactoryCaseConfigRunner:
             values[key] = deepcopy(payload[field.name])
         return DataFactoryCaseConfig(**values)
 
-    def cleanup(self):
-        self.start_cleanup_observations()
+    def cleanup(self, *, wait_for_completion=True):
+        handed_off = self.start_cleanup_observations()
+        if not wait_for_completion and handed_off:
+            # 只交接已经落库的原任务；SQL依赖顺序已确认，ES仍由消费者完整观察。
+            self.logger.info('用例工厂辅助清理已交接，最终结果请查看原工厂执行记录')
+            return
         failures = []
         for execution_id in self.auto_cleanup_execution_ids:
             try:
@@ -163,7 +167,7 @@ class DataFactoryCaseConfigRunner:
         owner = DataFactoryCleanupScheduleService.current_owner()
         if owner is None:
             # 无报告执行仍走同步清理，不借用 scheduler 或创建后台清理线程。
-            return
+            return False
         for execution_id in self.auto_cleanup_execution_ids:
             try:
                 execution = DataFactoryExecution.objects.get(id=execution_id)
@@ -180,7 +184,8 @@ class DataFactoryCaseConfigRunner:
                 # 不在准备阶段重试删除；统一收尾路径保留失败证据并汇总所有执行。
                 self.logger.warning(f'工厂清理阶段交接未完成，execution_id:{execution_id}，错误:{error}')
                 # 无法确认前一 SQL 阶段终态时，不得提前调度后续执行。
-                break
+                return False
+        return True
 
     def replace_value(self, value):
         if isinstance(value, str):
