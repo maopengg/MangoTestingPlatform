@@ -142,6 +142,7 @@ class ApiCaseStepService:
             operator_id: int | None = None,
             pinned_api_info_revision_id: int | None = None,
             execution_config: dict | None = None,
+            is_test_point: bool = False,
     ) -> ApiCaseStepCreateResult:
         cls.validate_project(case_id, api_info_id)
         config = ApiStepExecutionConfig.parse_config(
@@ -164,6 +165,7 @@ class ApiCaseStepService:
             case_detailed=step,
             update_user_id=operator_id,
             name=api_info.name,
+            is_test_point=is_test_point,
             headers=[],
             params=api_info.params,
             body_config=api_info.body_config,

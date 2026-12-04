@@ -223,6 +223,12 @@ class TestSuiteExecutionResultService:
         ]:
             return counter
         result_data = cls.get_result_data(detail)
+        if ApiReportCountingService.test_point_mode(detail):
+            if ApiReportCountingService.metadata(detail).get('api_test_point_fallback') is True:
+                return ApiReportCountingService.test_point_counter(detail, result_data)
+            if isinstance(result_data, dict) and result_data.get('__summary_skipped__'):
+                return ApiReportCountingService.metadata(detail).get('api_test_point_counter') or counter
+            return ApiReportCountingService.test_point_counter(detail, result_data)
         if isinstance(result_data, dict) and result_data.get('__summary_skipped__'):
             return ApiReportCountingService.counter(detail, cls.count_by_detail_fields(detail))
         if not result_data:
@@ -516,7 +522,8 @@ class TestSuiteExecutionResultService:
         _, previous_meta = cls.unpack_summary_data(detail.summary_data)
         meta = dict(summary_meta or {})
         for key in ('execution_control', 'termination', 'worker_owner', 'resource_wait', 'dispatch_started_at',
-                    'api_count_by_scenario', 'api_scene_count', 'recovery_history'):
+                    'api_count_by_scenario', 'api_scene_count', 'recovery_history',
+                    'api_counting_version', 'api_test_point_ids', 'api_test_point_count', 'api_test_point_fallback'):
             if isinstance(previous_meta, dict) and key in previous_meta:
                 meta[key] = previous_meta[key]
         if getattr(detail, 'type', None) == TestCaseTypeEnum.API.value:
@@ -527,6 +534,8 @@ class TestSuiteExecutionResultService:
             meta['api_scene_count'] = max(int(planned or 1), observed, 1)
             meta['api_scene_counter'] = ApiReportCountingService.scene_counter(
                 detail.status, summary_data, meta['api_scene_count'])
+            if ApiReportCountingService.test_point_version(detail):
+                meta['api_test_point_counter'] = ApiReportCountingService.test_point_counter(detail, summary_data)
         detail.summary_data = cls.pack_summary_data(summary_data, meta)
         detail.save(update_fields=['summary_data', 'update_time'])
 

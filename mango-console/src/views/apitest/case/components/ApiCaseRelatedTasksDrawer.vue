@@ -43,7 +43,7 @@
         >
           <template #cell="{ record }">
             <span>{{
-              (record.timing_strategies || []).map((item: any) => item.name).join('、') || '-'
+              (record.timing_strategies || []).map((item: Record<string, unknown>) => String(item.name)).join('、') || '-'
             }}</span>
           </template>
         </a-table-column>

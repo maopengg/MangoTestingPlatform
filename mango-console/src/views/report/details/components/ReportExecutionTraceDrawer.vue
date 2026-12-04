@@ -50,6 +50,7 @@ import { reportLoadError } from '@/utils/request/load-error'
 
   import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
+  import type { ReportTraceQuery } from '@/api/system/reports/test-suite-detail-types'
   import { getSystemTestSuiteDetailsExecutionTrace } from '@/api/system/reports/test-suite-details'
   import { useUserStoreContext } from '@/store/modules/user'
   import { useEnum } from '@/store/modules/get-enum'
@@ -57,7 +58,7 @@ import { reportLoadError } from '@/utils/request/load-error'
   import {
     formatTraceSummary, parseReportTrace, reportTraceQuery, traceAncestors, traceNodeClass,
     traceSourceText, traceStatusText,
-    type ReportTrace, type ReportTraceNode, type ReportTraceQuery,
+    type ReportTrace, type ReportTraceNode,
   } from '../execution-trace'
 
   const props = defineProps<{ reportId: string }>()
@@ -113,7 +114,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     const task = Promise.resolve().then(async () => {
       try {
         if (!isCurrent()) return
-        const response: unknown = await getSystemTestSuiteDetailsExecutionTrace({ ...snapshot, include_list: true })
+        const response = await getSystemTestSuiteDetailsExecutionTrace({ ...snapshot, include_list: true })
         if (!isCurrent()) return
         const result = parseReportTrace(response, snapshot)
         trace.value = result.trace

@@ -132,7 +132,7 @@ import { reportLoadError } from '@/utils/request/load-error'
   import JsonDisplay from '@/components/display/JsonDisplay.vue'
   import { useEvaluationEnums } from './useEvaluationEnums'
   import { useEvaluationScope } from '../composables/useEvaluationScope'
-  import type { ExecutionRecord, ItemResult, ResultPage } from '../types'
+  import type { ExecutionRecord, ItemResult } from '../types'
   const props = defineProps<{
     caseId: number
     executionId: number
@@ -202,7 +202,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     executionLoading.value = true
     executionError.value = false
     try {
-      const response: { data?: ExecutionRecord | null } = await getCaseExecution(
+      const response = await getCaseExecution(
         props.caseId,
         props.executionId
       )
@@ -231,7 +231,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     detailLoading.value = true
     detailError.value = false
     try {
-      const response: { data?: ItemResult | null } = await getCaseExecutionItem(
+      const response = await getCaseExecutionItem(
         props.caseId,
         props.executionId,
         id
@@ -257,7 +257,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     itemsLoading.value = true
     listError.value = false
     try {
-      const response: ResultPage<ItemResult> = await getCaseExecutionItems(
+      const response = await getCaseExecutionItems(
         props.caseId,
         props.executionId,
         { page: nextPage, pageSize: 20 }

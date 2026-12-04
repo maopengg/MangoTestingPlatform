@@ -46,13 +46,13 @@ import { reportLoadError } from '@/utils/request/load-error'
   import { getFormItems } from '@/utils/forms/values'
   import { createConditionItems, requestMethodOptions, tableColumns, tableScrollX } from './config'
   import { getUserName } from '@/api/user/user'
-  import { getUserLogs } from '@/api/user/user-logs'
+  import { getUserLogs, type UserLogQuery } from '@/api/user/user-logs'
   import { useEnum } from '@/store/modules/get-enum'
   import useUserStore from '@/store/modules/user'
   import usePermissionStore from '@/store/modules/permission'
   import { getEnumTagColor } from '@/utils/formatting/business-format'
   import { parseLogOptions, parseUserLogOptions, parseUserLogs, userLogQuery } from './log-records'
-  import type { LogOption, UserLogQuery, UserLogRecord } from './log-records'
+  import type { LogOption, UserLogRecord } from './log-records'
 
   const route = useRoute(), user = useUserStore(), permission = usePermissionStore(), pagePath = route.path, enumStore = useEnum()
   const conditionItems = createConditionItems(), rows = ref<UserLogRecord[]>([]), listLoading = ref(true), listError = ref('')

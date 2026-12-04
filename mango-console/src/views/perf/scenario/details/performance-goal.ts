@@ -1,5 +1,6 @@
 import { createDefaultPerformanceGoal } from './config'
-import type { PerformanceGoal, PerformanceGoalDraft, PerformanceGoalPayload, PerformanceGoalTemplateKey } from './types'
+import type { PerformanceGoalPayload, PerformanceGoalTemplateKey } from '../../../../api/perf/scenario-types'
+import type { PerformanceGoal, PerformanceGoalDraft } from './types'
 
 function numericGoal(value: unknown, label: string, min: number, max = Infinity): number {
   const number = typeof value === 'number'

@@ -150,7 +150,6 @@ class ApiInfoMutationService:
             raise AutoApiError(AUTO_API_DYNAMIC_ERROR, value=(url_error,))
         duplicate = ApiInfoConfigService.find_duplicate_api_config(
             project_product_id=project_product_id,
-            module_id=module_id,
             url=url,
             method=method,
             protocol_type=protocol_type,
@@ -207,6 +206,8 @@ class ApiInfoMutationService:
             instance = save_model(ApiInfo, payload)
         except ModelMutationValidationError as error:
             raise AutoApiError(SAVE_VALIDATION_FAILED, value=(error.errors,)) from error
+        if instance.protocol_type == ApiProtocolTypeEnum.MCP.value:
+            runtime_config = ApiInfoRuntimeService.merge_editing_payload(instance, runtime_config)
         ApiInfoRuntimeService.apply_payload(instance, runtime_config)
         ApiInfoRuntimeService.sync_protocol_config(instance)
         if record_config:

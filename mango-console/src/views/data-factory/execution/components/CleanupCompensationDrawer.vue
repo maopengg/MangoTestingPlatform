@@ -53,12 +53,13 @@
   import { postDataFactoryExecutionCleanup } from '@/api/data-factory'
   import { useExecutionScope } from '../composables/useExecutionScope'
   import type { JsonValue } from '../types'
+  import type { DataFactoryCompensationPreview } from '@/api/data-factory/types'
 
   const emit = defineEmits<{ (event: 'completed'): void }>()
   const visible = ref(false),
     busy = ref(false)
   const form = reactive({ reason: '', lineage: '' })
-  const confirmation = ref<Record<string, JsonValue> | null>(null)
+  const confirmation = ref<DataFactoryCompensationPreview | null>(null)
   let target: { execution_id: number; item_id: number; snapshot_index: number } | null = null
   let generation = 0
   const scope = useExecutionScope(close)
@@ -119,9 +120,9 @@
           : { preview_token: token?.preview_token, confirm_text: token?.confirm_text }),
       })
       if (current !== generation || !scope.current(version) || !visible.value) return
-      if (previewOnly) confirmation.value = response.data
+      if (previewOnly) confirmation.value = response.data && 'preview_token' in response.data ? response.data : null
       else {
-        if (response.data?.fail) Message.warning('补偿尚未完成，请查看清理明细和历史记录')
+        if (response.data && 'fail' in response.data && response.data.fail) Message.warning('补偿尚未完成，请查看清理明细和历史记录')
         else Message.success('原执行资源已完成清理验证')
         emit('completed')
         close()

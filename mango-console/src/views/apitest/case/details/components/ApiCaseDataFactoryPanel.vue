@@ -5,5 +5,5 @@
 </template>
 
 <script setup lang="ts">
-  defineProps<{ active: boolean; data: any }>()
+  defineProps<{ active: boolean; data: Record<string, unknown> }>()
 </script>

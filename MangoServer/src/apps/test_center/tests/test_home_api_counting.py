@@ -20,7 +20,7 @@ from src.apps.test_center.services.reporting.test_suite.summary import TestSuite
 
 class HomeApiCountingTests(SimpleTestCase):
     def rows(self):
-        return [
+        rows = [
             {'type': TestCaseTypeEnum.API.value, 'case_sum': 4, 'status': TaskEnum.FAIL.value,
              'success': 3, 'fail': 1, 'warning': 0, 'create_time': datetime(2026, 11, 16)},
             {'type': TestCaseTypeEnum.API.value, 'case_sum': 4, 'status': TaskEnum.SUCCESS.value,
@@ -28,6 +28,11 @@ class HomeApiCountingTests(SimpleTestCase):
             {'type': TestCaseTypeEnum.UI.value, 'case_sum': 2, 'status': TaskEnum.SUCCESS.value,
              'success': 2, 'fail': 0, 'warning': 0, 'create_time': datetime(2026, 11, 16)},
         ]
+        for row in rows:
+            if row['type'] == TestCaseTypeEnum.API.value:
+                row.update(statistics_counting_version=2, statistics_test_point_count=4,
+                           statistics_test_point_counter={key: row[key] for key in ('success', 'fail', 'warning')})
+        return rows
 
     def test_history_projection_changes_totals_and_rates_without_mutating_report_rows(self):
         original = self.rows()
@@ -38,18 +43,20 @@ class HomeApiCountingTests(SimpleTestCase):
         self.assertEqual(original[0]['case_sum'], 4)
         self.assertEqual(original[0]['success'], 3)
 
-    def test_case_report_can_expand_back_to_scenes_from_small_counter_snapshot(self):
+    def test_case_report_can_expand_back_to_test_points_from_small_counter_snapshot(self):
         row = {**self.rows()[0], 'case_sum': 1, 'success': 0, 'fail': 1,
                'statistics_api_mode': False, 'statistics_scene_count': 4,
                'statistics_scene_counter': {'success': 3, 'fail': 1, 'warning': 0}}
         projected = next(Counting.statistics_rows([row], True))
         self.assertEqual((projected['case_sum'], projected['success'], projected['fail']), (4, 3, 1))
 
-    def test_legacy_case_report_expands_from_summary_only_and_missing_evidence_does_not_invent_scenes(self):
+    def test_legacy_case_report_without_test_point_evidence_is_not_projected(self):
         row = {**self.rows()[0], 'case_sum': 1, 'statistics_api_mode': False,
                'statistics_legacy_children': [{'status': 1}] * 3 + [{'status': 0}]}
+        for key in ('statistics_counting_version', 'statistics_test_point_count', 'statistics_test_point_counter'):
+            row.pop(key)
         projected = next(Counting.statistics_rows([row], True))
-        self.assertEqual((projected['case_sum'], projected['success'], projected['fail']), (4, 3, 1))
+        self.assertEqual((projected['case_sum'], projected['success'], projected['fail']), (1, 0, 1))
         row['statistics_legacy_children'] = None
         self.assertEqual(next(Counting.statistics_rows([row], True))['case_sum'], 1)
         row.update(status=TaskEnum.SUCCESS.value, success=1, fail=0)
@@ -58,7 +65,7 @@ class HomeApiCountingTests(SimpleTestCase):
 
     def test_case_mode_does_not_count_partial_success_as_a_completed_case(self):
         for status, expected in ((TaskEnum.PROCEED.value, 'proceed'), (TaskEnum.STAY_BEGIN.value, 'stay_begin'),
-                                 (TaskEnum.INFRASTRUCTURE_BLOCKED.value, 'blocked')):
+                                 (TaskEnum.INFRASTRUCTURE_BLOCKED.value, 'fail')):
             row = {**self.rows()[0], 'status': status, 'fail': 0}
             counts = Summary.execution_status_counts_from_rows(Counting.statistics_rows([row], False))
             self.assertEqual(counts[expected], 1)
@@ -73,8 +80,8 @@ class HomeApiCountingTests(SimpleTestCase):
         self.assertNotIn('summary_data', qs.query.values_select)
         connection = DatabaseWrapper({'NAME': ':memory:'}, alias='statistics-compile-only')
         sql, params = qs.query.get_compiler(connection=connection).as_sql()
-        self.assertIn('CASE WHEN', sql)
-        self.assertTrue(any('api_scene_counter' in str(value) for value in params))
+        self.assertNotIn('children', str(params))
+        self.assertTrue(any('api_test_point_counter' in str(value) for value in params))
 
     def test_weekly_and_seven_day_endpoints_use_current_mode_and_separate_cached_results(self):
         request = SimpleNamespace(user=SimpleNamespace(user_obj=SimpleNamespace(id=7)))
@@ -88,12 +95,12 @@ class HomeApiCountingTests(SimpleTestCase):
                 patch('src.apps.test_center.api.views.index.cache.get', side_effect=cached.get), \
                 patch('src.apps.test_center.api.views.index.cache.set', side_effect=lambda key, value, timeout: cached.update({key: value})):
             cases = IndexViews().case_result_week_sum(request).data['data']
-            self.assertEqual((sum(cases['api_count']), cases['api_label']), (2, 'API 用例'))
+            self.assertEqual((sum(cases['api_count']), cases['api_label']), (2, 'API用例'))
             counts = IndexViews().case_run_sum(request).data['data']
             self.assertEqual((counts['total'], counts['final_pass_rate']), (4, 75.0))
             mode['value'] = True
             scenes = IndexViews().case_result_week_sum(request).data['data']
-            self.assertEqual((sum(scenes['api_count']), scenes['api_label']), (8, 'API 场景'))
+            self.assertEqual((sum(scenes['api_count']), scenes['api_label']), (8, 'API用例'))
             counts = IndexViews().case_run_sum(request).data['data']
             self.assertEqual((counts['total'], counts['final_pass_rate']), (10, 90.0))
             self.assertEqual(len(cached), 4)
@@ -101,10 +108,45 @@ class HomeApiCountingTests(SimpleTestCase):
     def test_asset_pie_uses_case_table_when_disabled_and_scenario_table_when_enabled(self):
         request = SimpleNamespace()
         values = {UiCase: 2, PytestCase: 3, ApiCase: 5, ApiCaseDetailedParameter: 20}
-        for mode, expected, label in ((False, 5, 'API 用例'), (True, 20, 'API 场景')):
+        for mode, expected in ((False, 5), (True, 20)):
             with self.subTest(mode=mode), \
                     patch('src.apps.system.services.configuration.system_config.SystemConfigService.get', return_value=mode), \
                     patch.object(IndexViews, '_filter_project_product_queryset', side_effect=lambda req, qs, *args: SimpleNamespace(count=lambda: values[qs.model])), \
+                    patch('src.apps.test_center.api.views.index.ApiTestPointSelector.total', return_value=20), \
                     patch.object(IndexViews, '_cached_success', side_effect=lambda req, key, msg, builder: builder()):
                 result = IndexViews().case_sum(request)
-                self.assertEqual(result[1], {'value': expected, 'name': label})
+                self.assertEqual(result[1], {'value': expected, 'name': 'API用例'})
+
+    def test_asset_card_uses_current_counting_mode_without_separate_scenario_metric(self):
+        request = SimpleNamespace(user=SimpleNamespace(user_obj=SimpleNamespace(id=7)))
+        cached = {}
+        mode = {'value': False}
+        with patch('src.apps.system.services.configuration.system_config.SystemConfigService.get', side_effect=lambda *a, **kw: mode['value']), \
+                patch('src.apps.system.services.configuration.system_config.SystemConfigService.get_ranged_int', return_value=60), \
+                patch.object(IndexViews, '_allowed_product_ids', return_value=None), \
+                patch.object(QuerySet, 'count', return_value=5), \
+                patch('src.apps.test_center.api.views.index.ApiTestPointSelector.total', return_value=20) as total, \
+                patch('src.apps.test_center.api.views.index.cache.get', side_effect=cached.get), \
+                patch('src.apps.test_center.api.views.index.cache.set', side_effect=lambda key, value, timeout: cached.update({key: value})):
+            cases = IndexViews().statistics(request).data['data']
+            self.assertEqual(cases['apiStats']['caseCount'], 5)
+            self.assertNotIn('scenarioCount', cases['apiStats'])
+            total.assert_not_called()
+            mode['value'] = True
+            points = IndexViews().statistics(request).data['data']
+            self.assertEqual(points['apiStats']['caseCount'], 20)
+            self.assertNotIn('scenarioCount', points['apiStats'])
+            total.assert_called_once()
+            self.assertEqual(points['uiStats'], cases['uiStats'])
+            self.assertEqual(points['pytestStats'], cases['pytestStats'])
+            self.assertEqual(len(cached), 2)
+
+    def test_asset_floor_and_parameter_groups_share_one_aggregate_query(self):
+        from unittest.mock import MagicMock
+        from src.apps.auto_api.selectors.test_points import ApiTestPointSelector
+        cases = MagicMock()
+        cases.annotate.return_value.values.return_value.iterator.return_value = iter([
+            {'test_points': 0, 'parametrize': []}, {'test_points': 0, 'parametrize': [{}, {}, {}]},
+            {'test_points': 2, 'parametrize': [{}, {}]}])
+        self.assertEqual(ApiTestPointSelector.total(cases), 8)
+        cases.annotate.assert_called_once()

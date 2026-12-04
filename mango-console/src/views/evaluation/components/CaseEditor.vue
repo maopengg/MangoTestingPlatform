@@ -442,6 +442,8 @@ import { reportLoadError } from '@/utils/request/load-error'
   import MangoJsonEditDrawer from '@/components/editors/MangoJsonEditDrawer.vue'
   import CodeEditor from '@/components/editors/CodeEditor.vue'
   import useUserStore from '@/store/modules/user'
+  import type { EvaluationCaseConfig } from '@/api/evaluation/case-types'
+  import { cloneDatasetConfig } from '../dataset/workflow'
   import { createCaseForm, leafId, evaluationRows as rows } from '../case/form'
   import type {
     CaseForm,
@@ -680,7 +682,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     if (!props.embedded) dialog.value?.show()
     try {
       const [recordResponse, catalogResponse]: [
-        { data: EvaluationCaseRecord | null },
+        { data: EvaluationCaseRecord | null | undefined },
         EvaluationRows<GraderCatalogEntry>
       ] = await Promise.all([
         props.embedded && allowInitialSnapshot && props.initialRecord?.id === id
@@ -718,12 +720,10 @@ import { reportLoadError } from '@/utils/request/load-error'
         if (current !== generation) return
         if (leafId(form.project_product) === leafId(product) && !form.module) form.module = module
       }
-      config.value = JSON.parse(
-        JSON.stringify(
-          props.embedded && record?.config && Object.keys(record.config).length
-            ? normalizeCaseInput(record.config)
-            : defaultCaseConfig()
-        )
+      config.value = cloneDatasetConfig(
+        props.embedded && record?.config?.target && Object.keys(record.config).length
+          ? normalizeCaseInput(record.config)
+          : defaultCaseConfig()
       )
       targetModule.value = null
       config.value.ai ||= {
@@ -964,7 +964,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     }
   }
   function buildPayload() {
-    const snapshot: CaseConfig = JSON.parse(JSON.stringify(config.value))
+    const snapshot = cloneDatasetConfig(config.value)
     if (props.embedded)
       return { id: form.id, dataset_version: form.dataset_version || null, config: snapshot }
     return {
@@ -1028,7 +1028,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     const value = buildPayload(),
       current = generation,
       error = validationError(value)
-    if (error) {
+    if (error || value.id === undefined) {
       saveError.value = error
       return false
     }
@@ -1036,7 +1036,22 @@ import { reportLoadError } from '@/utils/request/load-error'
     saveError.value = ''
     const task = (async () => {
       try {
-        await updateEvaluationCase(value)
+        const { id, project_product, config: snapshot, ...metadata } = value
+        if (id === undefined) return false
+        if (snapshot) {
+          const { min_valid_rate, min_effect_pass_rate } = snapshot.grading.aggregation
+          if (min_valid_rate === null || min_effect_pass_rate === null) return false
+          const config: EvaluationCaseConfig = {
+            ...snapshot,
+            grading: {
+              ...snapshot.grading,
+              aggregation: { ...snapshot.grading.aggregation, min_valid_rate, min_effect_pass_rate },
+            },
+          }
+          await updateEvaluationCase({ ...value, id, config })
+        } else if (project_product) {
+          await updateEvaluationCase({ ...metadata, id, project_product })
+        }
         if (current !== generation) return false
         baseline.value = JSON.stringify(value)
         emit('saved', {
@@ -1070,13 +1085,14 @@ import { reportLoadError } from '@/utils/request/load-error'
     try {
       const value = buildPayload(),
         error = validationError(value)
-      if (error) {
+      if (error || !value.project_product || !value.name) {
         Message.warning(error)
         return
       }
       saving.value = true
       const current = generation
-      await createEvaluationCase(value)
+      const { config: _config, ...metadata } = value
+      await createEvaluationCase({ ...metadata, name: value.name, project_product: value.project_product })
       if (current === generation && active) {
         emit('saved')
         dialog.value?.close()

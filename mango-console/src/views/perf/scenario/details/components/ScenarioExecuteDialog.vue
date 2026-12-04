@@ -207,6 +207,7 @@
         return false
       }
       const payload = executionPayload(draft)
+      if (payload.test_env === undefined) return false
       if (!(await props.saveConfiguration(isCurrent)) || !isCurrent()) return false
       // 保存可能改变负载和节点策略，执行前重新校验这次选择的容量。
       let fresh: ExecutorPreflight

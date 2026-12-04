@@ -31,7 +31,16 @@
 </template>
 
 <script lang="ts">
-  import { computed, defineComponent, toRef, PropType } from 'vue'
+  import { computed, defineComponent, toRef, PropType, type Ref } from 'vue'
+
+  interface TableFooterPagination {
+    page: number
+    pageSize: number
+    pageSizes?: unknown[]
+    showSizePicker?: boolean
+    pageCount?: number
+    onChange: () => void
+  }
 
   export default defineComponent({
     name: 'TableFooter',
@@ -59,25 +68,25 @@
       },
     },
     setup(props) {
-      const pagination = toRef(props, 'pagination')
+      const pagination = toRef(props, 'pagination') as Ref<TableFooterPagination>
       const isBordered = computed(() => props.bordered)
       const innerPosition = computed(() => {
         return 'justify-' + props.position
       })
 
       function onChange(page: number) {
-        ;(pagination as any).value.page = page
-        ;(pagination as any).value.onChange()
+        pagination.value.page = page
+        pagination.value.onChange()
       }
 
       function onPageSizeChange(pageSize: number) {
-        ;(pagination as any).value.page = 1
-        ;(pagination as any).value.pageSize = pageSize
-        ;(pagination as any).value.onChange()
+        pagination.value.page = 1
+        pagination.value.pageSize = pageSize
+        pagination.value.onChange()
       }
 
       function refresh() {
-        ;(pagination as any).value.onChange()
+        pagination.value.onChange()
       }
 
       return {

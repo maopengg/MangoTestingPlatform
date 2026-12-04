@@ -32,19 +32,5 @@ export interface UserOption {
   value: number | string
   label: string
 }
-export interface RelatedTask {
-  relation_key: string
-  relation_type: 'manual' | 'automatic'
-  task_id: number
-  task_name: string
-  task_detail_id?: number
-  project_product_id?: number
-  module_id?: number | null
-  module_name?: string
-  timing_strategies?: Array<{ name: string }>
-  case_people_name?: string
-  status: number
-  matching_test_envs?: number[]
-  execution_scenes?: string[]
-}
+export type RelatedTask = import('@/api/apitest/case-types').ApiCaseRelatedTask
 export type TaskBindingItem = ApiCaseBatchRunRequestItem

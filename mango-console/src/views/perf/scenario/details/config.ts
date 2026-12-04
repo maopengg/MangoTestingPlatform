@@ -1,4 +1,5 @@
-import type { LoadConfiguration, LoadProfile, LoadType, PerformanceGoal, ScenarioExecutionDraft, ScenarioForm } from './types'
+import type { LoadConfiguration, LoadProfile, LoadType } from '../../../../api/perf/scenario-types'
+import type { PerformanceGoal, ScenarioExecutionDraft, ScenarioForm } from './types'
 
 export const performanceGoalTemplateOptions = [
   { label: '系统推荐模板', value: 'recommended' },

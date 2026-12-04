@@ -181,6 +181,7 @@
   import { getUserName } from '@/api/user/user'
   import { formatProjectProductPath } from '@/utils/formatting/business-format'
   import { deleteFunctionalPlan, getFunctionalPlans } from '@/api/functional-test'
+  import type { FunctionalPlanQuery } from '@/api/functional-test/plan-types'
   import type { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
   import PlanEditor from './components/PlanEditor.vue'
   import { planColumns } from './config'
@@ -210,7 +211,7 @@
     status: [] as Array<number | string>,
   })
   const navigationProjectProduct = ref<number | null>(null)
-  const appliedQuery = shallowRef<Record<string, unknown>>({})
+  const appliedQuery = shallowRef<FunctionalPlanQuery>({})
   const identityKey = computed(() =>
     JSON.stringify([user.userId, user.roleId, user.token, user.selected_environment])
   )
@@ -304,7 +305,7 @@
     }
   }
   function search() {
-    const query: Record<string, unknown> = {}
+    const query: FunctionalPlanQuery = {}
     if (navigationProjectProduct.value !== null)
       query.project_product = navigationProjectProduct.value
     if (filters.name !== '') query.name = filters.name

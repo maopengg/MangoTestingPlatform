@@ -310,7 +310,8 @@ import { reportLoadError } from '@/utils/request/load-error'
     performanceGoalToPayload,
     performanceGoalValidationMessage,
   } from './performance-goal'
-  import type { LoadConfiguration, LoadConfigurationChange, PerformanceGoalDraft, PerformanceGoalTemplateKey, ScenarioConfigurationRecord, ScenarioForm, SourceCaseRelease } from './types'
+  import type { LoadConfiguration, PerformanceGoalTemplateKey } from '../../../../api/perf/scenario-types'
+  import type { LoadConfigurationChange, PerformanceGoalDraft, ScenarioConfigurationRecord, ScenarioForm, SourceCaseRelease } from './types'
 
   const route = useRoute()
   const router = useRouter()
@@ -545,13 +546,15 @@ import { reportLoadError } from '@/utils/request/load-error'
     const context = captureContext()
     if (!context || saving.value || loading.value || refreshBeforeWrite.value || form.version === null) return false
     if (!validateLocal()) return false
+    const releaseId = form.source_case_release_id
+    if (releaseId === undefined) return false
     pendingSaveVersion = context.version
     saving.value = true
     try {
       const version = form.version
       const response = await savePerfScenarioConfiguration(context.id, {
         version,
-        source_case_release_id: form.source_case_release_id,
+        source_case_release_id: releaseId,
         base: {
           name: form.name,
           default_executor_count: form.default_executor_count,

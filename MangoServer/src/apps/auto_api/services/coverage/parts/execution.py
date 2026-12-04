@@ -165,6 +165,8 @@ class ModuleCoverageExecutionMixin:
             item.api_case_revision = (
                 api_case.revisions.filter(id=executed_revision_id).first() if executed_revision_id else None
             ) or api_case.revisions.order_by("-revision_no").first()
+        if api_case.module_id == item.module_id and item.api_case_revision is not None:
+            ModuleCoverageCaseBindingService.validate_target(api_case.id, item.api_case_revision, interface)
         item.status = ModuleCoverageCaseStatus.COMPLETED
         item.execution_result = execution_result or ModuleCoverageExecutionResult.NOT_EXECUTED
         item.save(update_fields=[

@@ -39,7 +39,7 @@ export const constantRoutes = [
     children: [
       {
         path: '/redirect/:path(.*)*',
-        component: (): any => import('@/views/redirect/index.vue'),
+        component: () => import('@/views/redirect/index.vue'),
       },
     ],
   },

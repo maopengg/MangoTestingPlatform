@@ -348,7 +348,9 @@ import { reportLoadError } from '@/utils/request/load-error'
     saving.value = true
     try {
       checkBindingResponse(
-        await (editing ? putPytestProduct(payload) : postPytestProductImport(payload))
+        await (editing && record.value
+          ? putPytestProduct({ ...payload, id: record.value.id })
+          : postPytestProductImport(payload))
       )
       if (!current(window)) return false
       close()

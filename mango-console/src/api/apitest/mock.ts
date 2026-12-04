@@ -1,3 +1,6 @@
+import type { ProductCatalogRecord } from '@/api/system/projects/catalog-types'
+import type { UserReference } from '@/api/user/profile-types'
+import type { JsonObject, JsonValue } from '@/types/apitest/case'
 import { deleted, get, post, put } from '@/api/http'
 import request, { baseURL } from '@/api/axios.config'
 
@@ -62,12 +65,74 @@ export interface MockConfigPayload {
   }
 }
 
-export function getMockConfigs(data: Record<string, unknown>) {
-  return get({ url: '/api/mock/config', data: () => data })
+export interface MockConfigRecord extends MockConfigPayload {
+  id: number
+  project_product: number
+  update_user: number | null
+  create_time: string
+  update_time: string
+}
+export interface MockListRecord extends Omit<MockConfigRecord, 'config' | 'project_product' | 'update_user'> {
+  project_product: ProductCatalogRecord
+  update_user: UserReference | null
+  method_name: string
+}
+export interface MockConfigQuery {
+  id?: string | number
+  project_product?: string | number
+  name?: string
+  mock_key?: string
+  enabled?: boolean | number
+  enabled__in?: string
+  record_call_log?: boolean | number
+  record_call_log__in?: string
+  method?: number
+  method__in?: string
+  page?: number
+  pageSize?: number
+}
+export interface MockLogQuery {
+  id: string | number
+  assertion_passed?: boolean | string | number
+  response_status?: string | number
+  trace_id?: string
+  request_path?: string
+  page?: number
+  pageSize?: number
+}
+export interface MockLogAssertion {
+  key?: string
+  name?: string
+  field?: string
+  message?: string
+  passed?: boolean
+  operator?: string
+}
+export interface MockLogRecord {
+  id: number | string
+  create_time: string
+  mock_config: number
+  trace_id: string
+  rule_key: string | null
+  method: number
+  method_name: string
+  request_path: string
+  request_data: { query?: JsonValue; headers?: JsonObject; body?: JsonValue }
+  assertion_passed: boolean
+  assertion_results: MockLogAssertion[]
+  response_status: number | null
+  response_data: { content_type?: string; headers?: JsonObject; body?: JsonValue }
+  duration_ms: number
+  error_message: string
+  client_ip: string | null
+}
+
+export function getMockConfigs(data: MockConfigQuery) {
+  return get<MockListRecord[]>({ url: '/api/mock/config', data: () => data })
 }
 
 export function getMockConfigDetail(id: number | string) {
-  return get<MockConfigPayload>({ url: '/api/mock/config/detail', data: () => ({ id }) })
+  return get<MockConfigRecord>({ url: '/api/mock/config/detail', data: () => ({ id }) })
 }
 
 export function getMockAssertionMethods() {
@@ -78,22 +143,22 @@ export function getMockAssertionMethods() {
 }
 
 export function createMockConfig(data: MockConfigPayload) {
-  return post({ url: '/api/mock/config', data: () => data, losslessJson: true })
+  return post<MockConfigRecord>({ url: '/api/mock/config', data: () => data, losslessJson: true })
 }
 
 export function updateMockConfig(data: MockConfigPayload) {
-  return put({ url: '/api/mock/config', data: () => data, losslessJson: true })
+  return put<MockConfigRecord>({ url: '/api/mock/config', data: () => data, losslessJson: true })
 }
 
 export function deleteMockConfig(id: number | string) {
-  return deleted({ url: '/api/mock/config', data: () => ({ id }) })
+  return deleted<null>({ url: '/api/mock/config', data: () => ({ id }) })
 }
 
 export function updateMockConfigState(
   id: number,
   data: { enabled?: boolean; record_call_log?: boolean }
 ) {
-  return put({ url: '/api/mock/config/state', data: () => ({ id, ...data }) })
+  return put<MockConfigRecord>({ url: '/api/mock/config/state', data: () => ({ id, ...data }) })
 }
 
 export interface MockInvokeResult {
@@ -173,12 +238,12 @@ export async function invokeMockEndpoint(data: {
   }
 }
 
-export function getMockLogs(data: Record<string, unknown>) {
-  return get({ url: '/api/mock/config/logs', data: () => data, losslessJson: true })
+export function getMockLogs(data: MockLogQuery) {
+  return get<MockLogRecord[]>({ url: '/api/mock/config/logs', data: () => data, losslessJson: true })
 }
 
-export function exportMockLogs(data: Record<string, unknown>) {
-  return request.get('/api/mock/config/logs/export', {
+export function exportMockLogs(data: MockLogQuery): Promise<import('axios').AxiosResponse<Blob>> {
+  return request.get<Blob>('/api/mock/config/logs/export', {
     params: data,
     responseType: 'blob',
   })
@@ -199,5 +264,5 @@ export function clearAllMockLogs() {
 }
 
 export function getMockLogDetail(id: number | string) {
-  return get({ url: '/api/mock/log/detail', data: () => ({ id }), losslessJson: true })
+  return get<MockLogRecord>({ url: '/api/mock/log/detail', data: () => ({ id }), losslessJson: true })
 }

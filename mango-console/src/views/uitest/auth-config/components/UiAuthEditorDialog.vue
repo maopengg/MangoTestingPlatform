@@ -238,7 +238,7 @@ async function onSubmit(): Promise<boolean> {
   try {
     const errors = await formRef.value?.validate()
     if (errors || !current()) return false
-    uiAuthResponse(await (id === null ? postUiAuthConfig(payload) : putUiAuthConfig(payload)))
+    uiAuthResponse(await (id === null ? postUiAuthConfig(payload) : putUiAuthConfig({ ...payload, id })))
     if (key === identity() && available()) emit('saved')
     if (current()) { close(); Message.success('保存成功') }
     return true

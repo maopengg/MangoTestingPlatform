@@ -26,12 +26,18 @@ class RegistrationConfigTests(SimpleTestCase):
                 self.assertEqual(definition.value_type, CacheValueTypeEnum.BOOL.value)
                 self.assertEqual(definition.group, 'access')
                 self.assertIn(key, SystemConfigService.editable_config_keys())
+        option = definitions['ALLOW_NON_EMAIL_REGISTRATION']
+        self.assertIs(option.default_value, False)
+        self.assertEqual(option.value_type, CacheValueTypeEnum.BOOL.value)
+        self.assertEqual(option.group, 'access')
+        self.assertIn(option.key, SystemConfigService.editable_config_keys())
 
     @patch('src.apps.system.services.configuration.system_config.CacheData.objects.get')
     def test_database_switch_message_and_author_visibility_are_public(self, get_config):
         def stored_value(*, key):
             return {
                 'ALLOW_HOME_REGISTRATION': SimpleNamespace(value='false', value_type=CacheValueTypeEnum.BOOL.value),
+                'ALLOW_NON_EMAIL_REGISTRATION': SimpleNamespace(value='true', value_type=CacheValueTypeEnum.BOOL.value),
                 'REGISTRATION_DISABLED_MESSAGE': SimpleNamespace(value='请联系管理员', value_type=CacheValueTypeEnum.STR.value),
                 'SHOW_LOGIN_AUTHOR_INFO': SimpleNamespace(value='false', value_type=CacheValueTypeEnum.BOOL.value),
                 'SHOW_HOME_AUTHOR_POPUP': SimpleNamespace(value='false', value_type=CacheValueTypeEnum.BOOL.value),
@@ -43,12 +49,12 @@ class RegistrationConfigTests(SimpleTestCase):
         result = SystemConfigService.get_registration_config()
 
         self.assertEqual(result, {
-            'allow_registration': False, 'disabled_message': '请联系管理员',
+            'allow_registration': False, 'allow_non_email_registration': True, 'disabled_message': '请联系管理员',
             'show_author_info': False, 'show_home_author_popup': False,
             'platform_name': '演示测试平台', 'platform_name_en': 'ExampleTestingPlatform',
         })
         self.assertEqual(get_config.call_args_list, [
-            call(key='ALLOW_HOME_REGISTRATION'), call(key='REGISTRATION_DISABLED_MESSAGE'),
+            call(key='ALLOW_HOME_REGISTRATION'), call(key='ALLOW_NON_EMAIL_REGISTRATION'), call(key='REGISTRATION_DISABLED_MESSAGE'),
             call(key='SHOW_LOGIN_AUTHOR_INFO'),
             call(key='SHOW_HOME_AUTHOR_POPUP'),
             call(key='PLATFORM_NAME'), call(key='PLATFORM_NAME_EN'),
@@ -60,6 +66,7 @@ class RegistrationConfigTests(SimpleTestCase):
         result = SystemConfigService.get_registration_config()
 
         self.assertTrue(result['allow_registration'])
+        self.assertFalse(result['allow_non_email_registration'])
         self.assertTrue(result['show_author_info'])
         self.assertTrue(result['show_home_author_popup'])
         self.assertEqual(result['platform_name'], '芒果测试平台')

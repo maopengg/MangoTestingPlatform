@@ -8,7 +8,7 @@ export interface CoverageModule {
 export interface CoverageProduct {
   id: number
   name: string
-  project?: { id: number; name: string }
+  project?: { id: number; name: string } | null
 }
 export interface CodeEvidence {
   path?: string
@@ -17,13 +17,13 @@ export interface CodeEvidence {
   end_line?: number
 }
 export interface CoveragePayload {
-  test_scenario?: string
-  core_assertion?: string
+  test_scenario?: string | null
+  core_assertion?: string | null
   scenario_assertion?: string
   preconditions?: string
   data_strategy?: string
   cleanup_strategy?: string
-  remark?: string
+  remark?: string | null
   code_evidence?: string | CodeEvidence[]
 }
 export interface CoverageRecord extends CoveragePayload {
@@ -41,14 +41,14 @@ export interface CoverageRecord extends CoveragePayload {
   module?: CoverageModule | null
   owner_module?: CoverageModule | null
   project_product?: CoverageProduct | null
-  module_id?: number
+  module_id?: number | null
   project_product_id?: number
   interface_source_key?: string
   coverage_interface?: number
   payload?: CoveragePayload
   api_case?: number | null
-  api_case_name?: string
-  legacy_scenario_assertion?: string
+  api_case_name?: string | null
+  legacy_scenario_assertion?: string | null
   test_ownership?: string
   scenario_layer?: number
   scenario_type?: number
@@ -57,14 +57,14 @@ export interface CoverageRecord extends CoveragePayload {
   branch_ids?: string[]
   current_commit?: string
   commit_sha?: string
-  base_commit_sha?: string
+  base_commit_sha?: string | null
   scan_mode?: string
   scope_type?: string
-  target_interface?: number
+  target_interface?: number | null
   expected_case_count?: number
-  summary?: Record<string, number>
+  summary?: Record<string, unknown>
   update_time?: string
-  finished_at?: string
+  finished_at?: string | null
   coverage_policy?: string
   coverage_reason?: string
   coverage_validity?: string
@@ -78,12 +78,12 @@ export interface CoverageRecord extends CoveragePayload {
   resolution_status?: string
   resolution_reason?: string
   lifecycle_status?: string
-  api_info_id?: number
+  api_info_id?: number | null
   api_info_binding_status?: string
   api_info_binding_reason?: string
-  latest_scan_id?: number
-  first_scan_id?: number
-  latest_commit_sha?: string
+  latest_scan_id?: number | null
+  first_scan_id?: number | null
+  latest_commit_sha?: string | null
   sync_action?: string
   change_status?: string
   execution_result?: string

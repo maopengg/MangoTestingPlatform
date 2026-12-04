@@ -84,6 +84,11 @@ class DatasourceQueuePool(QueuePool):
                             raise
                 if not DatasourceGovernorService.admission_wait_enabled():
                     raise exc.TimeoutError('Datasource pool capacity is unavailable', code='3o7r')
+                from src.apps.data_factory.services.cleanup.cleanup_persistence import CleanupPersistenceService
+                CleanupPersistenceService.check_resource_wait(
+                    started, phase=Phase.LOCAL_POOL.value,
+                    database_id=getattr(self, '_mango_database_id', None),
+                    group=getattr(self, '_mango_instance_group', None))
                 next_log = Timing.diagnose(started, next_log, phase=Phase.LOCAL_POOL,
                                           database_id=getattr(self, '_mango_database_id', None), wait_id=wait_id,
                                           group=getattr(self, '_mango_instance_group', None), wait_kind='capacity',

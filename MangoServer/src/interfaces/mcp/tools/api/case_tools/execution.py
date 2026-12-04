@@ -101,6 +101,7 @@ def register_case_execution_tools(mcp):
         默认不传 revision_id/release_id 时，执行当前编辑态，适合 MCP 创建、修改、调试和临时验证。
         如果需要验证某个不可变历史修订或正式发布版本，再显式传 revision_id 或 release_id。
         发布版本用于上线/正式执行链路，不是调试执行的前置条件。
+        Case状态是业务结果，辅助清理失败不覆盖业务通过；请另查原工厂执行或资源台账确认清理，不能以通过推断零残留。
         """
         try:
             user = current_user(user_id)

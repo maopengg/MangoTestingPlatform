@@ -1,12 +1,11 @@
+import type { JsonValue } from '@/types/apitest/case'
+
 export interface SettingsTestResult {
   status: boolean
   message: string
 }
 
 // Only cache inspection accepts arbitrary JSON; configuration editors use their own contracts.
-export type SettingsCacheValue = null | string | number | boolean | SettingsCacheValue[] |
-  { [key: string]: SettingsCacheValue }
-
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('Invalid settings response')
@@ -39,7 +38,7 @@ export function settingsDebugStatus(value: unknown): boolean {
   return data.is_debug
 }
 
-export function copySettingsCache(value: unknown): SettingsCacheValue {
+export function copySettingsCache(value: unknown): JsonValue {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return value
   if (typeof value === 'number' && Number.isFinite(value)) return value
   if (Array.isArray(value)) return value.map(copySettingsCache)

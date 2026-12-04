@@ -19,6 +19,25 @@ function setup(fetch) {
 }
 const summary = id => ({ id, has_sql: true, sql_count: 1, has_data_factory: false, data_factory_count: 0 })
 
+test('SQL configuration shows actual scope, customized labels and all-environment defaults', () => {
+  const component = readFileSync(new URL('../src/views/apitest/case/components/ApiCaseConfigurationDrawer.vue', import.meta.url), 'utf8')
+  const ast = ts.createSourceFile('drawer.ts', parse(component).descriptor.scriptSetup.content, ts.ScriptTarget.Latest, true)
+  const method = ast.statements.find(node => ts.isFunctionDeclaration(node) && node.name.text === 'executionEnvironments')
+  const code = ts.transpileModule(method.getText(ast), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
+  const enums = { environment_type: [{ value: 0, label: '测试环境' }, { value: 3, label: '自定义开发环境' }] }
+  const format = new Function('enumStore', code + ';return executionEnvironments')(enums)
+  const sql = configuration => ({ kind: 'sql', configuration })
+  assert.equal(format(sql({ test_envs: [0, 3] })), '测试环境、自定义开发环境')
+  assert.equal(format(sql({ test_envs: ['0'] })), '测试环境')
+  assert.equal(format(sql({ test_envs: [99] })), '环境 99')
+  for (const configuration of [{}, { test_envs: null }, { test_envs: [] }]) {
+    assert.equal(format(sql(configuration)), '全部环境')
+  }
+  assert.equal(format(sql({ global_variable_id: 1 })), '见全局变量配置')
+  assert.equal(format({ kind: 'data_factory', configuration: {} }), '—')
+  assert.match(component, /#environments=/)
+})
+
 test('opening an empty configuration selector refreshes enums with loading and retry feedback', async () => {
   const component = readFileSync(new URL('../src/views/apitest/case/components/ApiCaseSearchFilters.vue', import.meta.url), 'utf8')
   const ast = ts.createSourceFile('case.ts', parse(component).descriptor.scriptSetup.content, ts.ScriptTarget.Latest, true)
@@ -87,14 +106,15 @@ test('page changes and disposal ignore late summary responses', async () => {
   const state = setup(() => new Promise(resolve => pending.push(resolve)))
   const old = state.load([1])
   const current = state.load([2])
-  pending[1]({ data: [summary(2)] })
+  pending[1]({ data: { test_point_counting_enabled: true, items: [summary(2)] } })
   await current
-  pending[0]({ data: [summary(1)] })
+  pending[0]({ data: { test_point_counting_enabled: false, items: [summary(1)] } })
   await old
   assert.deepEqual(Object.keys(state.summaries.value), ['2'])
+  assert.equal(state.testPointCountingEnabled.value, true)
   const closing = state.load([3])
   state.dispose()
-  pending[2]({ data: [summary(3)] })
+  pending[2]({ data: { test_point_counting_enabled: false, items: [summary(3)] } })
   await closing
   assert.deepEqual(state.summaries.value, {})
   assert.equal(state.loading.value, false)
@@ -102,7 +122,7 @@ test('page changes and disposal ignore late summary responses', async () => {
 
 test('large pages use bounded batches rather than per-case requests', async () => {
   const calls = []
-  const state = setup(async ids => { calls.push(ids); return { data: ids.map(summary) } })
+  const state = setup(async ids => { calls.push(ids); return { data: { test_point_counting_enabled: true, items: ids.map(summary) } } })
   await state.load([...Array.from({ length: 405 }, (_, index) => index + 1), 1, 0, NaN])
   assert.deepEqual(calls.map(ids => ids.length), [200, 200, 5])
   assert.equal(Object.keys(state.summaries.value).length, 405)
@@ -116,7 +136,43 @@ test('failure and empty lists never fabricate a no-configuration result', async 
   assert.equal(state.summaries.value[1], undefined)
   assert.equal(state.loading.value, false)
   await state.load([])
-  assert.equal(requests, 1)
+  assert.equal(requests, 2)
+})
+
+test('one response supplies column visibility, zero counts and current-page configuration', async () => {
+  let enabled = true
+  const state = setup(async ids => ({ data: { test_point_counting_enabled: enabled,
+    items: ids.map(id => ({ ...summary(id), test_point_count: 1, test_point_scene_count: 0, parametrize_count: 1 })) } }))
+  await state.load([1])
+  assert.equal(state.testPointCountingEnabled.value, true)
+  assert.equal(state.summaries.value[1].test_point_count, 1)
+  enabled = false
+  await state.load([])
+  assert.equal(state.testPointCountingEnabled.value, false)
+  assert.deepEqual(state.summaries.value, {})
+})
+
+test('case count column has a source explanation and does not show a fabricated zero on failure', () => {
+  const page = readFileSync('src/views/apitest/case/index.vue', 'utf8')
+  const { descriptor } = parse(page)
+  assert.match(descriptor.template.content, /用例个数统计来源说明/)
+  assert.match(page, /column.key !== 'test_point_count' \|\| testPointCountingEnabled.value/)
+  assert.match(page, /test_point_count == null/)
+  assert.match(page, /test_point_scene_count/)
+})
+
+test('case count tooltip mentions parameterization only when more than one group exists', () => {
+  const page = parse(readFileSync('src/views/apitest/case/index.vue', 'utf8')).descriptor
+  const ast = ts.createSourceFile('case.ts', page.scriptSetup.content, ts.ScriptTarget.Latest, true)
+  const method = ast.statements.find(node => ts.isFunctionDeclaration(node) && node.name.text === 'testPointCountDescription')
+  const code = ts.transpileModule(method.getText(ast), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
+  const describe = new Function(`${code};return testPointCountDescription`)()
+  for (const groups of [undefined, null, 0, 1]) {
+    assert.equal(describe({ test_point_scene_count: 2, parametrize_count: groups }), '2 个测试点场景')
+  }
+  assert.equal(describe({ test_point_scene_count: 2, parametrize_count: 3 }), '2 个测试点场景 × 3 组参数化')
+  assert.equal(describe({ test_point_scene_count: 0, parametrize_count: 1 }), '未标记测试点，按 1 个 Case 兜底')
+  assert.equal(describe({ test_point_scene_count: 0, parametrize_count: 3 }), '未标记测试点，按 1 个 Case 兜底 × 3 组参数化')
 })
 
 test('review drawer uses supplied configuration without fetching the editing case', async () => {

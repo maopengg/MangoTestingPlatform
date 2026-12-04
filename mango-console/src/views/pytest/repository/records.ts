@@ -1,17 +1,8 @@
-import type { PytestRepository, PytestRepositoryInput } from '@/api/pytest/repository'
+import type { PytestRepository, PytestRepositoryEntry, PytestRepositoryInput, PytestRepositoryTree } from '@/api/pytest/repository'
 import type { DirectoryNode } from '../case/records'
 
 export interface RepositoryDraft extends Omit<PytestRepositoryInput, 'id'> {
   id: number | null
-}
-export interface RepositoryEntry {
-  path: string
-  type: 'file' | 'directory'
-}
-export interface RepositoryTree {
-  entries: RepositoryEntry[]
-  directory_count: number
-  file_count: number
 }
 export interface BranchOption {
   value: string
@@ -163,10 +154,10 @@ function repositoryPath(value: unknown): string {
     throw new Error('仓库路径格式不正确')
   return path
 }
-export function readRepositoryTree(value: unknown): RepositoryTree {
+export function readRepositoryTree(value: unknown): PytestRepositoryTree {
   const data = object(repositoryResponse(value).data)
   if (!Array.isArray(data.entries)) throw new Error('目录树格式不正确')
-  const entries = data.entries.map((value): RepositoryEntry => {
+  const entries = data.entries.map((value): PytestRepositoryEntry => {
     const row = object(value),
       type = row.type
     if (type !== 'file' && type !== 'directory') throw new Error('目录节点格式不正确')
@@ -213,7 +204,7 @@ export function repositoryRootKey(id: number): string {
 }
 export function buildRepositoryTree(
   repository: PytestRepository,
-  entries: RepositoryEntry[]
+  entries: PytestRepositoryEntry[]
 ): DirectoryNode[] {
   const roots: DirectoryNode[] = [],
     directories = new Map<string, DirectoryNode>()

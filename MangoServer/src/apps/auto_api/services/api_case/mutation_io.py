@@ -194,7 +194,10 @@ class ApiCaseMutationService:
     @staticmethod
     @transaction.atomic
     def delete(case_id: int) -> None:
-        ApiCase.objects.select_for_update().get(id=case_id).delete()
+        instance = ApiCase.objects.select_for_update().get(id=case_id)
+        from src.apps.test_center.services.reporting.test_suite.unstarted_detail import UnstartedDetailService
+        UnstartedDetailService.prune_case_locked(case_id, deleted=True)
+        instance.delete()
 
 
 class ApiCaseParameterMutationService:

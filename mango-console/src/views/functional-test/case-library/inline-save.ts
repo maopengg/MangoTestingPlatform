@@ -1,3 +1,5 @@
+import type { ManualCaseBulkChanges, ManualCaseBulkValue } from '@/api/functional-test/case-types'
+
 export const CASE_INLINE_FIELDS = [
   'case_no',
   'title',
@@ -24,8 +26,8 @@ export const CASE_INLINE_FIELDS = [
 
 export type CaseInlineField = (typeof CASE_INLINE_FIELDS)[number]
 // Sheet cells include cleared values and enum arrays before server-side field validation.
-export type CaseInlineValue = string | number | null | undefined | Array<string | number>
-export type CaseInlineChanges = Partial<Record<CaseInlineField, CaseInlineValue>>
+export type CaseInlineValue = ManualCaseBulkValue | undefined
+export type CaseInlineChanges = ManualCaseBulkChanges
 export type CaseInlineRow = Record<CaseInlineField, CaseInlineValue> & {
   id: string | number
   version_no: string | number

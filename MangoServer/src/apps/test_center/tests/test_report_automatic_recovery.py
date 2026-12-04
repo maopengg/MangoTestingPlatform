@@ -50,7 +50,7 @@ class ReportAutomaticRecoveryTests(SimpleTestCase):
         resource_ready = stack.enter_context(patch.object(Recovery, 'resources_ready', return_value=ready))
         stack.enter_context(patch('src.apps.auto_api.selectors.resource_cleanup.ApiResourceCleanupSelector.pending_for_attempt', return_value=[]))
         stack.enter_context(patch('src.apps.test_center.services.reporting.test_suite.infrastructure.TestSuiteInfrastructureService.close_interrupted_trace'))
-        finished = stack.enter_context(patch('src.apps.test_center.services.reporting.test_suite.infrastructure.TestSuiteInfrastructureService._finish_suite'))
+        finished = stack.enter_context(patch('src.apps.test_center.services.reporting.test_suite.infrastructure.TestSuiteInfrastructureService.finish_suite_if_terminal'))
         event = stack.enter_context(patch('src.apps.system.services.runtime_center.system_error_event.SystemErrorEventService.record_report_recovery_failure'))
         stack.enter_context(patch('src.apps.test_center.services.reporting.test_suite.recovery.SystemConfigService.get_test_suite_timeout_max_attempts', return_value=4))
         return resource_ready, finished, event

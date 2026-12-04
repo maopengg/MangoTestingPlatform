@@ -1,5 +1,16 @@
 import { readApiOptionResponse, type ApiOption } from '@/api/option-response'
 import { deleted, get, post, put } from '@/api/http'
+import type { ReportExecutionCapacity } from '../reports/test-suite-detail-types'
+import type {
+  ScheduleFireQuery, ScheduleFireRow, ScheduledTaskCreate, ScheduledTaskQuery, ScheduledTaskRow,
+  ScheduledTaskSaved, ScheduledTaskSelectionQuery, ScheduledTaskSelectionSummary, ScheduledTaskTrigger,
+  ScheduledTaskUpdate, SystemJobQuery, SystemJobRow, SystemJobTrigger, UpcomingScheduledTask,
+} from './task-types'
+import type {
+  ModuleConfiguration, ModuleConfigurationReplace, ModuleTaskInput, ModuleTasksCreated, ModuleTaskUpdated,
+  TaskGroupCreate, TaskGroupDetail, TaskGroupLatestExecution, TaskGroupMember, TaskGroupPage, TaskGroupPreview,
+  TaskGroupPreviewRequest, TaskGroupQuery, TaskGroupSaved, TaskGroupTrigger, TaskGroupUpdate,
+} from './task-group-types'
 
 export interface DiagnosticMarkdownResult {
   target_type: 'scheduled_task' | 'test_report'
@@ -11,8 +22,8 @@ export interface DiagnosticMarkdownResult {
   content: string
 }
 
-export function getSystemTasks(data: object) {
-  return get({
+export function getSystemTasks(data: ScheduledTaskQuery) {
+  return get<ScheduledTaskRow[]>({
     url: 'system/tasks',
     data: () => {
       return data
@@ -21,14 +32,14 @@ export function getSystemTasks(data: object) {
 }
 
 export function getSystemIndexPendingTasks(data: { page: number; pageSize: number }) {
-  return get({
+  return get<UpcomingScheduledTask[]>({
     url: 'system/index/pending/tasks',
     data: () => data,
   })
 }
 
-export function postSystemTasks(data: object) {
-  return post({
+export function postSystemTasks(data: ScheduledTaskCreate) {
+  return post<ScheduledTaskSaved>({
     url: 'system/tasks',
     data: () => {
       return data
@@ -36,8 +47,8 @@ export function postSystemTasks(data: object) {
   })
 }
 
-export function putSystemTasks(data: object) {
-  return put({ url: 'system/tasks',
+export function putSystemTasks(data: ScheduledTaskUpdate) {
+  return put<ScheduledTaskSaved>({ url: 'system/tasks',
     data: () => {
       return data
     },
@@ -45,7 +56,7 @@ export function putSystemTasks(data: object) {
 }
 
 export function deleteSystemTasks(id: number | string | string[] | number[]) {
-  return deleted({
+  return deleted<null>({
     url: 'system/tasks',
     data: () => {
       return {
@@ -56,7 +67,7 @@ export function deleteSystemTasks(id: number | string | string[] | number[]) {
 }
 
 export function getSystemTriggerTiming(id: number) {
-  return get({
+  return get<null>({
     url: 'system/tasks/trigger/timing',
     data: () => {
       return {
@@ -67,49 +78,49 @@ export function getSystemTriggerTiming(id: number) {
 }
 
 export function getSystemTaskExecutionOptions() {
-  return get({
+  return get<ReportExecutionCapacity>({
     url: 'system/tasks/execution/options',
     data: () => ({}),
   })
 }
 
 export function getSystemTaskModuleConfig(projectProductId: number) {
-  return get({
+  return get<ModuleConfiguration>({
     url: 'system/tasks/module-config',
     data: () => ({ project_product_id: projectProductId }),
   })
 }
 
-export function putSystemTaskModuleConfig(projectProductId: number, rows: Record<string, any>[]) {
-  return put({
+export function putSystemTaskModuleConfig(projectProductId: number, rows: ModuleTaskInput[]) {
+  return put<ModuleConfigurationReplace>({
     url: 'system/tasks/module-config',
     data: () => ({ project_product_id: projectProductId, rows }),
   })
 }
 
-export function postSystemTaskGroups(projectProductId: number, rows: Record<string, any>[]) {
-  return post({
+export function postSystemTaskGroups(projectProductId: number, rows: ModuleTaskInput[]) {
+  return post<ModuleTasksCreated>({
     url: 'system/tasks/task-group',
     data: () => ({ project_product_id: projectProductId, rows }),
   })
 }
 
-export function putSystemTaskGroup(taskId: number, row: Record<string, any>) {
-  return put({
+export function putSystemTaskGroup(taskId: number, row: ModuleTaskInput) {
+  return put<ModuleTaskUpdated>({
     url: 'system/tasks/task-group',
     data: () => ({ task_id: taskId, row }),
   })
 }
 
 export function deleteSystemTaskGroup(taskId: number) {
-  return deleted({
+  return deleted<null>({
     url: 'system/tasks/task-group',
     data: () => ({ task_id: taskId }),
   })
 }
 
-export function getScheduledTaskGroups(data: Record<string, any>) {
-  return get({
+export function getScheduledTaskGroups(data: TaskGroupQuery) {
+  return get<TaskGroupPage>({
     url: 'system/tasks/groups',
     data: () => data,
   })
@@ -125,52 +136,52 @@ export function getScheduledTaskGroupOptions(projectProductId?: number | string 
 }
 
 export function getScheduledTaskGroupDetail(id: number | string) {
-  return get({
+  return get<TaskGroupDetail>({
     url: 'system/tasks/groups/detail',
     data: () => ({ id }),
   })
 }
 
 export function triggerScheduledTaskGroup(id: number | string) {
-  return get({
+  return get<TaskGroupTrigger>({
     url: 'system/tasks/groups/trigger',
     data: () => ({ id }),
   })
 }
 
 export function getLatestTaskGroupExecutions(id: number | string) {
-  return get({ url: 'system/tasks/groups/executions/latest', data: () => ({ id }) })
+  return get<TaskGroupLatestExecution[]>({ url: 'system/tasks/groups/executions/latest', data: () => ({ id }) })
 }
 
 export function resendTaskGroupNotice(id: number | string, executionId: number | string) {
-  return post({
+  return post<null>({
     url: 'system/tasks/groups/notice/resend',
     data: () => ({ id, execution_id: executionId }),
   })
 }
 
-export function previewScheduledTaskGroup(data: Record<string, any>) {
-  return post({
+export function previewScheduledTaskGroup(data: TaskGroupPreviewRequest) {
+  return post<TaskGroupPreview>({
     url: 'system/tasks/groups/preview',
     data: () => data,
   })
 }
 
-export function createScheduledTaskGroup(data: Record<string, any>) {
-  return post({
+export function createScheduledTaskGroup(data: TaskGroupCreate) {
+  return post<TaskGroupSaved>({
     url: 'system/tasks/groups',
     data: () => data,
   })
 }
 
-export function updateScheduledTaskGroup(data: Record<string, any>) {
-  return put({ url: 'system/tasks/groups',
+export function updateScheduledTaskGroup(data: TaskGroupUpdate) {
+  return put<TaskGroupSaved>({ url: 'system/tasks/groups',
     data: () => data,
   })
 }
 
 export function deleteScheduledTaskGroup(id: number | string) {
-  return deleted({
+  return deleted<null>({
     url: 'system/tasks/groups',
     data: () => ({ id }),
   })
@@ -181,7 +192,7 @@ export function updateScheduledTaskGroupMemberStatus(
   memberId: number | string,
   enabled: boolean
 ) {
-  return put({
+  return put<TaskGroupMember>({
     url: 'system/tasks/groups/member/status',
     data: () => ({ group_id: groupId, member_id: memberId, enabled }),
   })
@@ -237,10 +248,10 @@ export interface ScheduledTaskRuleCaseResult {
   count: number
   page: number
   pageSize: number
-  summary: Record<string, any>
+  summary: ScheduledTaskSelectionSummary
 }
 
-export function getSystemTaskSelectionCases(data: Record<string, any>) {
+export function getSystemTaskSelectionCases(data: ScheduledTaskSelectionQuery) {
   return get<ScheduledTaskRuleCaseResult>({
     url: 'system/tasks/selection/cases',
     data: () => data,
@@ -264,7 +275,7 @@ export function postSystemTriggerManual(
   apiConcurrencyLimit?: number | null,
   testEnvs?: number[]
 ) {
-  return post({
+  return post<ScheduledTaskTrigger>({
     url: 'system/tasks/trigger/manual',
     data: () => {
       return {
@@ -297,8 +308,8 @@ export function getSystemTasksName(
   }).then(readApiOptionResponse)
 }
 
-export function getSystemTaskFireRecord(data: object) {
-  return get({
+export function getSystemTaskFireRecord(data: ScheduleFireQuery) {
+  return get<ScheduleFireRow[]>({
     url: 'system/tasks/fire-record',
     data: () => {
       return data
@@ -306,8 +317,8 @@ export function getSystemTaskFireRecord(data: object) {
   })
 }
 
-export function getSystemTaskSystemJobs(data: object = {}) {
-  return get<unknown>({
+export function getSystemTaskSystemJobs(data: SystemJobQuery = {}) {
+  return get<SystemJobRow[]>({
     url: 'system/tasks/system/jobs',
     data: () => {
       return data
@@ -316,7 +327,7 @@ export function getSystemTaskSystemJobs(data: object = {}) {
 }
 
 export function postSystemTaskSystemJobTrigger(jobKey: string) {
-  return post<unknown>({
+  return post<SystemJobTrigger>({
     url: 'system/tasks/system/jobs/trigger',
     data: () => {
       return {

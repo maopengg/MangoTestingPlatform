@@ -1,7 +1,7 @@
 from copy import deepcopy
 from typing import Any
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from src.common.schemas import OpenSchema, StrictSchema
 from src.apps.auto_api.enums.case import ApiRevisionUnsupportedDependencyEnum
@@ -9,6 +9,13 @@ from src.apps.auto_api.enums.case import ApiRevisionUnsupportedDependencyEnum
 
 class ApiCaseDetailedParameterSnapshotModel(OpenSchema):
     allow_failure: bool = False
+    is_test_point: bool = False
+
+    @field_validator('is_test_point', mode='before')
+    @classmethod
+    def normalize_test_point(cls, value):
+        return False if value is None else value
+
     resolved_headers: dict[str, Any] | None = None
     missing_header_ids: list[Any] = Field(default_factory=list)
 

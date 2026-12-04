@@ -283,13 +283,17 @@
     }
     const version = generation,
       payload = suiteEditorPayload(form, mode.value, original.value)
+    const { project_product, module, owner, iteration_ref, id: requestId } = payload
+    if (project_product === null || module === null || owner === null || iteration_ref === null)
+      return false
+    const request = { ...payload, project_product, module, owner, iteration_ref }
     saving.value = true
     emit('busy', true)
     saveError.value = false
     try {
-      const response = await (mode.value === 'edit'
-        ? putManualSuite(payload)
-        : postManualSuite(payload))
+      const response = await (requestId === undefined
+        ? postManualSuite(request)
+        : putManualSuite({ ...request, id: requestId }))
       if (!current(version)) return false
       const result: unknown = response.data
       if (!result || typeof result !== 'object' || Array.isArray(result))

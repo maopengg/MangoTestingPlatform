@@ -74,7 +74,7 @@ def publication_configuration_summary(content, *, include_content=True):
                         items.append({'label': f'{path} / {label} #{index}', 'content': description})
                         if counter in ('sql_count', 'factory_count'):
                             kind = 'sql' if counter == 'sql_count' else 'data_factory'
-                            allowed = ('sql', 'actual', 'expect', 'method', 'name', 'key', 'value', 'global_variable_id', '说明') if kind == 'sql' else (
+                            allowed = ('sql', 'actual', 'expect', 'method', 'name', 'key', 'value', 'test_envs', 'global_variable_id', '说明') if kind == 'sql' else (
                                 'id', 'name', 'source_type', 'source_id', 'stage', 'status', 'sort',
                                 'template', 'template_id', 'template__name', 'cleanup_strategy', 'field_overrides',
                             )

@@ -119,7 +119,7 @@ class ReportRecoveryService:
                                    'failure_reason', 'failure_description', 'update_time'])
         cls.record_failure_locked(detail, control)
         from src.apps.test_center.services.reporting.test_suite.infrastructure import TestSuiteInfrastructureService
-        TestSuiteInfrastructureService._finish_suite(suite)
+        TestSuiteInfrastructureService.finish_suite_if_terminal(suite)
 
     @staticmethod
     def owner_ended(detail, control):
@@ -303,7 +303,7 @@ class ReportRecoveryService:
                 current.summary_data = {'children': children, 'meta': meta}
                 current.error_message = None if status == TaskEnum.SUCCESS.value else current.error_message
                 current.save(update_fields=['status', 'success', 'fail', 'warning', 'summary_data', 'error_message', 'update_time'])
-                TestSuiteInfrastructureService._finish_suite(suite)
+                TestSuiteInfrastructureService.finish_suite_if_terminal(suite)
                 return True
             if timezone.now() >= latest.deadline_at:
                 cls.fail_locked(suite, current, latest, Reason.DEADLINE_EXHAUSTED)

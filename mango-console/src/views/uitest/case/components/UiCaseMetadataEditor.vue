@@ -47,7 +47,7 @@ import { requestFailureMessage } from '@/utils/request/load-error'
     try { payload = caseMetadataPayload(draft, id) } catch (requestFailure) { error.value = requestFailureMessage(requestFailure, '请完整填写项目产品、模块、名称、优先级和负责人'); return false }
     saving.value = true; error.value = ''
     try {
-      uiCaseAssetResponse(await (id === null ? postUiCase(payload) : putUiCase(payload)))
+      uiCaseAssetResponse(await ('id' in payload ? putUiCase(payload) : postUiCase(payload)))
       if (!current()) return false
       Message.success('保存成功'); emit('saved'); close(); return true
     } catch (requestFailure) { if (current()) error.value = requestFailureMessage(requestFailure, '保存失败，草稿已保留，请重试'); return false }

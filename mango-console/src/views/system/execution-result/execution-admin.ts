@@ -1,9 +1,10 @@
 import { normalizeEmptyListTotal } from '@/utils/request/api-response'
 import type { ExecutionResultAdminQuery } from '@/api/system/reports/execution-result'
+import type { ExecutionResultAdminConfig, ExecutionResultSummary } from '@/api/system/reports/execution-result-types'
 import type { ExecutionAdminCondition } from './config'
 import { normalizeIdSearchValue } from '@/utils/search/id-search'
 
-export type ExecutionAdminId = string | number
+export type ExecutionAdminId = ExecutionResultSummary['id']
 export type ExecutionResultJson = { state: 'available'; value: unknown } | { state: 'cleaned' | 'empty' }
 
 export function parseExecutionResultJson(response: unknown, expectedId: ExecutionAdminId): ExecutionResultJson {
@@ -17,35 +18,18 @@ export function parseExecutionResultJson(response: unknown, expectedId: Executio
 }
 export interface ExecutionAdminOption { value: ExecutionAdminId; label: string }
 export type ExecutionAdminOptionKey = 'source_type' | 'target_type' | 'status' | 'test_env' | 'result_state' | 'is_latest' | 'trigger_user_id'
-export interface ExecutionAdminConfig {
-  retention_days: number
-  expired_pending_count: number
+export interface ExecutionAdminConfig extends Pick<ExecutionResultAdminConfig, 'retention_days' | 'expired_pending_count'> {
   cleanup_cron: string
   next_cleanup_at: string
   options: Record<Exclude<ExecutionAdminOptionKey, 'trigger_user_id'>, ExecutionAdminOption[]>
 }
-export interface ExecutionAdminRow {
-  id: ExecutionAdminId
-  source_type: string
-  source_type_name: string
-  target_type: string
-  target_type_name: string
+export interface ExecutionAdminRow extends Pick<ExecutionResultSummary,
+  'id' | 'source_type' | 'source_type_name' | 'target_type' | 'target_type_name' |
+  'status' | 'status_name' | 'test_env_name' | 'duration' | 'attempt_no' |
+  'is_latest' | 'result_cleaned' | 'has_result_data' | 'result_size' | 'trigger_user_name' |
+  'test_suite' | 'test_suite_detail' | 'revision_id' | 'release_id'> {
   target_id: ExecutionAdminId | null
-  status: number | null
-  status_name: string
   test_env: ExecutionAdminId | null
-  test_env_name: string
-  duration: number | null
-  attempt_no: number
-  is_latest: boolean
-  result_cleaned: boolean
-  has_result_data: boolean
-  result_size: number
-  trigger_user_name: string
-  test_suite: ExecutionAdminId | null
-  test_suite_detail: ExecutionAdminId | null
-  revision_id: ExecutionAdminId | null
-  release_id: ExecutionAdminId | null
   trace_id: string
   task_id: string
   error_message: string

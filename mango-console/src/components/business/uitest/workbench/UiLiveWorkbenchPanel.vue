@@ -728,7 +728,8 @@ import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
         actuator_username: actuatorUsername || undefined,
       }))
       if (!current() || requestSeq !== workspaceRequestSeq) {
-        if (res.data?.workspace_id) await releaseWorkspace(String(res.data.workspace_id), true)
+        if (res.data?.status !== 'select_actuator' && res.data?.workspace_id)
+          await releaseWorkspace(String(res.data.workspace_id), true)
         return
       }
       if (res.data?.status === 'select_actuator') {
@@ -1236,8 +1237,8 @@ import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
   ) {
     if (!scope.available() || checkSubmitting.value || elementCheckLoading.value) return false
     const current = scope.capture()
-    const elementId = getSelectedElementId()
-    if (liveId(elementId) === null || !workspace.workspaceId) return false
+    const elementId = liveId(getSelectedElementId())
+    if (elementId === null || !workspace.workspaceId) return false
     if (String(elementId).startsWith('category:')) {
       Message.warning('请选择具体元素')
       return false
@@ -1249,7 +1250,7 @@ import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
     elementCheckTaskId = ''
     clearElementCheckTimer()
     latestElementResult.value = {
-      ...buildElementCheckPendingResult(elementId!),
+      ...buildElementCheckPendingResult(elementId),
       check_mode: checkMode,
       ope_key: checkMode === 'deep' ? '元素深度检测' : '元素检测',
     }
@@ -1382,15 +1383,16 @@ import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
     try {
       const res = await getExecutorTask(taskId, true)
       if (!current() || taskId !== elementCheckTaskId) return
-      const task = res.data || {}
-      if (!task.terminal) {
+      const task = res.data
+      if (!task?.terminal) {
         scheduleElementCheckTaskPoll()
         return
       }
       clearElementCheckTaskPoll()
+      const payload = liveObject(task.result)
       const result =
-        task.result?.check_id || task.result?.element_id
-          ? task.result
+        payload.check_id || payload.element_id
+          ? payload
           : {
               check_id: elementCheckRequestId,
               element_id: getSelectedElementId(),
@@ -1401,7 +1403,7 @@ import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
               check_status: 'invalid',
               error_message: task.error_message || '执行器任务未返回检测结果',
             }
-      const taskResult = { ...result, executor_task_id: elementCheckTaskId }
+      const taskResult = readLiveResult({ ...result, executor_task_id: elementCheckTaskId })
       if (!acceptElementCheckResult(taskResult)) return
       if (props.inlineElementResult !== false) showElementCheckDetail(taskResult)
       elementEditPanelRef.value?.applyRuntimeResult?.(taskResult)
@@ -1529,8 +1531,8 @@ import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
     try {
       const res = await getExecutorTask(taskId, true)
       if (!current() || taskId !== scanTaskId.value) return
-      const task = res.data || {}
-      if (!task.terminal) {
+      const task = res.data
+      if (!task?.terminal) {
         scheduleScanTaskPoll()
         return
       }
@@ -1543,7 +1545,7 @@ import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
         clearExecutorTaskObservation(scanObservationScope.value, props.pageId ?? '', completedTaskId)
         return
       }
-      applyPageScanResult(task.result || {})
+      applyPageScanResult(liveObject(task.result))
       clearExecutorTaskObservation(scanObservationScope.value, props.pageId ?? '', completedTaskId)
     } catch (error) {
       if (current() && taskId === scanTaskId.value) scheduleScanTaskPoll(1500)
@@ -2128,12 +2130,13 @@ import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
   }
 
   async function saveElementBaselineSnapshot(elementId: LiveId | undefined, snapshot: Record<string, unknown> | null) {
-    if (liveId(elementId) === null || !snapshot || !Object.keys(snapshot).length) return
+    const id = liveId(elementId)
+    if (id === null || !snapshot || !Object.keys(snapshot).length) return
     const current = scope.capture()
     try {
       await postUiElementAiSnapshot({
         ...snapshot,
-        element: elementId,
+        element: id,
         test_env: testEnvValue.value,
       })
     } catch (_) {

@@ -278,7 +278,9 @@ async function changeGroupSwitch(record: TaskGroupListRecord, field: 'status' | 
     if (!current()) return false
     draft[field] = enabled ? 1 : 0
     if (field === 'is_notice' && !enabled) draft.fail_notice = 0
-    const response = await updateScheduledTaskGroup(taskGroupPayload(draft, id))
+    const payload = taskGroupPayload(draft, id)
+    if (payload.project_product_id === null || payload.case_people === null) return false
+    const response = await updateScheduledTaskGroup({ ...payload, id, project_product_id: payload.project_product_id, case_people: payload.case_people })
     taskEditorResponse(response); committed = true
     const updated = readTaskGroupUpdate(response, id)
     if (current()) { list.replace(updated); Message.success('任务组配置已更新') }

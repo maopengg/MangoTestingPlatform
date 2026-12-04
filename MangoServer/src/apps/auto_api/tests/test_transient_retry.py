@@ -109,11 +109,9 @@ class TransientRetryExecutionTests(SimpleTestCase):
         runtime.raise_if_report_stopped = Mock(side_effect=TestSuiteStopped() if stopped else None)
         runtime.update_test_case_detailed_parameter = Mock()
         with patch(path + '.ParameterDataFactory') as factory, patch(path + '.CaseParameter') as scenario, \
-                patch(path + '.GrayCaseExecutionRunner.apply_api_parameter', return_value=[]), \
-                patch(path + '.GrayCaseExecutionRunner.api_case_snapshot', return_value={}), \
                 patch.object(Retry, 'selected', side_effect=lambda c: c in (selected if selected is not None else Condition.defaults())), \
                 patch(path + '.ProtocolCallOutcomeService.default_checks', return_value=default_checks), \
-                patch(path + '.time.sleep') as sleep:
+                patch('src.apps.task_center.services.execution.cooperative_executor.cooperative_sleep') as sleep:
             factory.return_value.runner = SimpleNamespace(execution_ids=[])
             factory.return_value.cleanup.side_effect = cleanup_error
             scenario.return_value.headers.return_value = {}
@@ -170,8 +168,7 @@ class TransientRetryExecutionTests(SimpleTestCase):
         self.assertEqual(runtime.test_setup.api_request.call_count, 2)
 
     def test_cleanup_failure_or_stop_cannot_start_another_request(self):
-        with self.assertRaisesRegex(RuntimeError, 'cleanup failed'):
-            self.execute([self.response(503)], cleanup_error=RuntimeError('cleanup failed'))
+        self.execute([self.response(503)], cleanup_error=RuntimeError('cleanup failed'))
         self.assertEqual(self.runtime.test_setup.api_request.call_count, 1)
         with self.assertRaises(TestSuiteStopped):
             self.execute([self.response(503)], stopped=True)

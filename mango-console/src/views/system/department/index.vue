@@ -151,7 +151,8 @@ import { reportLoadError } from '@/utils/request/load-error'
   import { getUserProduct } from '@/api/system/projects/product'
   import { tableColumns, tableScrollX } from './config'
   import { createDepartmentForm, departmentId, departmentMessage, departmentSuccess, parseDepartments, parseDepartmentProducts, parseDepartmentScope, scopeSelection } from './department'
-  import type { DepartmentId, DepartmentRow, DepartmentProduct } from './department'
+  import type { DepartmentId, DepartmentUpdate } from '@/api/user/department'
+  import type { DepartmentRow, DepartmentProduct } from './department'
   import TableTabs from '@/components/table/TableTabs.vue'
 
   const route = useRoute(), user = useUserStore(), permission = usePermissionStore(), pagePath = route.path
@@ -226,7 +227,8 @@ import { reportLoadError } from '@/utils/request/load-error'
   }
   async function onStatusChange(record: DepartmentRow, checked: boolean) {
     if (!available() || writeBusy.value || editorVisible.value || scopeDrawer.visible) return false
-    const id = record.id, draft = { ...createDepartmentForm(record), id, status: checked ? 1 : 0 }
+    const id = record.id
+    const draft: DepartmentUpdate = { ...createDepartmentForm(record), id, status: checked ? 1 : 0 }
     const context = contextVersion, key = identity()
     statusId.value = id
     try {

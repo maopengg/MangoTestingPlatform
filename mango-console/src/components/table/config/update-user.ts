@@ -1,6 +1,6 @@
 import { h, ref } from 'vue'
 import type { TableColumnData } from '@arco-design/web-vue'
-import type { FormItem } from '@/types/components'
+import type { FormItem, SelectOptionItem } from '@/types/components'
 
 export function createUpdateUserCondition(): FormItem {
   return {
@@ -40,7 +40,7 @@ export function updateTimeColumn(): TableColumnData {
   }
 }
 
-export function setUpdateUserOptions(conditionItems: FormItem[], options: any[]) {
+export function setUpdateUserOptions(conditionItems: FormItem[], options: SelectOptionItem[]) {
   const item = conditionItems.find((it) => it.key === 'update_user')
   if (item) {
     item.optionItems = options

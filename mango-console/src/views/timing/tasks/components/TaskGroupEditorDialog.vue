@@ -374,8 +374,10 @@ async function openPreview() {
     const draft = readTaskGroupDraft(form), error = validateTaskGroupDraft(draft)
     if (error) { previewError.value = error; return }
     const payload = taskGroupPayload(draft, editingId.value)
+    if (payload.project_product_id === null || payload.case_people === null) return
+    const request = { ...payload, project_product_id: payload.project_product_id, case_people: payload.case_people }
     previewLoading.value = true
-    const result = readTaskGroupPreview(taskEditorResponse(await previewScheduledTaskGroup(payload)))
+    const result = readTaskGroupPreview(taskEditorResponse(await previewScheduledTaskGroup(request)))
     if (version !== previewVersion || !current()) return
     preview.value = result; previewSnapshot.value = payload; previewVisible.value = true
   } catch (loadFailure2) { if (version === previewVersion && current()) (reportLoadError(loadFailure2, "加载失败，请重试", false), previewError.value = '任务组预览失败，请重试') }
@@ -388,7 +390,9 @@ async function saveGroup(): Promise<boolean> {
   const validWindow = () => current() && version === previewVersion && previewVisible.value
   saveLoading.value = true; saveError.value = ''
   try {
-    taskEditorResponse(await (id === undefined ? createScheduledTaskGroup(payload) : updateScheduledTaskGroup(payload)))
+    if (payload.project_product_id === null || payload.case_people === null) return false
+    const request = { ...payload, project_product_id: payload.project_product_id, case_people: payload.case_people }
+    taskEditorResponse(await (id === undefined ? createScheduledTaskGroup(request) : updateScheduledTaskGroup({ ...request, id })))
     if (key === identity() && available()) emit('saved')
     if (validWindow()) { close(); Message.success('任务组已保存') }
     return true

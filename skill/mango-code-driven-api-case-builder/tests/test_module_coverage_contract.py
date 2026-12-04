@@ -43,7 +43,9 @@ class ModuleCoverageSkillContractTest(unittest.TestCase):
         item = json_example(self.skill_text, "mermaid")
         payload = ModuleCoverageInterfacePayload.model_validate(item["payload"])
 
-        self.assertEqual(payload.method, "GET")
+        self.assertEqual(payload.api_info_id, 123)
+        self.assertNotIn("api_info_revision_id", payload.model_dump())
+        self.assertTrue({"method", "url", "interface_name"}.isdisjoint(item["payload"]))
         self.assertEqual(set(payload.branch_ids), {"condition_yes", "condition_no"})
         for branch_id in payload.branch_ids:
             self.assertIn(f"{branch_id}@", payload.mermaid)
@@ -89,9 +91,9 @@ class ModuleCoverageSkillContractTest(unittest.TestCase):
             for argument, default in zip(positional, defaults, strict=True)
         }
 
-        self.assertEqual(ast.literal_eval(default_by_name["schema_version"]), 3)
+        self.assertEqual(ast.literal_eval(default_by_name["schema_version"]), 4)
         self.assertEqual(SCANNER_SCHEMA_VERSION, "3.0")
-        self.assertIn("`schema_version=3`", self.skill_text)
+        self.assertIn("`schema_version=4`", self.skill_text)
         self.assertIn('`"3.0"`', self.skill_text)
         self.assertIn("`completed_with_gaps`", self.skill_text)
         self.assertIn("`valid_with_gaps=true`", self.skill_text)

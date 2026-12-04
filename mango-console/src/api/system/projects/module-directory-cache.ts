@@ -1,5 +1,6 @@
 import type { Response } from '@/api/http'
 import { createDirectoryCache, createScopedDirectoryCache } from '@/utils/cache/scoped-directory-cache'
+import type { ModuleNameOption, ModuleTreeNode } from './module-types'
 
 function cacheable(response: Response) {
   const nodes = (rows: unknown): boolean => Array.isArray(rows) && rows.every(row => row &&
@@ -11,17 +12,25 @@ function cacheable(response: Response) {
 }
 
 export function createModuleDirectoryCache(now = Date.now) { return createDirectoryCache(cacheable, now) }
-const directory = createScopedDirectoryCache(cacheable)
+
+const names = createScopedDirectoryCache<ModuleNameOption[]>(cacheable)
+const trees = createScopedDirectoryCache<ModuleTreeNode[]>(cacheable)
 
 function directoryKey(kind: 'tree' | 'name', product: unknown) {
   const leaf = Array.isArray(product) ? product[product.length - 1] : product
   return `${kind}:${leaf == null || leaf === '' ? '__all__' : String(leaf)}`
 }
 
-export function readModuleDirectory(kind: 'tree' | 'name', product: unknown, fetch: () => Promise<Response>, force = false) {
-  return directory.read(directoryKey(kind, product), fetch, force)
+export function readModuleNames(product: unknown, fetch: () => Promise<Response<ModuleNameOption[]>>, force = false) {
+  return names.read(directoryKey('name', product), fetch, force)
+}
+export function readModuleTree(product: unknown, fetch: () => Promise<Response<ModuleTreeNode[]>>, force = false) {
+  return trees.read(directoryKey('tree', product), fetch, force)
 }
 export function moduleDirectoryExpiresAt(kind: 'tree' | 'name', product?: unknown) {
-  return directory.expiresAt(directoryKey(kind, product))
+  return (kind === 'tree' ? trees : names).expiresAt(directoryKey(kind, product))
 }
-export function invalidateModuleDirectoryCache() { directory.invalidate() }
+export function invalidateModuleDirectoryCache() {
+  names.invalidate()
+  trees.invalidate()
+}

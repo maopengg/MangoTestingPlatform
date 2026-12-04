@@ -58,6 +58,10 @@
           <dt>被测环境</dt>
           <dd>{{ envText(reportInfo?.test_env) }}</dd>
         </div>
+        <div v-if="summary.api_counting_label" class="report-meta-item">
+          <dt>API 统计口径</dt>
+          <dd>{{ summary.api_counting_label }}<span v-if="summary.not_executed_count"> · 未执行 {{ summary.not_executed_count }}</span></dd>
+        </div>
         <div v-if="summary.api_count" class="report-meta-item">
           <dt>API 执行并发</dt>
           <dd>{{ reportInfo?.api_concurrency_limit || '平台默认' }}</dd>
@@ -418,6 +422,7 @@ import { runLoadRequest } from '@/utils/request/load-error'
     getSystemTestSuiteDetailsShare,
     getSystemTestSuiteDetailsSummaryShare,
   } from '@/api/system/reports/test-suite-details'
+  import type { ReportTraceQuery, TestSuiteDetailShareQuery } from '@/api/system/reports/test-suite-detail-types'
   import { getSystemTestSuiteShare } from '@/api/system/reports/test-suite'
   import { useEnum } from '@/store/modules/get-enum'
   import { usePageData } from '@/store/modules/page-data'
@@ -431,7 +436,6 @@ import { runLoadRequest } from '@/utils/request/load-error'
   import PytestCaseTable from './PytestCaseTable.vue'
   import EvaluationCaseTable from './EvaluationCaseTable.vue'
   import ReportExecutionTraceDrawer from './components/ReportExecutionTraceDrawer.vue'
-  import type { ReportTraceQuery } from './execution-trace'
   import StatusChart from '@/components/chart/StatusChart.vue'
   import DiagnosticMarkdownDrawer from '@/components/reports/DiagnosticMarkdownDrawer.vue'
 
@@ -516,7 +520,7 @@ import { runLoadRequest } from '@/utils/request/load-error'
   const caseReads = createReportReadSession(reportAvailable)
   let searchBlurTimer: ReturnType<typeof setTimeout> | undefined
   const totalCount = computed(() => summary.value.count || 0)
-  const excludedFilter = ref('all')
+  const excludedFilter = ref<'all' | 'true' | 'false'>('all')
   const { loading: apiExportLoading, error: apiExportError, canRestart: apiExportCanRestart, start: startApiExport, restart: restartApiExport } = useReportApiExport({
     reportId: () => reportId.value, status: () => caseStatus.value, available: reportAvailable,
   })
@@ -526,7 +530,7 @@ import { runLoadRequest } from '@/utils/request/load-error'
   })
   const failRatio = computed(() => ratio(summary.value.fail_count, totalCount.value))
   const passRate = computed(() => !totalCount.value && summary.value.excluded_count ? 100 : ratio(summary.value.success_count, totalCount.value))
-  const passRateLabel = computed(() => summary.value.blocked_count === totalCount.value && totalCount.value > 0 ? '—' : `${passRate.value}%`)
+  const passRateLabel = computed(() => totalCount.value === 0 || summary.value.blocked_count === totalCount.value ? '—' : `${passRate.value}%`)
   const reportExecutionName = computed(
     () => reportInfo.value?.tasks?.name || reportInfo.value?.execution_name || ''
   )
@@ -713,7 +717,7 @@ import { runLoadRequest } from '@/utils/request/load-error'
   }
 
   function buildCaseQuery() {
-    const data: Record<string, string | number> = {
+    const data: TestSuiteDetailShareQuery = {
       test_suite_id: reportId.value,
       type: activeType.value,
       page: pagination.page,

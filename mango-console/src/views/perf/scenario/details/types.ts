@@ -1,43 +1,9 @@
+import type { LoadConfiguration, LoadType, PerformanceGoalTemplateKey, PerfSourceCaseRelease, PerfExecutorCandidate, PerfExecutorPreflight } from '../../../../api/perf/scenario-types'
+
 export interface PerformanceGoal {
   p95_ms: number
   error_rate_percent: number
   load_achievement_rate_percent: number
-}
-
-export type PerformanceGoalTemplateKey = 'recommended' | 'custom'
-
-export interface PerformanceGoalPayload {
-  template_key: PerformanceGoalTemplateKey
-  p95_ms: number
-  max_error_rate: number
-  min_load_achievement_rate: number
-}
-
-export type LoadType = 'concurrency' | 'arrival_rate' | 'iteration_rate'
-export type LoadProfile = 'constant_concurrency' | 'fixed_iterations' | 'staircase' |
-  'linear_ramp' | 'spike' | 'soak' | 'constant_arrival_rate' | 'constant_iteration_rate'
-
-export interface LoadConfiguration {
-  name: string
-  profile: LoadProfile
-  duration_seconds: number | null
-  target_users: number | null
-  target_rate: number | null
-  rate_time_unit: 'second' | 'minute' | null
-  preallocated_vus: number | null
-  max_vus: number | null
-  ramp_type: 'linear' | 'step'
-  spawn_rate: number | null
-  user_wait_min_ms: number | null
-  user_wait_max_ms: number | null
-  total_iterations: number | null
-  start_users: number | null
-  step_users: number | null
-  step_interval_seconds: number | null
-  ramp_seconds: number | null
-  hold_seconds: number | null
-  baseline_seconds: number | null
-  recovery_seconds: number | null
 }
 
 export interface LoadConfigurationChange {
@@ -60,27 +26,11 @@ export interface ScenarioExecutionDraft {
   capture_response: boolean
 }
 
-export interface ExecutorCandidate {
-  fingerprint: string
-  executor_name: string
-  available: number
-  calibrated: boolean
-}
-
-export interface ExecutorPreflight {
-  can_run: boolean
-  capacity_type: 'vu' | 'rps'
-  required_per_node: number
-  requested_node_count: number
+export type ExecutorCandidate = Omit<PerfExecutorCandidate, 'last_seen_at'>
+export type ExecutorPreflight = Pick<PerfExecutorPreflight, 'can_run' | 'capacity_type' |
+  'required_per_node' | 'requested_node_count'> & {
   candidates: ExecutorCandidate[]
   selected: ExecutorCandidate[]
-}
-
-export interface ScenarioScriptPreview {
-  scenario_version: number
-  snapshot_hash: string
-  script: string
-  snapshot: string
 }
 
 export type ScriptPreviewTab = 'script' | 'snapshot'
@@ -97,27 +47,7 @@ export interface ScenarioForm {
   load_type: LoadType
 }
 
-export interface SourceCaseStep {
-  key: string
-  name: string
-  api_info_id: number | null
-  extractor_count: number
-  check_count: number
-}
-
-export interface SourceCaseRelease {
-  release_id: number
-  case_id: number
-  name: string
-  label: string
-  disabled: boolean
-  compatible: boolean
-  incompatible_reasons: string[]
-  version_label: string
-  revision_no: number
-  module_full_path: string
-  steps: SourceCaseStep[]
-}
+export type SourceCaseRelease = Pick<PerfSourceCaseRelease, 'release_id' | 'case_id' | 'name' | 'label' | 'disabled' | 'compatible' | 'incompatible_reasons' | 'version_label' | 'revision_no' | 'module_full_path' | 'steps'>
 
 export interface ScenarioConfigurationRecord {
   id: number

@@ -1045,6 +1045,7 @@ class WorkbenchTodoService:
     @classmethod
     def reconcile_todos(cls) -> dict:
         from src.apps.task_center.services.workbench.report_infrastructure import ReportInfrastructureTodoService
+        from src.apps.task_center.services.workbench.api_resource_cleanup import ApiResourceCleanupTodoService
         with cls._reconcile_lock() as acquired:
             if not acquired:
                 log.system.info('首页风险待办已有其他进程正在对账，本次跳过')
@@ -1054,6 +1055,7 @@ class WorkbenchTodoService:
                 **ReportInfrastructureTodoService.reconcile(),
                 **cls.reconcile_data_factory_todos(),
                 **cls.reconcile_data_factory_cleanup_todos(),
+                **ApiResourceCleanupTodoService.reconcile(),
                 **cls.reconcile_api_case_prepublication_todos(),
             }
 
@@ -1068,6 +1070,7 @@ class WorkbenchTodoService:
     @classmethod
     def reconcile_non_auth_todos(cls) -> dict:
         from src.apps.task_center.services.workbench.report_infrastructure import ReportInfrastructureTodoService
+        from src.apps.task_center.services.workbench.api_resource_cleanup import ApiResourceCleanupTodoService
         with cls._reconcile_lock() as acquired:
             if not acquired:
                 log.system.info('首页非授权风险待办已有其他进程正在对账，本次跳过')
@@ -1076,6 +1079,7 @@ class WorkbenchTodoService:
                 **cls.reconcile_data_factory_todos(),
                 **ReportInfrastructureTodoService.reconcile(),
                 **cls.reconcile_data_factory_cleanup_todos(),
+                **ApiResourceCleanupTodoService.reconcile(),
                 **cls.reconcile_api_case_prepublication_todos(),
             }
 
@@ -1114,6 +1118,14 @@ class WorkbenchTodoService:
 
     @staticmethod
     def _owners(todo: WorkbenchTodo) -> list:
+        if getattr(todo, 'event_type', None) == WorkbenchTodoEventTypeEnum.API_RESOURCE_CLEANUP_FAILED.value:
+            from src.apps.user.models import User
+            from src.apps.user.selectors.authorization import AuthorizationScopeSelector
+            owner_id = (todo.details or {}).get('fallback_owner_id')
+            if owner_id:
+                owners = list(AuthorizationScopeSelector.queryset(User).filter(id=owner_id))
+                if owners:
+                    return owners
         owners_relation = getattr(todo.project_product, 'owners', None)
         if owners_relation is not None:
             owners = list(

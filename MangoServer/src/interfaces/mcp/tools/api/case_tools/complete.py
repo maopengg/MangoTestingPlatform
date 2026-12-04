@@ -7,6 +7,7 @@ from src.apps.auto_api.models import (
     ApiInfoRelease,
 )
 from src.apps.auto_api.selectors.querysets import ApiQuerySelector
+from src.apps.auto_api.services.api_case.parameter_validation import ApiCaseParameterValidationService
 from src.apps.auto_api.services.api_case.mutation import ApiCaseAggregateMutationService
 from src.apps.auto_api.services.api_case.mutation_io import (
     ApiCaseMutationService,
@@ -56,6 +57,8 @@ def register_case_complete_tools(mcp):
     ) -> dict:
         """基于一个已发布接口创建 API Case、步骤、场景，并可选立即执行编辑态。
 
+        随机测试数据先调用 list_test_data_methods 查询方法和参数，再调用 evaluate_test_data_expression 试算；需要复用时，创建后用 update_api_case.front_custom 保存表达式，一次生成并缓存，请求、断言和清理引用同一变量。
+
         创建完成后仅保留 API Case 当前编辑态，不自动生成或发布 Case 修订。
         run_after_create=true 时同样执行当前编辑态；只有准备上线或需要版本留档时，
         才单独调用 create_api_case_revision_from_current 和
@@ -79,6 +82,7 @@ def register_case_complete_tools(mcp):
         sse_config 暂时保留，后续会并入 body_config；MCP/gRPC 执行配置请放入 body_config.mcp_config/body_config.grpc_config。
         scenarios[] 可以直接传断言字段 ass_jsonpath、ass_general、ass_json_all、ass_text_all、ass_schema。
         scenarios[].allow_failure=true 时，该场景全部重试后仍失败会记为警告，并继续执行后续步骤；默认 false。
+        scenarios 必须非空，每项 is_test_point 必填且为布尔值 true/false，不接受省略或 null：独立业务验证 true，准备/辅助查询/清理 false。仅影响开启后的统计，不改变执行；历史 null 兼容不适用于新写入。
         复杂断言格式请先调用 get_api_assertion_schema / get_api_assertion_methods；生成建议后必须把断言字段保存到场景。
         文件上传使用 body_type=multipart 和 body_config.files[].file_id；不能直接传本地路径、URL、裸文件名或二进制内容。
         详细格式见 get_api_case_schema.file_upload_usage。
@@ -90,6 +94,12 @@ def register_case_complete_tools(mcp):
         production_inspection=生产巡检，仅用于 GET 或 POST 不提交数据的查询接口，不允许包含数据库增删改。
         production_regression=生产回归，可包含增删改接口，但不允许任何数据库操作。
         """
+        if not scenarios:
+            ApiCaseParameterValidationService.require_test_point_selection({}, path='scenarios[0].is_test_point')
+        for index, scenario in enumerate(scenarios):
+            ApiCaseParameterValidationService.require_test_point_selection(
+                scenario, path=f'scenarios[{index}].is_test_point',
+            )
         tag_error = _validate_scenario_tags(scenario_tags)
         if tag_error:
             return fail(tag_error, "INVALID_SCENARIO_TAGS")
@@ -195,6 +205,7 @@ def register_case_complete_tools(mcp):
                     api_case["id"],
                     api_info["id"],
                     0,
+                    is_test_point=scenarios[0]['is_test_point'],
                     record_config=False,
                     operator_id=caller_user.id,
                     pinned_api_info_revision_id=api_info_revision_id,

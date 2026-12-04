@@ -1,15 +1,35 @@
-import { get } from '@/api/http'
+import { get, type Response } from '@/api/http'
 import request from '@/api/axios.config'
 import { ApiBusinessError } from '@/api/errors'
 
 const configBase = '/system/cache/data/report-delivery'
 export type ReportSource = 'suite' | 'group'
+export interface OfflineReportRequest {
+  source_kind: ReportSource
+  source_id: number | string
+}
+
+export interface ReportDeliveryConfig {
+  version: 1
+  enabled: boolean
+  include_details: boolean
+  failed_cases_only: boolean
+  include_screenshots: boolean
+  link_ttl_seconds: number
+  html_public_base_url: string
+}
 export interface OfflineReportOption {
   id: number | string
   name: string
   test_env: number | null
   status: number | null
   started_at: string
+}
+interface OfflineReportOptionsPage {
+  items: OfflineReportOption[]
+  count: number
+  page: number
+  page_size: number
 }
 export interface OfflineReportLinks {
   filename: string
@@ -52,20 +72,21 @@ export function parseOfflineReportOptions(value: unknown): { items: OfflineRepor
   return { items: [...items.values()], count }
 }
 export async function generateOfflineReport(source_kind: ReportSource, source_id: string | number, signal?: AbortSignal) {
-  const response = await request.post('/system/test/suite/offline/links', { source_kind, source_id }, { signal })
+  const data: OfflineReportRequest = { source_kind, source_id }
+  const response = await request.post<Response<OfflineReportLinks>>('/system/test/suite/offline/links', data, { signal })
   const payload = object(response.data)
   if (payload.code !== 200) throw new ApiBusinessError(text(payload.msg) || '生成报告失败，请重试。', typeof payload.code === 'number' ? payload.code : undefined)
   return parseOfflineReportLinks(payload.data)
 }
 export async function getOfflineReportOptions(source_kind: ReportSource, source_id: string | number, page: number, signal?: AbortSignal) {
-  const response = await request.get('/system/test/suite/offline/options', {
+  const response = await request.get<Response<OfflineReportOptionsPage>>('/system/test/suite/offline/options', {
     params: { source_kind, source_id, page, page_size: 20 }, signal,
   })
   const payload = object(response.data)
   if (payload.code !== 200) throw new Error(text(payload.msg) || '读取执行报告失败，请重试。')
   return parseOfflineReportOptions(payload.data)
 }
-export const getReportDeliveryMetadata = () => get({ url: `${configBase}/metadata` })
+export const getReportDeliveryMetadata = () => get<{ defaults: ReportDeliveryConfig }>({ url: `${configBase}/metadata` })
 
 async function saveHtml(response: { data: Blob; status: number }, filename: string, signal?: AbortSignal) {
   if (signal?.aborted) return
@@ -85,9 +106,9 @@ async function saveHtml(response: { data: Blob; status: number }, filename: stri
   } finally { setTimeout(() => URL.revokeObjectURL(url), 1000) }
 }
 export const downloadOfflineReport = async (source_kind: ReportSource, source_id: string | number, signal?: AbortSignal) => saveHtml(
-  await request.post('/system/test/suite/offline', { source_kind, source_id }, { responseType: 'blob', signal }),
+  await request.post<Blob>('/system/test/suite/offline', { source_kind, source_id }, { responseType: 'blob', signal }),
   `report-${source_kind}-${source_id}.html`, signal
 )
 export const downloadSampleReport = async (signal?: AbortSignal) => saveHtml(
-  await request.post(`${configBase}/sample`, {}, { responseType: 'blob', signal }), 'sample-report.html', signal
+  await request.post<Blob>(`${configBase}/sample`, {}, { responseType: 'blob', signal }), 'sample-report.html', signal
 )

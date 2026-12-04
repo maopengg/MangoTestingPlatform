@@ -175,7 +175,7 @@
   )
   const sidebarResetKey = ref(0)
   const table = useTable()
-  const rows = computed(() => table.dataList as HeaderRecord[])
+  const rows = computed(() => table.dataList as unknown as HeaderRecord[])
   const referenceCasesRef = ref<InstanceType<typeof ApiInfoBoundCases> | null>(null)
   const { tableColumns, loading: referencesLoading, counts: referenceCounts } = useCaseReferenceCounts(
     () => rows.value, baseTableColumns, getApiHeaderReferenceCounts, () => table.tableLoading.value,
@@ -240,7 +240,7 @@
       if (!isLatestRequest(requestId)) return
       table.handleSuccess(response)
       const currentIds = new Set(
-        ((response.data as HeaderRecord[]) || []).map((item) => String(item.id))
+        (response.data || []).map((item) => String(item.id))
       )
       selectedRowKeys.value = selectedRowKeys.value.filter((id) => currentIds.has(String(id)))
       pagination.setTotalSize(response.totalSize)

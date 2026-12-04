@@ -883,12 +883,12 @@
     caseId?: number,
     sequence = renderSequence
   ) {
-    let interfaceId = row.coverage_interface || row.id
+    let interfaceId: number | null = row.coverage_interface || row.id
     if (caseId && !row.coverage_interface) {
       const flowResponse = await getCoverageCaseFlow(caseId)
       interfaceId = flowResponse.data?.coverage_interface_id
     }
-    if (!visible.value || sequence !== renderSequence) return null
+    if (!visible.value || sequence !== renderSequence || interfaceId === null) return null
     const response = await getCoverageInterfaceDetail({
       id: interfaceId,
     })

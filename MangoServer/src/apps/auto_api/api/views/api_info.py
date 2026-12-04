@@ -43,6 +43,7 @@ from src.apps.auto_api.api.serializers.api_info_execution import (
     ApiInfoExecutionTargetQuery, ApiInfoExecutionQuery, ApiInfoRuntimeParametersQuery,
 )
 from src.apps.auto_api.services.api_info.runtime import ApiInfoRuntimeService
+from src.apps.auto_api.selectors.info_case_count import ApiInfoCaseCountSelector
 from src.apps.auto_api.services.execution.cases.test_api_info import TestApiInfo
 from src.apps.test_center.models import ProjectProduct, ProductModule
 from src.apps.test_center.services.results.execution_result import ExecutionResultService
@@ -100,7 +101,7 @@ class ApiInfoCRUD(ApiUpdateUserCRUDMixin, ModelCRUD):
 
     def is_valid_query_param(self, key: str) -> bool:
         """检查API 接口查询参数是否合法"""
-        if key == 'summary':
+        if key in ('summary', 'bound_case_count_min', 'bound_case_count_max'):
             return False
         return super().is_valid_query_param(key)
 
@@ -109,7 +110,14 @@ class ApiInfoCRUD(ApiUpdateUserCRUDMixin, ModelCRUD):
         """获取API 接口列表或指定记录"""
         query = ApiInfoListQuery(data=request.query_params)
         query.is_valid(raise_exception=True)
+        self.case_count_query = query.validated_data
         return super().get(request)
+
+    def list_response(self, request, books, paging):
+        bounds = getattr(self, 'case_count_query', {})
+        books = ApiInfoCaseCountSelector.filter_range(books,
+            minimum=bounds.get('bound_case_count_min'), maximum=bounds.get('bound_case_count_max'))
+        return super().list_response(request, books, paging)
 
     @staticmethod
     def split_identity_and_config(data: dict) -> tuple[dict, dict]:

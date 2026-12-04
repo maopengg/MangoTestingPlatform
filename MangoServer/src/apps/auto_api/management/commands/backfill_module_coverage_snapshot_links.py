@@ -221,34 +221,30 @@ class Command(BaseCommand):
                 continue
             if interface.lifecycle_status == ModuleCoverageInterfaceStatus.ACTIVE:
                 current_interfaces[identity] = interface
-                api_info, revision, status, reason = ModuleCoverageService.resolve_api_info_binding(
+                if not interface.api_info_id:
+                    raise CommandError("覆盖接口缺少 ApiInfo 引用，请先确认接口身份；不按 URL 猜测绑定")
+                api_info, status, reason = ModuleCoverageService.resolve_api_info_binding(
                     interface.scan,
                     interface.module_id,
                     {
-                        "method": interface.method,
-                        "url": interface.url,
-                        "api_info_id": None,
-                        "api_info_revision_id": None,
+                        "api_info_id": interface.api_info_id,
                     },
                     interface,
                 )
                 if (
                         interface.api_info_id != (api_info.id if api_info else None)
-                        or interface.api_info_revision_id != (revision.id if revision else None)
                         or interface.api_info_binding_status != status
                         or interface.api_info_binding_reason != reason
                 ):
                     interface.api_info = api_info
-                    interface.api_info_revision = revision
                     interface.api_info_binding_status = status
                     interface.api_info_binding_reason = reason
                     interface.save(update_fields=[
-                        "api_info", "api_info_revision",
+                        "api_info",
                         "api_info_binding_status", "api_info_binding_reason",
                     ])
                     binding_updated += 1
             module_interface.api_info = interface.api_info
-            module_interface.api_info_revision = interface.api_info_revision
             module_interface.api_info_binding_status = interface.api_info_binding_status
             module_interface.api_info_binding_reason = interface.api_info_binding_reason
             module_interface.current_snapshot = interface
@@ -256,7 +252,7 @@ class Command(BaseCommand):
             module_interface.lifecycle_status = interface.lifecycle_status
             module_interface.removed_at = interface.removed_at
             module_interface.save(update_fields=[
-                "api_info", "api_info_revision", "api_info_binding_status",
+                "api_info", "api_info_binding_status",
                 "api_info_binding_reason", "current_snapshot", "last_seen_scan",
                 "lifecycle_status", "removed_at", "update_time",
             ])

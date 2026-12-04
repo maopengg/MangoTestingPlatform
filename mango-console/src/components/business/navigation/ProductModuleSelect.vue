@@ -64,6 +64,7 @@ import { reportLoadError } from '@/utils/request/load-error'
   import useUserStore from '@/store/modules/user'
 
   type ModuleOption = SharedModuleOption
+  type ModuleCascaderValue = string | number | Array<string | number> | null | undefined
 
   const props = defineProps({
     modelValue: {
@@ -214,14 +215,14 @@ import { reportLoadError } from '@/utils/request/load-error'
     { flush: 'sync' }
   )
 
-  function getLeafValue(value: any) {
+  function getLeafValue(value: ModuleCascaderValue) {
     if (Array.isArray(value)) {
       return value[value.length - 1] ?? null
     }
     return value ?? null
   }
 
-  function getCacheKey(value: any) {
+  function getCacheKey(value: ModuleCascaderValue) {
     const leafValue = getLeafValue(value)
     return leafValue === undefined || leafValue === null || leafValue === ''
       ? '__all__'
@@ -278,17 +279,17 @@ import { reportLoadError } from '@/utils/request/load-error'
   onActivated(() => { active = true; if (mounted && needsLoad && !loading.value) void loadOptions() })
   onBeforeUnmount(() => { disposed = true; active = false; detachSharedRequest(); loadVersion.value++; loading.value = false })
 
-  function onUpdate(value: any) {
+  function onUpdate(value: ModuleCascaderValue) {
     if (!isSelectableValue(value)) return
     emit('update:modelValue', value)
   }
 
-  function onChange(value: any) {
+  function onChange(value: ModuleCascaderValue) {
     if (!isSelectableValue(value)) return
     emit('change', value)
   }
 
-  function isSelectableValue(value: any) {
+  function isSelectableValue(value: ModuleCascaderValue) {
     const key = getLeafValue(value)
     if (key === undefined || key === null || key === '') return true
     const queue = [...cascaderOptions.value]

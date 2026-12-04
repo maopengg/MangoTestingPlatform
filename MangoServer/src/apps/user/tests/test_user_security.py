@@ -1,4 +1,3 @@
-from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -14,11 +13,20 @@ from src.apps.user.api.views.user import (
     UserViews,
     double_md5,
 )
-from src.apps.user.exceptions import USER_CREDENTIAL_USER_NOT_ALLOWED, UserError
+from src.apps.user.exceptions import (
+    USER_CREDENTIAL_PERMISSION_INVALID,
+    USER_CREDENTIAL_USER_BINDING_INVALID,
+    USER_CREDENTIAL_USER_NOT_ALLOWED,
+    USER_PASSWORD_TOO_EASY_TO_GUESS,
+    USER_PASSWORD_TOO_SHORT,
+    UserError,
+)
 from src.apps.user.services.authentication.credential import UserCredentialService
-from src.apps.user.services.authentication.password import encode_plain_password, verify_password_digest
+from src.apps.user.services.authentication.password import encode_plain_password, validate_new_password, verify_password_digest
 
 
+@patch("django.db.transaction.Atomic.__enter__", lambda self: None)
+@patch("django.db.transaction.Atomic.__exit__", lambda *args: None)
 class UserSecurityTests(SimpleTestCase):
     def test_deprecated_mailbox_is_not_exposed_by_user_serializers(self):
         self.assertNotIn("mailbox", UserSerializers().fields)
@@ -44,16 +52,32 @@ class UserSecurityTests(SimpleTestCase):
         with self.assertRaisesRegex(UserError, "系统运维 → 配置管理 → 邮箱配置"):
             UserCredentialService._mail_config()
 
-    def test_generated_password_meets_strength_requirements(self):
+    def test_generated_password_is_easy_to_type(self):
         password = UserCredentialService.generate_password()
 
-        self.assertEqual(len(password), UserCredentialService.PASSWORD_LENGTH)
-        self.assertIsNone(LoginViews._validate_register_password("user@example.com", "用户", password))
+        self.assertRegex(password, r"^[a-hjkmnp-z2-9]{8}$")
 
-    @patch("src.apps.user.api.views.user.transaction.atomic", return_value=nullcontext())
+    def test_new_password_accepts_long_phrases_without_character_mix(self):
+        for password in ("雾林松果远山月光", "morning cloud trail"):
+            with self.subTest(password=password):
+                validate_new_password(password, username="user@example.com", name="cloud")
+
+    def test_new_password_rejects_short_common_and_account_passwords(self):
+        for password, expected in (
+            ("Fj2!vRm", USER_PASSWORD_TOO_SHORT),
+            ("password", USER_PASSWORD_TOO_EASY_TO_GUESS),
+            ("12345678901234567890", USER_PASSWORD_TOO_EASY_TO_GUESS),
+            ("LONGACCOUNTNAME@example.com", USER_PASSWORD_TOO_EASY_TO_GUESS),
+            ("longaccountname", USER_PASSWORD_TOO_EASY_TO_GUESS),
+            ("Some Long Nickname", USER_PASSWORD_TOO_EASY_TO_GUESS),
+            (" " * 15, USER_PASSWORD_TOO_EASY_TO_GUESS),
+        ):
+            with self.subTest(password=password), self.assertRaises(UserError) as rejected:
+                validate_new_password(password, username="longaccountname@example.com", name="Some Long Nickname")
+            self.assertEqual(rejected.exception.code, expected.code)
+
     @patch("src.apps.user.api.views.user.UserCredentialService.send_password")
     @patch("src.apps.user.api.views.user.UserCredentialService.ensure_email_available")
-    @patch("src.apps.user.api.views.user.UserCredentialService.generate_password", return_value="RandomPassword1!")
     @patch("src.apps.user.api.views.user.User.unique_api_key", return_value="mango_new_key")
     @patch(
         "src.apps.user.api.views.user.PermissionMenuService.is_effective_super_admin",
@@ -71,10 +95,8 @@ class UserSecurityTests(SimpleTestCase):
             serializer,
             _is_effective_super_admin,
             _unique_api_key,
-            _generate_password,
             _ensure_email_available,
             send_password,
-            _atomic,
     ):
         operator = SimpleNamespace(id=1)
         role = SimpleNamespace(id=3)
@@ -102,10 +124,13 @@ class UserSecurityTests(SimpleTestCase):
         self.assertEqual(create_kwargs["role"], role)
         self.assertTrue(create_kwargs["is_super_admin"])
         self.assertEqual(create_kwargs["update_user"], operator)
+        password = send_password.call_args.kwargs["password"]
+        self.assertRegex(password, r"^[a-hjkmnp-z2-9]{8}$")
+        self.assertTrue(check_password(double_md5(password), create_kwargs["password"]))
         send_password.assert_called_once_with(
             email="target@example.com",
             name="目标用户",
-            password="RandomPassword1!",
+            password=password,
             action="账号注册",
         )
 
@@ -137,10 +162,9 @@ class UserSecurityTests(SimpleTestCase):
 
         response = UserViews().register_user(request)
 
-        self.assertEqual(response.data["code"], 300)
+        self.assertEqual(response.data["code"], USER_CREDENTIAL_PERMISSION_INVALID.code)
         self.assertIn("只有超级管理员", response.data["msg"])
 
-    @patch("src.apps.user.api.views.user.transaction.atomic", return_value=nullcontext())
     @patch("src.apps.user.api.views.user.UserCredentialService.send_password")
     @patch("src.apps.user.api.views.user.UserCredentialService.ensure_email_available")
     @patch("src.apps.user.api.views.user.UserCredentialService.generate_password", return_value="RandomPassword1!")
@@ -159,7 +183,6 @@ class UserSecurityTests(SimpleTestCase):
             _generate_password,
             _ensure_email_available,
             _send_password,
-            _atomic,
     ):
         guest_role = SimpleNamespace(id=1)
         user = SimpleNamespace(id=2)
@@ -217,8 +240,8 @@ class UserSecurityTests(SimpleTestCase):
             data={
                 "id": 999,
                 "password": "OldPassword1!",
-                "new_password": "NewPassword2!",
-                "confirm_password": "NewPassword2!",
+                "new_password": "morning cloud trail",
+                "confirm_password": "morning cloud trail",
             },
             user=SimpleNamespace(user_obj=current_user),
         )
@@ -228,8 +251,23 @@ class UserSecurityTests(SimpleTestCase):
 
         get_user.assert_not_called()
         self.assertEqual(response.data["code"], 200)
-        self.assertTrue(check_password(double_md5("NewPassword2!"), current_user.password))
+        self.assertTrue(check_password(double_md5("morning cloud trail"), current_user.password))
         current_user.save.assert_called_once_with(update_fields=["password"])
+
+    def test_change_password_returns_policy_error_without_saving(self):
+        user = SimpleNamespace(
+            username="user@example.com", name="用户", password=encode_plain_password("OldPassword1!"), save=MagicMock(),
+        )
+        request = SimpleNamespace(
+            data={"password": "OldPassword1!", "new_password": "short", "confirm_password": "short"},
+            user=SimpleNamespace(user_obj=user),
+        )
+
+        response = UserViews().put_password(request)
+
+        self.assertEqual(response.data["code"], USER_PASSWORD_TOO_SHORT.code)
+        self.assertIn("8", response.data["msg"])
+        user.save.assert_not_called()
 
     @patch("src.apps.user.api.views.user.UserCredentialService.ensure_email_available")
     def test_legacy_user_changes_to_email_login_when_updating_password(self, ensure_email_available):
@@ -243,8 +281,8 @@ class UserSecurityTests(SimpleTestCase):
         request = SimpleNamespace(
             data={
                 "password": "OldPassword1!",
-                "new_password": "NewPassword2!",
-                "confirm_password": "NewPassword2!",
+                "new_password": "morning cloud trail",
+                "confirm_password": "morning cloud trail",
                 "email": "User@Example.com",
             },
             user=SimpleNamespace(user_obj=current_user),
@@ -275,12 +313,11 @@ class UserSecurityTests(SimpleTestCase):
 
         self.assertFalse(valid)
 
-    @patch("src.apps.user.api.views.user.transaction.atomic", return_value=nullcontext())
     @patch("src.apps.user.api.views.user.UserCredentialService.send_password")
     @patch("src.apps.user.api.views.user.UserCredentialService.generate_password", return_value="RandomPassword1!")
     @patch("src.apps.user.api.views.user.User.objects.select_for_update")
     def test_admin_reset_generates_password_and_sends_email(
-            self, select_for_update, generate_password, send_password, _atomic
+            self, select_for_update, generate_password, send_password
     ):
         operator = SimpleNamespace(id=1)
         target_user = SimpleNamespace(
@@ -313,9 +350,8 @@ class UserSecurityTests(SimpleTestCase):
             update_fields=["password", "update_user", "update_time"]
         )
 
-    @patch("src.apps.user.api.views.user.transaction.atomic", return_value=nullcontext())
     @patch("src.apps.user.api.views.user.User.objects.select_for_update")
-    def test_admin_reset_requires_email_login(self, select_for_update, _atomic):
+    def test_admin_reset_requires_email_login(self, select_for_update):
         target_user = SimpleNamespace(
             id=2,
             username="target-user",
@@ -330,7 +366,7 @@ class UserSecurityTests(SimpleTestCase):
 
         response = UserViews().reset_password(request)
 
-        self.assertEqual(response.data["code"], 300)
+        self.assertEqual(response.data["code"], USER_CREDENTIAL_USER_BINDING_INVALID.code)
         self.assertIn("邮箱登录", response.data["msg"])
         target_user.save.assert_not_called()
 
@@ -374,12 +410,11 @@ class UserSecurityTests(SimpleTestCase):
         self.assertEqual(response.data["code"], 300)
         self.assertIn("不存在", response.data["msg"])
 
-    @patch("src.apps.user.api.views.user.transaction.atomic", return_value=nullcontext())
+    @patch("src.apps.user.api.views.user.User.objects.filter")
     @patch("src.apps.user.api.views.user.UserCredentialService.send_password")
-    @patch("src.apps.user.api.views.user.UserCredentialService.generate_password", return_value="RandomPassword1!")
     @patch("src.apps.user.api.views.user.User.objects.select_for_update")
     def test_public_email_reset_generates_and_sends_password(
-            self, select_for_update, generate_password, send_password, _atomic
+            self, select_for_update, send_password, filter_users
     ):
         target_user = SimpleNamespace(
             id=2,
@@ -388,6 +423,7 @@ class UserSecurityTests(SimpleTestCase):
             password="",
             save=MagicMock(),
         )
+        filter_users.return_value.first.return_value = target_user
         select_for_update.return_value.filter.return_value.first.return_value = target_user
 
         response = LoginViews().reset_password_by_email(
@@ -395,13 +431,14 @@ class UserSecurityTests(SimpleTestCase):
         )
 
         self.assertEqual(response.data["code"], 200)
-        self.assertTrue(check_password(double_md5("RandomPassword1!"), target_user.password))
-        select_for_update.return_value.filter.assert_called_once_with(
-            username__iexact="target@example.com"
-        )
+        password = send_password.call_args.kwargs["password"]
+        self.assertRegex(password, r"^[a-hjkmnp-z2-9]{8}$")
+        self.assertTrue(check_password(double_md5(password), target_user.password))
+        filter_users.assert_called_once_with(username__iexact="target@example.com")
+        select_for_update.return_value.filter.assert_called_once_with(id=2)
         send_password.assert_called_once_with(
             email="target@example.com",
             name="目标用户",
-            password="RandomPassword1!",
+            password=password,
             action="密码重置",
         )

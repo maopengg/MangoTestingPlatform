@@ -1,11 +1,12 @@
-import type { CallbackRuleDraft } from '../types'
-export function callbackRulesForStep(rules: any[], stepId: number | string | undefined) {
+import type { ApiCaseStep, CallbackCheckDraft, CallbackRuleDraft } from '../types'
+import type { ApiGeneralAssertionParameter } from '@/types/apitest/case-parameter'
+export function callbackRulesForStep(rules: CallbackRuleDraft[], stepId: number | string | undefined) {
   if (!stepId) return []
   return rules.filter((rule) => rule.trigger_step_key === `step-${stepId}`)
 }
 
 export function callbackConfigurationBlock(
-  step: any,
+  step: ApiCaseStep,
   scenarioCount: number,
   scenarioRetry?: number
 ) {
@@ -19,7 +20,7 @@ export function callbackConfigurationBlock(
   return ''
 }
 
-export function callbackRuleName(trigger: string, rules: any[]) {
+export function callbackRuleName(trigger: string, rules: CallbackRuleDraft[]) {
   const base = `${trigger || '接口'}回调断言`
   const existing = new Set(rules.map((rule) => rule.name))
   let index = 1
@@ -34,7 +35,7 @@ export function callbackRuleName(trigger: string, rules: any[]) {
   return name
 }
 
-export function hasCustomCallbackSettings(rule: any) {
+export function hasCustomCallbackSettings(rule: CallbackRuleDraft) {
   return (
     (rule.observation_seconds ?? 0) !== 0 ||
     (rule.events?.mode ?? 'at_least') !== 'at_least' ||
@@ -48,7 +49,7 @@ export function hasCustomCallbackSettings(rule: any) {
   )
 }
 
-export function callbackRequiredConfigError(rule: any) {
+export function callbackRequiredConfigError(rule: CallbackRuleDraft) {
   if (!rule.mock_config_id) return '请选择 Mock 接口'
   if (!rule.correlation?.source) return '请选择关联来源'
   if (!rule.correlation?.field?.trim()) return '请填写关联字段'
@@ -59,19 +60,19 @@ export function callbackRequiredConfigError(rule: any) {
   return ''
 }
 
-export function callbackCheckSummary(check: any) {
+export function callbackCheckSummary(check: CallbackCheckDraft) {
   if (check.type === 'json_compact') return 'JSON 不含格式化空白'
   if (check.type === 'lark_signature') return '按原始正文验证 X-Lark-Signature'
   if (check.type === 'lark_compact_signature_simulation')
     return '压紧后验签，仅诊断，不影响通过状态'
   if (check.assertions?.length) {
     return check.assertions
-      .map((assertion: any) => {
+      .map((assertion: CallbackCheckDraft['assertions'][number]) => {
         const method = assertion.value?.label || assertion.method || '待选择断言方法'
         const parameters = (assertion.value?.parameter || [])
-          .filter((parameter: any) => parameter.f !== 'actual')
+          .filter((parameter: ApiGeneralAssertionParameter) => parameter.f !== 'actual')
           .map(
-            (parameter: any) =>
+            (parameter: ApiGeneralAssertionParameter) =>
               `${parameter.n || parameter.f}：${
                 typeof parameter.v === 'string' ? parameter.v : JSON.stringify(parameter.v)
               }`
@@ -97,13 +98,13 @@ export const checkColumns = [
   { title: '回调字段', slotName: 'field', width: 200 },
   { title: '断言要求', slotName: 'summary', ellipsis: true, tooltip: true },
   { title: '操作', slotName: 'actions', width: 160, fixed: 'right', align: 'center' },
-] as any[]
+] as Array<Record<string, unknown>>
 
 export const ruleColumns = [
   { title: '名称', slotName: 'name', ellipsis: true, tooltip: true },
   { title: '超时(秒)', dataIndex: 'timeout_seconds', width: 90, align: 'center' },
   { title: '操作', slotName: 'actions', width: 120, fixed: 'right', align: 'center' },
-] as any[]
+] as Array<Record<string, unknown>>
 export const resultColumns = [
   { title: '名称', dataIndex: 'name', ellipsis: true, tooltip: true },
   { title: '状态', slotName: 'status', width: 90, align: 'center' },
@@ -112,7 +113,7 @@ export const resultColumns = [
   { title: '等待(ms)', dataIndex: 'wait_ms', width: 100, align: 'center' },
   { title: '原因', dataIndex: 'error_message', ellipsis: true, tooltip: true },
   { title: '操作', slotName: 'actions', width: 120, fixed: 'right', align: 'center' },
-] as any[]
+] as Array<Record<string, unknown>>
 export const deliveryColumns = [
   { title: 'Trace', dataIndex: 'trace_id', ellipsis: true, tooltip: true },
   { title: '事件ID', dataIndex: 'event_id', ellipsis: true, tooltip: true },
@@ -120,7 +121,7 @@ export const deliveryColumns = [
   { title: '检查', slotName: 'passed', width: 80, align: 'center' },
   { title: 'HTTP', dataIndex: 'response_status', width: 70, align: 'center' },
   { title: '操作', slotName: 'actions', width: 120, fixed: 'right', align: 'center' },
-] as any[]
+] as Array<Record<string, unknown>>
 
 export function createCallbackRuleDraft(
   key: string,

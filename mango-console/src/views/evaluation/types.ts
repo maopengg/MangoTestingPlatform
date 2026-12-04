@@ -1,7 +1,10 @@
+import type { EvaluationCaseConfig, EvaluationInterfaceChoice, EvaluationQualityGate } from '@/api/evaluation/case-types'
+import type { EvaluationInputVariable } from '@/api/evaluation/shared-types'
+
 export interface EvaluationCaseRecord {
   id: number
   name: string
-  description?: string
+  description?: string | null
   status: string
   project_product?: number
   project_product_data?: { id: number; name: string }
@@ -16,7 +19,7 @@ export interface EvaluationCaseRecord {
   dataset_workflow_summary?: unknown
   create_time?: string
   update_time?: string
-  config?: CaseConfig
+  config?: CaseConfig | { target?: never; schema_version?: never; grading?: never }
 }
 
 export interface GraderCatalogEntry {
@@ -55,14 +58,14 @@ export interface GraderBinding {
 }
 export interface QualityGate {
   key: string
-  metric_key?: string
-  operator: string
+  metric_key?: string | null
+  operator: NonNullable<EvaluationQualityGate['operator']>
   threshold: number | undefined
-  severity: string
+  severity: NonNullable<EvaluationQualityGate['severity']>
   group_by?: string | null
 }
 export interface CaseConfig {
-  schema_version: number
+  schema_version: 1
   ai: {
     judge_profile_id: string | null
     summary_profile_id: string | null
@@ -70,9 +73,9 @@ export interface CaseConfig {
   }
   data_selection: { exclude: boolean; item_ids: number[] }
   target: {
-    type: string
+    type: EvaluationCaseConfig['target']['type']
     ref_id: number | null
-    version_ref: { kind: string; id: number } | null
+    version_ref: EvaluationCaseConfig['target']['version_ref']
     parameters: { code?: string }
   }
   mapping: { output: { paths: string[] } }
@@ -80,7 +83,7 @@ export interface CaseConfig {
     default_graders: GraderBinding[]
     required_graders: GraderBinding[]
     aggregation: {
-      policy_version: number
+      policy_version: 2
       min_valid_rate: number | null
       min_effect_pass_rate: number | null
     }
@@ -106,10 +109,7 @@ export interface CaseForm {
   dataset_version?: number | null
   status: string
 }
-export interface InputVariable {
-  name: string
-  path: string
-}
+export type InputVariable = EvaluationInputVariable
 export interface DatasetOption {
   id: number
   name: string
@@ -128,13 +128,7 @@ export interface AiProfileOption {
   enabled: boolean
   disabled_reason?: string
 }
-export interface InterfaceOption {
-  id: number
-  name: string
-  protocol_type: string
-  published: boolean
-  module_id?: number
-}
+export type InterfaceOption = EvaluationInterfaceChoice
 export interface EvaluationRows<T> {
   data: T[] | { items?: T[]; count?: number }
   totalSize?: number
@@ -155,7 +149,7 @@ export interface WorkflowRecord {
   stage: string
   scope: string
   status: string
-  duration_ms?: number
+  duration_ms?: number | null
   error_message?: string | null
   output?: unknown
 }
@@ -190,27 +184,15 @@ export interface ExecutionRecord {
     selection?: { scope?: string }
     grader_bindings?: Record<string, GraderBinding>
   }
-  details?: { error_message?: string; workflow?: WorkflowRecord[] }
-}
-export interface MemoryFactCheck {
-  index: number
-  status: string
-  reason?: string
-  actual_quote?: string
-  source_quote?: string
+  details?: { error_message?: string | null; workflow?: WorkflowRecord[] }
 }
 export interface ItemGrade {
   grader_key: string
   passed: boolean
-  score?: number | null
-  reason?: string
+  score?: number | string | null
+  reason?: string | null
   grading_snapshot?: { metric?: string }
-  raw_value?: {
-    classification?: string
-    evidence?: { answer_quote?: string; reference_quote?: string }
-    expected_checks?: MemoryFactCheck[]
-    actual_checks?: MemoryFactCheck[]
-  }
+  raw_value?: unknown
 }
 export interface ItemResult {
   id: number
@@ -219,21 +201,21 @@ export interface ItemResult {
   execution_status: string
   grade_status: string
   verdict: string
-  score?: number | null
-  error_category?: string
+  score?: number | string | null
+  error_category?: string | null
   attempts?: unknown[]
   actual_output?: unknown
   resolved_expected_output?: unknown
   details?: {
     timing?: { execution_ms?: number | null }
-    error_message?: string
-    cleanup_error?: string
+    error_message?: string | null
+    cleanup_error?: string | null
     workflow?: WorkflowRecord[]
     turns?: Array<{
       index: number
       name?: string
       scored?: boolean
-      score?: number | null
+      score?: number | string | null
       input?: unknown
       expected?: unknown
       output?: unknown
@@ -247,9 +229,6 @@ export interface ItemResult {
     effective_graders?: Array<{ binding_hash: string }>
   }
   grades?: ItemGrade[]
-}
-export interface ResultPage<T> {
-  data?: { items?: T[]; count?: number }
 }
 
 export interface CaseEditorHandle {

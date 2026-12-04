@@ -1,12 +1,12 @@
 export function resolveSearchFilterOptions(
-  item: any,
-  userList: any[],
-  enumStore: Record<string, any>,
+  item: Record<string, unknown>,
+  userList: Record<string, unknown>[],
+  enumStore: Record<string, Record<string, unknown>[]>,
   enumKeys: Record<string, string>,
   userKeys: string[]
 ) {
-  if (userKeys.includes(item.key)) return userList
-  const enumKey = enumKeys[item.key]
+  if (userKeys.includes(item.key as string)) return userList
+  const enumKey = enumKeys[item.key as string]
   if (enumKey) return enumStore[enumKey] || []
-  return Array.isArray(item.optionItems) ? item.optionItems : []
+  return Array.isArray(item.optionItems) ? (item.optionItems as Record<string, unknown>[]) : []
 }

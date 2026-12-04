@@ -3,6 +3,7 @@
 from src.common.exceptions.base import MangoServerError
 
 from .definitions import (
+    DATA_FACTORY_CLEANUP_RESOURCE_WAIT_TIMEOUT,
     DATASOURCE_LIMIT_RETIREMENT_BLOCKED,
     DATA_FACTORY_UNIQUE_VALUE_CONFLICT,
     DATA_SOURCE_SERVER_QUERY_LIMIT_EXCEEDED,
@@ -223,7 +224,12 @@ class DataFactoryError(MangoServerError):
     pass
 
 
-__all__ = ['DataFactoryError', 'DatasourcePolicyRefreshRequired', 'DATASOURCE_LIMIT_RETIREMENT_BLOCKED',
+class CleanupResourceWaitExceeded(DataFactoryError):
+    """整批清理必须结束等待，不能作为单条失败吞掉后继续排队。"""
+
+
+__all__ = ['DataFactoryError', 'CleanupResourceWaitExceeded', 'DATA_FACTORY_CLEANUP_RESOURCE_WAIT_TIMEOUT',
+           'DatasourcePolicyRefreshRequired', 'DATASOURCE_LIMIT_RETIREMENT_BLOCKED',
            'DATA_FACTORY_ENTITY_ACTIVATION_INVALID',
            'DATA_SOURCE_QUERY_RESULT_LIMIT_EXCEEDED',
            'DATA_FACTORY_CLEANUP_COORDINATION_FAILED',

@@ -2,6 +2,7 @@
 
 from src.common.exceptions.base import MangoServerError
 from .definitions import API_CASE_TRACE_INTERRUPTED
+from .definitions import API_CASE_TEST_POINT_SELECTION_REQUIRED
 
 
 class TestSuiteStopped(Exception):
@@ -35,6 +36,7 @@ from .definitions import (
     MODULE_COVERAGE_ANALYSIS_BLOCKED,
     MODULE_COVERAGE_POLICY_REASON_REQUIRED,
     MODULE_COVERAGE_POLICY_INPUT_INVALID,
+    MODULE_COVERAGE_SKILL_VERSION_TOO_LONG,
     API_CALLBACK_CONFIG_INVALID,
     API_CALLBACK_EXECUTION_FAILED,
     API_AUTH_PUBLIC_VARIABLES_INVALID,
@@ -337,8 +339,14 @@ class AutoApiError(MangoServerError):
     pass
 
 
-__all__ = ['AutoApiError', 'API_RECOVERY_CONFIG_INVALID', 'API_CASE_REVISION_SUMMARY_INVALID',
+class McpRuntimeCallError(AutoApiError):
+    """MCP 执行失败，仅携带可公开的协议诊断字段。"""
+
+
+__all__ = ['AutoApiError', 'McpRuntimeCallError', 'API_RECOVERY_CONFIG_INVALID', 'API_CASE_REVISION_SUMMARY_INVALID',
            'API_CASE_TRACE_INTERRUPTED',
+           'API_CASE_TEST_POINT_SELECTION_REQUIRED',
+           'MODULE_COVERAGE_SKILL_VERSION_TOO_LONG',
            'API_EXTRACTION_CONFIG_INVALID',
            'API_AUTH_PUBLIC_VARIABLES_INVALID', 'API_AUTH_CONTEXT_MISMATCH', 'API_AUTH_TARGET_INVALID',
            'TestSuiteStopped',

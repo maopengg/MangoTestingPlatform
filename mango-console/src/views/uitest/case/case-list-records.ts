@@ -1,11 +1,14 @@
 import { normalizeEmptyListTotal } from '@/utils/request/api-response'
 import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
+import type { UiCaseParameterSet, UiCasePublicationStatus, UiCaseQuery } from '@/api/uitest/case-types'
 import { uiCaseAssetId, requiredUiCaseAssetId, uiCaseAssetObject, uiCaseAssetResponse, type UiCaseAssetId } from '@/components/business/uitest/steps/ui-case-step-create'
 
 export type CaseId = UiCaseAssetId
-export type PublicationStatus = 'unpublished' | 'prepublished' | 'published'
+export type PublicationStatus = UiCasePublicationStatus
 export interface CaseRelation { id: CaseId; name: string }
-export interface CaseSuite { name: string; parametrize: Array<{ key: string; value: unknown; test_envs: CaseId[] }> }
+export interface CaseSuite extends UiCaseParameterSet {
+  parametrize: Array<UiCaseParameterSet['parametrize'][number] & { test_envs: CaseId[] }>
+}
 export interface UiCaseRow {
   id: CaseId; name: string; project_product: (CaseRelation & { project: CaseRelation | null }) | null
   module: (CaseRelation & { full_path: string }) | null; case_people: CaseRelation | null
@@ -18,11 +21,7 @@ export interface UiCaseMetadataDraft {
   scenario_layer: number; scenario_type: number; scenario_tags: string[]; scenario_description: string; case_people: CaseId | null
 }
 export interface CaseUserOption { value: CaseId; label: string }
-export interface CaseListQuery {
-  page: number; pageSize: number; id?: string | number; name?: string; project_product?: CaseId; module?: CaseId; module__in?: string
-  level__in?: string; scenario_layer__in?: string; scenario_type__in?: string; scenario_tags?: string[]
-  case_people__in?: string; status__in?: string; update_user__in?: string; publication_status?: PublicationStatus
-}
+export type CaseListQuery = UiCaseQuery & { page: number; pageSize: number }
 const object = uiCaseAssetObject
 function text(value: unknown): string { if (value == null) return ''; if (typeof value !== 'string') throw Error('Invalid case text'); return value }
 function integer(value: unknown, fallback = 0): number { if (value == null) return fallback; if (typeof value !== 'number' || !Number.isSafeInteger(value)) throw Error('Invalid case number'); return value }

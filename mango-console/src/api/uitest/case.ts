@@ -1,8 +1,11 @@
 import { deleted, get, post, put } from '@/api/http'
-import type { UiCasePayload } from '@/types/uitest/case'
+import type {
+  UiCaseBatchResult, UiCaseCreate, UiCaseExecution, UiCasePublicationStatus, UiCaseQuery,
+  UiCaseRecord, UiCaseSaved, UiCaseUpdate,
+} from './case-types'
 
-export function getUiCase(data: Record<string, unknown>) {
-  return get({
+export function getUiCase(data: UiCaseQuery) {
+  return get<UiCaseRecord[]>({
     url: '/ui/case',
     data: () => {
       return data
@@ -10,8 +13,8 @@ export function getUiCase(data: Record<string, unknown>) {
   })
 }
 
-export function postUiCase(data: UiCasePayload) {
-  return post({
+export function postUiCase(data: UiCaseCreate) {
+  return post<UiCaseSaved>({
     url: '/ui/case',
     data: () => {
       return data
@@ -19,8 +22,8 @@ export function postUiCase(data: UiCasePayload) {
   })
 }
 
-export function putUiCase(data: UiCasePayload) {
-  return put({
+export function putUiCase(data: UiCaseUpdate) {
+  return put<UiCaseSaved>({
     url: '/ui/case',
     data: () => {
       return data
@@ -28,8 +31,8 @@ export function putUiCase(data: UiCasePayload) {
   })
 }
 
-export function putUiCasePublication(caseId: number | string, targetStatus: 'prepublished' | 'published' | 'unpublished') {
-  return put({
+export function putUiCasePublication(caseId: number | string, targetStatus: UiCasePublicationStatus) {
+  return put<{ id: number; publication_status: UiCasePublicationStatus }>({
     url: '/ui/case/publication',
     data: () => ({
       case_id: caseId,
@@ -39,7 +42,7 @@ export function putUiCasePublication(caseId: number | string, targetStatus: 'pre
 }
 
 export function deleteUiCase(id: number | string | Array<string | number>) {
-  return deleted({
+  return deleted<null>({
     url: '/ui/case',
     data: () => {
       return {
@@ -50,7 +53,7 @@ export function deleteUiCase(id: number | string | Array<string | number>) {
 }
 
 export function postUiCaseCopy(caseId: number | string) {
-  return post({
+  return post<UiCaseSaved>({
     url: '/ui/case/copy',
     data: () => {
       return {
@@ -61,7 +64,7 @@ export function postUiCaseCopy(caseId: number | string) {
 }
 
 export function postUiRunCaseBatch(caseIdList: Array<number | string>, testingEnvironment: number | string) {
-  return post({
+  return post<UiCaseBatchResult>({
     url: 'ui/case/batch',
     data: () => {
       return {
@@ -73,7 +76,7 @@ export function postUiRunCaseBatch(caseIdList: Array<number | string>, testingEn
 }
 
 export function getUiCaseRun(caseId: number | string, testingEnvironment: number | string, actuatorUsername?: string) {
-  return get({
+  return get<UiCaseExecution>({
     url: '/ui/case/test',
     data: () => {
       const params: { case_id: number | string; test_env: number | string; actuator_username?: string } = {

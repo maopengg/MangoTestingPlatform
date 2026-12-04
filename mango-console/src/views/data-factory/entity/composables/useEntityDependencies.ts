@@ -45,8 +45,8 @@ export function useEntityDependencies() {
       })
       if (current !== version) return []
       return (response.data || [])
-        .filter((item: EntityRecord) => item.id !== id)
-        .map((item: EntityRecord) => ({
+        .filter((item) => item.id !== id)
+        .map((item) => ({
           label: `${item.name || item.id}${item.table_name ? ` / ${item.table_name}` : ''}`,
           value: `entity:${item.id}`,
           raw_id: item.id,

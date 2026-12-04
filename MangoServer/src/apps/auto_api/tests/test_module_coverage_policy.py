@@ -111,6 +111,7 @@ class ModuleCoveragePolicyTests(SimpleTestCase):
                                branch='main', scope_type='module', summary={})
         with patch.object(Service, 'get_locked_uploading_scan', return_value=scan), \
                 patch.object(Service, 'validate_module_scope'), \
+                patch.object(Service, 'resolve_uploaded_interface_definition', side_effect=lambda scan, payload: payload), \
                 patch.object(ModuleCoverageInterfaceSnapshot.objects, 'filter') as existing, \
                 patch.object(Service, 'get_or_create_module_interface', return_value=excluded_snapshot().module_interface), \
                 patch.object(Service, 'adopt_legacy_module_interface_state', side_effect=lambda item: item), \

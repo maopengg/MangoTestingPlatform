@@ -113,7 +113,7 @@ class TestSuiteInfrastructureService:
         return True
 
     @staticmethod
-    def _finish_suite(suite):
+    def finish_suite_if_terminal(suite):
         # 运行状态与恢复许可分离：FAIL 表示执行未完成，不代表业务断言失败。
         if suite.status == TaskEnum.STOPPED.value or suite.retained_summary is not None:
             return
@@ -133,10 +133,12 @@ class TestSuiteInfrastructureService:
     def finish_notice(suite_id):
         from src.apps.test_center.services.reporting.test_suite.send_notice import SendNotice
         from src.common.logging import log
+        if not TestSuite.objects.filter(id=suite_id).exists():
+            return
         try:
             SendNotice(suite_id).send_test_suite()
         except Exception:
-            log.system.exception('平台受阻报告通知收口失败：report=%s', suite_id)
+            log.system.exception('报告结束通知收口失败：report=%s', suite_id)
 
     @staticmethod
     def sync_todos(suite_id):
@@ -172,5 +174,5 @@ class TestSuiteInfrastructureService:
         detail.status = TaskEnum.INFRASTRUCTURE_BLOCKED.value
         detail.save(update_fields=['status'])
         cls.close_interrupted_trace(detail)
-        cls._finish_suite(suite)
+        cls.finish_suite_if_terminal(suite)
         return True

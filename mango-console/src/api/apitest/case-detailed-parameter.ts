@@ -1,4 +1,6 @@
 import { deleted, get, post, put } from '@/api/http'
+import type { ApiCaseParameterRecord, ApiCaseParameterSaved } from './case-types'
+import type { JsonObject, JsonValue } from '@/types/apitest/case'
 import type {
   ApiAssertionVerifyPayload,
   ApiAssertionVerifyResult,
@@ -7,7 +9,7 @@ import type {
 } from '@/types/apitest/case-parameter'
 
 export function getApiCaseDetailedParameter(data: ApiCaseParameterQuery) {
-  return get({
+  return get<ApiCaseParameterRecord[]>({
     url: '/api/case/detailed/parameter',
     losslessJson: true,
     data: () => {
@@ -17,8 +19,7 @@ export function getApiCaseDetailedParameter(data: ApiCaseParameterQuery) {
 }
 
 export function postApiCaseDetailedParameter(data: ApiCaseParameterPayload) {
-  // @ts-ignore
-  return post({
+  return post<ApiCaseParameterSaved>({
     url: '/api/case/detailed/parameter',
     losslessJson: true,
     data: () => {
@@ -30,7 +31,7 @@ export function postApiCaseDetailedParameter(data: ApiCaseParameterPayload) {
 export function postApiCaseDetailedParameterCopy(
   data: ApiCaseParameterPayload & { id: number | null }
 ) {
-  return post({
+  return post<ApiCaseParameterRecord>({
     url: '/api/case/detailed/parameter/copy',
     losslessJson: true,
     data: () => {
@@ -40,8 +41,7 @@ export function postApiCaseDetailedParameterCopy(
 }
 
 export function putApiCaseDetailedParameter(data: ApiCaseParameterPayload) {
-  // @ts-ignore
-  return put({
+  return put<ApiCaseParameterSaved>({
     url: '/api/case/detailed/parameter',
     losslessJson: true,
     data: () => {
@@ -51,10 +51,10 @@ export function putApiCaseDetailedParameter(data: ApiCaseParameterPayload) {
 }
 
 export function deleteApiCaseDetailedParameter(id: number | string[] | number[]) {
-  const data: any = {
+  const data = {
     id: id,
   }
-  return deleted({
+  return deleted<null>({
     url: '/api/case/detailed/parameter',
     data: () => {
       return data
@@ -67,7 +67,7 @@ export function postCaseDetailedParameterTestExtractResponseAfter(
   expression: Record<string, unknown> | string,
   response: Record<string, unknown> | string
 ) {
-  return post({
+  return post<{ key: string; value: JsonValue }>({
     url: '/api/case/detailed/parameter/test/extract/response/after',
     data: () => {
       return {
@@ -80,7 +80,7 @@ export function postCaseDetailedParameterTestExtractResponseAfter(
 }
 
 export function putSetSchema(id: number) {
-  return put({
+  return put<JsonObject>({
     url: '/api/case/detailed/parameter/schema',
     data: () => {
       return {

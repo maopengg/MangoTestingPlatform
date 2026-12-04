@@ -439,8 +439,8 @@ class ApiResourceLifecycleTests(SimpleTestCase):
                    return_value='safe-reference'):
             ApiTestCaseExecutionMixin.run_resource_cleanup(runtime)
         self.assertTrue(runtime._resource_cleanup_finished)
-        self.assertEqual(runtime.api_case_result.status, 0)
-        self.assertIn('safe-reference', runtime.api_case_result.error_message)
+        self.assertEqual(runtime.api_case_result.status, 1)
+        self.assertEqual(runtime.api_case_result.error_message, '')
         self.assertNotIn('must not be exposed', runtime.api_case_result.error_message)
 
 

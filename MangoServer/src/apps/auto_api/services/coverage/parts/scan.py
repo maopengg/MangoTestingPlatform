@@ -23,6 +23,7 @@ from src.apps.auto_api.enums.module_coverage import (
 from src.apps.auto_api.exceptions import (
     AutoApiError,
     MODULE_COVERAGE_ANALYSIS_BLOCKED,
+    MODULE_COVERAGE_SKILL_VERSION_TOO_LONG,
     QUALITY_COVERAGE_MODULE_NOT_FOUND,
     QUALITY_COVERAGE_MODULE_UPLOAD_NOT_ALLOWED,
     QUALITY_COVERAGE_UPLOAD_INVALID,
@@ -36,7 +37,7 @@ from src.apps.auto_api.exceptions import (
     QUALITY_COVERAGE_API_INFO_INVALID,
     QUALITY_COVERAGE_API_INFO_UPLOAD_INVALID,
 )
-from src.apps.auto_api.models import ApiCase, ApiCaseRevision, ApiInfo, ApiInfoRevision
+from src.apps.auto_api.models import ApiCase, ApiCaseRevision, ApiInfo
 from src.apps.auto_api.models import (
     ModuleCoverageCase,
     ModuleCoverageCaseSnapshot,
@@ -48,12 +49,25 @@ from src.apps.auto_api.schemas.module_coverage import (
     ModuleCoverageCasePayload,
     ModuleCoverageInterfacePayload,
 )
-from src.apps.auto_api.services.api_info.runtime import ApiInfoRuntimeService
 from src.apps.test_center.enums.environment import EnvironmentEnum
 from src.apps.test_center.models import ProjectProduct
 
 
 class ModuleCoverageScanMixin:
+    @staticmethod
+    def resolve_uploaded_interface_definition(scan, payload):
+        api_info = ApiInfo.objects.select_related("http_config").filter(
+            id=payload["api_info_id"], project_product_id=scan.project_product_id,
+        ).first()
+        if api_info is None:
+            raise AutoApiError(QUALITY_COVERAGE_INVALID,
+                               value=("ApiInfo 不存在或不在扫描产品范围内",))
+        config = getattr(api_info, "http_config", None)
+        method = MethodEnum.obj().get(config.method) if config else None
+        if not method or api_info.protocol_type != ApiProtocolTypeEnum.HTTP.value:
+            raise AutoApiError(QUALITY_COVERAGE_INVALID, value=("覆盖扫描只接受已配置请求方法的 HTTP ApiInfo",))
+        return {**payload, "method": method, "url": config.url}
+
     @staticmethod
     def get_or_create_module_interface(
             scan: ModuleCoverageScan,
@@ -124,7 +138,6 @@ class ModuleCoverageScanMixin:
             current = current_snapshots[0]
             relation.source_key = current.source_key
             relation.api_info = current.api_info
-            relation.api_info_revision = current.api_info_revision
             relation.api_info_binding_status = current.api_info_binding_status
             relation.api_info_binding_reason = current.api_info_binding_reason
             relation.current_snapshot = current
@@ -139,7 +152,7 @@ class ModuleCoverageScanMixin:
             relation.lifecycle_status = current.lifecycle_status
             relation.removed_at = current.removed_at
             relation.save(update_fields=[
-                "source_key", "api_info", "api_info_revision", "api_info_binding_status",
+                "source_key", "api_info", "api_info_binding_status",
                 "api_info_binding_reason", "current_snapshot", "first_seen_scan",
                 "last_seen_scan", "lifecycle_status", "removed_at", "update_time",
             ])
@@ -149,6 +162,10 @@ class ModuleCoverageScanMixin:
     @transaction.atomic
     def create_scan(cls, data: dict, user_id: int | None = None) -> ModuleCoverageScan:
         cls.require_fields(data, cls.REQUIRED_SCAN_FIELDS)
+        skill_version = str(data.get("skill_version") or "1")
+        max_length = ModuleCoverageScan._meta.get_field("skill_version").max_length
+        if len(skill_version) > max_length:
+            raise AutoApiError(MODULE_COVERAGE_SKILL_VERSION_TOO_LONG, value=(max_length,))
         scan_mode = cls.validate_choice(
             "scan_mode", data.get("scan_mode") or ModuleCoverageScanMode.FULL,
             ModuleCoverageScanMode,
@@ -161,8 +178,6 @@ class ModuleCoverageScanMixin:
         if not isinstance(inventory_only, bool):
             raise AutoApiError(QUALITY_COVERAGE_FIELD_INVALID, value=("inventory_only", inventory_only))
         inventory_only = inventory_only or scope_type == ModuleCoverageScanScope.PROJECT
-        if inventory_only and scope_type == ModuleCoverageScanScope.INTERFACE:
-            raise AutoApiError(QUALITY_COVERAGE_FIELD_INVALID, value=("scope_type", scope_type))
         expected_case_count = cls.parse_int("expected_case_count", data["expected_case_count"], minimum=0)
         expected_interface_count = cls.parse_int(
             "expected_interface_count", data["expected_interface_count"], minimum=0,
@@ -206,8 +221,8 @@ class ModuleCoverageScanMixin:
             test_env = cls.parse_int("test_env", test_env)
         if test_env is not None and test_env not in EnvironmentEnum.obj():
             raise AutoApiError(QUALITY_COVERAGE_FIELD_INVALID, value=("test_env", test_env))
-        schema_version = cls.parse_int("schema_version", data.get("schema_version") or 3, minimum=1)
-        if schema_version != 3:
+        schema_version = cls.parse_int("schema_version", data.get("schema_version") or 4, minimum=1)
+        if schema_version != 4:
             raise AutoApiError(QUALITY_COVERAGE_FIELD_INVALID, value=("schema_version", schema_version))
 
         identity = {
@@ -275,7 +290,7 @@ class ModuleCoverageScanMixin:
             repository_name=str(data.get("repository_name") or data["repository_key"]).strip(),
             idempotency_key=str(data["idempotency_key"]),
             skill_name=data.get("skill_name") or "mango-code-driven-api-case-builder",
-            skill_version=str(data.get("skill_version") or "1"),
+            skill_version=skill_version,
             created_by_id=user_id,
             started_at=timezone.now(),
             summary={"inventory_only": inventory_only},
@@ -317,118 +332,21 @@ class ModuleCoverageScanMixin:
             module_id: int,
             payload: dict,
             previous: ModuleCoverageInterfaceSnapshot | None,
-    ) -> tuple[ApiInfo | None, ApiInfoRevision | None, str, str]:
-        """只匹配或校验既有 ApiInfo，扫描上传不得绕过正式接口的重复校验创建资产。"""
-        method_value = {value: key for key, value in MethodEnum.obj().items()}.get(payload["method"])
-        if method_value is None:
-            return None, None, ModuleCoverageApiInfoBindingStatus.MISMATCH, "ApiInfo不支持该请求方法"
-
-        explicit_id = payload.get("api_info_id")
-        explicit_revision_id = payload.get("api_info_revision_id")
-        if explicit_id:
-            candidates = ApiInfo.objects.filter(
-                id=explicit_id,
-                project_product_id=scan.project_product_id,
-            )
-        else:
-            candidates = ApiInfo.objects.filter(
-                project_product_id=scan.project_product_id,
-                protocol_type=ApiProtocolTypeEnum.HTTP.value,
-                http_config__method=method_value,
-                http_config__url=payload["url"],
-            )
-
-        matched: list[ApiInfo] = []
-        for item in candidates:
-            try:
-                runtime = ApiInfoRuntimeService.resolve_runtime(
-                    item.id,
-                    allow_draft=True,
-                    revision_id=explicit_revision_id if explicit_id and explicit_revision_id else None,
-                )
-            except Exception:
-                continue
-            if (
-                    runtime.protocol_type == ApiProtocolTypeEnum.HTTP.value
-                    and runtime.method == method_value
-                    and runtime.url == payload["url"]
-            ):
-                matched.append(item)
-
-        if explicit_id:
-            if len(matched) != 1:
-                raise AutoApiError(QUALITY_COVERAGE_INVALID,
-                                   value=("api_info_id 与接口的项目产品、协议、Method或URL不一致",),
-                                   )
-            api_info = matched[0]
-            if explicit_revision_id:
-                revision = ApiInfoRevision.objects.filter(
-                    id=explicit_revision_id, api_info=api_info,
-                ).first()
-                if revision is None:
-                    raise AutoApiError(QUALITY_COVERAGE_INVALID,
-                                       value=("api_info_revision_id 不属于指定 ApiInfo",),
-                                       )
-            else:
-                revision = api_info.revisions.order_by("-revision_no").first()
-            return api_info, revision, ModuleCoverageApiInfoBindingStatus.BOUND, ""
-
-        if len(matched) == 1:
-            api_info = matched[0]
-            return (
-                api_info,
-                api_info.revisions.order_by("-revision_no").first(),
-                ModuleCoverageApiInfoBindingStatus.BOUND,
-                "按项目产品、协议、Method和URL自动匹配",
-            )
-        if len(matched) > 1:
-            previous_match = next(
-                (item for item in matched if previous and item.id == previous.api_info_id),
-                None,
-            )
-            if previous_match is not None:
-                return (
-                    previous_match,
-                    previous_match.revisions.order_by("-revision_no").first(),
-                    ModuleCoverageApiInfoBindingStatus.BOUND,
-                    "存在多个候选，保留当前已验证的ApiInfo绑定",
-                )
-            return (
-                None,
-                None,
-                ModuleCoverageApiInfoBindingStatus.AMBIGUOUS,
-                f"匹配到多个ApiInfo候选：{','.join(str(item.id) for item in matched)}",
-            )
-
-        if previous and previous.api_info_id:
-            try:
-                runtime = ApiInfoRuntimeService.resolve_runtime(previous.api_info_id, allow_draft=True)
-            except Exception:
-                runtime = None
-            if runtime and (
-                    runtime.project_product_id == scan.project_product_id
-                    and runtime.protocol_type == ApiProtocolTypeEnum.HTTP.value
-                    and runtime.method == method_value
-                    and runtime.url == payload["url"]
-            ):
-                return (
-                    previous.api_info,
-                    previous.api_info.revisions.order_by("-revision_no").first(),
-                    ModuleCoverageApiInfoBindingStatus.MISMATCH,
-                    "保留原ApiInfo关联，当前接口定义待确认",
-                )
-        return None, None, ModuleCoverageApiInfoBindingStatus.UNBOUND, "未找到唯一匹配的ApiInfo"
+    ) -> tuple[ApiInfo, str, str]:
+        api_info = ApiInfo.objects.filter(
+            id=payload["api_info_id"], project_product_id=scan.project_product_id,
+        ).first()
+        if api_info is None:
+            raise AutoApiError(QUALITY_COVERAGE_INVALID,
+                               value=("覆盖绑定必须引用同产品的 ApiInfo",))
+        return api_info, ModuleCoverageApiInfoBindingStatus.BOUND, "已核验 ApiInfo 接口身份"
 
     @staticmethod
     def interface_binding_payload(
             snapshot: ModuleCoverageInterfaceSnapshot,
             api_info_id: int,
-            api_info_revision_id: int | None = None,
     ) -> dict:
         return {
-            "interface_name": snapshot.interface_name,
-            "method": snapshot.method,
-            "url": snapshot.url,
             "mermaid": snapshot.mermaid,
             "node_ids": snapshot.node_ids,
             "branch_ids": snapshot.branch_ids,
@@ -436,7 +354,6 @@ class ModuleCoverageScanMixin:
             "next_action": snapshot.next_action or None,
             "resumption_point": snapshot.resumption_point or None,
             "api_info_id": api_info_id,
-            "api_info_revision_id": api_info_revision_id,
         }
 
     @classmethod
@@ -444,19 +361,17 @@ class ModuleCoverageScanMixin:
             cls,
             coverage_interface_id: int,
             api_info_id: int,
-            api_info_revision_id: int | None = None,
     ) -> dict:
         """Validate a binding correction without mutating the immutable scan history."""
         current = cls.resolve_current_interface_snapshot(coverage_interface_id)
         payload = cls.interface_binding_payload(
             current,
             cls.parse_int("api_info_id", api_info_id, minimum=1),
-            (
-                cls.parse_int("api_info_revision_id", api_info_revision_id, minimum=1)
-                if api_info_revision_id is not None else None
-            ),
         )
-        target, target_revision, binding_status, binding_reason = cls.resolve_api_info_binding(
+        payload = cls.resolve_uploaded_interface_definition(current.scan, payload)
+        if current.api_info_id and (current.method, current.url) != (payload["method"], payload["url"]):
+            raise AutoApiError(QUALITY_COVERAGE_INVALID, value=("绑定修正不能更换接口 Method 或 URL",))
+        target, binding_status, binding_reason = cls.resolve_api_info_binding(
             current.scan,
             current.module_id,
             payload,
@@ -466,15 +381,8 @@ class ModuleCoverageScanMixin:
         if target is None or binding_status != ModuleCoverageApiInfoBindingStatus.BOUND:
             raise AutoApiError(QUALITY_COVERAGE_INVALID,
                                value=(binding_reason or "未找到有效的ApiInfo绑定目标",))
-        if api_info_revision_id is not None and target_revision is None:
-            raise AutoApiError(QUALITY_COVERAGE_INVALID,
-                               value=("api_info_revision_id 不属于指定 ApiInfo",))
         same_binding = (
                 current.api_info_id == target.id
-                and (
-                        api_info_revision_id is None
-                        or current.api_info_revision_id == target_revision.id
-                )
                 and current.api_info_binding_status == ModuleCoverageApiInfoBindingStatus.BOUND
         )
         return {
@@ -486,13 +394,11 @@ class ModuleCoverageScanMixin:
             "url": current.url,
             "current_binding": {
                 "api_info_id": current.api_info_id,
-                "api_info_revision_id": current.api_info_revision_id,
                 "owner_module_id": current.api_info.module_id if current.api_info_id else None,
                 "status": current.api_info_binding_status,
             },
             "target_binding": {
                 "api_info_id": target.id,
-                "api_info_revision_id": target_revision.id if target_revision else None,
                 "owner_module_id": target.module_id,
                 "status": binding_status,
                 "reason": binding_reason,
@@ -509,7 +415,6 @@ class ModuleCoverageScanMixin:
             cls,
             coverage_interface_id: int,
             api_info_id: int,
-            api_info_revision_id: int | None = None,
             user_id: int | None = None,
     ) -> dict:
         """Apply a binding correction through an auditable single-interface scan."""
@@ -524,7 +429,6 @@ class ModuleCoverageScanMixin:
         preview = cls.preview_interface_binding_correction(
             coverage_interface_id,
             api_info_id,
-            api_info_revision_id,
         )
         current = cls.resolve_current_interface_snapshot(coverage_interface_id)
         if not preview["changed"]:
@@ -535,9 +439,8 @@ class ModuleCoverageScanMixin:
                 "new_coverage_interface_id": current.id,
             }
 
-        revision_key = api_info_revision_id or "current"
         idempotency_key = (
-            f"coverage-binding:{current.id}:{api_info_id}:{revision_key}"
+            f"coverage-binding:{current.id}:{api_info_id}"
         )
         scan = cls.create_scan({
             "project_product_id": current.project_product_id,
@@ -552,10 +455,11 @@ class ModuleCoverageScanMixin:
             "expected_interface_count": 1,
             "scan_mode": ModuleCoverageScanMode.INCREMENTAL,
             "scope_type": ModuleCoverageScanScope.INTERFACE,
+            "inventory_only": not bool(current.mermaid),
             "target_interface_id": current.id,
             "include_descendants": False,
             "test_env": current.scan.test_env,
-            "schema_version": current.scan.schema_version,
+            "schema_version": 4,
             "skill_name": current.scan.skill_name,
             "skill_version": current.scan.skill_version,
         }, user_id)
@@ -566,14 +470,13 @@ class ModuleCoverageScanMixin:
                 "payload": cls.interface_binding_payload(
                     current,
                     api_info_id,
-                    api_info_revision_id,
                 ),
             }])
             cls.complete_scan(scan.id)
 
         new_snapshot = scan.interface_snapshots.select_related("module_interface").get()
         relation = ModuleCoverageModuleInterface.objects.select_related(
-            "current_snapshot", "api_info", "api_info_revision",
+            "current_snapshot", "api_info", "api_info__http_config",
         ).get(id=new_snapshot.module_interface_id)
         return {
             **preview,
@@ -582,7 +485,6 @@ class ModuleCoverageScanMixin:
             "new_coverage_interface_id": relation.current_snapshot_id,
             "target_binding": {
                 "api_info_id": relation.api_info_id,
-                "api_info_revision_id": relation.api_info_revision_id,
                 "owner_module_id": relation.api_info.module_id if relation.api_info_id else None,
                 "status": relation.api_info_binding_status,
                 "reason": relation.api_info_binding_reason,
@@ -647,6 +549,7 @@ class ModuleCoverageScanMixin:
                 payload = ModuleCoverageInterfacePayload.model_validate(raw["payload"]).model_dump(mode="json")
             except ValidationError as error:
                 raise AutoApiError(QUALITY_COVERAGE_INVALID, value=(str(error),)) from error
+            payload = cls.resolve_uploaded_interface_definition(scan, payload)
             if (not inventory and not payload["mermaid"]) or (inventory and payload["mermaid"]):
                 raise AutoApiError(QUALITY_COVERAGE_FIELD_INVALID, value=("mermaid", payload["mermaid"]))
             source_key = cls.normalized_text("source_key", raw["source_key"])
@@ -657,7 +560,10 @@ class ModuleCoverageScanMixin:
             ):
                 raise AutoApiError(QUALITY_COVERAGE_API_INFO_UPLOAD_INVALID)
             content_hash = cls.interface_semantic_hash(payload)
-            submitted_hash = cls.canonical_hash({"module_id": module_id, "payload": payload})
+            submitted_hash = cls.canonical_hash({
+                "module_id": module_id,
+                "payload": {key: value for key, value in payload.items() if key not in ("method", "url")},
+            })
             if raw.get("content_hash") and raw["content_hash"] != content_hash:
                 raise AutoApiError(QUALITY_COVERAGE_CONTENT_HASH_MISMATCH)
             existing_rows = ModuleCoverageInterfaceSnapshot.objects.filter(
@@ -705,13 +611,9 @@ class ModuleCoverageScanMixin:
             resolution = cls.interface_resolution(payload["mermaid"], payload["node_ids"])
             if resolution["status"] == ModuleCoverageResolutionStatus.GAP:
                 resolution["reason"] = payload["gap_reason"]
-            if inventory and previous:
-                api_info, api_info_revision = previous.api_info, previous.api_info_revision
-                binding_status, binding_reason = previous.api_info_binding_status, previous.api_info_binding_reason
-            else:
-                api_info, api_info_revision, binding_status, binding_reason = cls.resolve_api_info_binding(
-                    scan, module_id, payload, previous,
-                )
+            api_info, binding_status, binding_reason = cls.resolve_api_info_binding(
+                scan, module_id, payload, previous,
+            )
             ModuleCoverageInterfaceSnapshot.objects.create(
                 scan=scan,
                 project_product_id=scan.project_product_id,
@@ -721,9 +623,6 @@ class ModuleCoverageScanMixin:
                 branch=scan.branch,
                 source_key=source_key,
                 source_key_hash=source_key_hash,
-                interface_name=payload["interface_name"],
-                method=payload["method"],
-                url=payload["url"],
                 mermaid=payload["mermaid"],
                 node_ids=payload["node_ids"],
                 branch_ids=payload["branch_ids"],
@@ -733,7 +632,6 @@ class ModuleCoverageScanMixin:
                 next_action=payload["next_action"] or "",
                 resumption_point=payload["resumption_point"] or "",
                 api_info=api_info,
-                api_info_revision=api_info_revision,
                 api_info_binding_status=binding_status,
                 api_info_binding_reason=binding_reason,
                 content_hash=content_hash,
@@ -787,11 +685,11 @@ class ModuleCoverageScanMixin:
                 coverage_policy__in=[ModuleCoveragePolicy.DEFERRED, ModuleCoveragePolicy.EXCLUDED],
             ).exists():
                 raise AutoApiError(MODULE_COVERAGE_ANALYSIS_BLOCKED)
+            if interface_snapshot is None or not interface_snapshot.api_info_id:
+                raise AutoApiError(QUALITY_COVERAGE_INVALID,
+                                   value=("请先上传已绑定 ApiInfo 的接口，再上传覆盖场景",))
             if interface_snapshot is not None and (
-                    payload["method"] != interface_snapshot.method
-                    or payload["url"] != interface_snapshot.url
-                    or payload["interface_name"] != interface_snapshot.interface_name
-                    or not set(payload["covered_node_ids"]).issubset(interface_snapshot.node_ids)
+                    not set(payload["covered_node_ids"]).issubset(interface_snapshot.node_ids)
                     or not set(payload["covered_branch_ids"]).issubset(interface_snapshot.branch_ids)
             ):
                 raise AutoApiError(QUALITY_COVERAGE_INVALID,
@@ -836,9 +734,6 @@ class ModuleCoverageScanMixin:
                     interface_source_key=interface_source_key,
                     interface_source_key_hash=interface_source_key_hash,
                     name=payload["case_title"],
-                    interface_name=payload["interface_name"],
-                    method=payload["method"].upper(),
-                    url=payload["url"],
                     test_ownership=payload["test_ownership"],
                     scenario_layer=payload["scenario_layer"],
                     scenario_type=payload["scenario_type"],
@@ -987,9 +882,6 @@ class ModuleCoverageScanMixin:
                     blocking_errors.append(error.msg)
             if interface_snapshot is not None and (
                     interface_snapshot.id not in interface_snapshot_ids
-                    or payload.get("method", "").upper() != interface_snapshot.method
-                    or payload.get("url") != interface_snapshot.url
-                    or payload.get("interface_name") != interface_snapshot.interface_name
                     or (
                             snapshot.coverage_case.module_interface_id is not None
                             and snapshot.coverage_case.module_interface_id

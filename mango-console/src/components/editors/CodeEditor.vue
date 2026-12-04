@@ -171,7 +171,8 @@
   ])
 
   const codeValue = ref(props.modelValue)
-  const cmRef = ref<any>(null)
+  // vue-codemirror exposes the editor handle at runtime without declaring it on the component type.
+  const cmRef = ref<{ handle?: { view?: EditorView }; $el: Element } | null>(null)
 
   // 暴露方法给父组件
   defineExpose({

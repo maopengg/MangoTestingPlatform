@@ -1,7 +1,7 @@
 import { Message } from '@arco-design/web-vue'
 import { ref } from 'vue'
 
-function parseJson(value: any) {
+function parseJson(value: unknown) {
   if (typeof value !== 'string') return value
   const text = value.trim()
   if (!text || (!text.startsWith('{') && !text.startsWith('['))) return value
@@ -12,25 +12,35 @@ function parseJson(value: any) {
   }
 }
 
-function entries(value: any): Array<[string, any]> {
+function entries(value: unknown): Array<[string, unknown]> {
   const parsed = parseJson(value)
   if (!parsed) return []
   if (!Array.isArray(parsed)) return typeof parsed === 'object' ? Object.entries(parsed) : []
   return parsed
     .map((item) => {
-      if (Array.isArray(item)) return [item[0], item[1]] as [string, any]
+      if (Array.isArray(item)) return [item[0], item[1]] as [string, unknown]
       if (!item || typeof item !== 'object') return null
       const key = item.key ?? item.name
-      return key ? ([key, item.value ?? item.val] as [string, any]) : null
+      return key ? ([key, item.value ?? item.val] as [string, unknown]) : null
     })
-    .filter(Boolean) as Array<[string, any]>
+    .filter(Boolean) as Array<[string, unknown]>
 }
 
-function quote(value: any) {
+function quote(value: unknown) {
   return `'${String(value ?? '').replace(/'/g, `'\\''`)}'`
 }
 
-function getRequestData(item: any) {
+interface ScenarioCurlItem {
+  result_data?: {
+    request?: Record<string, unknown>
+    response?: Record<string, unknown>
+  }
+  method?: string
+  url?: string
+  headers?: unknown
+}
+
+function getRequestData(item: ScenarioCurlItem) {
   const result = item?.result_data || {}
   const request = result.request || {}
   const response = result.response || {}
@@ -43,7 +53,7 @@ function getRequestData(item: any) {
   }
 }
 
-function buildCurl(item: any) {
+function buildCurl(item: ScenarioCurlItem) {
   const { request, response, params, body, files } = getRequestData(item)
   const method = String(
     request.method || response.request_method || item?.method || 'GET'
@@ -103,14 +113,15 @@ async function copyText(text: string) {
 
 export function useScenarioCurl() {
   const copying = ref(false)
-  async function copyScenarioCurl(item: any) {
+  async function copyScenarioCurl(item: ScenarioCurlItem) {
     if (copying.value) return
     copying.value = true
     try {
       await copyText(buildCurl(item))
       Message.success('复制 cURL 成功')
-    } catch (error: any) {
-      Message.error(error?.message || '复制 cURL 失败')
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : ''
+      Message.error(message || '复制 cURL 失败')
     } finally {
       copying.value = false
     }

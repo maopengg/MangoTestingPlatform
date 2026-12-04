@@ -52,7 +52,7 @@ class CaseDataFactory:
 
     def cleanup(self):
         if self.runner:
-            self.runner.cleanup()
+            self.runner.cleanup(wait_for_completion=False)
 
 
 class ParameterDataFactory:

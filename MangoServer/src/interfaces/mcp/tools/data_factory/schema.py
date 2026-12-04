@@ -40,6 +40,7 @@ def register_schema_tools(mcp):
                     "completion": "SQL清理成功不代表全部完成；观察完整等待窗口，末尾至少连续两次查无文档才成功。超时、归属或版本冲突进入清理失败待办，重试仅补未完成资源。",
                     "history": "配置仅对后续执行生效。历史没有所有权快照时，需要另行核对并授权处理，不得伪造快照强清理。",
                     "tenant_lineage": "局部同步文档缺少根租户时可显式配置tenant_lineage：entity_id、parent_field、tenant_field、id_field、collection_path、document_id_path。平台仅采用同执行、同SQL绑定的已创建子记录冻结归属；ES集合必须与其业务ID集合完全一致且无重复。已有租户不符、历史未配置、索引或版本变化仍拒绝删除。",
+                    "member_ownership": "聚合文档整组删除须配置成员映射：entity_ids、id_field、group_field、tenant_field、collection_path、document_id_path、document_group_path、document_tenant_path。同执行同SQL绑定的创建记录冻结成员身份；未知、重复、跨租户或不同组成员拒删，删除前整组SQL必须为零。只证明成员子集不代表可删除共享文档；ES中的每个成员都须有原执行证明。",
                 },
                 "operation_type": {2: "SQL（创建方式；关联ES可按保存的规则清理补偿）"},
                 "case_source_type": {1: "API用例", 2: "UI用例", 3: "API接口场景"},

@@ -145,6 +145,7 @@
   import { updateDatasetVersion, previewDatasetInputs } from '@/api/evaluation'
   import { inputVariableColumns, datasetConfigurationError } from '../dataset/workflow'
   import { createDatasetConfiguration, datasetInputFields } from '../dataset/configuration'
+  import type { EvaluationJsonValue } from '@/api/evaluation/shared-types'
   import type { DatasetConfiguration, DatasetVersion } from '../dataset/types'
   import { useEvaluationEnums } from './useEvaluationEnums'
   const emit = defineEmits<{ (event: 'saved', value: DatasetVersion): void }>()
@@ -154,7 +155,7 @@
   const visible = ref(false),
     version = ref<DatasetVersion | null>(null)
   const config = ref<DatasetConfiguration>(createDatasetConfiguration())
-  const sample = ref<unknown>(),
+  const sample = ref<EvaluationJsonValue>(),
     previewResult = ref<unknown>()
   const saving = ref(false),
     previewing = ref(false),
@@ -200,7 +201,7 @@
     config.value = createDatasetConfiguration()
     error.value = ''
   }
-  function open(record: DatasetVersion, input?: unknown) {
+  function open(record: DatasetVersion, input?: EvaluationJsonValue) {
     if (saving.value) return
     generation++
     version.value = cloneLosslessJson(record)
@@ -214,7 +215,7 @@
     if (
       !visible.value ||
       !version.value ||
-      !sampleAvailable.value ||
+      sample.value === undefined ||
       previewing.value ||
       saving.value
     )
@@ -234,7 +235,7 @@
     previewing.value = true
     previewError.value = ''
     try {
-      const response: { data: unknown } = await previewDatasetInputs(id, payload)
+      const response = await previewDatasetInputs(id, payload)
       if (visible.value && current === generation && request === previewRequest)
         previewResult.value = response.data
     } catch (loadFailure0) {
@@ -254,7 +255,7 @@
     schema.workflow = { ...schema.workflow, preparation: 'none', steps: [], bindings: [] }
     saving.value = true
     try {
-      const response: { data: DatasetVersion } = await updateDatasetVersion(id, {
+      const response = await updateDatasetVersion(id, {
         schema_snapshot: schema,
       })
       if (!visible.value || current !== generation) return false

@@ -1,13 +1,7 @@
-export interface NoticeRecord {
-  id: number
-  name: string
+import type { NoticeGroupListRecord } from '@/api/system/resources/notice-group'
+
+export interface NoticeRecord extends Omit<NoticeGroupListRecord, 'mail'> {
   mail?: string[] | string | null
-  work_weixin?: string | null
-  feishu?: string | null
-  dingding?: string | null
-  project?: number | { id: number; name?: string }
-  update_time?: string
-  update_user?: { name?: string; username?: string } | null
 }
 export interface NoticeDraft {
   name: string

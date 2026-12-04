@@ -1,39 +1,35 @@
-import { deleted, get, post, put } from '@/api/http'
+import { get } from '@/api/http'
+import type { UserSavedRecord } from './profile-types'
 
-export function getUserLogs(data: object) {
-  return get<unknown>({
+export interface UserLogQuery {
+  user__in?: string
+  source_type__in?: string
+  method__in?: string
+  url?: string
+  request_data?: string
+  response_data?: string
+  page?: number
+  pageSize?: number
+}
+
+export interface UserLogApiRecord {
+  id: number | string
+  user: UserSavedRecord | null
+  source_type: string | null
+  create_time: string
+  ip: string | null
+  url: string | null
+  method: string | null
+  status_code: string | null
+  request_data: string | null
+  response_data: string | null
+}
+
+export function getUserLogs(data: UserLogQuery) {
+  return get<UserLogApiRecord[]>({
     url: '/user/user/logs',
     data: () => {
       return data
-    },
-  })
-}
-
-export function postUserLogs(data: object) {
-  return post({
-    url: '/user/user/logs',
-    data: () => {
-      return data
-    },
-  })
-}
-
-export function putUserLogs(data: object) {
-  return put({
-    url: '/user/user/logs',
-    data: () => {
-      return data
-    },
-  })
-}
-
-export function deleteUserLogs(id: number | string[] | number[]) {
-  return deleted({
-    url: '/user/user/logs',
-    data: () => {
-      return {
-        id: id,
-      }
     },
   })
 }

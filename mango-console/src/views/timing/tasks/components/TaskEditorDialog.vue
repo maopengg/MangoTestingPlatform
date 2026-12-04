@@ -199,8 +199,10 @@ async function save(): Promise<boolean> {
     const error = validateTaskEditor(draft, platformLimit.value)
     if (error) { saveError.value = error; return false }
     const id = recordId.value, payload = taskEditorPayload(draft, id)
+    if (payload.project_product === null || payload.case_people === null) return false
+    const request = { ...payload, project_product: payload.project_product, case_people: payload.case_people }
     saving.value = true
-    taskEditorResponse(await (id === null ? postSystemTasks(payload) : putSystemTasks(payload)))
+    taskEditorResponse(await (id === null ? postSystemTasks(request) : putSystemTasks({ ...request, id })))
     if (key === identity() && available()) emit('saved')
     if (current()) { close(); Message.success(id === null ? '任务已新增' : '任务已保存') }
     return true

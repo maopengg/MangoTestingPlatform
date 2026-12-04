@@ -1,14 +1,18 @@
-import { deleted, get, post, put, Response } from '@/api/http'
-import { readModuleDirectory, invalidateModuleDirectoryCache } from '@/api/system/projects/module-directory-cache'
-import { readApiOptionResponse, type ApiOption } from '@/api/option-response'
+import { deleted, get, post, put, type Response } from '@/api/http'
+import { readModuleNames, readModuleTree, invalidateModuleDirectoryCache } from '@/api/system/projects/module-directory-cache'
+import { readApiOptionResponse } from '@/api/option-response'
+import type {
+  ModuleCreate, ModuleListQuery, ModuleListRecord, ModuleNameOption, ModulePathCreate,
+  ModuleSavedRecord, ModuleTreeNode, ModuleUpdate,
+} from './module-types'
 
-function moduleChanged(response: Response) {
+function moduleChanged<T>(response: Response<T>): Response<T> {
   if (response.code === 200) invalidateModuleDirectoryCache()
   return response
 }
 
-export function getUserModule(data: object) {
-  return get({
+export function getUserModule(data: ModuleListQuery): Promise<Response<ModuleListRecord[]>> {
+  return get<ModuleListRecord[]>({
     url: '/system/module',
     data: () => {
       return data
@@ -16,8 +20,8 @@ export function getUserModule(data: object) {
   })
 }
 
-export function postUserModule(data: object) {
-  return post({
+export function postUserModule(data: ModuleCreate): Promise<Response<ModuleSavedRecord>> {
+  return post<ModuleSavedRecord>({
     url: '/system/module',
     data: () => {
       return data
@@ -25,15 +29,15 @@ export function postUserModule(data: object) {
   }).then(moduleChanged)
 }
 
-export function postUserModulePath(data: object) {
-  return post({
+export function postUserModulePath(data: ModulePathCreate): Promise<Response<ModuleSavedRecord>> {
+  return post<ModuleSavedRecord>({
     url: '/system/module/path',
     data: () => data,
   }).then(moduleChanged)
 }
 
-export function putUserModule(data: object) {
-  return put({
+export function putUserModule(data: ModuleUpdate): Promise<Response<ModuleSavedRecord>> {
+  return put<ModuleSavedRecord>({
     url: '/system/module',
     data: () => {
       return data
@@ -41,8 +45,8 @@ export function putUserModule(data: object) {
   }).then(moduleChanged)
 }
 
-export function deleteUserModule(id: number | string[] | number[]) {
-  return deleted({
+export function deleteUserModule(id: number | string[] | number[]): Promise<Response<null>> {
+  return deleted<null>({
     url: '/system/module',
     data: () => {
       return {
@@ -52,25 +56,25 @@ export function deleteUserModule(id: number | string[] | number[]) {
   }).then(moduleChanged)
 }
 
-export function getUserModuleName(projectProductId: any, force = false): Promise<Response> {
-  if (Array.isArray(projectProductId)) projectProductId = projectProductId[projectProductId.length - 1] ?? null
-  return readModuleDirectory('name', projectProductId, () => get<ApiOption[]>({
+export function getUserModuleName(projectProductId: number | string | (number | string)[], force = false): Promise<Response<ModuleNameOption[]>> {
+  const resolvedId = Array.isArray(projectProductId) ? projectProductId[projectProductId.length - 1] ?? null : projectProductId
+  return readModuleNames(resolvedId, () => get<ModuleNameOption[]>({
     url: '/system/module/name',
     data: () => {
       return {
-        project_product_id: projectProductId,
+        project_product_id: resolvedId,
       }
     },
   }).then(readApiOptionResponse), force)
 }
 
-export function getUserModuleTree(projectProductId?: any, force = false): Promise<Response> {
-  if (Array.isArray(projectProductId)) projectProductId = projectProductId[projectProductId.length - 1] ?? null
-  return readModuleDirectory('tree', projectProductId, () => get<ApiOption[]>({
+export function getUserModuleTree(projectProductId?: number | string | (number | string)[], force = false): Promise<Response<ModuleTreeNode[]>> {
+  const resolvedId = Array.isArray(projectProductId) ? projectProductId[projectProductId.length - 1] ?? null : projectProductId
+  return readModuleTree(resolvedId, () => get<ModuleTreeNode[]>({
     url: '/system/module/tree',
     data: () =>
-      projectProductId === null || projectProductId === undefined
+      resolvedId === null || resolvedId === undefined
         ? {}
-        : { project_product_id: projectProductId },
+        : { project_product_id: resolvedId },
   }).then(readApiOptionResponse), force)
 }

@@ -6,7 +6,7 @@
         <a-input-password v-else v-model="draft[field.key]" :placeholder="field.placeholder" allow-clear />
         <template v-if="field.key === 'email' || field.key === 'new_password'" #extra>
           <span v-if="field.key === 'email'">修改成功后，原账号将停用，请使用该邮箱登录。</span>
-          <span v-else>至少8位，并包含大写字母、小写字母、数字和特殊字符。</span>
+          <span v-else>至少 8 个字符，可使用长口令，无需混合字符类型。请勿使用常见密码，或直接使用登录账号、昵称。</span>
         </template>
       </a-form-item>
     </a-form>
@@ -17,6 +17,7 @@
   import { computed, nextTick, onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue'
   import { Message, type FormInstance } from '@arco-design/web-vue'
   import { postUserPassword } from '@/api/user/user'
+  import { reportLoadError } from '@/utils/request/load-error'
   import { passwordFields } from '../config'
   import { passwordDraft, passwordPayload, successResponse } from '../records'
 
@@ -52,8 +53,8 @@
       close()
       emit('changed', version)
       return true
-    } catch {
-      if (current(window)) Message.error('密码修改失败，请重试')
+    } catch (error) {
+      if (current(window)) reportLoadError(error, '密码修改失败，请重试')
       return false
     } finally { submitting.value = false }
   }

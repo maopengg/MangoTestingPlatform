@@ -10,7 +10,8 @@ from django.test import SimpleTestCase
 from src.apps.auto_api.api.serializers.api_info import ApiInfoListQuery, ApiInfoListSerializersC, ApiInfoSummarySerializers
 from src.apps.auto_api.api.views.api_info import ApiInfoCRUD
 from src.apps.auto_api.enums import MethodEnum
-from src.apps.auto_api.models import ApiInfo, ApiInfoHttpConfig, ApiInfoWebSocketConfig, ApiInfoRevision, ApiInfoRelease
+from src.apps.auto_api.models import ApiInfo, ApiInfoHttpConfig, ApiInfoWebSocketConfig, ApiInfoRevision, ApiInfoRelease, ApiCaseDetailed
+from src.apps.auto_api.selectors.info_case_count import ApiInfoCaseCountSelector
 from src.apps.auto_api.services.api_info.runtime import ApiInfoRuntimeService
 from src.apps.test_center.models import Project, ProjectProduct, ProductModule
 from src.apps.user.models import User
@@ -45,6 +46,7 @@ class ApiInfoListSerializerTests(SimpleTestCase):
         info.published_version_label = 'v1'
         info.publication_status = 'published'
         info.has_unpublished_changes = False
+        info.bound_case_count = 3
         return info
 
     def test_preloaded_http_list_uses_one_payload_and_no_per_row_sql(self):
@@ -83,6 +85,7 @@ class ApiInfoListSerializerTests(SimpleTestCase):
         self.assertNotIn('protocol_config', data)
         self.assertNotIn('body_config', data)
         self.assertEqual(data['published_release_id'], 3)
+        self.assertEqual(data['bound_case_count'], 3)
 
     def test_lists_do_not_prefetch_unused_revision_or_release_payloads(self):
         query = ApiInfoListSerializersC.setup_eager_loading(ApiInfo.objects.all())
@@ -93,7 +96,8 @@ class ApiInfoListSerializerTests(SimpleTestCase):
     def test_summary_sql_only_joins_method_not_mcp_or_grpc_payloads(self):
         query = ApiInfoSummarySerializers.setup_eager_loading(ApiInfo.objects.all())
         self.assertFalse(query._prefetch_related_lookups)
-        sql = str(query.query)
+        compiler_connection = DatabaseWrapper({'NAME': ':memory:'}, alias='summary_compile')
+        sql, _ = query.query.get_compiler(connection=compiler_connection).as_sql()
         self.assertIn('api_info_http_config', sql)
         self.assertNotIn('api_info_grpc_config', sql)
         self.assertNotIn('api_info_mcp_config', sql)
@@ -107,7 +111,7 @@ class ApiInfoListSerializerTests(SimpleTestCase):
         compiler = query.query.get_compiler(connection=compiler_connection)
         sql, params = compiler.as_sql()
         with closing(sqlite3.connect(':memory:')) as database:
-            for model in (ApiInfo, ApiInfoHttpConfig, ApiInfoRevision, ApiInfoRelease, Project, ProjectProduct, ProductModule, User):
+            for model in (ApiInfo, ApiInfoHttpConfig, ApiInfoRevision, ApiInfoRelease, ApiCaseDetailed, Project, ProjectProduct, ProductModule, User):
                 columns = ', '.join(f'"{field.column}"' + (' INTEGER PRIMARY KEY' if field.primary_key else '')
                                     for field in model._meta.concrete_fields)
                 database.execute(f'CREATE TABLE "{model._meta.db_table}" ({columns})')
@@ -146,6 +150,55 @@ class ApiInfoListSerializerTests(SimpleTestCase):
         self.assertEqual(len(result), 20)
         self.assertEqual(result[0]['method'], MethodEnum.POST.value)
         self.assertEqual(result[0]['project_product']['project']['id'], 1)
+        self.assertEqual(result[0]['bound_case_count'], 0)
+
+    def test_case_count_format_and_bounds_validation(self):
+        for minimum, maximum in ((0, 0), (0, 10), (1, 100), (None, 5), (2, None)):
+            data = {key: value for key, value in (
+                ('bound_case_count_min', minimum), ('bound_case_count_max', maximum)) if value is not None}
+            self.assertTrue(ApiInfoListQuery(data=data).is_valid(), data)
+        for data in ({'bound_case_count_min': -1}, {'bound_case_count_max': '1.5'},
+                     {'bound_case_count_min': 'x'}, {'bound_case_count_min': 10, 'bound_case_count_max': 1}):
+            self.assertFalse(ApiInfoListQuery(data=data).is_valid(), data)
+        view = ApiInfoCRUD()
+        self.assertFalse(view.is_valid_query_param('bound_case_count_min'))
+        self.assertFalse(view.is_valid_query_param('bound_case_count_max'))
+
+    def test_default_count_does_not_touch_pagination_count_query_and_zero_uses_exists(self):
+        plain = ApiInfo.objects.all()
+        self.assertIs(ApiInfoCaseCountSelector.filter_range(plain), plain)
+        self.assertIs(ApiInfoCaseCountSelector.filter_range(plain, minimum=0), plain)
+        page = ApiInfoSummarySerializers.setup_eager_loading(plain[:20])
+        self.assertEqual(page.query.high_mark, 20)
+        self.assertFalse(page.query.group_by)
+        compiler_connection = DatabaseWrapper({'NAME': ':memory:'}, alias='case_count_compile')
+        for query in (ApiInfoCaseCountSelector.filter_range(plain, maximum=0),
+                      ApiInfoCaseCountSelector.filter_range(plain, minimum=1)):
+            sql, _ = query.query.get_compiler(connection=compiler_connection).as_sql()
+            self.assertIn('EXISTS', sql)
+            self.assertNotIn('COUNT(', sql)
+
+    def test_case_count_deduplicates_and_filters_before_paging(self):
+        compiler_connection = DatabaseWrapper({'NAME': ':memory:'}, alias='case_count_sql')
+        with closing(sqlite3.connect(':memory:')) as database:
+            for model in (ApiInfo, ApiCaseDetailed):
+                columns = ', '.join(f'"{field.column}"' + (' INTEGER PRIMARY KEY' if field.primary_key else '')
+                    for field in model._meta.concrete_fields)
+                database.execute(f'CREATE TABLE "{model._meta.db_table}" ({columns})')
+            database.executemany('INSERT INTO api_info (id) VALUES (?)', [(i,) for i in range(1, 25)])
+            database.executemany('INSERT INTO api_case_detailed (id, api_info_id, case_id) VALUES (?, ?, ?)',
+                [(1, 1, 10), (2, 1, 10), (3, 1, 11), (4, 2, 10)])
+            def read(minimum=None, maximum=None):
+                qs = ApiInfoCaseCountSelector.filter_range(ApiInfo.objects.order_by('id'), minimum=minimum, maximum=maximum)
+                qs = ApiInfoCaseCountSelector.with_count(qs[:2]).values('id', 'bound_case_count')
+                sql, params = qs.query.get_compiler(connection=compiler_connection).as_sql()
+                return database.execute(sql.replace('%s', '?'), params).fetchall()
+            self.assertEqual(read(), [(1, 2), (2, 1)])
+            self.assertEqual(read(0, 0), [(3, 0), (4, 0)])
+            self.assertEqual(read(2, 2), [(1, 2)])
+            self.assertEqual(read(1), [(1, 2), (2, 1)])
+            self.assertEqual(read(maximum=1), [(2, 1), (3, 0)])
+            self.assertEqual(read(3), [])
 
     def test_pagination_caps_before_expensive_eager_loading(self):
         serializer = Mock()

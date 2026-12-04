@@ -1,5 +1,7 @@
 import { normalizeEmptyListTotal } from '@/utils/request/api-response'
-export type ReportId = number | string
+import type { ReportIdentifier, TestSuiteExecutionCounts } from '@/api/system/reports/test-suite-types'
+
+export type ReportId = ReportIdentifier
 export type ReportSummaryKey = 'total' | 'success' | 'fail' | 'warning' | 'proceed' | 'stay_begin' | 'stopped' | 'blocked' | 'excluded_count'
 export interface ReportOption { value: ReportId; label: string }
 export interface ReportTrendItem {
@@ -11,7 +13,7 @@ export interface ReportRow {
   test_env: number | null; is_notice: number | null; api_concurrency_limit: number | null
   execution_scope: ReportId | null; execution_scenes: ReportId[]; automation_types: number[]
   diagnostic_file_path: string; create_time: string
-  execution_summary: Record<ReportSummaryKey, number>
+  execution_summary: Pick<TestSuiteExecutionCounts, ReportSummaryKey>
   user: { id: ReportId | null; name: string } | null
   tasks: { id: ReportId | null; name: string; notice_group: ReportId | null } | null
   project_product: { id: ReportId; name: string; project: { id: ReportId | null; name: string } | null } | null

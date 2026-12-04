@@ -194,6 +194,52 @@ class ScheduledTaskGroupExecutionService:
         return True
 
     @classmethod
+    def detach_empty_report(cls, test_suite_id, *, notify=True):
+        execution_ids = list(ScheduleFire.objects.filter(test_suite_id=test_suite_id,
+            group_execution_id__isnull=False).values_list('group_execution_id', flat=True))
+        for fire in ScheduleFire.objects.filter(test_suite_id=test_suite_id):
+            ScheduleFire.objects.filter(id=fire.id).update(test_suite_id=None,
+                status=ScheduleFireStatusEnum.SKIPPED.value, update_time=timezone.now(),
+                extra_data={**(fire.extra_data or {}), 'unstarted_report_removed': True})
+        for execution_id in set(execution_ids):
+            transaction.on_commit(lambda execution_id=execution_id: cls.refresh_after_prune(execution_id, notify=notify))
+
+    @classmethod
+    def reconcile_report(cls, test_suite_id, *, notify=False):
+        status = TestSuite.objects.filter(id=test_suite_id).values_list('status', flat=True).first()
+        if status not in cls.TERMINAL_SUITE_STATUSES:
+            return
+        fires = ScheduleFire.objects.filter(test_suite_id=test_suite_id)
+        execution_ids = list(fires.exclude(group_execution_id=None).values_list('group_execution_id', flat=True))
+        updates = {'status': ScheduleFireStatusEnum.FAIL.value if status in (
+            TaskEnum.FAIL.value, TaskEnum.STOPPED.value) else ScheduleFireStatusEnum.SUCCESS.value}
+        if notify:
+            updates['update_time'] = timezone.now()
+        fires.update(**updates)
+        for execution_id in set(execution_ids):
+            cls.refresh_after_prune(execution_id, notify=notify)
+
+    @classmethod
+    def refresh_after_prune(cls, execution_id, *, notify=False):
+        if notify:
+            cls.try_finalize(execution_id)
+            return
+        # 历史纠正只刷新汇总，不重发通知、不重新触发报告保留清理。
+        with transaction.atomic():
+            execution = ScheduledTaskGroupExecution.objects.select_for_update().filter(id=execution_id).first()
+            if execution is None:
+                return
+            fires = list(ScheduleFire.objects.filter(group_execution_id=execution_id).select_related('test_suite'))
+            execution.completed_count = sum(cls._fire_completed(fire) for fire in fires)
+            if execution.completed_count >= execution.expected_count:
+                execution.status = (TaskEnum.FAIL.value if any(cls._fire_failed(fire) for fire in fires)
+                    else TaskEnum.WARNING.value if any(fire.test_suite_id and
+                        fire.test_suite.status == TaskEnum.WARNING.value for fire in fires)
+                    else TaskEnum.SUCCESS.value)
+                execution.finished_at = execution.finished_at or timezone.now()
+            execution.save(update_fields=['completed_count', 'status', 'finished_at'])
+
+    @classmethod
     def try_finalize(cls, execution_id: int) -> bool:
         payload = cls._claim_notice(execution_id)
         if payload is None:
@@ -528,6 +574,8 @@ class ScheduledTaskGroupExecutionService:
         # 报告重试后以当前结果为准，不能沿用首次执行留下的失败触发状态。
         if fire.test_suite_id:
             return fire.test_suite.status in (TaskEnum.FAIL.value, TaskEnum.STOPPED.value, TaskEnum.INFRASTRUCTURE_BLOCKED.value)
+        if (getattr(fire, 'extra_data', None) or {}).get('unstarted_report_removed'):
+            return False
         if fire.status in cls.TERMINAL_FIRE_STATUSES:
             return True
         return False

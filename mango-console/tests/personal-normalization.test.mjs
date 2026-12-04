@@ -251,6 +251,24 @@ test('password validation failures and rejected writes keep a retryable draft wi
   h.close()
 })
 
+test('password dialog allows long phrases and does not replace a reported policy error', async () => {
+  const error = new Error('新密码过于常见。')
+  const h = setup('PasswordChangeDialog', { write: () => Promise.reject(error) })
+  const feedback = h.load('../../utils/request/load-error.ts')
+  h.formRef.value = { validate: async () => undefined, clearValidate() {} }
+  h.open()
+  fillPassword(h)
+  const phrase = 'morning cloud trail'
+  Object.assign(h.draft, { new_password: phrase, confirm_password: phrase })
+  feedback.reportLoadError(error, error.message)
+
+  assert.equal(await h.confirm(), false)
+  assert.equal(h.writes[0].new_password, phrase)
+  assert.deepEqual(h.messages, [['error', error.message]])
+  assert.equal(h.visible.value, true)
+  h.close()
+})
+
 test('password post stays locked after cancel; reopening after settlement has an empty draft and no late event', async () => {
   const pending = deferred(), h = setup('PasswordChangeDialog', { write: () => pending.promise })
   h.formRef.value = { validate: async () => undefined, clearValidate() {} }

@@ -54,7 +54,7 @@ class ApiCaseConfigurationSelector:
         return queryset
 
     @classmethod
-    def collect(cls, case_ids, *, user, include_content=False):
+    def collect(cls, case_ids, *, user, include_content=False, include_test_points=False):
         cases = list(cls.scoped_cases(case_ids, user).values('id', 'name'))
         if not cases:
             return {}
@@ -70,7 +70,9 @@ class ApiCaseConfigurationSelector:
                                     and release['status'] == ApiCaseReleaseStatusEnum.PREPUBLISHED.value):
                 selected[release['api_case_id']] = release
         editing_ids = [case['id'] for case in cases if case['id'] not in selected]
-        result = cls._collect_editing(editing_ids, user=user, include_content=include_content) if editing_ids else {}
+        editing_options = {'include_test_points': True} if include_test_points else {}
+        result = cls._collect_editing(editing_ids, user=user, include_content=include_content,
+                                      **editing_options) if editing_ids else {}
         public_ids = {public_id for release in selected.values()
                       for public_id in ((release['revision__payload'] or {}).get('api_case') or {}).get('front_public') or []}
         public_sql = list(ApiPublic.objects.filter(
@@ -83,10 +85,23 @@ class ApiCaseConfigurationSelector:
                     case['id'], case['name'], release['revision__payload'], public_sql=public_sql,
                     include_content=include_content,
                 )
+                if include_test_points:
+                    payload = release['revision__payload'] or {}
+                    points = sum(parameter.get('is_test_point') is True
+                                 for step in payload.get('api_case_detailed') or []
+                                 for parameter in step.get('api_case_detailed_parameter') or [])
+                    result[case['id']].update(cls.test_point_counts(
+                        points, (payload.get('api_case') or {}).get('parametrize')))
                 result[case['id']].update(publication_status=release['status'], revision_id=release['revision_id'])
             elif case['id'] in result:
                 result[case['id']].update(publication_status='unpublished', revision_id=None)
         return result
+
+    @staticmethod
+    def test_point_counts(points, parametrize):
+        groups = max(len(parametrize or []), 1)
+        return {'test_point_scene_count': points, 'parametrize_count': groups,
+                'test_point_count': max(points, 1) * groups}
 
     @staticmethod
     def from_payload(case_id, name, payload, *, public_sql=(), include_content=False):
@@ -107,9 +122,10 @@ class ApiCaseConfigurationSelector:
         return result
 
     @classmethod
-    def _collect_editing(cls, case_ids, *, user, include_content=False):
+    def _collect_editing(cls, case_ids, *, user, include_content=False, include_test_points=False):
+        count_fields = ['parametrize'] if include_test_points else []
         cases = list(cls.scoped_cases(case_ids, user).values(
-            'id', 'name', 'front_sql', 'posterior_sql', 'front_public',
+            'id', 'name', 'front_sql', 'posterior_sql', 'front_public', *count_fields,
         ))
         result = {case['id']: {'id': case['id'], 'name': case['name'], 'sql_count': 0,
                               'data_factory_count': 0, 'items': []} for case in cases}
@@ -134,12 +150,20 @@ class ApiCaseConfigurationSelector:
         parameter_fields = ['id', 'case_detailed__case_id', 'front_sql', 'posterior_sql', 'ass_sql']
         if include_content:
             parameter_fields += ['name', 'case_detailed__case_sort', 'case_detailed__api_info__name']
+        if include_test_points:
+            parameter_fields += ['is_test_point']
+            for case in cases:
+                result[case['id']].update(cls.test_point_counts(0, case.get('parametrize')))
         parameters = list(ApiCaseDetailedParameter.objects.filter(
             case_detailed__case_id__in=result,
         ).order_by('case_detailed__case_sort', 'case_detailed_id', 'id').values(*parameter_fields))
         parameter_locations = {}
         for parameter in parameters:
             case_id = parameter['case_detailed__case_id']
+            if include_test_points and parameter.get('is_test_point') is True:
+                result[case_id]['test_point_scene_count'] += 1
+                result[case_id]['test_point_count'] = (result[case_id]['test_point_scene_count']
+                                                     * result[case_id]['parametrize_count'])
             location = (f"步骤 {parameter['case_detailed__case_sort']} · "
                         f"{parameter['case_detailed__api_info__name']} / 场景：{parameter['name']}") if include_content else ''
             parameter_locations[parameter['id']] = (case_id, location)

@@ -52,10 +52,98 @@
   import UiFlowNodeCard from '@/components/display/UiFlowNodeCard.vue'
   import { UI_FLOW_INITIAL_MAX_ZOOM } from '@/components/display/ui-flow'
 
+  interface UiCaseResultStep {
+    id?: number | string
+    case_step_details_id?: number | string
+    page_step?: {
+      name?: string
+      page?: { name?: string }
+      module?: { name?: string }
+      project_product?: { name?: string }
+      flow_data?: { nodes?: unknown[]; edges?: unknown[] }
+    }
+    case_data?: unknown[]
+    page_name?: string
+    module_name?: string
+    product_name?: string
+  }
+
+  interface UiCaseResultStepRecord {
+    case_step_details_id?: number | string
+    name?: string
+    element_result_list?: UiCaseRuntimeResult[]
+  }
+
+  interface UiCaseRuntimeResult {
+    id?: number | string
+    name?: string
+    type?: number
+    ope_key?: string
+    duration_ms?: number
+    page_title?: string
+    page_url?: string
+    error_message?: string
+    status?: number
+    runtime_pending?: boolean
+    next_node_id?: number | string
+  }
+
+  interface UiCaseSavedFlowNode {
+    id?: string
+    type?: number
+    label?: string
+    config?: { id?: number | string }
+    position?: { x?: number; y?: number }
+  }
+
+  interface UiCaseSavedFlowEdge {
+    source?: { node_id?: string }
+    target?: { node_id?: string }
+    id?: string
+  }
+
+  interface UiCaseConfiguredNode {
+    page_step_details_id?: number | string
+    page_step_details_name?: string
+    ope_key?: string
+    type?: number
+  }
+
+  interface UiCaseResultPayload {
+    steps?: UiCaseResultStepRecord[]
+    project_product_name?: string
+  }
+
+  interface UiCaseResultNodePayload {
+    configuredCaseStep: UiCaseResultStep
+    configuredNode: UiCaseConfiguredNode | null
+    result: UiCaseRuntimeResult | null
+    pageStepIndex: number
+    nodeIndex: number
+  }
+
+  interface UiCaseResultNodeData {
+    nodeId: string
+    orderText: string
+    nodeName: string
+    methodName: string
+    pageStepName: string
+    pageName: string
+    moduleName: string
+    productName: string
+    typeName: string
+    durationText?: string
+    pageTitle?: string
+    pageUrl?: string
+    errorMessage?: string
+    statusKey: string
+    statusText: string
+  }
+
   const props = withDefaults(
     defineProps<{
-      caseSteps?: any[]
-      result?: any
+      caseSteps?: UiCaseResultStep[]
+      result?: UiCaseResultPayload
     }>(),
     {
       caseSteps: () => [],
@@ -64,16 +152,7 @@
   )
 
   const emit = defineEmits<{
-    (
-      event: 'select',
-      value: {
-        configuredCaseStep: any
-        configuredNode: any
-        result: any
-        pageStepIndex: number
-        nodeIndex: number
-      }
-    ): void
+    (event: 'select', value: UiCaseResultNodePayload): void
   }>()
 
   const flowId = `mango-ui-case-result-${Math.random().toString(36).slice(2)}`
@@ -81,16 +160,7 @@
   const flowNodes = ref<Node[]>([])
   const flowEdges = ref<Edge[]>([])
   const selectedNodeId = ref('')
-  const nodePayload = new Map<
-    string,
-    {
-      configuredCaseStep: any
-      configuredNode: any
-      result: any
-      pageStepIndex: number
-      nodeIndex: number
-    }
-  >()
+  const nodePayload = new Map<string, UiCaseResultNodePayload>()
   const { fitView } = useVueFlow(flowId)
 
   watch(
@@ -108,9 +178,9 @@
     const configuredSteps = Array.isArray(props.caseSteps) ? props.caseSteps : []
     const resultSteps = Array.isArray(props.result?.steps) ? props.result.steps : []
     const flowSteps = [...configuredSteps]
-    resultSteps.forEach((resultStep: any) => {
+    resultSteps.forEach((resultStep: UiCaseResultStepRecord) => {
       const exists = flowSteps.some(
-        (item: any) => String(item?.id) === String(resultStep?.case_step_details_id)
+        (item: UiCaseResultStep) => String(item?.id) === String(resultStep?.case_step_details_id)
       )
       if (!exists) {
         flowSteps.push({
@@ -126,29 +196,29 @@
     let verticalOffset = 40
     let previousTerminalNodeId = ''
 
-    flowSteps.forEach((configuredCaseStep: any, pageStepIndex: number) => {
+    flowSteps.forEach((configuredCaseStep: UiCaseResultStep, pageStepIndex: number) => {
       const pageStepResult =
         resultSteps.find(
-          (item: any) => String(item?.case_step_details_id) === String(configuredCaseStep?.id)
+          (item: UiCaseResultStepRecord) => String(item?.case_step_details_id) === String(configuredCaseStep?.id)
         ) || null
       const configuredNodes = Array.isArray(configuredCaseStep?.case_data)
         ? configuredCaseStep.case_data
         : []
       const runtimeResults = Array.isArray(pageStepResult?.element_result_list)
-        ? pageStepResult.element_result_list.filter((item: any) => !item?.runtime_pending)
+        ? pageStepResult.element_result_list.filter((item: UiCaseRuntimeResult) => !item?.runtime_pending)
         : []
-      const runtimeMap = new Map<string, { result: any; index: number }>(
-        runtimeResults.map((item: any, index: number) => [
+      const runtimeMap = new Map<string, { result: UiCaseRuntimeResult | null; index: number }>(
+        runtimeResults.map((item: UiCaseRuntimeResult, index: number) => [
           String(item?.id),
           { result: item, index },
         ])
       )
       const savedFlow = configuredCaseStep?.page_step?.flow_data
-      const savedNodes = Array.isArray(savedFlow?.nodes) ? savedFlow.nodes : []
-      const savedEdges = Array.isArray(savedFlow?.edges) ? savedFlow.edges : []
+      const savedNodes = (Array.isArray(savedFlow?.nodes) ? savedFlow.nodes : []) as UiCaseSavedFlowNode[]
+      const savedEdges = (Array.isArray(savedFlow?.edges) ? savedFlow.edges : []) as UiCaseSavedFlowEdge[]
       const sourceNodes = savedNodes.length
         ? savedNodes
-        : runtimeResults.map((result: any, index: number) => ({
+        : runtimeResults.map((result: UiCaseRuntimeResult, index: number) => ({
             id: `runtime-${result?.id ?? index}-${index}`,
             type: result?.type,
             label: result?.name || '',
@@ -156,18 +226,18 @@
             position: { x: 80, y: index * 150 },
           }))
       if (!sourceNodes.length) return
-      const minX = Math.min(...sourceNodes.map((item: any) => Number(item?.position?.x) || 0))
-      const minY = Math.min(...sourceNodes.map((item: any) => Number(item?.position?.y) || 0))
-      const maxY = Math.max(...sourceNodes.map((item: any) => Number(item?.position?.y) || 0))
+      const minX = Math.min(...sourceNodes.map((item: UiCaseSavedFlowNode) => Number(item?.position?.x) || 0))
+      const minY = Math.min(...sourceNodes.map((item: UiCaseSavedFlowNode) => Number(item?.position?.y) || 0))
+      const maxY = Math.max(...sourceNodes.map((item: UiCaseSavedFlowNode) => Number(item?.position?.y) || 0))
       const nodeIdMap = new Map<string, string>()
 
-      sourceNodes.forEach((savedNode: any, nodeIndex: number) => {
+      sourceNodes.forEach((savedNode: UiCaseSavedFlowNode, nodeIndex: number) => {
         const detailId = savedNode?.config?.id
-        const runtimeEntry: any = runtimeMap.get(String(detailId))
+        const runtimeEntry = runtimeMap.get(String(detailId))
         const runtimeResult = runtimeEntry?.result || null
         const configuredNode =
           configuredNodes.find(
-            (item: any) => String(item?.page_step_details_id) === String(detailId)
+            (item: UiCaseConfiguredNode) => String(item?.page_step_details_id) === String(detailId)
           ) || null
         const nodeId = `case-${configuredCaseStep?.id ?? pageStepIndex}-${
           savedNode?.id ?? nodeIndex
@@ -227,7 +297,7 @@
 
       const incomingNodeIds = new Set<string>()
       const outgoingNodeIds = new Set<string>()
-      savedEdges.forEach((savedEdge: any, edgeIndex: number) => {
+      savedEdges.forEach((savedEdge: UiCaseSavedFlowEdge, edgeIndex: number) => {
         const source = nodeIdMap.get(String(savedEdge?.source?.node_id))
         const target = nodeIdMap.get(String(savedEdge?.target?.node_id))
         if (!source || !target) return
@@ -262,7 +332,7 @@
 
       if (!savedEdges.length) {
         const currentPageNodeIds = sourceNodes
-          .map((savedNode: any) => nodeIdMap.get(String(savedNode?.id)))
+          .map((savedNode: UiCaseSavedFlowNode) => nodeIdMap.get(String(savedNode?.id)))
           .filter(Boolean) as string[]
         currentPageNodeIds.slice(0, -1).forEach((source, index) => {
           const target = currentPageNodeIds[index + 1]
@@ -319,8 +389,8 @@
     flowNodes.value = resultNodes
     flowEdges.value = resultEdges
     selectedNodeId.value =
-      flowNodes.value.find((node) => (node.data as any)?.statusKey === 'failed')?.id ||
-      flowNodes.value.find((node) => (node.data as any)?.statusKey !== 'pending')?.id ||
+      flowNodes.value.find((node) => (node.data as UiCaseResultNodeData)?.statusKey === 'failed')?.id ||
+      flowNodes.value.find((node) => (node.data as UiCaseResultNodeData)?.statusKey !== 'pending')?.id ||
       flowNodes.value[0]?.id ||
       ''
     emitSelected()
@@ -333,7 +403,7 @@
     executed: boolean,
     edgeId: string
   ): Edge {
-    const sourceStatus = (sourceNode?.data as any)?.statusKey
+    const sourceStatus = (sourceNode?.data as UiCaseResultNodeData)?.statusKey
     return {
       id: edgeId,
       source,
@@ -362,7 +432,7 @@
     if (payload) emit('select', payload)
   }
 
-  function resolveStatus(result: any) {
+  function resolveStatus(result: UiCaseRuntimeResult | null) {
     if (!result) {
       return { statusKey: 'pending', statusText: '未执行' }
     }

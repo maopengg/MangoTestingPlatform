@@ -1,5 +1,7 @@
 # 自动化与数据边界
 
+生产巡检只读。获准的生产回归可用正式 API 验证受控写入并保留有标识的本轮隔离数据，删除目标仍须验证。生产 Case 禁用 SQL、生产数据库连接和工厂，下文普通回归的清理要求仍适用于普通非生产回归及明确要求清理的资源。详见 [生产数据保留](../../mango-api-case-builder/SKILL.md#production-data-retention)。
+
 <a id="mandatory-configuration-write-exclusion"></a>
 ## 配置禁写硬边界
 

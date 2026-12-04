@@ -26,7 +26,7 @@ interface WebSocketMessage {
   is_notice?: string
   data?: {
     func_name?: string
-    func_args?: any
+    func_args?: unknown
   } | null
 }
 

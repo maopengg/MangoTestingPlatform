@@ -69,7 +69,6 @@ class ApiInfoConfigService:
     def find_duplicate_api_config(
             *,
             project_product_id: int,
-            module_id: int,
             url: str | None,
             method,
             protocol_type: str | None,
@@ -78,7 +77,7 @@ class ApiInfoConfigService:
     ) -> ApiInfo | None:
         if not all(
                 value not in (None, '')
-                for value in (project_product_id, module_id, url, method, protocol_type, body_type)
+                for value in (project_product_id, url, method, protocol_type, body_type)
         ):
             return None
         if protocol_type == ApiProtocolTypeEnum.MCP.value:
@@ -87,7 +86,6 @@ class ApiInfoConfigService:
         queryset = ApiInfo.objects.filter(
             project_product_id=project_product_id,
             project_product__api_client_type=project_product.api_client_type,
-            module_id=module_id,
         )
         if exclude_id:
             queryset = queryset.exclude(id=exclude_id)

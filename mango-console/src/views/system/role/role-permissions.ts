@@ -1,6 +1,6 @@
 import { parseEndpointPermissions } from './endpoint-permissions'
+import type { RoleId } from '@/api/user/role-types'
 
-export type RoleId = number | string
 export interface RoleForm { name: string; description: string }
 export interface RoleRow extends RoleForm { id: RoleId }
 export interface RoleAction { permissionKey: string; permissionName: string; permissionDescription: string }

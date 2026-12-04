@@ -974,7 +974,7 @@
   function loadCasePreview() {
     const templateId = form.template
     if (templateId === null) { previewResult.value = emptyFactoryPreview(); return Promise.resolve(false) }
-    const payload = { source_type: props.sourceType, source_id: props.caseId, template_id: templateId, field_overrides: cloneLosslessJson(form.field_overrides), preview_mode: 'configuration' }
+    const payload = { source_type: props.sourceType, source_id: props.caseId, template_id: templateId, field_overrides: cloneLosslessJson(form.field_overrides), preview_mode: 'configuration' as const }
     return editorRead('preview', 'preview', () => JSON.stringify([form.template, form.field_overrides]),
       async () => readFactoryPreview(factoryConfigResponse(await postDataFactoryCaseConfigPreview(payload))), values => { previewResult.value = values })
   }

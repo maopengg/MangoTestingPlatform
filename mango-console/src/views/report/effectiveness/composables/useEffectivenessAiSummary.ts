@@ -42,13 +42,13 @@ export function useEffectivenessAiSummary(options: Options) {
     const promise = Promise.resolve().then(async () => {
       try {
         if (!current()) return
-        const response: unknown = await postAutomationEffectivenessAiSummary(payload)
+        const response = await postAutomationEffectivenessAiSummary(payload)
         if (!current()) return
         Object.assign(state, parseEffectivenessAiState(response))
         const missing = state.available ? missingAiInsightKeys(state.summary) : []
         if (!missing.length) { insightState.available = state.available; return }
         try {
-          const response: unknown = await postAutomationEffectivenessAiSummary({ ...payload, mode: 'insights', insight_keys: missing })
+          const response = await postAutomationEffectivenessAiSummary({ ...payload, mode: 'insights', insight_keys: missing })
           if (current()) Object.assign(insightState, parseEffectivenessInsights(response))
         } catch (loadFailure0) {
           if (current()) { insightState.available = false; (reportLoadError(loadFailure0, "部分图表解读加载失败，可重新总结后重试", false), insightError.value = '部分图表解读加载失败，可重新总结后重试') }

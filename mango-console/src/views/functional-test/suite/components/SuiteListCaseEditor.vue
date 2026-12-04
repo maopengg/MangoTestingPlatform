@@ -187,11 +187,13 @@ import { requestFailureMessage } from '@/utils/request/load-error'
     }
     const version = generation,
       payload = listCasePayload(form, source.value)
+    const { owner, priority, scenario_layer, scenario_type } = payload
+    if (owner === null || priority === null || scenario_layer === null || scenario_type === null) return
     saving.value = true
     saveError.value = false
     emit('busy', true)
     try {
-      const response = await putManualCase(payload)
+      const response = await putManualCase({ ...payload, owner, priority, scenario_layer, scenario_type })
       if (!current(version)) return
       const result: unknown = response.data
       if (!result || typeof result !== 'object' || Array.isArray(result))

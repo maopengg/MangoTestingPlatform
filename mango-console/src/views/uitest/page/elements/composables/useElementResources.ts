@@ -26,13 +26,13 @@ export function useElementResources(options: { scope: ElementScope; pageId: () =
     catch (error) { if (current() && request === pageSequence) (reportLoadError(error, "页面信息加载失败，请重试", false), pageError.value = liveError(error, '页面信息加载失败，请重试')); return false }
     finally { if (current() && request === pageSequence) pageLoading.value = false }
   }
-  async function loadList() {
+  async function loadList(): Promise<boolean> {
     const pageId = options.pageId(), current = options.scope.capture(), request = ++listSequence
     if (pageId === null || !current()) return false
     const query = { page: options.pagination.page, pageSize: options.pagination.pageSize, page_id: pageId, ...(options.category() === '__all__' ? {} : { category: options.category() }) }
     listLoading.value = true; listError.value = ''; options.clearSelection()
     try {
-      const response: unknown = await getUiElement(query)
+      const response = await getUiElement(query)
       if (!current() || request !== listSequence) return false
       const result = readElementList(response), last = Math.max(1, Math.ceil(result.total / query.pageSize))
       if (query.page > last) { options.pagination.page = last; return await loadList() }

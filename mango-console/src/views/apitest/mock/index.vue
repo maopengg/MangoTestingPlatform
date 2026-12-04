@@ -196,13 +196,14 @@ import { reportLoadError } from '@/utils/request/load-error'
   } from './config'
   import { buildMockQuery } from './query'
   import type { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
-  import type { MockListRecord, MockStatePatch } from './types'
+  import type { MockListRecord } from '@/api/apitest/mock'
+  import type { MockStatePatch } from './types'
 
   const navigationCreateRef = ref<NavigationCreateSource | null>(null)
   const router = useRouter(),
     enumStore = useEnum(),
-    table = useTable()
-  const rows = computed(() => table.dataList as MockListRecord[])
+    table = useTable<MockListRecord>()
+  const rows = computed(() => table.dataList)
   const filters = createMockFilters()
   const selectedProduct = computed<string | number | null>(() =>
     getOptionId(filters.project_product)

@@ -172,7 +172,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     loading.value = true
     loadError.value = false
     try {
-      const response: { data: { items?: GraderCatalogEntry[] } } = await getGraderCatalog(query)
+      const response = await getGraderCatalog(query)
       if (request !== requestId || !scope.current(current)) return false
       rows.value = response.data?.items || []
       pagination.pageCount = rows.value.length

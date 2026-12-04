@@ -5,7 +5,6 @@ from pydantic import ValidationError
 from src.apps.auto_api.enums.module_coverage import (
     ModuleCoverageApiInfoBindingStatus, ModuleCoverageInterfaceStatus, ModuleCoveragePolicy,
 )
-from src.apps.auto_api.enums import MethodEnum
 from src.apps.auto_api.exceptions import (
     AutoApiError, MODULE_COVERAGE_CASE_NOT_FOUND, MODULE_COVERAGE_CASE_PRODUCT_MISMATCH,
     MODULE_COVERAGE_CASE_MODULE_MISMATCH, MODULE_COVERAGE_CASE_REVISION_MISMATCH,
@@ -13,6 +12,7 @@ from src.apps.auto_api.exceptions import (
 )
 from src.apps.auto_api.models import ApiCase, ApiCaseRevision, ModuleCoverageModuleInterface
 from src.apps.auto_api.schemas.module_coverage import ModuleCoverageCasePayload
+from src.apps.auto_api.selectors.coverage_binding import CoverageBindingSelector
 
 
 class ModuleCoverageCaseBindingService:
@@ -33,6 +33,7 @@ class ModuleCoverageCaseBindingService:
             if revision is None or revision.api_case_id != case_id or revision.id != revision_id:
                 raise AutoApiError(MODULE_COVERAGE_CASE_REVISION_MISMATCH, value=(case_id, revision_id))
         if api_case.module_id == module_id:
+            cls.validate_target(case_id, revision, interface)
             return api_case, revision
 
         def reject(reason):
@@ -91,12 +92,23 @@ class ModuleCoverageCaseBindingService:
                 if not (isinstance(config, dict) and frozen.get('id') == api_info.id
                         and frozen.get('project_product_id') == product_id
                         and target.get('api_info_revision_id')
-                        and frozen.get('revision_id') == target.get('api_info_revision_id')
-                        and config.get('protocol_type') == api_info.protocol_type
-                        and config.get('url') == interface.url
-                        and MethodEnum.obj().get(config.get('method')) == interface.method):
-                    reject('目标接口调用的冻结快照与消费接口的产品、协议、方法或URL不一致，请选择匹配的Case精确修订')
+                        and frozen.get('revision_id') == target.get('api_info_revision_id')):
+                    reject('目标接口调用的冻结快照与 Case 的接口身份或修订引用不一致')
         return api_case, revision
+
+    @staticmethod
+    def validate_target(case_id, revision, interface):
+        api_info_id = getattr(interface, 'api_info_id', None)
+        if revision is not None:
+            payload = revision.payload if isinstance(revision.payload, dict) else {}
+            steps = payload.get('api_case_detailed')
+            matched = bool(api_info_id and isinstance(steps, list) and any(
+                isinstance(step, dict) and step.get('api_info_id') == api_info_id for step in steps))
+        else:
+            matched = bool(api_info_id and CoverageBindingSelector.case_uses_api_info(case_id, api_info_id))
+        if not matched:
+            raise AutoApiError(MODULE_COVERAGE_CASE_TARGET_MISMATCH,
+                              value=(case_id, revision.id if revision is not None else '编辑态', api_info_id))
 
     @staticmethod
     def validate_consumer_evidence(payload, interface, reject):
@@ -105,7 +117,6 @@ class ModuleCoverageCaseBindingService:
         except ValidationError:
             reject('消费场景缺少有效的场景、核心断言或覆盖路径证据，请先上传并核验该模块自己的场景')
         if (hashlib.sha256(evidence.interface_source_key.encode('utf-8')).hexdigest() != interface.source_key_hash
-                or evidence.method != interface.method or evidence.url != interface.url
                 or not set(evidence.covered_node_ids).issubset(interface.node_ids or [])
                 or not set(evidence.covered_branch_ids).issubset(interface.branch_ids or [])):
             reject('消费场景的接口身份、请求定义或覆盖节点/分支与目标接口不一致，请重新核验，不能沿用其他模块的完成状态')

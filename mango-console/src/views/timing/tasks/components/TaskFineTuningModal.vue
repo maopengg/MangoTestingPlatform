@@ -77,9 +77,11 @@ async function save() {
     const patch = fineTuningPatch(original, form)
     const error = validateFineTuning(readFineTuning(form), props.platformLimit, supportsApi.value && patch.api_concurrency_limit !== undefined)
     if (error) { saveError.value = error; return }
+    if (patch.case_people === null) return
     if (!Object.keys(patch).length) { close(); return }
     saving.value = true
-    const response = await putSystemTasks({ id: target.id, ...patch })
+    const { case_people, ...fields } = patch
+    const response = await putSystemTasks({ id: target.id, ...fields, ...(case_people === undefined ? {} : { case_people }) })
     assertFineTuningSaved(response)
     if (key === identity() && available()) emit('saved')
     if (current()) { close(); Message.success('精细化配置已保存，下次执行生效') }

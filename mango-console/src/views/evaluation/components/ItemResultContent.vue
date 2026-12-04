@@ -106,7 +106,7 @@
 
     <section v-if="item.grades?.length" class="mango-item-result-section">
       <h3 class="mango-section-title">评分理由</h3>
-      <div v-for="(grade, index) in item.grades" :key="index" class="mango-item-source">
+      <div v-for="(grade, index) in displayGrades" :key="index" class="mango-item-source">
         <div class="mango-item-source-heading"
           ><strong>{{
             memoryGraderNames[grade.grader_key]
@@ -116,24 +116,24 @@
           ><a-tag size="small" :color="statusColor(grade.passed ? 'passed' : 'failed')">{{
             grade.score == null ? '未得出有效评分' : `${grade.score} 分`
           }}</a-tag
-          ><span v-if="grade.raw_value?.classification">{{
-            enumTitle('evaluation_answer_verdict', grade.raw_value.classification)
+          ><span v-if="grade.memory?.classification">{{
+            enumTitle('evaluation_answer_verdict', grade.memory.classification)
           }}</span></div
         >
         <p class="mango-item-result-text">{{ grade.reason || '未提供评分理由' }}</p>
-        <dl v-if="grade.raw_value?.evidence" class="mango-item-judge-quotes">
+        <dl v-if="grade.memory?.evidence" class="mango-item-judge-quotes">
           <div
             ><dt>实际答案引用</dt
-            ><dd>{{ grade.raw_value.evidence.answer_quote || '（空文本）' }}</dd></div
+            ><dd>{{ grade.memory.evidence.answer_quote || '（空文本）' }}</dd></div
           >
           <div
             ><dt>参考证据引用</dt
-            ><dd>{{ grade.raw_value.evidence.reference_quote || '（空文本）' }}</dd></div
+            ><dd>{{ grade.memory.evidence.reference_quote || '（空文本）' }}</dd></div
           >
         </dl>
         <template v-for="group in factCheckGroups" :key="group">
-          <dl v-if="grade.raw_value?.[group]?.length" class="mango-item-judge-quotes">
-            <div v-for="check in grade.raw_value[group]" :key="check.index">
+          <dl v-if="grade.memory?.[group]?.length" class="mango-item-judge-quotes">
+            <div v-for="check in grade.memory[group]" :key="check.index">
               <dt
                 >{{ group === 'expected_checks' ? '标准事实' : '实际输出' }} {{ check.index + 1 }} ·
                 {{ enumTitle('evaluation_memory_fact_status', check.status) }}</dt
@@ -183,6 +183,35 @@
     memory_update: '记忆更新',
   }
   const { title: enumTitle, color: statusColor } = useEvaluationEnums()
+  const textValue = (value: unknown) => typeof value === 'string' ? value : undefined
+  const factChecks = (value: unknown) =>
+    resultArray(value).map(resultObject).flatMap((check) =>
+      typeof check.index === 'number' && typeof check.status === 'string'
+        ? [{
+            index: check.index,
+            status: check.status,
+            reason: textValue(check.reason),
+            actual_quote: textValue(check.actual_quote),
+            source_quote: textValue(check.source_quote),
+          }]
+        : []
+    )
+  const displayGrades = computed(() => (props.item.grades || []).map((grade) => {
+    const rawValue = resultObject(grade.raw_value)
+    const evidence = resultObject(rawValue.evidence)
+    return {
+      ...grade,
+      memory: {
+        classification: textValue(rawValue.classification),
+        evidence: rawValue.evidence ? {
+          answer_quote: textValue(evidence.answer_quote),
+          reference_quote: textValue(evidence.reference_quote),
+        } : undefined,
+        expected_checks: factChecks(rawValue.expected_checks),
+        actual_checks: factChecks(rawValue.actual_checks),
+      },
+    }
+  }))
   const payloadTab = ref('request')
   watch(
     () => props.item.id,

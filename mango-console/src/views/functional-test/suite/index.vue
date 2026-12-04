@@ -639,6 +639,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     MANUAL_TEST_SYNC_STATUS_COLORS,
   } from '@/utils/formatting/status-color'
   import { getManualCase, getManualSuite } from '@/api/functional-test'
+  import type { ManualSuiteQuery } from '@/api/functional-test/suite-types'
   import { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
 
   const navigationCreateRef = ref<NavigationCreateSource | null>(null)
@@ -768,11 +769,14 @@ import { reportLoadError } from '@/utils/request/load-error'
     return Number.isSafeInteger(id) && id > 0 ? id : undefined
   }
   function buildQuery() {
-    const query: Record<string, unknown> = { page: pagination.page, pageSize: pagination.pageSize }
+    const query: ManualSuiteQuery = { page: pagination.page, pageSize: pagination.pageSize }
     conditionItems.forEach((item) => {
       if (item.multiple && Array.isArray(item.value)) {
         if (item.value.length) query[`${item.key}__in`] = item.value.join(',')
-      } else if (item.value !== undefined && item.value !== null && item.value !== '') {
+      } else if (
+        (typeof item.value === 'string' || typeof item.value === 'number') &&
+        item.value !== ''
+      ) {
         query[item.key] = item.value
       }
     })
@@ -817,7 +821,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     return query
   }
   function buildRequirementQuery() {
-    const query: Record<string, unknown> = { page: 1, pageSize: 1000 }
+    const query: ManualSuiteQuery = { page: 1, pageSize: 1000 }
     const projectProduct = normalizeProjectProductValue(caseFilter.project_product)
     if (projectProduct) query.project_product = projectProduct
     if (caseFilter.module) {

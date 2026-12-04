@@ -1,6 +1,7 @@
 import { normalizeEmptyListTotal } from '@/utils/request/api-response'
 import { reportStatusLabels } from './config'
-import type { HomeReportCounts, HomeReportSummary, ProjectQualityItem, UpcomingTaskRecord, RiskTodoItem, RiskCleanupDetail, StatisticsData, HomeExecutionTrend, HomeActivitySnapshot } from './types'
+import type { HomeExecutionTrend, HomeReportCounts, ProjectQualityItem } from '@/api/system/home-types'
+import type { HomeReportSummary, UpcomingTaskRecord, RiskTodoItem, RiskCleanupDetail, StatisticsData, HomeActivitySnapshot } from './types'
 
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('Invalid home object')
@@ -158,7 +159,6 @@ export const emptyStatistics = (): StatisticsData => ({
     apiStats: {
       interfaceCount: null,
       caseCount: null,
-      scenarioCount: null,
       publicCount: null,
       headerCount: null,
       authConfigCount: null,
@@ -208,14 +208,14 @@ export function readStatistics(value: unknown): StatisticsData {
 }
 
 export function emptyExecutionTrend(): HomeExecutionTrend {
-  return { labels: [], api_count: [], ui_count: [], pytest_count: [], api_label: 'API 场景' }
+  return { labels: [], api_count: [], ui_count: [], pytest_count: [], api_label: 'API用例' }
 }
 export function readExecutionTrend(value: unknown): HomeExecutionTrend {
   const data = object(payload(value)), labels = array(data.labels).map(text)
   const api_count = array(data.api_count).map(count), ui_count = array(data.ui_count).map(count)
   const pytest_count = array(data.pytest_count).map(count)
   if ([api_count, ui_count, pytest_count].some(values => values.length !== labels.length)) throw Error('Invalid trend series length')
-  return { labels, api_count, ui_count, pytest_count, api_label: data.api_label == null ? 'API 场景' : text(data.api_label) }
+  return { labels, api_count, ui_count, pytest_count, api_label: 'API用例' }
 }
 
 export function emptyHomeActivity(): HomeActivitySnapshot {

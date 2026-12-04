@@ -125,6 +125,7 @@
     DataFactoryFieldRule,
     DataFactoryOutputConfig,
   } from '@/types/data-factory'
+  import type { FactoryPreviewField } from './case-config-editor'
   import { computed } from 'vue'
   import { scaleDensityLength } from '@/hooks/app/useDisplayDensity'
   import { useEnum } from '@/store/modules/get-enum'
@@ -140,9 +141,9 @@
       fieldOverrides: DataFactoryFieldOverrides
       outputConfig: DataFactoryOutputConfig
       generatorOptions: EnumOption[]
-      dependencyTemplateOptions?: Record<string, any[]>
+      dependencyTemplateOptions?: Record<string, EnumOption[]>
       loadDependencyTemplateOptions?: (row: DataFactoryFieldRule) => void
-      previewFields?: any[]
+      previewFields?: FactoryPreviewField[]
       readonly?: boolean
       showConfig?: boolean
       showOutput?: boolean
@@ -317,14 +318,14 @@
     )
   }
 
-  function enumTitle(value: any) {
+  function enumTitle(value: unknown) {
     const title = generatorOptions.value.find(
       (it) => Number(it.value) === normalizeGeneratorType(value)
     )?.label
     return title || (value ?? '-')
   }
 
-  function getGeneratorTypeOrder(value: any) {
+  function getGeneratorTypeOrder(value: unknown) {
     const index = GENERATOR_TYPE_ORDER.indexOf(Number(value))
     return index === -1 ? GENERATOR_TYPE_ORDER.length + Number(value) : index
   }
@@ -359,7 +360,7 @@
     emit('update:fieldOverrides', next)
   }
 
-  function changeOverrideType(row: DataFactoryFieldRule, value: any) {
+  function changeOverrideType(row: DataFactoryFieldRule, value: unknown) {
     if (value === null || value === undefined || value === '') {
       updateOverride(row)
       return
@@ -410,8 +411,8 @@
     return {}
   }
 
-  function pickGeneratorConfig(config: Record<string, any>, keys: string[]) {
-    return keys.reduce((result: Record<string, any>, key) => {
+  function pickGeneratorConfig(config: Record<string, unknown>, keys: string[]) {
+    return keys.reduce((result: Record<string, unknown>, key) => {
       if (config[key] !== undefined && config[key] !== null && config[key] !== '') {
         result[key] = config[key]
       }
@@ -419,7 +420,7 @@
     }, {})
   }
 
-  function normalizeGeneratorType(value: any) {
+  function normalizeGeneratorType(value: unknown) {
     if (value === null || value === undefined || value === '') {
       return null
     }
@@ -434,28 +435,28 @@
       : row.generator_config || {}
     const optionRows = Array.isArray(sourceConfig.options) ? sourceConfig.options : []
     if (optionRows.length) {
-      return optionRows.map((option: any) => ({
+      return optionRows.map((option: EnumOption) => ({
         label: option.label ?? String(option.value ?? ''),
         value: option.value,
       }))
     }
     const values = sourceConfig.values || row.enum_values || []
-    return values.map((value: any) => ({
+    return values.map((value: unknown) => ({
       label: String(value),
       value,
     }))
   }
 
   function getEnumSelectOptions(row: DataFactoryFieldRule) {
-    return getEnumOptionRows(row).map((option: any) => ({
+    return getEnumOptionRows(row).map((option: EnumOption) => ({
       label: `${option.label}（${formatValue(option.value)}）`,
       value: option.value,
     }))
   }
 
-  function buildEnumGeneratorConfig(row: DataFactoryFieldRule, value?: any) {
+  function buildEnumGeneratorConfig(row: DataFactoryFieldRule, value?: unknown) {
     const options = getEnumOptionRows(row)
-    const values = options.map((option: any) => option.value)
+    const values = options.map((option: EnumOption) => option.value)
     const defaultValue =
       value ??
       getOverrideRule(row)?.generator_config?.value ??
@@ -491,7 +492,7 @@
     return row.generator_config?.value
   }
 
-  function changeEnumOverrideValue(row: DataFactoryFieldRule, value: any) {
+  function changeEnumOverrideValue(row: DataFactoryFieldRule, value: unknown) {
     if (value === null || value === undefined || value === '') {
       updateOverride(row)
       return
@@ -556,7 +557,7 @@
     return props.dependencyTemplateOptions?.[String(dependencyEntityId)] || []
   }
 
-  function changeDependencyTemplateValue(row: DataFactoryFieldRule, value: any) {
+  function changeDependencyTemplateValue(row: DataFactoryFieldRule, value: unknown) {
     const dependencyEntityId = getDependencyEntityId(row)
     if (!dependencyEntityId || value === null || value === undefined || value === '') {
       updateOverride(row)
@@ -575,7 +576,7 @@
     })
   }
 
-  function formatValue(value: any) {
+  function formatValue(value: unknown) {
     if (value === null || value === undefined) {
       return 'null'
     }
@@ -585,7 +586,7 @@
     return String(value)
   }
 
-  function formatPreviewValue(value: any) {
+  function formatPreviewValue(value: unknown) {
     if (value === null || value === undefined || value === '') {
       return '空'
     }
@@ -593,7 +594,7 @@
   }
 
   function getPreviewItem(row: DataFactoryFieldRule) {
-    return (props.previewFields || []).find((item: any) => item.name === row.name) || row
+    return (props.previewFields || []).find((item: FactoryPreviewField) => item.name === row.name) || row
   }
 
   function isDisabledConfig(row: DataFactoryFieldRule) {
@@ -630,7 +631,7 @@
     const config = row.generator_config || {}
     if (generatorType === GENERATOR_TYPE_ENUM) {
       if (config.value !== undefined && config.value !== null) {
-        const option = getEnumOptionRows(row).find((item: any) => item.value === config.value)
+        const option = getEnumOptionRows(row).find((item: EnumOption) => item.value === config.value)
         return option
           ? `${option.label}（${formatValue(option.value)}）`
           : formatValue(config.value)
@@ -705,7 +706,7 @@
     return getOutputItem(row)?.key || row.name
   }
 
-  function changeOutputEnabled(row: DataFactoryFieldRule, value: any) {
+  function changeOutputEnabled(row: DataFactoryFieldRule, value: unknown) {
     const enabled = Boolean(value)
     const next = (props.outputConfig || []).filter((item) => item.field !== row.name)
     if (enabled) {

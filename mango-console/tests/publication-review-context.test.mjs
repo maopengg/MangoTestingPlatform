@@ -13,14 +13,16 @@ function setup(api = {}) {
   const add = doc.addEventListener.bind(doc), remove = doc.removeEventListener.bind(doc)
   doc.addEventListener = (type, fn) => { listeners.add(fn); add(type, fn) }; doc.removeEventListener = (type, fn) => { listeners.delete(fn); remove(type, fn) }
   globalThis.document = doc
+  const read = id => api.read ? api.read(id) : Promise.resolve(response(id))
   const write = (domain, id) => { writes.push([domain, id]); return api.write ? api.write(domain, id) : Promise.resolve({ code: 200 }) }
   const h = harness('review', 'visible,loading,publishing,rows,selectedIds,acknowledged,configurationDrawerRef,detailVisible,detailCaseId,open,reload,closeDialog:close,invalidate,publishSelected,selectRows,openConfiguration,openCaseDetail', {
     filename: path.resolve('src/components/business/publication/CasePublicationReviewModal.vue'), modules: {
       vue: { ...vue, onMounted: fn => life.mount.push(fn), onBeforeUnmount: fn => life.unmount.push(fn), onActivated: fn => life.activate.push(fn), onDeactivated: fn => life.deactivate.push(fn) },
       'vue-router': { useRoute: () => route }, '@/store/modules/user': { default: () => user },
-      '@/api/http': { get: query => api.read ? api.read(query.data().case_id) : Promise.resolve(response(query.data().case_id)) },
+      '@/api/http': { get: query => read(query.data().case_id) },
       '@/api/apitest/case-version': { approveApiCasePrepublication: id => write('api', id) },
-      '@/api/uitest/case': { putUiCasePublication: id => write('ui', id) }, '@/api/pytest/case': { putPytestCasePublication: id => write('pytest', id) },
+      '@/api/uitest/case': { putUiCasePublication: id => write('ui', id) },
+      '@/api/pytest/case': { getPytestCasePublicationReview: read, putPytestCasePublication: id => write('pytest', id) },
       '@arco-design/web-vue': { Message: { success: value => messages.push(value) } },
     },
   })

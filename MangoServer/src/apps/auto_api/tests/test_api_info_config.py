@@ -106,27 +106,76 @@ class ApiInfoConfigServiceTests(SimpleTestCase):
             patch(
                 'src.apps.auto_api.services.api_info.config.ApiInfo.objects.filter',
                 return_value=queryset,
-            ),
+            ) as api_filter,
             patch(
                 'src.apps.auto_api.services.api_info.config.ApiInfoRuntimeService.resolve_runtime',
                 return_value=self.runtime,
             ),
         ):
             project_product_only.return_value.get.return_value = SimpleNamespace(api_client_type=1)
-            return ApiInfoConfigService.find_duplicate_api_config(
+            result = ApiInfoConfigService.find_duplicate_api_config(
                 project_product_id=1,
-                module_id=2,
                 url='/resources',
                 method=1,
                 protocol_type='http',
                 body_type=body_type,
             )
+            api_filter.assert_called_once_with(
+                project_product_id=1, project_product__api_client_type=1,
+            )
+            return result
 
     def test_same_request_identity_with_different_body_type_is_allowed(self):
         self.assertIsNone(self.find_duplicate('json'))
 
     def test_same_request_identity_with_same_body_type_is_duplicate(self):
         self.assertEqual(self.find_duplicate('multipart'), self.runtime)
+
+    def test_duplicate_lookup_is_product_wide_and_excludes_current_asset(self):
+        queryset = MagicMock()
+        queryset.exclude.return_value = queryset
+        queryset.only.return_value = [self.existing]
+        module = 'src.apps.auto_api.services.api_info.config'
+        with (
+            patch(module + '.ProjectProduct.objects.only') as product,
+            patch(module + '.ApiInfo.objects.filter', return_value=queryset) as api_filter,
+            patch(module + '.ApiInfoRuntimeService.resolve_runtime', return_value=self.runtime),
+        ):
+            product.return_value.get.return_value = SimpleNamespace(api_client_type=1)
+            result = ApiInfoConfigService.find_duplicate_api_config(
+                project_product_id=1, url='/resources', method=1,
+                protocol_type='http', body_type='multipart', exclude_id=20,
+            )
+        self.assertEqual(result, self.runtime)
+        api_filter.assert_called_once_with(project_product_id=1, project_product__api_client_type=1)
+        queryset.exclude.assert_called_once_with(id=20)
+
+    def test_different_method_or_protocol_is_not_duplicate(self):
+        self.runtime.method = 0
+        self.assertIsNone(self.find_duplicate('multipart'))
+        self.runtime.method = 1
+        self.runtime.protocol_type = 'sse'
+        self.assertIsNone(self.find_duplicate('multipart'))
+
+    def test_http_create_rejects_duplicate_from_another_module(self):
+        from src.apps.auto_api.api.views.api_info import ApiInfoCRUD
+        from src.apps.auto_api.services.api_info.mutation import ApiInfoMutationService
+
+        module = 'src.apps.auto_api.services.api_info.mutation'
+        with (
+            patch(module + '.ApiInfoConfigService.find_duplicate_api_config',
+                  return_value=self.runtime) as find,
+            patch.object(ApiInfoMutationService, 'create_validated') as save,
+        ):
+            with self.assertRaises(AutoApiError) as raised:
+                ApiInfoCRUD.inside_post({
+                    'project_product': 1, 'module': 99, 'name': '另一模块的接口',
+                    'url': '/resources', 'method': 1, 'protocol_type': 'http',
+                    'body_type': 'multipart',
+                })
+        self.assertEqual(raised.exception.code, 1092)
+        self.assertNotIn('module_id', find.call_args.kwargs)
+        save.assert_not_called()
 
     def test_api_info_default_posterior_fields_are_valid(self):
         api_info = ApiInfo(
@@ -150,6 +199,23 @@ class ApiInfoMcpToolTests(SimpleTestCase):
 
         self.registry = ToolRegistry()
         register_api_info_tools(self.registry)
+
+    def test_create_in_another_module_returns_existing_interface(self):
+        module = 'src.interfaces.mcp.tools.api.api_info'
+        existing = SimpleNamespace(id=10, name='已有接口', url='/resources')
+        with (
+            patch(module + '.ApiInfoConfigService.find_duplicate_api_config',
+                  return_value=existing) as find,
+            patch(module + '.ApiInfoMutationService.create_definition') as save,
+        ):
+            result = self.registry.tools['create_api_info'](
+                project_product_id=1, module_id=99, name='另一模块',
+                url='/resources', method=1,
+            )
+        self.assertFalse(result['success'])
+        self.assertIn('不区分模块', result['message'])
+        self.assertNotIn('module_id', find.call_args.kwargs)
+        save.assert_not_called()
 
     def test_mcp_create_and_edit_return_same_friendly_path_validation(self):
         module = 'src.interfaces.mcp.tools.api.api_info'

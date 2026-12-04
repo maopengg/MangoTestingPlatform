@@ -13,24 +13,24 @@ import {
 // 定义请求选项
 export interface HttpOption {
   url: string
-  data?: any
+  data?: unknown
   method?: string
-  headers?: any
+  headers?: Record<string, string>
   losslessJson?: boolean
   silentError?: boolean
   timeout?: number
 }
 
 // 定义响应数据选项，这个需要根据后台人员给的实际字段来配置
-export interface Response<T = any> {
-  totalSize: number | 0
+export interface Response<T = unknown> {
+  totalSize: number
   code: number
   msg: string
   data: T
 }
 
 // 通用的http请求方法，需要自己指定 'POST' 还是 'GET' 请求
-export function http<T = any>({
+export function http<T = unknown, R extends Response<T> = Response<T>>({
   url,
   data,
   method,
@@ -38,9 +38,9 @@ export function http<T = any>({
   losslessJson,
   silentError,
   timeout,
-}: HttpOption) {
+}: HttpOption): Promise<R> {
   silentError = silentError ?? isSilentLoadRequest()
-  const successHandler = (res: AxiosResponse<Response<T>>) => {
+  const successHandler = (res: AxiosResponse<R>) => {
     if (res.data.code === 200) {
       return normalizeEmptyListTotal(res.data)
     } else if (!res.data.msg) {
@@ -72,7 +72,7 @@ export function http<T = any>({
     ...(losslessJson
       ? {
           transformResponse: [
-            (responseData: any) =>
+            (responseData: unknown) =>
               typeof responseData === 'string' && responseData
                 ? parseApiConfigLosslessJson(responseData)
                 : responseData,
@@ -81,16 +81,16 @@ export function http<T = any>({
       : {}),
   }
   return method === 'GET'
-    ? request.get(url, { params, ...requestConfig }).then(successHandler, failHandler)
+    ? request.get<R>(url, { params, ...requestConfig }).then(successHandler, failHandler)
     : method === 'DELETE'
-    ? request.delete(url, { params, ...requestConfig }).then(successHandler, failHandler)
+    ? request.delete<R>(url, { params, ...requestConfig }).then(successHandler, failHandler)
     : method === 'PUT'
-    ? request.put(url, requestData, requestConfig).then(successHandler, failHandler)
-    : request.post(url, requestData, requestConfig).then(successHandler, failHandler)
+    ? request.put<R>(url, requestData, requestConfig).then(successHandler, failHandler)
+    : request.post<R>(url, requestData, requestConfig).then(successHandler, failHandler)
 }
 
 // 请求方式被固定成 'GET'的请求方法
-export function get<T = any>({
+export function get<T = unknown>({
   url,
   data,
   method = 'GET',
@@ -109,14 +109,14 @@ export function get<T = any>({
 }
 
 // 请求方式被固定成 'POST'的请求方法
-export function post<T = any>({
+export function post<T = unknown>({
   url,
   data,
   method = 'POST',
   headers,
   losslessJson,
   silentError,
-}: HttpOption): Promise<Response> {
+}: HttpOption): Promise<Response<T>> {
   return http<T>({
     url,
     method,
@@ -127,14 +127,14 @@ export function post<T = any>({
   })
 }
 
-export function put<T = any>({
+export function put<T = unknown, R extends Response<T> = Response<T>>({
   url,
   data,
   method = 'PUT',
   losslessJson,
   silentError,
-}: HttpOption): Promise<Response> {
-  return http<T>({
+}: HttpOption): Promise<R> {
+  return http<T, R>({
     url,
     method,
     data,
@@ -143,12 +143,12 @@ export function put<T = any>({
   })
 }
 
-export function deleted<T = any>({
+export function deleted<T = unknown>({
   url,
   data,
   method = 'DELETE',
   silentError,
-}: HttpOption): Promise<Response> {
+}: HttpOption): Promise<Response<T>> {
   return http<T>({
     url,
     method,

@@ -45,7 +45,7 @@ test('report export generates links with download fallback and cancels requests 
   assert.doesNotMatch(source, /setTimeout|poll\(|artifact|队列/)
   const api = read('src/api/system/reports/offline-report.ts')
   assert.match(api, /responseType: 'blob'/)
-  assert.match(api, /request.post\('\/system\/test\/suite\/offline'/)
+  assert.match(api, /request\.post<Blob>\('\/system\/test\/suite\/offline'/)
   assert.match(api, /URL.revokeObjectURL/)
   assert.doesNotMatch(api, /window.open|token=/)
   assert.doesNotMatch(read('src/views/system/settings/components/ReportDeliveryEditor.vue'), /retention_days|文件保留（天）/)

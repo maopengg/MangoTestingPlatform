@@ -73,19 +73,24 @@
 
 <script setup lang="ts">
   import { useApiCaseScenarioDraft } from '../composables/useApiCaseScenarioDraft'
-  import type { ApiCaseScenario, ScenarioPatch } from '../types'
+  import type { ApiCaseScenario, HeaderReferenceItem, ScenarioPatch } from '../types'
   import { ref } from 'vue'
   import { Message } from '@arco-design/web-vue'
   import { useApiCaseParameterSave } from '../composables/useApiCaseAutoSave'
   import TipMessage from '@/components/feedback/TipMessage.vue'
   import ApiRequestBodyEditor from '../../../components/ApiRequestBodyEditor.vue'
 
+  type RequestBodySaveValue = {
+    body_config?: Record<string, unknown> | null
+    sse_config?: Record<string, unknown> | null
+  }
+
   const props = withDefaults(
     defineProps<{
       item: ApiCaseScenario
       activeKey: string
       editLocked: boolean
-      headerOptions?: any[]
+      headerOptions?: HeaderReferenceItem[]
       projectProductId?: string | number
       protocolType?: string
       bodyType?: string
@@ -118,7 +123,7 @@
     emit('saving-change', saving)
   }
 
-  async function saveHeaders(selectedValues: any) {
+  async function saveHeaders(selectedValues: number[]) {
     const scenario = draft.value
     if (props.editLocked || headersSaving.value) return
     const nextHeaders = Array.isArray(selectedValues) ? [...selectedValues] : []
@@ -134,9 +139,9 @@
       scenario.headers = nextHeaders
       scenario.__persistedHeaders = [...nextHeaders]
       if (response) Message.success(response.msg)
-    } catch (error: any) {
+    } catch (error: unknown) {
       scenario.headers = persistedHeaders
-      Message.error(error?.msg || '场景请求头保存失败，已恢复上一次配置')
+      Message.error((error as { msg?: string })?.msg || '场景请求头保存失败，已恢复上一次配置')
     } finally {
       setSaving(headersSaving, false)
     }
@@ -152,14 +157,14 @@
         params: scenario.params === '' ? null : scenario.params,
       })
       if (response) Message.success(response.msg)
-    } catch (error: any) {
-      Message.error(error?.msg || '查询参数保存失败')
+    } catch (error: unknown) {
+      Message.error((error as { msg?: string })?.msg || '查询参数保存失败')
     } finally {
       setSaving(paramsSaving, false)
     }
   }
 
-  async function saveBody(value: any) {
+  async function saveBody(value: RequestBodySaveValue) {
     const scenario = draft.value
     if (props.editLocked || bodySaving.value) return
     setSaving(bodySaving, true)
@@ -176,8 +181,8 @@
         sse_config: value.sse_config,
       })
       if (response) Message.success(response.msg)
-    } catch (error: any) {
-      Message.error(error?.msg || '请求体保存失败')
+    } catch (error: unknown) {
+      Message.error((error as { msg?: string })?.msg || '请求体保存失败')
     } finally {
       setSaving(bodySaving, false)
     }

@@ -3,7 +3,7 @@ import type { ConfigSearchDocument, ConfigSearchMatch } from '../types'
 
 export type { ConfigSearchDocument, ConfigSearchMatch, ConfigSearchTarget } from '../types'
 
-function preview(value: any, keyword: string) {
+function preview(value: unknown, keyword: string) {
   const text =
     typeof value === 'string'
       ? value
@@ -18,7 +18,7 @@ function preview(value: any, keyword: string) {
 }
 
 function findValue(
-  value: any,
+  value: unknown,
   keyword: string,
   path = ''
 ): { path: string; preview: string } | null {

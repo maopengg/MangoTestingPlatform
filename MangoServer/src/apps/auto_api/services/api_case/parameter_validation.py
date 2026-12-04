@@ -24,6 +24,7 @@ from src.apps.auto_api.exceptions import (
     AUTO_API_API_CASE_DETAILED_PARAMETER_TIME_INVALID,
     AUTO_API_API_CASE_DETAILED_PARAMETER_TIME_OUT_OF_RANGE,
     AutoApiError,
+    API_CASE_TEST_POINT_SELECTION_REQUIRED,
 )
 from src.apps.auto_api.models import ApiCaseDetailed, ApiCaseDetailedParameter
 from src.apps.auto_api.schemas.case_schema import (
@@ -44,6 +45,13 @@ from src.common.testing import ObtainAssertion
 
 class ApiCaseParameterValidationService:
     @staticmethod
+    def require_test_point_selection(payload: dict, *, required: bool = True, path: str = 'is_test_point') -> None:
+        if not required and 'is_test_point' not in payload:
+            return
+        if type(payload.get('is_test_point')) is not bool:
+            raise AutoApiError(API_CASE_TEST_POINT_SELECTION_REQUIRED, value=(path,))
+
+    @staticmethod
     def project_product_id(payload: dict, instance: ApiCaseDetailedParameter | None) -> int | None:
         detailed_id = payload.get("case_detailed") or getattr(instance, "case_detailed_id", None)
         return ApiCaseDetailed.objects.filter(id=detailed_id).values_list(
@@ -53,6 +61,8 @@ class ApiCaseParameterValidationService:
     @classmethod
     def validate(cls, payload: dict, instance: ApiCaseDetailedParameter | None = None) -> dict:
         attrs = dict(payload)
+        if 'is_test_point' in attrs and attrs['is_test_point'] is None:
+            attrs['is_test_point'] = False
         project_product_id = cls.project_product_id(attrs, instance)
         detailed_id = attrs.get("case_detailed") or getattr(instance, "case_detailed_id", None)
         detailed = ApiCaseDetailed.objects.select_related("api_info").filter(id=detailed_id).first()

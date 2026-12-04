@@ -20,6 +20,7 @@ from src.apps.data_factory.exceptions import (
     DATA_FACTORY_CLEANUP_SQL_CLEANUP_FAILED,
     DATA_FACTORY_CLEANUP_INVALID,
     DataFactoryError,
+    CleanupResourceWaitExceeded,
 )
 from src.apps.data_factory.models import (
     DataFactoryExecution,
@@ -374,6 +375,8 @@ class DataFactoryCleanup:
                     item,
                     recover_missing_primary=force_cleanup,
                 )
+            except CleanupResourceWaitExceeded:
+                raise
             except Exception as error:
                 error_message = str(error)
                 DatasourceInfrastructureService.capture_cleanup(error)
@@ -403,6 +406,8 @@ class DataFactoryCleanup:
                         database_items,
                         allow_missing=effective_allow_missing,
                     )
+                except CleanupResourceWaitExceeded:
+                    raise
                 except Exception as error:
                     error_message = str(error)
                     DatasourceInfrastructureService.capture_cleanup(error)
@@ -414,6 +419,8 @@ class DataFactoryCleanup:
                     for item in database_items:
                         try:
                             finished = cls.finish_resource_cleanup(item, defer_resources=defer_resources)
+                        except CleanupResourceWaitExceeded:
+                            raise
                         except Exception as error:
                             DatasourceInfrastructureService.capture_cleanup(error)
                             fail += 1
@@ -428,6 +435,8 @@ class DataFactoryCleanup:
         for item in resource_only_items:
             try:
                 finished = cls.finish_resource_cleanup(item, defer_resources=defer_resources)
+            except CleanupResourceWaitExceeded:
+                raise
             except Exception as error:
                 fail += 1
                 DatasourceInfrastructureService.capture_cleanup(error)

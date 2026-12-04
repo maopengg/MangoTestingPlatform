@@ -1,7 +1,52 @@
 import { deleted, get, post, put } from '@/api/http'
+import type { ProductCatalogRecord } from '@/api/system/projects/catalog-types'
+import type { UserReference } from '@/api/user/profile-types'
 
-export function getUserFile(value: object) {
-  return get({
+type FileId = number | string
+
+export interface TestFileQuery {
+  id?: FileId
+  id__in?: string
+  name?: string
+  project_product?: FileId
+  update_user?: FileId
+  update_user__in?: string
+  type?: number
+  page?: number
+  pageSize?: number
+}
+
+export interface TestFileUpdate {
+  id: FileId
+  project_product?: FileId | null
+  name?: string
+  allow_download?: boolean
+}
+
+export interface TestFileSaved {
+  id: number
+  user: number | null
+  update_user: number | null
+  project_product: number | null
+  type: number
+  name: string
+  test_file: string | null
+  failed_screenshot: string | null
+  file_size: number | string
+  file_size_display: string
+  allow_download: boolean
+  create_time: string
+  update_time: string
+}
+
+export interface TestFileListRecord extends Omit<TestFileSaved, 'user' | 'update_user' | 'project_product'> {
+  user: UserReference | null
+  update_user: UserReference | null
+  project_product: ProductCatalogRecord | null
+}
+
+export function getUserFile(value: TestFileQuery) {
+  return get<TestFileListRecord[]>({
     url: '/system/file',
     data: () => {
       return value
@@ -9,8 +54,8 @@ export function getUserFile(value: object) {
   })
 }
 
-export function postUserFile(data: object) {
-  return post({
+export function postUserFile(data: FormData) {
+  return post<TestFileSaved | string>({
     url: '/system/file',
     headers: {
       'Content-Type': 'multipart/form-data',
@@ -21,8 +66,8 @@ export function postUserFile(data: object) {
   })
 }
 
-export function putUserFile(data: object) {
-  return put({
+export function putUserFile(data: TestFileUpdate) {
+  return put<TestFileSaved>({
     url: '/system/file',
     data: () => {
       return data
@@ -31,7 +76,7 @@ export function putUserFile(data: object) {
 }
 
 export function deleteUserFile(id: number | string[] | number[]) {
-  return deleted({
+  return deleted<null>({
     url: '/system/file',
     data: () => {
       return {
@@ -42,7 +87,7 @@ export function deleteUserFile(id: number | string[] | number[]) {
 }
 
 export function getUserFileDownloadUrl(id: number | string) {
-  return get({
+  return get<string>({
     url: '/system/file/download/url',
     data: () => {
       return {
@@ -53,7 +98,7 @@ export function getUserFileDownloadUrl(id: number | string) {
 }
 
 export function getExecutionArtifactDownloadUrl(path: string) {
-  return get({
+  return get<string>({
     url: '/system/file/artifact/download/url',
     data: () => ({ path }),
   })

@@ -24,8 +24,8 @@ export const BAR_MAP: BarMap = {
 }
 
 // @ts-ignore
-export function renderThumbStyle({ move, size, bar }) {
-  const style = {} as any
+export function renderThumbStyle({ move, size, bar }): Record<string, string> {
+  const style: Record<string, string> = {}
   const translate = `translate${bar.axis}(${move}%)`
 
   style[bar.size] = size

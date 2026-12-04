@@ -23,7 +23,7 @@ class CleanupScheduleTests(SimpleTestCase):
         patches = [
             patch.object(Tasks, 'claim_cleanup_task', return_value=self.lease),
             patch.object(Tasks, 'finish_cleanup_step', return_value=True),
-            patch.object(CleanupPersistenceService, 'lease', side_effect=lambda lease: nullcontext()),
+            patch.object(CleanupPersistenceService, 'lease', side_effect=lambda lease, **kwargs: nullcontext()),
             patch.object(CleanupPersistenceService, 'check'),
             patch.object(DataFactoryCleanup, 'cleanup_execution', return_value={'fail': 0}),
             patch.object(DataFactoryCleanup, 'mark_success'),

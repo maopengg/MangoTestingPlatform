@@ -177,7 +177,7 @@
   const operationDrafts = ref<Map<DataSourceOperationItem, string>>(new Map())
 
   const emit = defineEmits<{
-    (event: 'update:item', index: number, value: any, item: any): void
+    (event: 'update:item', index: number, value: DataSourceOperationItem, item: DataSourceOperationItem): void
     (event: 'search-datasource', value: string): void
     (event: 'load-more-datasources'): void
     (event: 'open-datasources'): void
@@ -258,8 +258,8 @@
         throw new Error('Elasticsearch 操作内容必须是 JSON 对象')
       }
       return parsed as Record<string, unknown>
-    } catch (error: any) {
-      throw new Error(error?.message || 'Elasticsearch 操作内容不是合法 JSON')
+    } catch (error: unknown) {
+      throw new Error(error instanceof Error ? error.message : 'Elasticsearch 操作内容不是合法 JSON')
     }
   }
 
@@ -277,9 +277,9 @@
     try {
       commitOperationValue(item)
       validateAndSave(item, index)
-    } catch (error: any) {
+    } catch (error: unknown) {
       validationRows.value = new Set(validationRows.value).add(index)
-      Message.error(error?.message || '数据库操作内容格式不正确')
+      Message.error(error instanceof Error ? error.message : '数据库操作内容格式不正确')
     }
   }
 
@@ -304,7 +304,15 @@
     testingRows.value = rows
   }
 
-  function resultPreview(result: any) {
+  interface DataSourceTestResult {
+    rows?: unknown[]
+    result?: unknown
+    affected_rows?: number
+    duration_ms?: number
+    message?: string
+  }
+
+  function resultPreview(result: DataSourceTestResult) {
     const value = Array.isArray(result?.rows) && result.rows.length ? result.rows : result?.result
     if (value === undefined || value === null || value === '') {
       return `影响行数：${Number(result?.affected_rows || 0)}`
@@ -315,7 +323,7 @@
       : text
   }
 
-  function showTestResult(result: any) {
+  function showTestResult(result: DataSourceTestResult) {
     Notification.success({
       title: '数据源测试成功',
       content: `耗时：${result?.duration_ms ?? '-'} ms\n结果：${resultPreview(result)}`,
@@ -347,11 +355,11 @@
       })
       const result = await postDataSourceExecution(payload)
       if (!current()) return false
-      showTestResult(result.data)
+      showTestResult(result.data as DataSourceTestResult)
       return true
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (!current()) return false
-      const message = error?.message || error?.msg || '数据源测试失败'
+      const message = error instanceof Error ? error.message : String(error)
       if (!confirmWrite && message.includes('包含写入行为')) {
         if (!payload) return false
         const snapshot = cloneLosslessJson(payload)

@@ -2,7 +2,7 @@ type ChartLike = {
   getOption: () => unknown
   isDisposed?: () => boolean
   resize: () => void
-  setOption: (option: any, ...args: any[]) => unknown
+  setOption: (option: unknown, ...args: unknown[]) => unknown
 }
 
 type DensityChartRecord = {
@@ -45,7 +45,7 @@ function scaleNumber(value: number, ratio: number) {
   return Math.abs(value) <= 1 ? Math.sign(value) * Math.max(1, Math.abs(scaled)) : scaled
 }
 
-function scaleOptionValue(value: any, ratio: number, key = '', parentKey = ''): any {
+function scaleOptionValue(value: unknown, ratio: number, key = '', parentKey = ''): unknown {
   if (Array.isArray(value)) {
     if (key === 'padding' || key === 'symbolOffset') {
       return value.map((item) =>
@@ -116,7 +116,7 @@ export function makeChartDensityAware<T extends ChartLike>(chart: T): T {
     scale: getDisplayScale(),
     hasOption: false,
   }
-  chart.setOption = ((option: any, ...args: any[]) => {
+  chart.setOption = ((option: unknown, ...args: unknown[]) => {
     const result = rawSetOption(scaleOptionValue(option, record.scale), ...args)
     record.hasOption = true
     return result

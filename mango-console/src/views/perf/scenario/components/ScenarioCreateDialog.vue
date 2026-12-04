@@ -118,7 +118,7 @@
     const window = generation, version = openedVersion
     submitting.value = true
     try {
-      let payload: Record<string, unknown>
+      let payload: ReturnType<typeof scenarioCreatePayload>
       try { payload = scenarioCreatePayload(draft) }
       catch (error) { Message.warning(error instanceof Error ? error.message : '请检查场景配置'); return false }
       const errors = await formRef.value.validate()

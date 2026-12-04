@@ -99,7 +99,7 @@
     try {
       const response = await (id === null
         ? postDataFactoryDatasourceAlias(payload)
-        : putDataFactoryDatasourceAlias(payload))
+        : putDataFactoryDatasourceAlias({ ...payload, id }))
       if (current !== session || !scope.current(version)) return false
       Message.success(response.msg)
       emit('saved')

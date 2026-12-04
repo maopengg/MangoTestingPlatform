@@ -45,6 +45,9 @@ class DataFactoryCleanupResourceService:
         if snapshot.rule.tenant_lineage is not None:
             reference = snapshot.rule.tenant_lineage
             paths += ',' + reference.collection_path + '.' + reference.document_id_path
+        if snapshot.rule.member_ownership is not None:
+            # 必须看到完整集合，不能用字段过滤隐藏缺身份字段的成员。
+            paths += ',' + snapshot.rule.member_ownership.collection_path
         return paths
 
     @classmethod
@@ -152,6 +155,12 @@ class DataFactoryCleanupResourceService:
                     raise DataFactoryError(DATA_FACTORY_ES_CLEANUP_CONFIG_INVALID, value=('租户来源字段不在当前实体中',))
                 if rule.document_id_field is not None and rule.document_id_field not in fields:
                     raise DataFactoryError(DATA_FACTORY_ES_CLEANUP_CONFIG_INVALID, value=('ES文档ID来源字段不在当前实体中',))
+                if rule.member_ownership is not None:
+                    from src.apps.data_factory.services.cleanup.cleanup_membership import CleanupMembershipService
+                    if rule.document_id_field != rule.member_ownership.group_field:
+                        raise DataFactoryError(DATA_FACTORY_ES_CLEANUP_CONFIG_INVALID,
+                            value=('成员组字段必须等于ES文档ID来源字段',))
+                    CleanupMembershipService.sources(rule.member_ownership, entity, project_product_id)
                 if rule.tenant_lineage is not None:
                     reference = rule.tenant_lineage
                     child = DataFactoryEntity.objects.filter(id=reference.entity_id,
@@ -202,12 +211,17 @@ class DataFactoryCleanupResourceService:
             if ES.document(target, index, str(document_id), tenant_path=rule.tenant_path) is not None:
                 raise cls.resource_error(DATA_FACTORY_ES_CLEANUP_BASELINE_EXISTS,
                     reason=f'模板ID：{template.id}，索引：{index}，文档ID：{document_id}')
+            member_sources = []
+            if rule.member_ownership is not None:
+                from src.apps.data_factory.services.cleanup.cleanup_membership import CleanupMembershipService
+                member_sources = CleanupMembershipService.sources(rule.member_ownership, entity, template.project_product_id)
             state.snapshots.append(EsCleanupSnapshot(
                 rule=rule, binding_id=es_binding.id, connection_id=es_binding.database_id,
                 connection_version=es_binding.database.update_time.isoformat(), index=index,
                 document_id=str(document_id), tenant=str(tenant), baseline_absent=True, environment=binding.environment,
                 document_id_field=document_id_field, row_primary_value=str(row_primary_value),
                 requested_index=requested_index, index_uuid=index_uuid,
+                member_sources=member_sources,
             ))
         return state.model_dump(mode='json')
 
@@ -268,6 +282,14 @@ class DataFactoryCleanupResourceService:
                     reason='快照索引与租户渲染后的精确索引不一致')
         changed = False
         for snapshot in state.snapshots:
+            if snapshot.rule.member_ownership is not None:
+                from src.apps.data_factory.services.cleanup.cleanup_membership import CleanupMembershipService
+                rows = CleanupMembershipService.rows(item, snapshot)
+                if snapshot.member_rows and snapshot.member_rows != rows:
+                    CleanupMembershipService.reject()
+                if not snapshot.member_rows:
+                    snapshot.member_rows = rows
+                    changed = True
             if snapshot.rule.tenant_lineage is not None:
                 from src.apps.data_factory.services.cleanup.cleanup_lineage import CleanupLineageService
                 rows = CleanupLineageService.rows(item, snapshot)
@@ -320,7 +342,8 @@ class DataFactoryCleanupResourceService:
                         try:
                             missing = cls.sample(snapshot, target, allow_delete=monotonic() < deadline,
                                                  unknown_permits=state.unknown_permits,
-                                                 uncertain_requests=state.uncertain_requests, expected_version=expected_version)
+                                                 uncertain_requests=state.uncertain_requests, expected_version=expected_version,
+                                                 **({'member_item': item} if snapshot.rule.member_ownership is not None else {}))
                         except DataFactoryError as error:
                             if not DataSourceErrorService.is_elasticsearch_version_conflict(error):
                                 raise
@@ -396,7 +419,8 @@ class DataFactoryCleanupResourceService:
                     index=snapshot.index, document_id=snapshot.document_id))
 
     @classmethod
-    def sample(cls, snapshot, target, *, allow_delete, unknown_permits=None, uncertain_requests=None, expected_version=None):
+    def sample(cls, snapshot, target, *, allow_delete, unknown_permits=None, uncertain_requests=None, expected_version=None,
+               member_item=None):
         CleanupPersistenceService.check()
         if snapshot.requested_index is not None:
             physical, index_uuid = ES.resolve_index(target, snapshot.requested_index)
@@ -422,6 +446,11 @@ class DataFactoryCleanupResourceService:
             return visible is None
         cls.check_owner(doc, snapshot)
         if allow_delete and snapshot.rule.mode == EsCleanupModeEnum.DELETE_AND_VERIFY:
+            if snapshot.rule.member_ownership is not None:
+                from src.apps.data_factory.services.cleanup.cleanup_membership import CleanupMembershipService
+                if member_item is None:
+                    CleanupMembershipService.reject()
+                CleanupMembershipService.require_sql_absent(member_item, snapshot)
             if expected_version is not None and (doc.get('_seq_no'), doc.get('_primary_term')) != expected_version:
                 raise cls.resource_error(DATA_FACTORY_ES_CLEANUP_OWNERSHIP_INVALID, snapshot=snapshot,
                     reason='ES文档版本与补偿预览不一致，请重新核查并授权；平台未发送删除')
@@ -557,7 +586,8 @@ class DataFactoryCleanupResourceService:
                 try:
                     missing = cls.sample(snapshot, target, allow_delete=now < check.deadline,
                                          unknown_permits=state.unknown_permits,
-                                         uncertain_requests=state.uncertain_requests, expected_version=expected_version)
+                                         uncertain_requests=state.uncertain_requests, expected_version=expected_version,
+                                         **({'member_item': item} if snapshot.rule.member_ownership is not None else {}))
                 except DataFactoryError as error:
                     if not DataSourceErrorService.is_elasticsearch_version_conflict(error):
                         raise
@@ -644,6 +674,10 @@ class DataFactoryCleanupResourceService:
 
     @staticmethod
     def check_owner(document, snapshot):
+        if snapshot.rule.member_ownership is not None:
+            from src.apps.data_factory.services.cleanup.cleanup_membership import CleanupMembershipService
+            if not CleanupMembershipService.matches(document.get('_source', {}), snapshot):
+                CleanupMembershipService.reject()
         value = document.get('_source', {})
         tenant_present = True
         for part in snapshot.rule.tenant_path.split('.'):

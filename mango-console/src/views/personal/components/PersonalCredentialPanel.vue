@@ -23,7 +23,9 @@
   const identity = () => `${user.userId}:${user.roleId}:${user.token}:${user.selected_environment}`
   async function readKey(): Promise<string> {
     if (apiKey.value) return apiKey.value
-    const data = successResponse(await getCurrentUserApiKey(user.token)).data
+    const response = await getCurrentUserApiKey(user.token)
+    successResponse(response)
+    const { data } = response
     if (!data || typeof data !== 'object' || !('api_key' in data) || typeof data.api_key !== 'string' || !data.api_key) throw Error('Invalid credential response')
     return data.api_key
   }

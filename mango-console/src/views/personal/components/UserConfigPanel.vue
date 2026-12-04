@@ -58,7 +58,7 @@
   import { isGuideConfigKey } from '@/components/overlays/onboarding/config'
   import { useEnum } from '@/store/modules/get-enum'
   import { userConfigColumns, userConfigScrollX, userConfigValueTypes } from '../config'
-  import type { UserConfigItem } from '../types'
+  import type { UserConfigItem } from '@/api/user/profile-types'
   import { clearedConfigCount, formatDisplayValue, readUserConfigItems } from '../records'
 
   const userStore = useUserStore()

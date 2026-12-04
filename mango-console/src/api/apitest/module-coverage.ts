@@ -1,6 +1,11 @@
 import { get, post, put } from '@/api/http'
+import type {
+  CoverageCaseFlow, CoverageCaseRecord, CoverageCaseSnapshot, CoverageInterfaceDetail,
+  CoverageInterfaceRecord, CoverageInterfaceSnapshot, CoverageMetrics, CoverageQuery, CoverageScanRecord,
+  CoverageScanUploadStatus, CoverageScanValidation, CoverageSnapshotDiff,
+} from './module-coverage-types'
 
-export interface PageResult<T = any> {
+export interface PageResult<T> {
   items: T[]
   count: number
   page: number
@@ -80,17 +85,17 @@ export interface CoverageOverview {
 
 export type CoverageOverviewStatistics = Pick<CoverageOverview, 'summary' | 'interface_gaps' | 'interface_gap_count'>
 
-export function getCoverageOverview(data: Record<string, unknown>) {
+export function getCoverageOverview(data: CoverageQuery) {
   return get<CoverageOverviewStatistics>({ url: `${base}/overview`, data: () => ({ ...data, section: 'summary' }) })
 }
 
-export function getCoverageInventory(data: Record<string, unknown>) {
+export function getCoverageInventory(data: CoverageQuery) {
   return get<Pick<CoverageOverview, 'project_inventory_summary'>>({
     url: `${base}/overview`, data: () => ({ ...data, section: 'inventory' }),
   })
 }
 
-export function getCoverageModuleProgress(data: Record<string, unknown>) {
+export function getCoverageModuleProgress(data: CoverageQuery) {
   return get<PageResult<CoverageModuleOverview>>({
     url: `${base}/overview`, data: () => ({ ...data, section: 'modules' }),
   })
@@ -103,27 +108,27 @@ export function getCoverageMetrics(data: {
   repository_key?: string
   branch?: string
 }) {
-  return get({ url: `${base}/metrics`, data: () => data })
+  return get<CoverageMetrics>({ url: `${base}/metrics`, data: () => data })
 }
 
-export function getCoverageCases(data: Record<string, unknown>) {
-  return get<PageResult>({ url: `${base}/cases`, data: () => data })
+export function getCoverageCases(data: CoverageQuery) {
+  return get<PageResult<CoverageCaseRecord>>({ url: `${base}/cases`, data: () => data })
 }
 
-export function getCoverageInterfaces(data: Record<string, unknown>) {
-  return get<PageResult>({ url: `${base}/interfaces`, data: () => data })
+export function getCoverageInterfaces(data: CoverageQuery) {
+  return get<PageResult<CoverageInterfaceRecord>>({ url: `${base}/interfaces`, data: () => data })
 }
 
 export function updateCoverageInterfacePolicy(interfaceIds: number[], policy: string, reason = '') {
-  return post({ url: `${base}/interfaces/policy`, data: () => ({ interface_ids: interfaceIds, policy, reason }) })
+  return post<{ updated: number; interface_ids: number[]; coverage_policy: string; coverage_reason: string }>({ url: `${base}/interfaces/policy`, data: () => ({ interface_ids: interfaceIds, policy, reason }) })
 }
 
-export function getCoverageInterfaceDetail(data: Record<string, unknown>) {
-  return get({ url: `${base}/interfaces/detail`, data: () => data })
+export function getCoverageInterfaceDetail(data: { id: number; case_page?: number; case_page_size?: number }) {
+  return get<CoverageInterfaceDetail>({ url: `${base}/interfaces/detail`, data: () => data })
 }
 
 export function getCoverageInterfaceSnapshots(id: number, page = 1, pageSize = 10) {
-  return get<PageResult>({
+  return get<PageResult<CoverageInterfaceSnapshot>>({
     url: `${base}/interfaces/snapshots`,
     data: () => ({ id, page, pageSize }),
   })
@@ -134,7 +139,7 @@ export function getCoverageInterfaceDiff(
   currentSnapshotId?: number,
   previousSnapshotId?: number
 ) {
-  return get({
+  return get<CoverageSnapshotDiff<CoverageInterfaceSnapshot>>({
     url: `${base}/interfaces/diff`,
     data: () => ({
       id,
@@ -145,44 +150,44 @@ export function getCoverageInterfaceDiff(
 }
 
 export function getCoverageCaseDetail(id: number) {
-  return get({ url: `${base}/cases/detail`, data: () => ({ id }) })
+  return get<CoverageCaseRecord & { current_snapshot_detail: CoverageCaseSnapshot }>({ url: `${base}/cases/detail`, data: () => ({ id }) })
 }
 
 export function getCoverageCaseFlow(id: number) {
-  return get({ url: `${base}/cases/flow`, data: () => ({ id }) })
+  return get<CoverageCaseFlow>({ url: `${base}/cases/flow`, data: () => ({ id }) })
 }
 
 export function getCoverageCaseDiff(id: number) {
-  return get({ url: `${base}/cases/diff`, data: () => ({ id }) })
+  return get<CoverageSnapshotDiff<CoverageCaseSnapshot>>({ url: `${base}/cases/diff`, data: () => ({ id }) })
 }
 
 export function getCoverageCaseSnapshots(id: number, page = 1, pageSize = 10) {
-  return get<PageResult>({
+  return get<PageResult<CoverageCaseSnapshot>>({
     url: `${base}/cases/snapshots`,
     data: () => ({ id, page, pageSize }),
   })
 }
 
 export function bindCoverageApiCase(id: number, apiCaseId: number) {
-  return put({ url: `${base}/cases/binding`, data: () => ({ id, api_case_id: apiCaseId }) })
+  return put<CoverageCaseRecord>({ url: `${base}/cases/binding`, data: () => ({ id, api_case_id: apiCaseId }) })
 }
 
 export function archiveCoverageCases(ids: number[]) {
-  return post({ url: `${base}/cases/archive/batch`, data: () => ({ ids }) })
+  return post<{ archived: number }>({ url: `${base}/cases/archive/batch`, data: () => ({ ids }) })
 }
 
-export function getCoverageScans(data: Record<string, unknown>) {
-  return get<PageResult>({ url: `${base}/scans`, data: () => data })
+export function getCoverageScans(data: CoverageQuery) {
+  return get<PageResult<CoverageScanRecord>>({ url: `${base}/scans`, data: () => data })
 }
 
 export function getCoverageScanDetail(id: number) {
-  return get({ url: `${base}/scans/detail`, data: () => ({ id }) })
+  return get<CoverageScanRecord & { upload_status: CoverageScanUploadStatus }>({ url: `${base}/scans/detail`, data: () => ({ id }) })
 }
 
 export function getCoverageScanValidation(id: number) {
-  return get({ url: `${base}/scans/validation`, data: () => ({ id }) })
+  return get<CoverageScanValidation>({ url: `${base}/scans/validation`, data: () => ({ id }) })
 }
 
 export function getCoverageScanUploadStatus(id: number, page = 1, pageSize = 100) {
-  return get({ url: `${base}/scans/upload-status`, data: () => ({ id, page, pageSize }) })
+  return get<CoverageScanUploadStatus>({ url: `${base}/scans/upload-status`, data: () => ({ id, page, pageSize }) })
 }

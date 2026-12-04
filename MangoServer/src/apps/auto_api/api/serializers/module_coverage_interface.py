@@ -10,6 +10,9 @@ from src.apps.auto_api.services.coverage.module_coverage import ModuleCoverageSe
 
 
 class ModuleCoverageInterfaceSnapshotSerializer(serializers.ModelSerializer):
+    interface_name = serializers.CharField(read_only=True)
+    method = serializers.CharField(read_only=True)
+    url = serializers.CharField(read_only=True)
     commit_sha = serializers.CharField(source="scan.commit_sha", read_only=True)
     create_time = serializers.DateTimeField(format=MODULE_COVERAGE_DATETIME_FORMAT, read_only=True)
     removed_at = serializers.DateTimeField(
@@ -77,7 +80,6 @@ class ModuleCoverageInterfaceSerializer(serializers.Serializer):
     latest_commit_sha = serializers.CharField(allow_null=True)
     sync_action = serializers.CharField()
     api_info_id = serializers.IntegerField(allow_null=True)
-    api_info_revision_id = serializers.IntegerField(allow_null=True)
     api_info_binding_status = serializers.CharField()
     api_info_binding_reason = serializers.CharField(allow_blank=True)
     update_time = serializers.DateTimeField(format=MODULE_COVERAGE_DATETIME_FORMAT, read_only=True)

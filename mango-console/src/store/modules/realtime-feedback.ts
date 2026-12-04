@@ -8,12 +8,12 @@ export const useRealtimeFeedback = defineStore('realtime-feedback', {
   actions: {
     receive(event: FeedbackEvent) {
       if (event.kind === 'task.progress') {
-        const index = this.tasks.findIndex(row => row.resource_key === event.resource_key)
+        const index = this.tasks.findIndex((row: FeedbackEvent) => row.resource_key === event.resource_key)
         if (index < 0) this.tasks.unshift(event)
         else if (this.tasks[index].revision <= event.revision) this.tasks[index] = event
         this.tasks = this.tasks.slice(0, 100)
       } else if (event.kind === 'task.result') {
-        this.tasks = this.tasks.filter(row => row.resource_key !== event.resource_key)
+        this.tasks = this.tasks.filter((row: FeedbackEvent) => row.resource_key !== event.resource_key)
         if (event.notification_enabled !== false && !activeFeedbackTasks(this.tasks).length) this.recent = event
       } else if (['executor.state', 'notice', 'legacy.result'].includes(event.kind)) {
         if (event.notification_enabled !== false && !activeFeedbackTasks(this.tasks).length) this.recent = event

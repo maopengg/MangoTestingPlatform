@@ -192,9 +192,12 @@ class ScheduleDispatchService:
                 )
                 test_suite_id = cls.create_test_suite(task, test_env=test_env)
                 ScheduleFire.objects.filter(id=fire.id).update(
-                    status=ScheduleFireStatusEnum.DISPATCHED.value,
+                    status=(ScheduleFireStatusEnum.DISPATCHED.value if test_suite_id is not None
+                            else ScheduleFireStatusEnum.SKIPPED.value),
                     test_suite_id=test_suite_id,
                     dispatcher_node=node_name,
+                    extra_data=({**fire_data, 'unstarted_report_removed': True}
+                                if test_suite_id is None else fire_data),
                     update_time=timezone.now(),
                 )
                 return test_suite_id
@@ -267,6 +270,11 @@ class ScheduleDispatchService:
         for detail in details:
             log.system.debug(f'分发定时任务详情：task_detail_id={detail.id}')
             if detail.type == TestCaseTypeEnum.API.value and detail.api_case_id:
+                from src.apps.auto_api.services.api_case.dispatch_eligibility import ApiDispatchEligibilityService
+                from src.apps.test_center.services.reporting.test_suite.unstarted_detail import UnstartedDetailService
+                ApiDispatchEligibilityService.lock_case(detail.api_case_id)
+                if UnstartedDetailService.invalid(detail.api_case_id, requires_publication=True):
+                    continue
                 selection = ApiCaseTaskBindingService.resolve_execution_selection(
                     detail.api_case_id,
                     detail.version_policy,
@@ -284,6 +292,11 @@ class ScheduleDispatchService:
                 add_tasks.add_test_suite_details(detail.pytest_case_id, TestCaseTypeEnum.PYTEST)
         for item in selected_cases:
             if item.case_type == TestCaseTypeEnum.API.value:
+                from src.apps.auto_api.services.api_case.dispatch_eligibility import ApiDispatchEligibilityService
+                from src.apps.test_center.services.reporting.test_suite.unstarted_detail import UnstartedDetailService
+                ApiDispatchEligibilityService.lock_case(item.case_id)
+                if UnstartedDetailService.invalid(item.case_id, requires_publication=True):
+                    continue
                 selection = ApiCaseTaskBindingService.resolve_execution_selection(item.case_id, None)
                 add_tasks.add_test_suite_details(
                     item.case_id,
@@ -296,6 +309,10 @@ class ScheduleDispatchService:
                 add_tasks.add_test_suite_details(item.case_id, TestCaseTypeEnum.UI)
             elif item.case_type == TestCaseTypeEnum.PYTEST.value:
                 add_tasks.add_test_suite_details(item.case_id, TestCaseTypeEnum.PYTEST)
+        from src.apps.test_center.models import TestSuite, TestSuiteDetails
+        if not TestSuiteDetails.objects.filter(test_suite_id=add_tasks.test_suite_id).exists():
+            TestSuite.objects.get(id=add_tasks.test_suite_id).delete()
+            return None
         return add_tasks.test_suite_id
 
     @classmethod
@@ -311,7 +328,7 @@ class ScheduleDispatchService:
         environments = ScheduledTaskCaseSelectionService.normalize_test_envs(
             test_envs if test_envs is not None else task.test_envs
         )
-        return [
+        suites = [
             cls.create_test_suite(
                 task,
                 api_concurrency_limit=api_concurrency_limit,
@@ -321,3 +338,4 @@ class ScheduleDispatchService:
             )
             for test_env in environments
         ]
+        return [suite_id for suite_id in suites if suite_id is not None]

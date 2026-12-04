@@ -1,4 +1,5 @@
-import type { DataSourceRecord, SourceDraft, SourceExtraConfig } from './types'
+import type { DataSourceCreate, DataSourceRecord, SourceExtraConfig } from '@/api/system/resources/data-source'
+import type { SourceDraft } from './types'
 
 export function sourceExtraConfig(
   type: number | null,
@@ -28,7 +29,8 @@ export function createSourceDraft(record?: DataSourceRecord): SourceDraft {
   }
 }
 
-export function sourcePayload(draft: SourceDraft) {
+export function sourcePayload(draft: SourceDraft): DataSourceCreate | null {
+  if (draft.source_category === null || draft.db_type === null) return null
   return {
     source_category: draft.source_category,
     db_type: draft.db_type,

@@ -70,18 +70,9 @@
   import useUserStore from '@/store/modules/user'
   import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
   import { postAssertionAiAnalysis } from '@/api/system/reports/execution-result'
-  import type { AssertionAiAnalysisResult } from '@/api/system/reports/execution-result'
+  import type { AssertionAiAnalysisResult, AssertionAiEvidence } from '@/api/system/reports/execution-result'
 
-  interface AssertionItem {
-    actual?: unknown
-    expect?: unknown
-    method?: string | null
-    ass_msg?: string | null
-    status?: number | string
-    source_type?: string | null
-    actual_source?: unknown
-  }
-  const props = defineProps<{ data?: AssertionItem[] | null }>()
+  const props = defineProps<{ data?: AssertionAiEvidence[] | null }>()
   const visible = ref(false)
   const loading = ref(false)
   const analysis = ref<AssertionAiAnalysisResult | null>(null)
@@ -158,7 +149,7 @@
     return text.length > 1000 ? `${text.slice(0, 1000)}…（页面仅展示前 1000 字符）` : text
   }
 
-  function sourceLabel(item: AssertionItem) {
+  function sourceLabel(item: AssertionAiEvidence) {
     if (typeof item.actual_source === 'string' && item.actual_source.trim()) return item.actual_source
     const sourceNames: Record<string, string> = {
       json_all: '响应 JSON', text_all: '响应文本', sql: 'SQL 查询结果',
@@ -174,7 +165,7 @@
     return ({ string: '字符串', number: '数字', boolean: '布尔值', object: '对象' } as Record<string, string>)[typeof value] || typeof value
   }
 
-  function failureReason(item: AssertionItem) {
+  function failureReason(item: AssertionAiEvidence) {
     const method = String(item.method || '')
     if (item.actual === undefined) return '未取得实际值，无法满足当前断言；请检查字段路径或前置提取。'
     if (/不是.?null|不为.?null|not.?null|not.?none/i.test(method) && item.actual === null) {

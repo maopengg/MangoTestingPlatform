@@ -1,6 +1,3 @@
-from src.apps.auto_api.enums.mcp import McpTransportType
-from src.apps.auto_api.exceptions import protocol_error
-# -*- coding: utf-8 -*-
 from datetime import timedelta
 from typing import Any
 
@@ -9,7 +6,9 @@ from asgiref.sync import async_to_sync
 from mcp.client.session import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
 
-from src.apps.user.models import User
+from src.apps.auto_api.enums.mcp import McpTransportType
+from src.apps.auto_api.exceptions import protocol_error
+from src.apps.auto_api.services.protocols.mcp_diagnostics import mcp_call_error
 
 
 class ExternalMcpClient:
@@ -99,6 +98,7 @@ class ExternalMcpClient:
     ) -> dict:
         timeout = cls.runtime_timeout(timeout_seconds)
         data = None
+        stage = "transport"
         try:
             async with cls.runtime_transport_context(
                     server_url=server_url,
@@ -106,16 +106,19 @@ class ExternalMcpClient:
                     headers=headers,
                     timeout_seconds=timeout_seconds,
             ) as (read_stream, write_stream, _):
+                stage = "initialize"
                 async with ClientSession(read_stream, write_stream, read_timeout_seconds=timeout) as session:
                     initialize_result = await session.initialize()
+                    stage = "tool_call"
                     result = await session.call_tool(tool_name, arguments=arguments)
                     data = cls._dump_model(result)
                     data["_initialize"] = cls._dump_model(initialize_result)
+                    stage = "teardown"
                     return data
         except Exception as exc:
             if data is not None and cls.is_session_close_error(exc):
                 return data
-            raise
+            raise mcp_call_error(exc, stage=stage, server_url=server_url) from exc
 
     @classmethod
     def runtime_transport_context(

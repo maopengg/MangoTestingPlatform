@@ -20,6 +20,11 @@
   import { dispose } from 'echarts/core'
   import useEcharts from '@/hooks/chart/useEcharts'
 
+  interface PieChartItem {
+    name: string | number
+    value?: number | string
+  }
+
   // 定义 props
   const props = defineProps({
     chartData: {
@@ -71,11 +76,11 @@
   }
 
   const total = computed(() =>
-    props.chartData.reduce((sum: number, item: any) => sum + Number(item.value || 0), 0)
+    props.chartData.reduce((sum: number, item: PieChartItem) => sum + Number(item.value || 0), 0)
   )
 
   const normalizedData = computed(() =>
-    props.chartData.map((item: any) => {
+    props.chartData.map((item: PieChartItem) => {
       const value = Number(item.value || 0)
       const percent = total.value ? (value / total.value) * 100 : 0
       return {
@@ -91,13 +96,13 @@
     if (!chartRef.value) return
 
     const option = {
-      color: normalizedData.value.map((item: any, index: number) => getTypeColor(item.name, index)),
+      color: normalizedData.value.map((item: PieChartItem, index: number) => getTypeColor(item.name, index)),
       tooltip: {
         trigger: 'item',
         formatter: '{b}<br />{d}% | {c}',
       },
       legend: { bottom: 0, left: 'center', selectedMode: false, itemWidth: 9, itemHeight: 7,
-        textStyle: { color: token('--m-text-2', '#64748b'), fontSize: 11 }, data: normalizedData.value.map((item: any) => item.name) },
+        textStyle: { color: token('--m-text-2', '#64748b'), fontSize: 11 }, data: normalizedData.value.map((item: PieChartItem) => item.name) },
       series: [
         {
           name: '访问来源',
@@ -119,7 +124,7 @@
           },
           labelLayout: { hideOverlap: true },
           labelLine: { show: true, length: 10, length2: 8, lineStyle: { color: token('--m-muted', '#64748b') } },
-          data: normalizedData.value.map((item: any) => ({ ...item, label: { show: item.value > 0 }, labelLine: { show: item.value > 0 } })),
+          data: normalizedData.value.map((item: PieChartItem) => ({ ...item, label: { show: item.value > 0 }, labelLine: { show: item.value > 0 } })),
         },
       ],
     }

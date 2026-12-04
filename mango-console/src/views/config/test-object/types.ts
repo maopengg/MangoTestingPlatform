@@ -1,21 +1,8 @@
-import type { TestTargetConfig } from './target-config'
+import type { TestObjectListRecord, TestTargetConfig } from '@/api/system/resources/test-object'
 export type TargetId = string | number
 export type ProductSelection = TargetId | TargetId[] | null
-export interface ProbeAddress {
-  label: string
-  value: string
-}
-export interface TestObjectRecord {
-  id: number
-  name: string
-  project_product?: TargetId | { id: TargetId; name?: string } | null
-  environment: TargetId | null
-  auto_type: TargetId | null
-  value?: string | null
-  target_config?: TestTargetConfig | null
-  network_test_addresses?: ProbeAddress[]
-  update_user?: { name?: string; username?: string } | null
-}
+export type ProbeAddress = TestObjectListRecord['network_test_addresses'][number]
+export type TestObjectRecord = TestObjectListRecord
 export interface TestObjectDraft {
   project_product: ProductSelection
   name: string

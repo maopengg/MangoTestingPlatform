@@ -321,34 +321,23 @@ class ApiTestCaseExecutionMixin:
         manager = getattr(self, 'resource_cleanup_manager', None)
         if manager is None:
             return
-        try:
-            manager.cleanup()
-        except Exception as error:
-            from src.apps.auto_api.exceptions import API_RESOURCE_CLEANUP_FAILED
-            from src.apps.data_factory.services.governance.infrastructure import DatasourceInfrastructureService
-            if isinstance(error, MangoServerError):
-                message = error.msg
-            else:
-                reference = DatasourceInfrastructureService.log_reference(error, 'api_resource_case_finalizer')
-                message = AutoApiError(API_RESOURCE_CLEANUP_FAILED,
-                                      value=(f'资源台账访问异常，关联编号 {reference}',)).msg
-            if self.api_case_result.status != TaskEnum.STOPPED.value:
-                self.api_case_result.status = StatusEnum.FAIL.value
-            self.api_case_result.error_message = '；'.join(filter(None, [
-                self.api_case_result.error_message, message]))
-        finally:
-            from src.apps.auto_api.selectors.resource_cleanup import ApiResourceCleanupSelector
+        from src.apps.data_factory.services.governance.infrastructure import DatasourceInfrastructureService
+        from src.apps.auto_api.selectors.resource_cleanup import ApiResourceCleanupSelector
+        with DatasourceInfrastructureService.maintenance_scope():
             try:
-                self.api_case_result.resource_cleanup_results = ApiResourceCleanupSelector.trace_summary(manager.trace.id)
+                manager.cleanup()
+            except TestSuiteStopped:
+                raise
             except Exception as error:
-                from src.apps.auto_api.exceptions import API_RESOURCE_CLEANUP_FAILED
-                from src.apps.data_factory.services.governance.infrastructure import DatasourceInfrastructureService
-                reference = DatasourceInfrastructureService.log_reference(error, 'api_resource_result_read')
-                if self.api_case_result.status != TaskEnum.STOPPED.value:
-                    self.api_case_result.status = StatusEnum.FAIL.value
-                self.api_case_result.error_message = '；'.join(filter(None, [self.api_case_result.error_message,
-                    AutoApiError(API_RESOURCE_CLEANUP_FAILED, value=(f'清理结果尚未读回，关联编号 {reference}',)).msg]))
-            self._resource_cleanup_finished = True
+                reference = DatasourceInfrastructureService.log_reference(error, 'api_resource_case_finalizer')
+                log.api.warning(f'API辅助资源清理未完成，保留台账及待办恢复：reference={reference}')
+            finally:
+                try:
+                    self.api_case_result.resource_cleanup_results = ApiResourceCleanupSelector.trace_summary(manager.trace.id)
+                except Exception as error:
+                    reference = DatasourceInfrastructureService.log_reference(error, 'api_resource_result_read')
+                    log.api.warning(f'辅助资源清理结果未读回，业务结果保持不变：reference={reference}')
+                self._resource_cleanup_finished = True
 
     def run_case_posterior(self):
         posterior_step = None

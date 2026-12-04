@@ -190,7 +190,6 @@ import { reportLoadError } from '@/utils/request/load-error'
     CaseFilters,
     CaseNavigationFilter,
     CaseEditorHandle,
-    ResultPage,
   } from '../types'
   const { title: enumTitle, color: statusColor, options: enumOptions } = useEvaluationEnums(),
     enumStore = useEnum()
@@ -262,7 +261,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     loading.value = true
     loadError.value = false
     try {
-      const response: ResultPage<CaseListRecord> = await getEvaluationCases(query)
+      const response = await getEvaluationCases(query)
       if (!scope.current(version) || request !== requestId) return false
       rows.value = response.data?.items || []
       pagination.pageCount = response.data?.count || 0
@@ -322,7 +321,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     ++requestId
     loading.value = false
     try {
-      const response: { data?: { status?: string } } = await updateEvaluationCase({ id, status })
+      const response = await updateEvaluationCase({ id, status })
       if (!scope.current(version)) return false
       const target = rows.value.find((item) => item.id === id)
       if (target) target.status = response.data?.status || status
@@ -348,7 +347,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     const key = keys.get(keyScope)!
     executing.add(id)
     try {
-      const response: { data: { id: number } } = await executeEvaluationCase(
+      const response = await executeEvaluationCase(
         id,
         { test_env: Number(environment) },
         key

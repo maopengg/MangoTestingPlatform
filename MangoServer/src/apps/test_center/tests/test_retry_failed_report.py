@@ -31,6 +31,9 @@ class RetryFailedReportTests(SimpleTestCase):
         self.addCleanup(atomic.stop)
         self.suites.select_for_update.return_value.filter.return_value.first.side_effect = lambda: self.suite
         self.rows.select_for_update.return_value.filter.return_value.__iter__.side_effect = lambda: iter(self.details)
+        self.rows.filter.return_value.count.side_effect = lambda: sum(
+            not detail.is_excluded and (detail.status == TaskEnum.FAIL.value or detail.fail > 0)
+            for detail in self.details)
         self.retry_failed = lambda *args, **kwargs: TestSuiteRetryService.retry_failed.__wrapped__(TestSuiteRetryService, *args, **kwargs)
 
     def test_only_failed_execution_items_retry_using_existing_detail_logic(self):

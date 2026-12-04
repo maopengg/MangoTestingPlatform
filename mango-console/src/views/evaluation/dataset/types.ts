@@ -1,4 +1,6 @@
-import type { GraderBinding, InputVariable, ParameterSchema } from '../types'
+import type { EvaluationJsonObject, EvaluationJsonValue } from '@/api/evaluation/shared-types'
+import type { EvaluationDatasetItemCreate, EvaluationDatasetItemGrading, EvaluationDatasetItemSource, EvaluationDatasetSchema, EvaluationDatasetWorkflow, EvaluationTurnKind } from '@/api/evaluation/dataset-types'
+import type { GraderBinding, InputVariable } from '../types'
 
 export interface EvaluationDatasetRecord {
   id: number
@@ -30,21 +32,9 @@ export interface DatasetForm {
   status: string
 }
 
-export interface DatasetWorkflow {
-  preparation: string
-  sequence: string
-  steps: unknown[]
-  bindings: unknown[]
-}
+export type DatasetWorkflow = EvaluationDatasetWorkflow
 
-export interface DatasetSchemaSnapshot {
-  schema_version?: number
-  input_schema?: ParameterSchema
-  expected_schema?: ParameterSchema
-  context_schema?: ParameterSchema
-  input_variables?: InputVariable[]
-  workflow?: DatasetWorkflow
-}
+export type DatasetSchemaSnapshot = EvaluationDatasetSchema
 
 export interface DatasetVersion {
   id: number
@@ -62,18 +52,18 @@ export interface DatasetConfiguration extends DatasetSchemaSnapshot {
 }
 
 export interface DatasetScenarioTurn {
-  kind?: string
-  name: string
-  input_data: unknown
-  expected_output: unknown
-  context: unknown
-  score: boolean
+  kind?: EvaluationTurnKind
+  name?: string
+  input_data?: EvaluationJsonValue
+  expected_output?: EvaluationJsonObject
+  context?: EvaluationJsonObject
+  score?: boolean
 }
 
 export interface DatasetItemScenario {
-  group_key: string
-  order: number | undefined
-  turns: DatasetScenarioTurn[]
+  group_key?: string
+  order?: number
+  turns?: DatasetScenarioTurn[]
 }
 
 export interface DatasetSourceBinding {
@@ -87,30 +77,30 @@ export interface DatasetSourceBinding {
 }
 
 export interface DatasetItemSource {
-  kind: string
+  kind?: EvaluationDatasetItemSource['kind']
   binding?: DatasetSourceBinding | null
   module_id?: number | null
   query?: string
   key?: string
-  parameters?: unknown
+  parameters?: EvaluationJsonObject
   variables?: InputVariable[]
   timeout_seconds?: number
 }
 
 export interface DatasetItemGrading {
-  schema_version: number
-  mode: string
-  graders: GraderBinding[]
+  schema_version?: 1
+  mode?: NonNullable<EvaluationDatasetItemGrading['mode']>
+  graders?: GraderBinding[]
 }
 
 export interface DatasetItem {
   id: number
-  input_data: unknown
-  expected_output: unknown
+  input_data: EvaluationJsonValue
+  expected_output: EvaluationJsonObject
   context?: unknown
   tags?: string[]
-  priority?: string
-  weight?: number
+  priority?: EvaluationDatasetItemCreate['priority']
+  weight?: number | string
   enabled: boolean
   grading_config?: DatasetItemGrading
   scenario?: DatasetItemScenario
@@ -124,7 +114,7 @@ export interface DatasetItemForm {
   expected_text: string
   context_text: string
   tags_text: string
-  priority: string
+  priority: NonNullable<EvaluationDatasetItemCreate['priority']>
   weight: number | undefined
   enabled: boolean
   grading_config: DatasetItemGrading

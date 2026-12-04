@@ -8,6 +8,21 @@ from src.common.exceptions import RESOURCE_ACCESS_DENIED
 
 class ApiResourceCleanupSelector:
     @staticmethod
+    def cleanup_attention_ids():
+        from django.db.models import Q
+        from src.apps.auto_api.enums.resource_cleanup import ApiResourceCleanupStatus as State
+        return ApiCaseExecutionResource.objects.filter(
+            Q(status=State.FAILED.value) | Q(trace__finished_at__isnull=False)
+        ).exclude(status__in=[State.PREPARED.value, State.CLEANED.value]).values_list('id', flat=True)
+
+    @staticmethod
+    def cleanup_attention_record(resource_id, *, lock=False):
+        query = ApiCaseExecutionResource.objects
+        if lock:
+            query = query.select_for_update()
+        return query.select_related('case__project_product__project', 'trace').filter(id=resource_id).first()
+
+    @staticmethod
     def owned_source(trace_id, rule_key, case_id):
         from src.apps.auto_api.enums.resource_cleanup import ApiResourceCleanupStatus
         return ApiCaseExecutionResource.objects.filter(trace_id=trace_id, case_id=case_id, rule_key=rule_key,

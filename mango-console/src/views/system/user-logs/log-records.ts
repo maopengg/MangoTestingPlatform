@@ -1,7 +1,9 @@
 import { normalizeEmptyListTotal } from '@/utils/request/api-response'
-export type LogId = number | string
+import type { UserLogApiRecord, UserLogQuery } from '@/api/user/user-logs'
+
+type LogId = UserLogApiRecord['id']
 export interface LogOption { value: number | string; label: string }
-export interface UserLogRecord {
+export interface UserLogRecord extends Omit<UserLogApiRecord, 'user'> {
   id: LogId
   user: { id: LogId; name: string; username: string } | null
   source_type: string
@@ -12,16 +14,6 @@ export interface UserLogRecord {
   status_code: string
   request_data: string
   response_data: string
-}
-export interface UserLogQuery {
-  user__in?: string
-  source_type__in?: string
-  method__in?: string
-  url?: string
-  request_data?: string
-  response_data?: string
-  page?: number
-  pageSize?: number
 }
 
 function object(value: unknown): Record<string, unknown> {

@@ -227,7 +227,7 @@
     const product = getOptionId(projectProductItem.value?.value)
     const env = authEnvironment.value
     targetOptions.value = []
-    if (!product || env == null || env === '') {
+    if (!product || (typeof env !== 'number' && typeof env !== 'string') || env === '') {
       targetsLoading.value = false
       return
     }
@@ -246,7 +246,7 @@
     const request = ++publicVariableRequest
     const product = getOptionId(projectProductItem.value?.value)
     const env = authEnvironment.value
-    if (!product || env == null || env === '') {
+    if (!product || (typeof env !== 'number' && typeof env !== 'string') || env === '') {
       publicVariableOptions.value = []
       publicVariablesLoading.value = false
       return
@@ -393,7 +393,9 @@
     if (saving.value || !validateVisibleForm()) return false
     const currentSession = session
     const id = editingId.value
-    const payload = normalizeSubmitValue(formModel)
+    const draft = normalizeSubmitValue(formModel)
+    if (draft.project_product === null) return false
+    const payload = { ...draft, project_product: draft.project_product }
     saving.value = true
     try {
       const response = await (id === null

@@ -291,7 +291,7 @@
 
 <script setup lang="ts">
   import { useApiCaseScenarioDraft } from '../composables/useApiCaseScenarioDraft'
-  import type { ApiCaseScenario } from '../types'
+  import type { ApiCaseScenario, CaseAssertionMethod, DatasourceAliasOption } from '../types'
   import { computed, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
   import JsonDisplay from '@/components/display/JsonDisplay.vue'
@@ -302,7 +302,12 @@
   import TipMessage from '@/components/feedback/TipMessage.vue'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import ApiCaseProtocolAssertions from './ApiCaseProtocolAssertions.vue'
-  import type { ApiProtocolExpectation } from '@/types/apitest/case-parameter'
+  import type {
+    ApiProtocolExpectation,
+    ApiJsonPathAssertionItem,
+    ApiGeneralAssertionParameter,
+    ApiAssertionResult,
+  } from '@/types/apitest/case-parameter'
 
   type AssertionField =
     | 'ass_json_all'
@@ -312,6 +317,32 @@
     | 'ass_schema'
     | 'ass_general'
   type AssertionListField = 'ass_jsonpath' | 'ass_sql' | 'ass_general'
+
+  interface AssertionCompareResult {
+    source_type?: string | null
+    group_source_type?: string | null
+    group_name?: string | null
+    assertion_index?: number | null
+    status?: number
+    raw_config?: unknown
+    actual?: unknown
+    expect?: unknown
+    ass_msg?: string | null
+    method?: string | null
+  }
+
+  interface AssertionTableRow {
+    key: number
+    index: number
+    assertion: ApiJsonPathAssertionItem
+    groupName: string
+    groupLogic: 'AND' | 'OR'
+    groupOrder: number
+    colorIndex: number
+  }
+
+  type AssertionSignatureSource = ApiJsonPathAssertionItem | AssertionCompareResult | null | undefined
+
   const props = withDefaults(
     defineProps<{
       item: ApiCaseScenario
@@ -321,13 +352,13 @@
       protocolSaving?: boolean
       schemaLoading: boolean
       compareOpen: boolean
-      compareResults?: any[] | null
+      compareResults?: AssertionCompareResult[] | null
       compareSource?: 'verify' | 'runtime'
       compareStale?: boolean
-      textMethods?: any[]
-      generalMethods?: any[]
-      sqlDatasourceOptions?: any[]
-      sqlMethodOptions?: any[]
+      textMethods?: CaseAssertionMethod[]
+      generalMethods?: CaseAssertionMethod[]
+      sqlDatasourceOptions?: DatasourceAliasOption[]
+      sqlMethodOptions?: CaseAssertionMethod[]
     }>(),
     {
       textMethods: () => [],
@@ -342,7 +373,7 @@
   )
   const emit = defineEmits<{
     (event: 'change', value: string): void
-    (event: 'save', field: AssertionField, value: any, id: number): void
+    (event: 'save', field: AssertionField, value: unknown, id: number): void
     (event: 'verify', scenario: ApiCaseScenario): void
     (event: 'toggle-compare'): void
     (event: 'generate-schema'): void
@@ -403,7 +434,7 @@
   }
   const assertionRows = computed(() => {
     const groupNames = new Map<string, { order: number; logic: 'AND' | 'OR'; color: number }>()
-    const rows = (draft.value.ass_jsonpath || []).map((assertion: any, index: number) => {
+    const rows = (draft.value.ass_jsonpath || []).map((assertion: ApiJsonPathAssertionItem, index: number) => {
       const groupName = String(assertion.group_name || '').trim()
       if (!groupNames.has(groupName)) {
         groupNames.set(groupName, {
@@ -423,7 +454,7 @@
         colorIndex: group?.color ?? -1,
       }
     })
-    rows.sort((left: any, right: any) => {
+    rows.sort((left: AssertionTableRow, right: AssertionTableRow) => {
       const leftRank = left.groupLogic === 'AND' ? 0 : 1
       const rightRank = right.groupLogic === 'AND' ? 0 : 1
       return leftRank - rightRank || left.groupOrder - right.groupOrder || left.index - right.index
@@ -431,11 +462,11 @@
     return rows
   })
   const fieldCompareResults = computed(() =>
-    (props.compareResults || []).filter((result: any) =>
+    (props.compareResults || []).filter((result: AssertionCompareResult) =>
       ['jsonpath', 'regex', 'cache'].includes(String(result?.source_type || ''))
     )
   )
-  function assertionSignature(assertion: any) {
+  function assertionSignature(assertion: AssertionSignatureSource) {
     if (!assertion || typeof assertion !== 'object' || Array.isArray(assertion)) return ''
     return JSON.stringify([
       String(assertion.assertion_type || 'jsonpath').toLowerCase(),
@@ -447,7 +478,7 @@
     ])
   }
   const resultByIndex = computed(() => {
-    const results = new Map<number, any>()
+    const results = new Map<number, AssertionCompareResult>()
     const configSignatures = (draft.value.ass_jsonpath || []).map(assertionSignature)
     const configMatches = new Map<string, number[]>()
     configSignatures.forEach((signature: string, index: number) => {
@@ -455,7 +486,7 @@
     })
     const candidates = fieldCompareResults.value
     const resultCounts = new Map<string, number>()
-    candidates.forEach((result: any) => {
+    candidates.forEach((result: AssertionCompareResult) => {
       const signature = assertionSignature(result.raw_config)
       if (signature) resultCounts.set(signature, (resultCounts.get(signature) || 0) + 1)
     })
@@ -485,7 +516,7 @@
     return results
   })
   const groupSummaryByName = computed(() => {
-    const summaries = new Map<string, any>()
+    const summaries = new Map<string, AssertionCompareResult>()
     for (const result of props.compareResults || []) {
       if (result?.source_type === 'assertion_group' && result?.group_source_type === 'jsonpath') {
         summaries.set(String(result.group_name || '未分组').trim(), result)
@@ -494,23 +525,23 @@
     return summaries
   })
   const showRowComparison = computed(() => props.compareOpen && !props.compareStale)
-  function getResultForRow(record: any) {
+  function getResultForRow(record: AssertionTableRow) {
     return resultByIndex.value.get(record.index)
   }
-  function isFirstGroupRow(record: any) {
+  function isFirstGroupRow(record: AssertionTableRow) {
     return (
-      assertionRows.value.find((row: any) => row.groupName === record.groupName)?.index ===
+      assertionRows.value.find((row: AssertionTableRow) => row.groupName === record.groupName)?.index ===
       record.index
     )
   }
-  function canShowGroupSummary(record: any) {
+  function canShowGroupSummary(record: AssertionTableRow) {
     const name = record.groupName || '未分组'
     if (!isFirstGroupRow(record) || !groupSummaryByName.value.has(name)) return false
     return assertionRows.value
-      .filter((row: any) => row.groupName === record.groupName)
-      .every((row: any) => resultByIndex.value.has(row.index))
+      .filter((row: AssertionTableRow) => row.groupName === record.groupName)
+      .every((row: AssertionTableRow) => resultByIndex.value.has(row.index))
   }
-  function formatResultValue(value: any, maxLength = 120) {
+  function formatResultValue(value: unknown, maxLength = 120) {
     if (value === undefined) return '未提供'
     if (value === null) return 'null'
     let text: string
@@ -527,19 +558,19 @@
   }
   const assertionGroupOptions = computed(() => [
     { label: '未分组', value: '' },
-    ...[...new Set(assertionRows.value.map((row: any) => row.groupName).filter(Boolean))].map(
+    ...[...new Set(assertionRows.value.map((row: AssertionTableRow) => row.groupName).filter(Boolean))].map(
       (name) => ({
         label: name,
         value: name,
       })
     ),
   ])
-  function assertionRowClass(record: any) {
+  function assertionRowClass(record: AssertionTableRow) {
     return record.colorIndex < 0 ? '' : `mango-assertion-config-row--group-${record.colorIndex}`
   }
   function newJsonpathAssertion(): import('@/types/apitest/case-parameter').ApiJsonPathAssertionItem {
     const defaultGroup = draft.value.ass_jsonpath.find(
-      (assertion: any) => !String(assertion.group_name || '').trim()
+      (assertion: ApiJsonPathAssertionItem) => !String(assertion.group_name || '').trim()
     )
     return {
       group_name: '',
@@ -550,23 +581,23 @@
       expect: null,
     }
   }
-  function changeGroupLogic(name: string, value: any) {
+  function changeGroupLogic(name: string, value: string) {
     if (props.editLocked) return
     const logic = String(value).toUpperCase() === 'OR' ? 'OR' : 'AND'
-    draft.value.ass_jsonpath.forEach((assertion: any) => {
+    draft.value.ass_jsonpath.forEach((assertion: ApiJsonPathAssertionItem) => {
       if (String(assertion.group_name || '').trim() === name) assertion.group_logic = logic
     })
     save('ass_jsonpath')
   }
-  function changeAssertionRowLogic(record: any, value: any) {
+  function changeAssertionRowLogic(record: AssertionTableRow, value: string) {
     if (props.editLocked) return
     changeGroupLogic(record.groupName, value)
   }
-  function assignAssertionGroup(index: number, value: any) {
+  function assignAssertionGroup(index: number, value: string) {
     if (props.editLocked) return
     const name = String(value || '').trim()
     const existing = draft.value.ass_jsonpath.find(
-      (item: any, itemIndex: number) =>
+      (item: ApiJsonPathAssertionItem, itemIndex: number) =>
         itemIndex !== index && String(item.group_name || '').trim() === name
     )
     const assertion = draft.value.ass_jsonpath[index]
@@ -577,7 +608,10 @@
     save('ass_jsonpath')
   }
 
-  function findMethod(items: any[] = [], value: any): any {
+  function findMethod(
+    items: CaseAssertionMethod[] = [],
+    value: string
+  ): CaseAssertionMethod | null {
     for (const option of items) {
       if (String(option.value) === String(value)) return option
       const child = findMethod(option.children, value)
@@ -585,18 +619,18 @@
     }
     return null
   }
-  function normalizeType(value: any) {
+  function normalizeType(value: string) {
     return ['regex', 'cache'].includes(String(value).toLowerCase())
       ? String(value).toLowerCase()
       : 'jsonpath'
   }
-  function expressionPlaceholder(assertion: any) {
+  function expressionPlaceholder(assertion: ApiJsonPathAssertionItem | null | undefined) {
     return (
       {
         jsonpath: '请输入 JSONPath',
         regex: '请输入正则表达式',
         cache: '请输入 ${{缓存Key}}',
-      } as any
+      } as Record<'jsonpath' | 'regex' | 'cache', string>
     )[normalizeType(assertion?.assertion_type)]
   }
   function save(field: AssertionField) {
@@ -608,13 +642,18 @@
       save(field)
     }
   }
-  function update(field: AssertionListField, index: number, value: any) {
+  function update(field: AssertionListField, index: number, value: unknown) {
     if (!props.editLocked) {
       draft.value[field][index] = value
       save(field)
     }
   }
-  function updateGroup(value: any, list: any[], index: number, field: AssertionListField) {
+  function updateGroup(
+    value: string,
+    list: Array<{ group_name?: string; group_logic?: string }>,
+    index: number,
+    field: AssertionListField
+  ) {
     const logic = String(value).toUpperCase() === 'OR' ? 'OR' : 'AND'
     const name = list[index].group_name
     if (name) {
@@ -626,24 +665,24 @@
     }
     save(field)
   }
-  function updateJsonpathMethod(value: any, list: any[], index: number) {
+  function updateJsonpathMethod(value: string, list: ApiJsonPathAssertionItem[], index: number) {
     const method = findMethod(props.textMethods, value)
-    if (method && !(method.parameter || []).some((parameter: any) => parameter.f === 'expect'))
+    if (method && !(method.parameter || []).some((parameter: ApiGeneralAssertionParameter) => parameter.f === 'expect'))
       list[index].expect = null
     save('ass_jsonpath')
   }
-  function updateAssertionType(value: any, list: any[], index: number) {
+  function updateAssertionType(value: string, list: ApiJsonPathAssertionItem[], index: number) {
     list[index].assertion_type = normalizeType(value)
     if (['p_matches', 'p_does_not_match'].includes(list[index].method))
       Object.assign(list[index], { method: '', expect: null })
     save('ass_jsonpath')
   }
-  function showExpect(assertion: any) {
+  function showExpect(assertion: ApiJsonPathAssertionItem) {
     if (!assertion?.method) return true
     const method = findMethod(props.textMethods, assertion.method)
-    return !method || (method.parameter || []).some((parameter: any) => parameter.f === 'expect')
+    return !method || (method.parameter || []).some((parameter: ApiGeneralAssertionParameter) => parameter.f === 'expect')
   }
-  function assertionPreview(assertion: any) {
+  function assertionPreview(assertion: ApiJsonPathAssertionItem) {
     const actual = String(assertion?.actual ?? '').trim()
     if (!actual) return '填写实际值后预览'
     const methodValue = String(assertion?.method || '')

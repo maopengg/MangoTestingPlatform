@@ -34,6 +34,7 @@ class WorkbenchTodoEventTypeEnum(BaseEnum):
     DATA_FACTORY_CLEANUP_REQUIRED = 8
     API_CASE_PREPUBLICATION_REVIEW = 9
     REPORT_INFRASTRUCTURE_BLOCKED = 10
+    API_RESOURCE_CLEANUP_FAILED = 11
 
     @classmethod
     def obj(cls):
@@ -48,6 +49,7 @@ class WorkbenchTodoEventTypeEnum(BaseEnum):
             8: "数据工厂需要清理",
             9: "API Case 预发布待审核",
             10: "测试执行平台受阻",
+            11: "API资源清理未完成",
         }
 
 

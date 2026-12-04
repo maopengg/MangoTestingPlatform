@@ -94,6 +94,15 @@ export function createScenarioFormItems(): FormItem[] {
       },
     },
     {
+      label: '计入测试点',
+      key: 'is_test_point',
+      value: ref(false),
+      type: 'switch',
+      required: false,
+      placeholder: '验证独立业务行为的场景开启；准备、辅助查询和清理关闭。仅影响按场景统计，不影响执行。',
+      reset: function () { this.value = false },
+    },
+    {
       label: '失败重试',
       key: 'error_retry',
       value: ref(''),

@@ -1,3 +1,4 @@
+import type { ApiCallbackRule, ApiCallbackCheck } from '@/api/apitest/callback-types'
 import type { ApiCaseParameterPayload } from '@/types/apitest/case-parameter'
 export type ConfigSearchTarget = {
   stepId?: string | number
@@ -18,13 +19,6 @@ export type ConfigSearchMatch = ConfigSearchTarget & {
   location: string
   path: string
   preview: string
-}
-
-export type ApiCaseExecutionTraceQuery = {
-  result_id?: number | string
-  trace_id?: string
-  test_suite_detail_id?: string | number
-  case_id?: string | number
 }
 
 export type CaseEntityId = string | number
@@ -48,8 +42,9 @@ export interface CaseWorkspaceRecord {
 }
 export interface ApiCaseStep {
   id: CaseEntityId
+  name?: string
   case?: number | { id: number }
-  case_sort?: number
+  case_sort?: number | null
   logical_id?: string
   pinned_api_info_revision?: number | null
   api_info: {
@@ -57,7 +52,7 @@ export interface ApiCaseStep {
     project_product?: CaseEntityId | { id: CaseEntityId } | null
     module?: CaseEntityId | { id: CaseEntityId } | null
     name?: string
-    method?: number | string
+    method?: number | string | null
     url?: string
     protocol_type?: string
     body_type?: string
@@ -66,6 +61,7 @@ export interface ApiCaseStep {
   runtime_result_outdated?: boolean
   status?: number
   error_message?: string | null
+  api_info_snapshot_source_missing?: boolean
 }
 export interface ApiCaseScenario
   extends Omit<
@@ -81,6 +77,7 @@ export interface ApiCaseScenario
     | 'posterior_response'
     | 'posterior_response_text'
     | 'posterior_sleep'
+    | 'posterior_file'
     | 'ass_jsonpath'
     | 'ass_general'
     | 'ass_sql'
@@ -88,6 +85,7 @@ export interface ApiCaseScenario
   id: number
   test_time?: string | null
   allow_failure?: boolean
+  is_test_point?: boolean | null
   __formatted?: boolean
   __persistedHeaders?: number[]
   runtime_result_outdated?: boolean
@@ -103,6 +101,7 @@ export interface ApiCaseScenario
   posterior_response: import('@/types/apitest/case').ApiKeyValueItem[]
   posterior_response_text: import('@/types/apitest/case').ApiKeyValueItem[]
   posterior_sleep?: number | string | null
+  posterior_file?: object | null
   ass_jsonpath: import('@/types/apitest/case-parameter').ApiJsonPathAssertionItem[]
   ass_general: Array<
     Omit<import('@/types/apitest/case-parameter').ApiGeneralAssertionItem, 'value'> & {
@@ -146,6 +145,7 @@ export interface CaseAssertionMethod {
   value: string
   label: string
   children?: CaseAssertionMethod[]
+  parameter?: import('@/types/apitest/case-parameter').ApiGeneralAssertionParameter[]
 }
 export interface CaseResourceOptions {
   ass: CaseAssertionMethod[]
@@ -163,98 +163,82 @@ export interface ScenarioPatch {
   changes: Record<string, unknown>
 }
 
-export interface CaseTrace {
-  trace_id: string
-  status: number
-  execution_phase?: string | null
-  duration_ms?: number
-  started_at?: string
-  finished_at?: string
-  source_type: number
-  worker_name?: string
-  test_env?: number | null
-  test_suite_id?: number | string | null
-  summary?: {
-    execution_source?: string
-    version_label?: string | null
-    case_revision_no?: number | null
-  }
-}
-export interface CaseTraceNode {
+export type CallbackRuleDraft = Omit<ApiCallbackRule, 'mock_config_id'> & { mock_config_id?: number }
+export type CallbackCheckDraft = ApiCallbackCheck
+
+// Execution result data (from getApiCaseExecutionResultDetail)
+export interface ExecutionResultStep {
   id: string | number
-  parent_step_id?: string | number | null
-  step_type: string
-  label: string
-  status: number
-  duration_ms?: number
-  error_message?: string
-  detail_ref_type?: string
-  detail_ref_id?: string | number
-  summary?: unknown
+  logical_id?: string | null
+  api_info?: { id: string | number; name?: string } | null
+  status?: number
+  error_message?: string | null
+  test_time?: string | null
+  result_data?: Record<string, unknown> | null
+  execution_config?: { is_recovery?: boolean } | null
+  runtime_result_outdated?: boolean
+  [key: string]: unknown
 }
 
-export interface CaseExecutionSummary {
-  id: string | number
-  create_time?: string
-  revision_id?: number | null
-  release_id?: number | null
-  trace_id?: string | null
-  test_env?: number | null
-  test_env_name?: string
-  status?: number
+export interface ExecutionResultData {
+  test_time?: string | null
+  trace_id?: string
+  steps?: ExecutionResultStep[]
+  [key: string]: unknown
 }
-export interface CallbackCheckDraft {
-  key: string
-  type: string
-  source: string
-  field: string
-  operator: string
-  expected: unknown
-  expected_text?: string
-  general_editor?: boolean
-  assertions?: Array<{
-    group_name?: string
-    group_logic?: string
-    method: string
-    value: Partial<import('@/types/apitest/case-parameter').ApiGeneralAssertionValue>
-  }>
-}
-export interface CallbackRuleDraft {
-  key: string
-  name: string
-  enabled: boolean
-  trigger_step_key: string
-  mock_config_id?: number
-  correlation: { source: string; field: string; expected: { cache_key: string } }
-  timeout_seconds: number
-  observation_seconds: number
-  max_deliveries: number
-  min_deliveries: number
-  min_retry_interval_ms: number
-  max_retry_interval_ms: number | null
-  events: { mode: string; count: number }
-  event_id_source: string
-  event_id_field: string
-  delivery_policy: string
-  response_mode: string
-  failure_status: number
-  checks: CallbackCheckDraft[]
-}
-export interface CallbackDelivery {
+
+// Configuration summary item
+export interface ApiCaseConfigurationSummaryItem {
   id: number
-  passed?: boolean
-  evidence_complete?: boolean
-  evidence_expired?: boolean
-  body_sha256?: string
-  body_length?: number
-  raw_body?: string
-  business_body?: string
-  transport_headers?: Record<string, unknown>
-  checks?: Array<{
-    key: string
-    passed: boolean
-    diagnostic?: boolean
-    message?: string
-    assertions?: import('@/types/apitest/case-parameter').ApiAssertionResult[]
-  }>
+  name?: string
+  project_product?: { id: number } | null
+  module?: { id: number } | null
+  [key: string]: unknown
+}
+
+// Bound / related task item
+export interface ApiCaseTaskItem {
+  id: number
+  name?: string
+  project_product?: { id: number } | null
+  [key: string]: unknown
+}
+
+// Assertion method option (tree node)
+export interface AssertionMethodOption {
+  value: string
+  label: string
+  children?: AssertionMethodOption[]
+}
+
+// Datasource alias option
+export interface DatasourceAliasOption {
+  label: string
+  value: number
+  dbType: string
+}
+
+// Header reference item
+export interface HeaderReferenceItem {
+  id: number
+  name?: string
+  key: string
+  value: string
+  [key: string]: unknown
+}
+
+// Scenario data factory count
+export interface ScenarioDataFactoryCount {
+  scenario_id: number
+  count: number
+}
+
+// Latest execution result summary (for tab badge)
+export interface LatestExecutionResultSummary {
+  id: number
+  status: number
+  test_time?: string | null
+  error_message?: string | null
+  result_data?: Record<string, unknown> | null
+  [key: string]: unknown
 }

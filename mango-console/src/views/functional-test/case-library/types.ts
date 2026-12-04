@@ -54,7 +54,7 @@ export type LibraryCaseEditorRecord = Partial<
 }
 
 export interface CaseUserOption {
-  value: number
+  value: number | string
   label: string
 }
 
@@ -120,13 +120,6 @@ export interface LibraryPlanForm {
 export interface PlanChoice {
   label: string
   value: number
-}
-
-export interface PlanChoiceRecord {
-  id: number
-  name: string
-  version_no?: number
-  iteration_no?: string
 }
 
 export interface LibraryCaseBinding {

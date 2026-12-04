@@ -1,5 +1,6 @@
 // 简化的 WebSocket 工具函数
 import { websocketService } from '@/utils/connection/websocket'
+import type { WebSocketMessage } from '@/utils/connection/websocket'
 
 const WEB_SOCKET_LOGIN_SESSION_KEY = 'mango:websocket-login-session'
 
@@ -45,7 +46,7 @@ export function disconnectWebSocket(): void {
  * 发送消息
  * @param message 消息对象
  */
-export function sendWebSocketMessage(message: any): void {
+export function sendWebSocketMessage(message: WebSocketMessage): void {
   websocketService.send(message)
 }
 

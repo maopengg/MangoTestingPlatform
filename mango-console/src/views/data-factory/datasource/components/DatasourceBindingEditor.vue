@@ -162,7 +162,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     try {
       const response = await (id === null
         ? postDataFactoryDatasourceBinding(payload)
-        : putDataFactoryDatasourceBinding(payload))
+        : putDataFactoryDatasourceBinding({ ...payload, id }))
       if (current !== session || !scope.current(version)) return false
       Message.success(response.msg)
       emit('saved', aliasId)

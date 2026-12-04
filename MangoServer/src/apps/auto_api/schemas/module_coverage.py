@@ -136,22 +136,16 @@ def validate_mermaid_structure(source: str, node_ids: list[str], branch_ids: lis
 class ModuleCoverageInterfacePayload(StrictSchema):
     """一次接口扫描保存一张完整调用图，供多个 Case 复用。"""
 
-    interface_name: str = Field(min_length=1, max_length=512)
-    method: str = Field(min_length=1, max_length=16)
-    url: str = Field(min_length=1, max_length=1024)
     mermaid: str = Field(default="", max_length=100_000)
     node_ids: list[str] = Field(default_factory=list)
     branch_ids: list[str] = Field(default_factory=list)
     gap_reason: str | None = Field(default=None, max_length=4000)
     next_action: str | None = Field(default=None, max_length=4000)
     resumption_point: str | None = Field(default=None, max_length=4000)
-    api_info_id: int | None = Field(default=None, ge=1)
-    api_info_revision_id: int | None = Field(default=None, ge=1)
+    api_info_id: int = Field(ge=1)
 
     @model_validator(mode="after")
-    def validate_api_info_revision(self):
-        if self.api_info_revision_id and not self.api_info_id:
-            raise ValueError("api_info_revision_id 必须与 api_info_id 一起提交")
+    def validate_interface_graph(self):
         if not self.mermaid:
             if self.node_ids or self.branch_ids or any((self.gap_reason, self.next_action, self.resumption_point)):
                 raise ValueError("纯接口清单不能包含无流程图的节点、分支或 Gap 信息")
@@ -171,11 +165,6 @@ class ModuleCoverageInterfacePayload(StrictSchema):
         if not has_internal_gap and any(value and value.strip() for value in gap_values):
             raise ValueError("仅存在内部未解析边界时才能提交 Gap 处理信息")
         return self
-
-    @field_validator("method")
-    @classmethod
-    def normalize_method(cls, value: str):
-        return value.strip().upper()
 
     @field_validator("gap_reason", "next_action", "resumption_point")
     @classmethod
@@ -199,9 +188,6 @@ class ModuleCoverageCasePayload(StrictSchema):
     interface_source_key: str = Field(min_length=1, max_length=512)
     secondary_module: str | None = Field(default=None, max_length=256)
     tertiary_module: str | None = Field(default=None, max_length=256)
-    interface_name: str = Field(min_length=1, max_length=512)
-    method: str = Field(min_length=1, max_length=16)
-    url: str = Field(min_length=1, max_length=1024)
     case_title: str = Field(min_length=1, max_length=512)
     evidence_category: Literal[
                            "功能用例已核验", "设计已核验", "代码现状回归候选",
@@ -230,11 +216,6 @@ class ModuleCoverageCasePayload(StrictSchema):
     )
     covered_node_ids: list[str] = Field(min_length=1)
     covered_branch_ids: list[str] = Field(default_factory=list)
-
-    @field_validator("method")
-    @classmethod
-    def normalize_method(cls, value: str):
-        return value.strip().upper()
 
     @field_validator("remark")
     @classmethod
@@ -286,6 +267,15 @@ class ModuleCoverageCasePayload(StrictSchema):
         ):
             raise ValueError("单元测试归属必须使用 deferred 和 not_applicable，且不能绑定 ApiCase")
         return self
+
+
+class ModuleCoverageInterfaceUploadItem(StrictSchema):
+    """覆盖接口只接收资产引用和扫描分析证据。"""
+
+    source_key: str = Field(min_length=1, max_length=512)
+    payload: ModuleCoverageInterfacePayload
+    module_id: int | None = Field(default=None, ge=1)
+    content_hash: str | None = Field(default=None, pattern=r"^[0-9a-fA-F]{64}$")
 
 
 class ModuleCoverageCaseUploadItem(StrictSchema):

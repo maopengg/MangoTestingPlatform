@@ -544,7 +544,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     versionLoadingMore.value = append
     versionLoadError.value = false
     try {
-      const response: { data: { items?: DatasetVersion[]; count?: number } } =
+      const response =
         await getDatasetVersions(dataset, { page, pageSize: versionPagination.pageSize })
       if (request !== versionRequest || !scope.current(current)) return false
       const incoming = response.data?.items || [],
@@ -584,7 +584,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     itemLoading.value = true
     itemLoadError.value = false
     try {
-      const response: { data: { items?: DatasetItem[]; count?: number } } =
+      const response =
         await getEvaluationDatasetItems(record.id, {
           page: itemPagination.page,
           pageSize: itemPagination.pageSize,
@@ -801,7 +801,7 @@ import { reportLoadError } from '@/utils/request/load-error'
       current = scope.snapshot()
     publishingVersionId.value = snapshot.id
     try {
-      const response: { data: DatasetQualityReport } = await getDatasetQuality(snapshot.id)
+      const response = await getDatasetQuality(snapshot.id)
       if (!scope.current(current)) return false
       const report = response.data || {}
       if (report.errors?.length) {

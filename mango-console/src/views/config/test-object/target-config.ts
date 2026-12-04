@@ -1,8 +1,4 @@
-export interface TestTargetConfig {
-  default: string
-  selector: string
-  mapping: Record<string, string>
-}
+import type { TestTargetConfig } from '@/api/system/resources/test-object'
 
 export const emptyTargetConfig = (): TestTargetConfig => ({
   default: '', selector: '', mapping: {},

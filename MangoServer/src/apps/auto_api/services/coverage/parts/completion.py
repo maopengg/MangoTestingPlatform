@@ -49,7 +49,7 @@ class ModuleCoverageCompletionMixin:
             "api_case", "api_case_revision",
         ))
         interface_snapshots = list(scan.interface_snapshots.select_related(
-            "api_info", "api_info_revision", "module_interface",
+            "api_info", "api_info__http_config", "module_interface",
         ))
         skipped_interface_count = 0 if inventory else sum(cls.interface_analysis_blocked(item) for item in interface_snapshots)
         if not inventory:
@@ -158,7 +158,10 @@ class ModuleCoverageCompletionMixin:
                 module_interface.save(update_fields=["last_seen_scan", "update_time"])
                 continue
             if (inventory and module_interface.current_snapshot_id and module_interface.removed_at is None
-                    and module_interface.module_id == interface_snapshot.module_id):
+                    and module_interface.module_id == interface_snapshot.module_id
+                    and (scan.scope_type != ModuleCoverageScanScope.INTERFACE or (
+                        module_interface.api_info_id == interface_snapshot.api_info_id
+                    ))):
                 # 盘点只更新发现记录，不能将旧链路的源码证据冒充本次修订的分析结果。
                 module_interface.last_seen_scan = scan
                 module_interface.save(update_fields=["last_seen_scan", "update_time"])
@@ -174,7 +177,6 @@ class ModuleCoverageCompletionMixin:
             module_interface.source_key = interface_snapshot.source_key
             module_interface.module_id = interface_snapshot.module_id
             module_interface.api_info = interface_snapshot.api_info
-            module_interface.api_info_revision = interface_snapshot.api_info_revision
             module_interface.api_info_binding_status = interface_snapshot.api_info_binding_status
             module_interface.api_info_binding_reason = interface_snapshot.api_info_binding_reason
             module_interface.current_snapshot = interface_snapshot
@@ -182,7 +184,7 @@ class ModuleCoverageCompletionMixin:
             module_interface.lifecycle_status = ModuleCoverageInterfaceStatus.ACTIVE
             module_interface.removed_at = None
             module_interface.save(update_fields=[
-                "source_key", "module", "api_info", "api_info_revision", "api_info_binding_status",
+                "source_key", "module", "api_info", "api_info_binding_status",
                 "api_info_binding_reason", "current_snapshot", "last_seen_scan",
                 "lifecycle_status", "removed_at", "update_time",
             ])
@@ -207,9 +209,6 @@ class ModuleCoverageCompletionMixin:
                 if snapshot.interface_snapshot_id else None
             )
             item.name = payload["case_title"]
-            item.interface_name = payload["interface_name"]
-            item.method = payload["method"].upper()
-            item.url = payload["url"]
             item.test_ownership = payload["test_ownership"]
             item.scenario_layer = payload["scenario_layer"]
             item.scenario_type = payload["scenario_type"]
@@ -241,7 +240,7 @@ class ModuleCoverageCompletionMixin:
             item.coverage_validity_reason = assessment["reason"]
             item.save(update_fields=[
                 "interface_source_key", "interface_source_key_hash", "name",
-                "interface_name", "method", "url", "test_ownership",
+                "test_ownership",
                 "scenario_layer", "scenario_type", "scenario_tags",
                 "status", "execution_result", "api_case",
                 "api_case_revision", "coverage_validity",
@@ -296,9 +295,6 @@ class ModuleCoverageCompletionMixin:
                         branch=previous.branch,
                         source_key=previous.source_key,
                         source_key_hash=previous.source_key_hash,
-                        interface_name=previous.interface_name,
-                        method=previous.method,
-                        url=previous.url,
                         mermaid=previous.mermaid,
                         node_ids=previous.node_ids,
                         branch_ids=previous.branch_ids,
@@ -308,7 +304,6 @@ class ModuleCoverageCompletionMixin:
                         next_action=previous.next_action,
                         resumption_point=previous.resumption_point,
                         api_info=previous.api_info,
-                        api_info_revision=previous.api_info_revision,
                         api_info_binding_status=previous.api_info_binding_status,
                         api_info_binding_reason=previous.api_info_binding_reason,
                         content_hash=previous.content_hash,

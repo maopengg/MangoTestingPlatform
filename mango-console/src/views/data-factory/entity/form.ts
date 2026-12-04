@@ -72,7 +72,7 @@ export const createBatchDraft = (defaults?: NavigationDefaults): BatchDraft => (
   sync_fields: true,
   skip_exists: true,
 })
-export const tableKey = (schema: string, name: string) => JSON.stringify([schema, name])
+export const tableKey = (schema: string, name: string | null) => JSON.stringify([schema, name])
 export function fieldMetadata(field: FieldRecord) {
   return {
     name: field.name,

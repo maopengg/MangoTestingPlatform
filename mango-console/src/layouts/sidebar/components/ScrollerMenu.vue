@@ -44,7 +44,7 @@
   import { RouteRecordRaw, useRoute, useRouter } from 'vue-router'
   import { isExternal } from '@/utils/url'
   import useAppConfigStore from '@/store/modules/app-config'
-  import { LayoutMode, SideTheme, ThemeMode } from '@/store/types'
+  import { LayoutMode, MenuOption, SideTheme, ThemeMode } from '@/store/types'
   import { transfromMenu } from '@/store/modules/help'
   import MenuStatusBadge from './MenuStatusBadge.vue'
 
@@ -69,7 +69,7 @@
     emits: ['top-item-click'],
     setup(props, { emit }) {
       const appStore = useAppConfigStore()
-      const menuOptions = shallowReactive<any[]>([])
+      const menuOptions = shallowReactive<MenuOption[]>([])
       const defaultPath = ref<string[]>([])
       const defaultExpandKeys = ref<string[]>([])
       const menuMode = computed(() => props.mode)

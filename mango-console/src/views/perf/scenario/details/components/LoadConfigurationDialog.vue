@@ -102,7 +102,8 @@
   import { loadProfileOptions } from '../../config'
   import { loadProfileHints, rateTimeUnitOptions } from '../config'
   import { commitLoadDraft, createLoadDraft, isLoadProfile, isRateLoadProfile, loadDuration, loadTypeForProfile } from '../load-configuration'
-  import type { LoadConfigurationChange, LoadType } from '../types'
+  import type { LoadType } from '../../../../../api/perf/scenario-types'
+  import type { LoadConfigurationChange } from '../types'
 
   const props = withDefaults(defineProps<{ contextKey?: string; contextVersion?: number; isContextCurrent?: (version: number) => boolean; executorCount?: number }>(), {
     contextKey: '', contextVersion: 0, executorCount: 1,

@@ -1,4 +1,5 @@
 import { normalizeEmptyListTotal } from '@/utils/request/api-response'
+import type { UiAuthConfigQuery } from '@/api/uitest/auth-config-types'
 import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
 import { readUiAuthDraft, requiredUiAuthId, uiAuthId, uiAuthObject, uiAuthResponse, type UiAuthDraft, type UiAuthId } from './auth-editor-records'
 
@@ -22,7 +23,7 @@ export interface UiAuthListRecord extends Omit<UiAuthDraft, 'project_product' | 
   update_time: string
 }
 const filterKeys = ['id', 'name', 'test_env__in', 'auth_type__in', 'refresh_mode__in', 'last_refresh_status__in', 'update_user__in'] as const
-export type UiAuthListQuery = { page: number; pageSize: number; project_product?: UiAuthId } & Partial<Record<typeof filterKeys[number], string | number>>
+export type UiAuthListQuery = UiAuthConfigQuery & { page: number; pageSize: number }
 function text(value: unknown): string {
   if (value == null) return ''
   if (typeof value !== 'string') throw Error('Invalid authorization text')

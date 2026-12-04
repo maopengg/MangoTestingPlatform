@@ -48,10 +48,10 @@
   import { computed } from 'vue'
   import UiStructuredDataTable from '@/components/display/UiStructuredDataTable.vue'
 
-  const props = defineProps<{ data: any }>()
+  const props = defineProps<{ data: unknown }>()
   const rootIsArray = computed(() => Array.isArray(props.data))
-  const rootObject = computed<Record<string, any>>(() => (
-    props.data && typeof props.data === 'object' && !Array.isArray(props.data) ? props.data : {}
+  const rootObject = computed<Record<string, unknown>>(() => (
+    props.data && typeof props.data === 'object' && !Array.isArray(props.data) ? props.data as Record<string, unknown> : {}
   ))
   const isEmpty = computed(() => rootIsArray.value
     ? !props.data.length
@@ -82,20 +82,20 @@
     baseline_semantic: '基线语义', prompt_text_candidate: '提示词文本直查', ai_accessibility: 'AI语义候选', visual_agent: '视觉语义候选',
   }
   function fieldLabel(key: string) { return LABELS[key] || key }
-  function isScalar(value: any) { return value == null || ['string', 'number', 'boolean'].includes(typeof value) }
-  function isPlainObject(value: any) { return value && typeof value === 'object' && !Array.isArray(value) }
-  function objectRows(value: Record<string, any>) { return Object.entries(value || {}).map(([key, rowValue]) => ({ key, value: rowValue })) }
-  function formatCell(value: any, key = '') {
+  function isScalar(value: unknown) { return value == null || ['string', 'number', 'boolean'].includes(typeof value) }
+  function isPlainObject(value: unknown) { return value && typeof value === 'object' && !Array.isArray(value) }
+  function objectRows(value: Record<string, unknown>) { return Object.entries(value || {}).map(([key, rowValue]) => ({ key, value: rowValue })) }
+  function formatCell(value: unknown, key = '') {
     if (value == null || value === '') return '-'
     if (key === 'source') return SOURCE_LABELS[String(value)] || String(value)
     if (key === 'exp') return ({ 0: 'XPATH', 2: '通用定位器', 3: '文本', 4: '占位符', 9: 'CSS' } as Record<number, string>)[Number(value)] || String(value)
     if (typeof value === 'boolean') return value ? '是' : '否'
     if (Array.isArray(value)) return value.map((item) => formatCell(item)).join(' / ') || '-'
-    if (isPlainObject(value)) return Object.entries(value).map(([itemKey, itemValue]) => `${fieldLabel(itemKey)}=${formatCell(itemValue, itemKey)}`).join('；') || '-'
+    if (isPlainObject(value)) return Object.entries(value as Record<string, unknown>).map(([itemKey, itemValue]) => `${fieldLabel(itemKey)}=${formatCell(itemValue, itemKey)}`).join('；') || '-'
     return String(value)
   }
-  function normalizeRows(value: any[]) {
-    return (value || []).map((item, index) => isPlainObject(item) ? { _index: index + 1, ...item } : { _index: index + 1, value: item })
+  function normalizeRows(value: unknown[]) {
+    return (value || []).map((item, index) => isPlainObject(item) ? { _index: index + 1, ...(item as Record<string, unknown>) } : { _index: index + 1, value: item })
   }
 
 </script>

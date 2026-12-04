@@ -1,6 +1,6 @@
-type RecordValue = Record<string, any>
+type RecordValue = Record<string, unknown>
 
-function signature(field: string, value: any): string | undefined {
+function signature(field: string, value: unknown): string | undefined {
   if (['front_func', 'posterior_func', 'ass_text_all', 'params'].includes(field) && value === '')
     value = null
   if (['ass_json_all', 'ass_schema'].includes(field) && typeof value === 'string') {
@@ -21,7 +21,7 @@ function signature(field: string, value: any): string | undefined {
   )
 }
 
-export function createChangeAwareSave<T>(write: (payload: any) => Promise<T>) {
+export function createChangeAwareSave<T>(write: (payload: Record<string, unknown>) => Promise<T>) {
   const records = new Map<
     string,
     {

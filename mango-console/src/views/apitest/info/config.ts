@@ -351,24 +351,31 @@ export const tableColumns = useTableColumn([
     title: '方法',
     key: 'method',
     dataIndex: 'method',
-    width: 70,
+    width: 190,
   },
   {
     title: '协议',
     key: 'protocol_type',
     dataIndex: 'protocol_type',
-    width: 70,
+    width: 130,
   },
   {
     title: '结果',
     key: 'status',
     dataIndex: 'status',
-    width: 70,
+    width: 100,
   },
   {
     title: '发布状态',
     key: 'publication_status',
     dataIndex: 'publication_status',
+    width: 110,
+  },
+  {
+    title: '绑定Case数',
+    key: 'bound_case_count',
+    dataIndex: 'bound_case_count',
+    align: 'center',
     width: 110,
   },
   {
@@ -410,6 +417,11 @@ export const tableColumns = useTableColumn([
     width: 160,
   },
 ])
+
+export const tableScrollX = tableColumns.reduce(
+  (total: number, column: { width?: number }) => total + (column.width || 0),
+  40
+)
 
 export const protocolMethodValues: Record<string, number> = { mcp: 7, grpc: 8, websocket: 9 }
 export const protocolMethodTitles: Record<string, string> = {

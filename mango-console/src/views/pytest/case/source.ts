@@ -1,16 +1,9 @@
 import { batchId, batchSuccess } from './batch-editor'
+import type { PytestMethodNode } from '@/api/pytest/case'
 
-export type PytestFileType = 'py' | 'feature'
+export type { PytestFileType, PytestMethodNode } from '@/api/pytest/case'
 export interface SourceSnapshot { path: string; content: string; commitHash: string | null; contentHash: string }
 export interface CodeTarget { id: number; name: string; featurePath: string | null; executable: boolean }
-export interface PytestMethodNode {
-  nodeid: string
-  node_type: 'file' | 'class' | 'method' | 'parameter'
-  class_name: string | null
-  method_name: string
-  parameter_id: string | null
-  line_number: number | null
-}
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('源码响应格式不正确')
   return value as Record<string, unknown>

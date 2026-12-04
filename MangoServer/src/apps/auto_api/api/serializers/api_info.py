@@ -23,6 +23,7 @@ from src.apps.test_center.formatters.related import format_project_product_summa
 from src.apps.test_center.services.project.product_module import ProductModuleService
 from src.apps.user.formatters import format_user_simple
 from src.apps.test_center.selectors.querysets import TestCenterQuerySelector
+from src.apps.auto_api.selectors.info_case_count import ApiInfoCaseCountSelector
 from src.common.validators.serializer_fields import RelatedObjectField
 
 
@@ -30,6 +31,14 @@ class ApiInfoListQuery(serializers.Serializer):
     page = serializers.IntegerField(min_value=1, required=False)
     pageSize = serializers.IntegerField(min_value=1, required=False)
     summary = serializers.ChoiceField(choices=('true', 'false'), required=False)
+    bound_case_count_min = serializers.IntegerField(min_value=0, required=False)
+    bound_case_count_max = serializers.IntegerField(min_value=0, required=False)
+
+    def validate(self, attrs):
+        minimum, maximum = attrs.get('bound_case_count_min'), attrs.get('bound_case_count_max')
+        if minimum is not None and maximum is not None and minimum > maximum:
+            raise serializers.ValidationError({'bound_case_count_max': '最大值不能小于最小值。'})
+        return attrs
 
 
 class ApiInfoSerializersC(serializers.ModelSerializer):
@@ -71,6 +80,7 @@ class ApiInfoSerializersC(serializers.ModelSerializer):
 
 
 class ApiInfoListSerializersC(ApiInfoSerializersC):
+    bound_case_count = serializers.IntegerField(read_only=True)
     current_revision_id = serializers.IntegerField(read_only=True, allow_null=True)
     current_revision_no = serializers.IntegerField(read_only=True, allow_null=True)
     published_release_id = serializers.IntegerField(read_only=True, allow_null=True)
@@ -85,6 +95,7 @@ class ApiInfoListSerializersC(ApiInfoSerializersC):
 
     @staticmethod
     def setup_publication_loading(queryset):
+        queryset = ApiInfoCaseCountSelector.with_count(queryset)
         latest_revision = ApiInfoRevision.objects.filter(api_info_id=OuterRef('pk')).order_by('-revision_no')
         current_release = ApiInfoRelease.objects.filter(
             api_info_id=OuterRef('pk'),
@@ -136,6 +147,7 @@ class ApiInfoSummarySerializers(ApiInfoListSerializersC):
             'current_revision_id', 'current_revision_no', 'published_release_id',
             'published_revision_id', 'published_version_label', 'publication_status',
             'has_unpublished_changes',
+            'bound_case_count',
         )
 
     def to_representation(self, instance):

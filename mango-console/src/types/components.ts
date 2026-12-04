@@ -7,7 +7,7 @@ export interface HeaderCellStyle {
 }
 
 export interface TableConfig {
-  dataList: Array<any>
+  dataList: Array<Record<string, unknown>>
   stripe: boolean
   border: boolean
   size: string
@@ -18,16 +18,16 @@ export interface TableConfig {
 
 export interface SelectOptionItem {
   label: string
-  value: any
+  value: string | number | boolean | null
 }
 
 export interface TableSearchItem {
   key: string | number
   label: string
-  value: any
+  value: unknown
   placeholder?: string
   associatedOption?: string
-  onChange?: (value: any, associationItem: string) => void
+  onChange?: (value: unknown, associationItem: string) => void
   span?: number
 }
 
@@ -52,7 +52,7 @@ export interface FormItem extends TableSearchItem {
 
 export interface LikeSearchModel {
   conditionItems: Array<TableSearchItem> | null
-  extraParams?: (() => Record<string, any>) | Record<string, any>
+  extraParams?: (() => Record<string, unknown>) | Record<string, unknown>
 }
 
 export interface TablePropsType {
@@ -89,7 +89,7 @@ export type UINode = {
   position: Position
   type: number
   label: string
-  config?: Record<any, any>
+  config?: Record<string, unknown>
 }
 export type UIEdge = { id: string; source: Connector; target: Connector }
 

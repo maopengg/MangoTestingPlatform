@@ -8,7 +8,8 @@ from src.apps.data_factory.constants import (CLEANUP_REPORT_CONTEXT_KEY, EXECUTI
                                            EXECUTION_RECONCILIATION_CONTEXT_KEY)
 from src.apps.data_factory.enums import DataFactoryExecutionStatusEnum, DataFactoryCleanupStatusEnum
 from src.apps.data_factory.models import DataFactoryExecution, DataFactoryExecutionItem
-from src.apps.data_factory.schemas.cleanup_resource import FactoryExecutionOwner, FactoryExecutionReconciliation
+from src.apps.data_factory.schemas.cleanup_resource import (FactoryExecutionOwner, FactoryExecutionReconciliation,
+                                                           FactoryProcessTerminationEvidence)
 from src.apps.data_factory.services.cleanup.cleanup import DataFactoryCleanup
 from src.common.logging import log
 
@@ -55,19 +56,51 @@ class DataFactoryExecutionReconciliation:
         return DataFactoryCleanup.cleanup_is_verified(items)
 
     @staticmethod
-    def save_evidence(execution, reason):
+    def save_evidence(execution, reason, *, termination=None):
         if execution.error_message and len(execution.error_message) > 1000:
             # 不能为收敛展示状态截断唯一的原错误证据。
             return False
+        previous = (execution.context or {}).get(EXECUTION_RECONCILIATION_CONTEXT_KEY)
+        if termination is None and isinstance(previous, dict) and previous.get('process_termination') is not None:
+            try:
+                termination = FactoryProcessTerminationEvidence.model_validate(previous['process_termination'])
+            except ValidationError:
+                return False
         evidence = FactoryExecutionReconciliation(checked_at=timezone.now().isoformat(), reason=reason,
-            previous_error=execution.error_message or None)
+            previous_error=execution.error_message or None, process_termination=termination)
         execution.context = {**(execution.context or {}),
                              EXECUTION_RECONCILIATION_CONTEXT_KEY: evidence.model_dump(mode='json')}
         return True
 
     @classmethod
-    def reconcile_empty(cls, execution):
-        if not cls.owner_ended(execution):
+    def verified_termination(cls, execution, raw):
+        from django.utils.dateparse import parse_datetime
+        try:
+            proof = FactoryProcessTerminationEvidence.model_validate(raw)
+            owner = FactoryExecutionOwner.model_validate((execution.context or {}).get(EXECUTION_OWNER_CONTEXT_KEY))
+            started = parse_datetime(owner.process_started_at)
+            if started is None:
+                return None
+            if timezone.is_naive(started):
+                started = timezone.make_aware(started)
+            created = execution.create_time
+            if timezone.is_naive(created):
+                created = timezone.make_aware(created)
+            if (proof.owner != owner or proof.pod_name != owner.worker_name
+                    or not proof.container_started_at <= started.timestamp() <= created.timestamp()
+                    < proof.terminated_at <= timezone.now().timestamp()):
+                return None
+            return proof
+        except (ValidationError, ValueError, TypeError):
+            return None
+
+    @classmethod
+    def reconcile_empty(cls, execution, *, termination=None):
+        # 仅供有独立容器终态证据的正式运维核查使用，不提供“按过期强制结束”入口。
+        proof = cls.verified_termination(execution, termination) if termination is not None else None
+        if termination is not None and proof is None:
+            return False
+        if proof is None and not cls.owner_ended(execution):
             return False
         with transaction.atomic():
             current = DataFactoryExecution.objects.select_for_update(skip_locked=True).filter(
@@ -76,7 +109,7 @@ class DataFactoryExecutionReconciliation:
                             DataFactoryExecutionStatusEnum.PENDING.value]).first()
             if current is None or DataFactoryExecutionItem.objects.filter(execution_id=current.id).exists():
                 return False
-            if not cls.save_evidence(current, 'original_owner_ended_without_registered_items'):
+            if not cls.save_evidence(current, 'original_owner_ended_without_registered_items', termination=proof):
                 return False
             current.status = DataFactoryExecutionStatusEnum.FAIL.value
             # 空台账不等于零残留。只关闭“仍在创建”，不自动清理、核销或宣称清理成功。

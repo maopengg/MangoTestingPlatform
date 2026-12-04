@@ -90,7 +90,8 @@ import { requestFailureMessage } from '@/utils/request/load-error'
   }
   async function save() {
     if (saving.value || props.blocked || !subject || !current(generation)) return false
-    if (![0, 1].includes(form.automation_type) || !resourceId(form.automation_case_id)) {
+    const automationCaseId = form.automation_case_id
+    if (![0, 1].includes(form.automation_type) || automationCaseId === null || !resourceId(automationCaseId)) {
       Message.error('请选择自动化类型并填写正整数用例 ID')
       return false
     }
@@ -99,7 +100,7 @@ import { requestFailureMessage } from '@/utils/request/load-error'
     const payload = {
       case_id: target.id,
       automation_type: form.automation_type,
-      automation_case_id: form.automation_case_id,
+      automation_case_id: automationCaseId,
     }
     saving.value = true
     emit('busy', true)

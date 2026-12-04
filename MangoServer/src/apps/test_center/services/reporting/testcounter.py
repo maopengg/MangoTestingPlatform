@@ -34,7 +34,9 @@ class TestCounter:
         model.success = res['success']
         model.fail = res['fail']
         model.warning = res['warning']
-        if model.fail > 0:
+        if model.type == TestCaseTypeEnum.API.value and ApiReportCountingService.test_point_mode(model):
+            pass
+        elif model.fail > 0:
             model.status = StatusEnum.FAIL.value
         elif model.warning > 0:
             model.status = TaskEnum.WARNING.value
@@ -44,6 +46,8 @@ class TestCounter:
     def res_api(test_suite_details) -> dict:
         case_counter = TestCounter.default_counter()
         result_data = TestSuiteExecutionResultService.get_result_data(test_suite_details)
+        if ApiReportCountingService.test_point_mode(test_suite_details):
+            return ApiReportCountingService.test_point_counter(test_suite_details, result_data)
         if not result_data:
             case_counter['fail'] += test_suite_details.case_sum
             return ApiReportCountingService.counter(test_suite_details, case_counter)

@@ -1,3 +1,5 @@
+import type { MonitoringTaskRecord } from '@/api/monitoring/task'
+
 export type ProductSelection = number | string | Array<number | string> | null
 
 export interface TaskSearchItem {
@@ -27,24 +29,13 @@ export interface TaskEditorHandle {
   close(): void
 }
 
-export interface MonitoringTaskSnapshot {
-  id: number
-  name: string
-  description: string | null
+export interface MonitoringTaskSnapshot extends Pick<MonitoringTaskRecord,
+  'id' | 'name' | 'description' | 'test_env' | 'test_env_display' | 'is_notice' |
+  'script_content' | 'status' | 'status_display' | 'pid' | 'started_at' | 'stopped_at' |
+  'create_time' | 'update_time'> {
   project_product: { id: number; name: string; project: { id: number; name: string } | null }
-  notice_group: { id: number; name: string } | null
-  test_env: number | null
-  test_env_display: string | null
-  is_notice: 0 | 1
-  script_content: string
-  status: number
-  status_display: string
-  pid: number | null
-  started_at: string | null
-  stopped_at: string | null
-  create_time: string
-  update_time: string
-  update_user: { id: number; name: string } | null
+  notice_group: Pick<NonNullable<MonitoringTaskRecord['notice_group']>, 'id' | 'name'> | null
+  update_user: Pick<NonNullable<MonitoringTaskRecord['update_user']>, 'id' | 'name'> | null
 }
 
 export interface CodeEditorHandle { scrollToBottom(): void }

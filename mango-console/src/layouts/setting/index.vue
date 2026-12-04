@@ -132,8 +132,26 @@
   import LeftBg from '@/assets/bg_img.webp'
   import useAppConfigStore from '@/store/modules/app-config'
   import useUserPreferencesStore from '@/store/modules/user-preferences'
-  import { DisplayDensity, ThemeMode, ThemePresetId } from '@/store/types'
+  import { DisplayDensity, PageAnim, ThemeMode, ThemePresetId } from '@/store/types'
   import { themePresets } from '@/theme/presets'
+
+  interface SideExampleItem {
+    leftBg: string
+    rightTopBg: string
+    rightBottomBg: string
+    checked: boolean
+    themeId: string
+  }
+
+  interface LayoutExampleItem {
+    leftBg: string
+    rightTopBg: string
+    rightBottomBg: string
+    checked: boolean
+    layoutId: string
+    class?: string
+    tipText?: string
+  }
 
   export default defineComponent({
     name: 'Setting',
@@ -241,7 +259,7 @@
         opened.value = true
       }
 
-      function exampleClick(item: any) {
+      function exampleClick(item: SideExampleItem) {
         if (appStore.theme === ThemeMode.DARK) {
           Message.error('深色模式下不能更改侧边栏颜色')
           return
@@ -252,7 +270,7 @@
         appStore.changeSideBarTheme(item.themeId)
       }
 
-      function layoutExampleClick(item: any) {
+      function layoutExampleClick(item: LayoutExampleItem) {
         layoutExampleList.forEach((it) => {
           it.checked = it === item
         })
@@ -274,7 +292,7 @@
         appInfoDialog.value?.toggle()
       }
 
-      function onAnimUpdate(val: any) {
+      function onAnimUpdate(val: PageAnim) {
         appStore.changePageAnim(val)
       }
 

@@ -81,3 +81,35 @@ export interface ManualCaseBatchUpdateResult {
   updated?: ManualCaseUpdateAck[]
   conflicts?: Array<{ id: number; expected_version: number; current_version: number }>
 }
+
+export interface FunctionalGridViewColumn {
+  field: string
+  title?: string
+  width?: number
+  minWidth?: number
+  fixed?: 'left' | 'right'
+  sortable?: boolean
+  editable?: boolean
+  editor?: string
+  visible?: boolean
+  options?: Array<{ value: number | string; label: string; colorToken?: string }>
+  mergeable?: boolean
+}
+
+export interface FunctionalGridViewSave {
+  grid_key: 'functional-case-library'
+  name?: string
+  config: {
+    columns: FunctionalGridViewColumn[]
+    layout_version?: number
+    merge_same_cells?: boolean
+  }
+  is_default?: boolean
+}
+
+export interface FunctionalGridViewRecord extends Required<FunctionalGridViewSave> {
+  id: number
+  user: number
+  create_time: string
+  update_time: string
+}

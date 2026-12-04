@@ -164,6 +164,7 @@
 </template>
 
 <script setup lang="ts">
+  import type { ApiAuthConfigRecord } from '@/api/apitest/auth-config-types'
   import {
     computed,
     onActivated,
@@ -218,7 +219,7 @@
   const sidebarResetKey = ref(0)
   const pagination = usePagination(doRefresh, () => table.tableLoading)
   const { selectedRowKeys, onSelectionChange, showCheckedAll } = useRowSelection()
-  const table = useTable()
+  const table = useTable<ApiAuthConfigRecord>()
   const { beginRequest, isLatestRequest, invalidateRequests } = useLatestRequest()
   const rowKey = useRowKey('id')
   function onSidebarFilterChange({ projectProduct }: { projectProduct: string | number | null }) {

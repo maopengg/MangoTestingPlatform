@@ -1,4 +1,5 @@
 import { normalizeEmptyListTotal } from '@/utils/request/api-response'
+import type { UiPublicQuery } from '@/api/uitest/public'
 export type PublicId = string | number
 export interface PublicRelation {
   id: PublicId
@@ -37,17 +38,9 @@ export interface PublicOption {
   value: PublicId
   label: string
 }
-export interface PublicQuery {
+export interface PublicQuery extends UiPublicQuery {
   page: number
   pageSize: number
-  id?: PublicId
-  name?: string
-  key?: string
-  value?: string
-  type__in?: string
-  update_user__in?: string
-  project_product?: PublicId
-  test_envs?: string
 }
 export const COMMON_ENV_VALUE = '__common__'
 export function publicObject(value: unknown): Record<string, unknown> {

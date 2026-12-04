@@ -35,9 +35,9 @@
   import { computed } from 'vue'
 
   const props = defineProps<{
-    rows: Record<string, any>[]
+    rows: Record<string, unknown>[]
     fieldLabel: (key: string) => string
-    formatCell: (value: any, key?: string) => string
+    formatCell: (value: unknown, key?: string) => string
   }>()
   const BOOLEAN_COLUMNS = ['verified', 'visible', 'enabled', 'editable', 'disabled', 'interactive', 'checked', 'selected', 'expanded', 'required', 'used_ai', 'auto_apply_eligible']
   const columns = computed(() => {

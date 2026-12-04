@@ -85,6 +85,9 @@ import { reportLoadError } from '@/utils/request/load-error'
   } from 'vue'
   import { Message } from '@arco-design/web-vue'
   import { createFunctionalSheet } from '@/plugins/univer-sheets'
+  import type { Univer } from '@univerjs/core'
+  import type { FUniver } from '@univerjs/core/facade'
+  import type { FRange, FWorkbook, FWorksheet } from '@univerjs/sheets/facade'
   import { scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
   import { useFunctionalGridOptions } from './composables/useFunctionalGridOptions'
   import type { RelationListOption } from './composables/useFunctionalGridOptions'
@@ -142,10 +145,10 @@ import { reportLoadError } from '@/utils/request/load-error'
   const innerColumns = ref<FunctionalGridColumn[]>([])
   const activeFilterCount = ref(0)
   // Univer's dynamic facade/command payloads stay inside this adapter; business rows and emits are typed.
-  let univerInstance: any
-  let univerAPI: any
-  let workbook: any
-  let worksheet: any
+  let univerInstance: Univer
+  let univerAPI: FUniver
+  let workbook: FWorkbook | null
+  let worksheet: FWorksheet | null
   let disposables: Array<{ dispose: () => void }> = []
   let rebuildTimer: number | undefined
   let loadMoreFrame: number | undefined
@@ -159,7 +162,7 @@ import { reportLoadError } from '@/utils/request/load-error'
   let syncing = false
   let bufferColumnHidden = false
   let lastLoadMoreRowCount = 0
-  let retainedFilterCriteria = new Map<string, any>()
+  let retainedFilterCriteria = new Map<string, Record<string, unknown>>()
   let retainedViewport: { row: number; column: number } | undefined
   let retainedZoom: number | undefined
   const ROW_BUFFER_COUNT = 8
@@ -345,7 +348,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     return `#${channels.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`
   }
 
-  const cloneFilterCriteria = (criteria: any) =>
+  const cloneFilterCriteria = (criteria: Record<string, unknown>) =>
     criteria === undefined || criteria === null ? criteria : JSON.parse(JSON.stringify(criteria))
 
   const captureFilterCriteria = (notify = false) => {
@@ -357,7 +360,7 @@ import { reportLoadError } from '@/utils/request/load-error'
       if (notify) emit('filter-change', { active: false, activeColumns: 0, filteredOutRows: [] })
       return
     }
-    const next = new Map<string, any>()
+    const next = new Map<string, Record<string, unknown>>()
     visibleColumns.value.forEach((column, columnIndex) => {
       const criteria = filter.getColumnFilterCriteria(columnIndex)
       if (criteria) next.set(column.field, cloneFilterCriteria(criteria))
@@ -398,7 +401,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     return data
   }
 
-  const selectedDataRows = (selections: any[] = []) => {
+  const selectedDataRows = (selections: FRange[] = []) => {
     const indexes = new Set<number>()
     selections.forEach((range) => {
       const start = Math.max(1, Number(range.startRow ?? 0))
@@ -411,41 +414,42 @@ import { reportLoadError } from '@/utils/request/load-error'
       .filter(Boolean)
   }
 
-  const commandRanges = (params: any = {}) => {
+  const commandRanges = (params: { ranges?: unknown[] } = {}) => {
     const ranges = params.ranges || (params.range ? [params.range] : [])
     return Array.isArray(ranges) ? ranges : []
   }
 
-  const interceptStructureCommand = (event: any) => {
+  const interceptStructureCommand = (event: unknown) => {
+    const commandEvent = event as { id: string; cancel?: unknown; params?: Record<string, unknown> }
     // 表格初始化、增量加载和回写也会经过命令总线；只拦截真实用户操作。
     if (syncing) return
-    if (FIXED_COLUMN_COMMANDS.has(event.id)) {
-      event.cancel = true
+    if (FIXED_COLUMN_COMMANDS.has(commandEvent.id)) {
+      commandEvent.cancel = true
       Message.info('用例库列由系统固定，支持调整列宽、顺序和显示状态，但不能新增或删除列')
       return
     }
-    if (INSERT_ROW_COMMANDS.has(event.id)) {
-      event.cancel = true
+    if (INSERT_ROW_COMMANDS.has(commandEvent.id)) {
+      commandEvent.cancel = true
       if (!props.editable) return
-      const range = commandRanges(event.params)[0] || {}
+      const range = commandRanges(commandEvent.params)[0] || {}
       const startRow = Math.max(1, Number(range.startRow ?? 1))
       const rangeCount = Math.max(1, Number(range.endRow ?? startRow) - startRow + 1)
-      const count = Math.max(1, Number(event.params?.value || rangeCount))
+      const count = Math.max(1, Number(commandEvent.params?.value || rangeCount))
       emit('insert-rows', { index: Math.max(0, startRow - 1), count })
       return
     }
-    if (REMOVE_ROW_COMMANDS.has(event.id)) {
-      event.cancel = true
+    if (REMOVE_ROW_COMMANDS.has(commandEvent.id)) {
+      commandEvent.cancel = true
       if (!props.editable) return
-      const ranges = commandRanges(event.params)
+      const ranges = commandRanges(commandEvent.params)
       const targets = ranges.length ? selectedDataRows(ranges) : []
       emit('remove-rows', targets)
       return
     }
-    if (event.id === 'sheet.command.move-cols') {
-      event.cancel = true
-      const from = event.params?.fromRange || event.params?.range
-      const to = event.params?.toRange
+    if (commandEvent.id === 'sheet.command.move-cols') {
+      commandEvent.cancel = true
+      const from = commandEvent.params?.fromRange || commandEvent.params?.range
+      const to = commandEvent.params?.toRange
       if (!from || !to) return
       const start = Math.max(0, Number(from.startColumn || 0))
       const count = Math.max(1, Number(from.endColumn ?? start) - start + 1)
@@ -461,14 +465,14 @@ import { reportLoadError } from '@/utils/request/load-error'
       emitViewChange()
       return
     }
-    if (event.id === 'sheet.command.move-rows') {
-      event.cancel = true
+    if (commandEvent.id === 'sheet.command.move-rows') {
+      commandEvent.cancel = true
       Message.info('用例顺序由筛选和排序决定，不支持直接拖动正式用例行')
       return
     }
-    if (event.id === 'sheet.command.sort-range') {
-      event.cancel = true
-      const rule = event.params?.orderRules?.[0]
+    if (commandEvent.id === 'sheet.command.sort-range') {
+      commandEvent.cancel = true
+      const rule = commandEvent.params?.orderRules?.[0]
       const column = visibleColumns.value[Number(rule?.colIndex)]
       if (!column) return
       if (
@@ -487,13 +491,13 @@ import { reportLoadError } from '@/utils/request/load-error'
     }
     if (
       !props.editable &&
-      !COLUMN_WIDTH_COMMANDS.has(event.id) &&
-      !READ_ONLY_VIEW_COMMANDS.has(event.id) &&
+      !COLUMN_WIDTH_COMMANDS.has(commandEvent.id) &&
+      !READ_ONLY_VIEW_COMMANDS.has(commandEvent.id) &&
       /^sheet\.command\.(set-|reset-|merge|cancel-merge|clear-|delete-range|insert-range|move-range|split-text)/.test(
-        event.id
+        commandEvent.id
       )
     ) {
-      event.cancel = true
+      commandEvent.cancel = true
       Message.info({
         id: EDIT_MODE_MESSAGE_ID,
         content: '请先开启编辑模式',
@@ -501,8 +505,9 @@ import { reportLoadError } from '@/utils/request/load-error'
     }
   }
 
-  const persistNativeColumnWidth = (event: any) => {
-    if (!COLUMN_WIDTH_COMMANDS.has(event.id) || !worksheet) return
+  const persistNativeColumnWidth = (event: unknown) => {
+    const commandEvent = event as { id: string }
+    if (!COLUMN_WIDTH_COMMANDS.has(commandEvent.id) || !worksheet) return
     visibleColumns.value.forEach((column, index) => {
       const width = worksheet.getColumnWidth?.(index)
       if (Number.isFinite(width) && width > 0) column.width = Math.round(width / renderedDensity)
@@ -536,7 +541,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     })
   }
 
-  const syncChangedRanges = (ranges: any[] = []) => {
+  const syncChangedRanges = (ranges: FRange[] = []) => {
     if (syncing) return
     const changed = new Set<string>()
     ranges.forEach((range) => {
@@ -971,7 +976,7 @@ import { reportLoadError } from '@/utils/request/load-error'
       const rowCount = props.rows.length - startDataRow
       if (rowCount <= 0) return
       const columnCount = visibleColumns.value.length
-      let appendedRange: any
+      let appendedRange: FRange
       syncing = true
       try {
         ensureSheetCapacity(props.rows.length)
@@ -1150,35 +1155,37 @@ import { reportLoadError } from '@/utils/request/load-error'
         }, 0)
       }
       // Univer callbacks are an external adapter boundary; disposal alone cannot cancel queued callbacks.
-      const listen = (event: unknown, handler: (payload: any) => void) =>
-        univerAPI.addEvent(event, (payload: any) => {
+      const listen = (event: unknown, handler: (payload: unknown) => void) =>
+        univerAPI.addEvent(event, (payload: unknown) => {
           if (componentActive && !componentUnmounted && generation === gridGeneration)
             handler(payload)
         })
       disposables.push(
-        listen(univerAPI.Event.SelectionChanged, ({ selections }: any) => {
+        listen(univerAPI.Event.SelectionChanged, (payload: unknown) => {
+          const { selections } = payload as { selections: FRange[] }
           emit('selection-change', props.selectable ? selectedDataRows(selections) : [])
         }),
-        listen(univerAPI.Event.BeforeSheetEditStart, (event: any) => {
-          const column = visibleColumns.value[event.column]
+        listen(univerAPI.Event.BeforeSheetEditStart, (event: unknown) => {
+          const commandEvent = event as { column: number; row: number; cancel?: unknown }
+          const column = visibleColumns.value[commandEvent.column]
           if (
             !props.editable ||
-            event.row === 0 ||
-            event.row > props.rows.length ||
+            commandEvent.row === 0 ||
+            commandEvent.row > props.rows.length ||
             !column ||
             column.editable === false ||
             ['project-product', 'module-cascader'].includes(column.editor || '') ||
             Boolean(column.options?.length)
           )
-            event.cancel = true
+            commandEvent.cancel = true
         }),
-        listen(univerAPI.Event.BeforeClipboardPaste, (event: any) => {
-          if (!props.editable) event.cancel = true
+        listen(univerAPI.Event.BeforeClipboardPaste, (event: unknown) => {
+          if (!props.editable) (event as { cancel?: unknown }).cancel = true
         }),
         listen(univerAPI.Event.BeforeCommandExecute, interceptStructureCommand),
         listen(univerAPI.Event.CommandExecuted, persistNativeColumnWidth),
-        listen(univerAPI.Event.SheetValueChanged, ({ effectedRanges }: any) => {
-          syncChangedRanges(effectedRanges)
+        listen(univerAPI.Event.SheetValueChanged, (payload: unknown) => {
+          syncChangedRanges((payload as { effectedRanges: FRange[] }).effectedRanges)
         }),
         listen(univerAPI.Event.SheetRangeFiltered, () => {
           if (syncing) return

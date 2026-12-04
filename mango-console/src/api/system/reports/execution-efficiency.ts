@@ -1,10 +1,14 @@
 import { get } from '@/api/http'
+import type {
+  EfficiencyCurrent, EfficiencyOptions, EfficiencyOptionsQuery, EfficiencyTiming,
+} from './execution-efficiency-types'
 
 export type EfficiencySection = 'queue' | 'timing' | 'anomalies'
 export interface EfficiencyQuery {
   section: EfficiencySection
   page: number
   page_size: number
+  project_id?: number | string
   project_product_id?: number | string
   module_ids__in?: string | number
   test_env__in?: string
@@ -16,10 +20,10 @@ export interface EfficiencyQuery {
   end_at?: string
 }
 export function getExecutionEfficiency(data: EfficiencyQuery) {
-  return get<unknown>({ url: 'system/test/suite/execution-efficiency', data: () => data })
+  return get<EfficiencyCurrent | EfficiencyTiming>({ url: 'system/test/suite/execution-efficiency', data: () => data })
 }
-export function getExecutionEfficiencyOptions(data: { kind: 'tasks' | 'groups'; product_id?: number | string; keyword: string; page: number; page_size: number }) {
-  return get<unknown>({
+export function getExecutionEfficiencyOptions(data: EfficiencyOptionsQuery) {
+  return get<EfficiencyOptions>({
     url: 'system/test/suite/execution-efficiency/options', data: () => data,
   })
 }

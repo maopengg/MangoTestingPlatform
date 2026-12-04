@@ -1,20 +1,11 @@
 import { formatProjectProductPath } from '@/utils/formatting/business-format'
+import type { PytestCaseBatchChanges, PytestId, PytestPublicationStatus } from '@/api/pytest/case-types'
 
-export type BatchOptionId = string | number
-export type BatchPublication = 'unpublished' | 'prepublished' | 'published'
+export type BatchOptionId = PytestId
+export type BatchPublication = PytestPublicationStatus
 export interface BatchScope { key: string; label: string; caseIds: number[]; disabled?: boolean }
 export interface BatchUserOption { value: BatchOptionId; label: string }
-export interface BatchValues {
-  name: string
-  module: BatchOptionId | null
-  asset_status: BatchOptionId | null
-  level: BatchOptionId | null
-  scenario_layer: BatchOptionId | null
-  scenario_type: BatchOptionId | null
-  scenario_tags: BatchOptionId[]
-  scenario_description: string
-  case_people: BatchOptionId | null
-}
+export type BatchValues = Required<PytestCaseBatchChanges> & { scenario_description: string }
 export interface BatchRow extends BatchValues {
   id: number
   projectProductId: number | null
@@ -33,9 +24,9 @@ function option(value: unknown): BatchOptionId {
   throw new Error('用例选项格式不正确')
 }
 function optional(value: unknown): BatchOptionId | null { return value == null ? null : option(value) }
-function tags(value: unknown): BatchOptionId[] {
+function tags(value: unknown): string[] {
   if (!Array.isArray(value)) throw new Error('执行场景格式不正确')
-  return value.map(option)
+  return value.map(text)
 }
 export function batchId(value: unknown): number {
   if ((typeof value !== 'number' && (typeof value !== 'string' || !/^\d+$/.test(value))) || !Number.isSafeInteger(Number(value)) || Number(value) < 1) throw new Error('用例标识不正确')

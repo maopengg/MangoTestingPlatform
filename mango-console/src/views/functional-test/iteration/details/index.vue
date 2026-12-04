@@ -313,7 +313,7 @@
   const suitesRegion = region(
     (): IterationSuite[] => [],
     async () =>
-      iterationList((await getManualSuite({ iteration_ref: iterationId.value })).data).map(
+      iterationList((await getManualSuite({ iteration_ref: iterationId.value ?? undefined })).data).map(
         parseIterationSuite
       )
   )
@@ -336,7 +336,7 @@
     (): ReturnType<typeof parseIterationPlan>[] => [],
     async () =>
       iterationList(
-        (await getRelatedFunctionalPlans({ iteration_id: iterationId.value })).data
+        (await getRelatedFunctionalPlans({ iteration_id: iterationId.value ?? undefined })).data
       ).map(parseIterationPlan)
   )
   const defectsRegion = region(
@@ -350,7 +350,7 @@
     () => ({ rows: [] as ReturnType<typeof parseIterationCase>[], total: 0 }),
     async () => {
       const result = await getFunctionalIterationCases({
-        iteration_id: iterationId.value,
+        iteration_id: iterationId.value!,
         page: 1,
         pageSize: 500,
       })

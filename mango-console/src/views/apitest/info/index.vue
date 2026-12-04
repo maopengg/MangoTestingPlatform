@@ -24,6 +24,8 @@
       >
         <template #search>
           <ApiInfoSearchFilters
+            v-model:case-count-min="caseCountRange.minimum"
+            v-model:case-count-max="caseCountRange.maximum"
             :items="headerConditionItems"
             :user-list="userOptions"
             :users-loading="userOptionsLoading"
@@ -116,7 +118,7 @@
             <a-tab-pane v-for="item in protocolTabs" :key="item.value" :title="item.label" />
           </a-tabs>
         </template>
-        <StickyHorizontalTable :scroll-x="2090">
+        <StickyHorizontalTable :scroll-x="tableScrollX">
           <a-table
             :bordered="false"
             :columns="tableColumns"
@@ -125,7 +127,7 @@
             :pagination="false"
             :row-selection="{ selectedRowKeys, showCheckedAll }"
             :rowKey="rowKey"
-            :scroll="{ x: 2090, y: '100%' }"
+            :scroll="{ x: tableScrollX, y: '100%' }"
             @selection-change="onSelectionChange"
           >
             <template #columns>
@@ -156,6 +158,12 @@
                       )?.label || '-'
                     }}
                   </a-tag>
+                </template>
+                <template v-else-if="item.key === 'bound_case_count'" #cell="{ record }">
+                  <a-link v-if="record.bound_case_count > 0" @click="onBoundCases(record)">
+                    {{ record.bound_case_count }}
+                  </a-link>
+                  <span v-else>{{ record.bound_case_count ?? '—' }}</span>
                 </template>
                 <template v-else-if="item.key === 'method'" #cell="{ record }">
                   <a-tag :color="enumStore.colors[record.method]" size="small">
@@ -305,7 +313,7 @@
   import ApiInfoGrpcImport from './components/ApiInfoGrpcImport.vue'
   import ApiInfoBatchImport from './components/ApiInfoBatchImport.vue'
   import ApiInfoBoundCases from './components/ApiInfoBoundCases.vue'
-  import { tableColumns, createConditionItems, apiProtocolTabOptions } from './config'
+  import { tableColumns, tableScrollX, createConditionItems, apiProtocolTabOptions } from './config'
   import { normalizeProtocolType } from './form'
   import { canCopyApiInfoCurl, useApiInfoCurl } from './composables/useApiInfoCurl'
   import type { ApiInfoListRow, ApiEntityId, UserOption } from './types'
@@ -320,7 +328,7 @@
     enumStore = useEnum(),
     userStore = useUserStore()
   const table = useTable(),
-    rows = computed(() => table.dataList as ApiInfoListRow[])
+    rows = computed(() => table.dataList as unknown as ApiInfoListRow[])
   const pagination = usePagination(
     () => doRefresh(null, false, true),
     () => table.tableLoading
@@ -329,6 +337,10 @@
   const { beginRequest, isLatestRequest, invalidateRequests } = useLatestRequest()
   const conditionItems = createConditionItems(),
     rowKey = useRowKey('id')
+  const caseCountRange = reactive<{ minimum: number | undefined; maximum: number | undefined }>({
+    minimum: undefined,
+    maximum: undefined,
+  })
   const headerConditionItems = computed(() =>
     conditionItems.filter((item) => item.key !== 'project_product' && item.key !== 'module')
   )
@@ -431,6 +443,8 @@
     value['page'] = pagination.page
     value['pageSize'] = pagination.pageSize
     value['summary'] = true
+    if (caseCountRange.minimum !== undefined) value.bound_case_count_min = caseCountRange.minimum
+    if (caseCountRange.maximum !== undefined) value.bound_case_count_max = caseCountRange.maximum
     if (protocol !== 'all') value['protocol_type'] = protocol
     if (projectProductId != null && bool_) value.project_product = projectProductId
     try {
@@ -438,7 +452,7 @@
       if (!isLatestRefresh(request, protocol)) return
       table.handleSuccess(response)
       pagination.setTotalSize(response.totalSize)
-      const ids = new Set(((response.data as ApiInfoListRow[]) || []).map((row) => String(row.id)))
+      const ids = new Set((response.data || []).map((row) => String(row.id)))
       selectedRowKeys.value = selectedRowKeys.value.filter((id) => ids.has(String(id)))
       if (Array.isArray(response.data) && response.data.some(isPendingExecution))
         pagePolling.start()
@@ -462,6 +476,8 @@
     }
   }
   function onResetSearch() {
+    caseCountRange.minimum = undefined
+    caseCountRange.maximum = undefined
     sidebarModuleIds.value = []
     sidebarResetKey.value++
     conditionItems.forEach((item) => {

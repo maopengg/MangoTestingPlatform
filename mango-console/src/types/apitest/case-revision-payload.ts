@@ -1,8 +1,8 @@
-export type ApiCaseSnapshotRecord = Record<string, any>
+export type ApiCaseSnapshotRecord = Record<string, unknown>
 
 export interface ApiCaseDetailedParameterSnapshot extends ApiCaseSnapshotRecord {
-  resolved_headers?: Record<string, any> | null
-  missing_header_ids: any[]
+  resolved_headers?: Record<string, unknown> | null
+  missing_header_ids: Array<string | number>
 }
 
 export interface ApiCaseDetailedSnapshot extends ApiCaseSnapshotRecord {
@@ -24,8 +24,8 @@ export interface ApiCaseDetailedSnapshot extends ApiCaseSnapshotRecord {
 }
 
 export interface ApiCaseRevisionRuntimeSnapshot {
-  resolved_front_headers: Record<string, any>
-  missing_front_header_ids: any[]
+  resolved_front_headers: Record<string, unknown>
+  missing_front_header_ids: Array<string | number>
   dependency_freeze_level: string | null
   unsupported_dependency_types: string[]
 }
@@ -42,7 +42,7 @@ export interface ApiCaseRevisionPayload {
   dependencies: ApiCaseRevisionDependenciesSnapshot
 }
 
-function isRecord(value: unknown): value is Record<string, any> {
+function isRecord(value: unknown): value is Record<string, unknown> {
   return Object.prototype.toString.call(value) === '[object Object]'
 }
 

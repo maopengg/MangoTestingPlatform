@@ -145,11 +145,33 @@
 
 <script setup lang="ts">
   import { computed } from 'vue'
+  import type { ApiCaseScenario } from '../types'
+  import type { ApiRequestResult, ApiResponseResult } from '@/types/apitest/case-parameter'
 
   type ResponseMetric = { key: string; label: string; value: string | number; tagColor?: string }
+  type RequestResult = ApiRequestResult & {
+    data?: unknown
+    json?: unknown
+    file?: unknown
+    request_files?: unknown
+    grpc_full_method?: string | null
+    mcp_tool_name?: string | null
+  }
+  type ResponseResult = ApiResponseResult & {
+    ws_stop_reason?: string | null
+    ws_close_code?: number | null
+    ws_close_reason?: string | null
+    ws_messages?: unknown[] | null
+    grpc_full_method?: string | null
+    grpc_status_code?: string | number | null
+    grpc_status_details?: string | null
+    mcp_tool_name?: string | null
+    mcp_protocol_version?: string | null
+    mcp_is_error?: boolean
+  }
   const props = withDefaults(
     defineProps<{
-      item: any
+      item: ApiCaseScenario
       activeKey: string
       activeRoot: boolean
       protocolType?: string
@@ -159,8 +181,12 @@
   )
   const emit = defineEmits<{ (event: 'change', value: string): void }>()
   const result = computed(() => props.item?.result_data || {})
-  const request = computed(() => result.value.request || {})
-  const response = computed(() => result.value.response || {})
+  const request = computed<RequestResult>(
+    () => (result.value.request as RequestResult | undefined) || {}
+  )
+  const response = computed<ResponseResult>(
+    () => (result.value.response as ResponseResult | undefined) || {}
+  )
   const hasJson = computed(() => hasValue(response.value.json))
   const responseMode = computed(() =>
     String(
@@ -215,7 +241,7 @@
   })
   const extraMetrics = computed<ResponseMetric[]>(buildExtraMetrics)
 
-  function hasValue(value: any) {
+  function hasValue(value: unknown) {
     if (value === undefined || value === null || value === '') return false
     if (Array.isArray(value)) return value.length > 0
     if (typeof value === 'object') return Object.keys(value).length > 0
@@ -224,7 +250,7 @@
   function isActive(key: string) {
     return props.activeRoot && selectedTab.value === key
   }
-  function httpStatusColor(value: any) {
+  function httpStatusColor(value: unknown) {
     const status = Number(value)
     if (!Number.isFinite(status)) return 'gray'
     if (status >= 200 && status < 300) return 'green'
@@ -232,7 +258,7 @@
     if (status >= 400) return 'red'
     return 'arcoblue'
   }
-  function protocolLabel(value: any) {
+  function protocolLabel(value: unknown) {
     const protocol = String(value || 'http').toLowerCase()
     return (
       (
@@ -243,14 +269,14 @@
       )[protocol] || String(value || '-').toUpperCase()
     )
   }
-  function protocolColor(value: any) {
+  function protocolColor(value: unknown) {
     return (
       ({ http: 'arcoblue', sse: 'orange', grpc: 'purple', mcp: 'green' } as Record<string, string>)[
         String(value || 'http').toLowerCase()
       ] || 'gray'
     )
   }
-  function bodyTypeLabel(value: any) {
+  function bodyTypeLabel(value: unknown) {
     const type = String(value || 'none').toLowerCase()
     return (
       (
@@ -264,7 +290,7 @@
       )[type] || String(value || '-')
     )
   }
-  function headerValue(headers: any, name: string) {
+  function headerValue(headers: Record<string, unknown>, name: string) {
     if (!headers || typeof headers !== 'object' || Array.isArray(headers)) return ''
     const entry = Object.entries(headers).find(([key]) => key.toLowerCase() === name.toLowerCase())
     return entry?.[1] == null ? '' : String(entry[1])
@@ -296,7 +322,7 @@
       { key: 'body-type', label: '请求体类型', value: bodyTypeLabel(type) },
       { key: 'response-type', label: '响应数据类型', value: responseDataType() },
     ]
-    const append = (key: string, label: string, value: any, tagColor?: string) => {
+    const append = (key: string, label: string, value: unknown, tagColor?: string) => {
       if (value !== undefined && value !== null && value !== '')
         metrics.push({ key, label, value: String(value), tagColor })
     }

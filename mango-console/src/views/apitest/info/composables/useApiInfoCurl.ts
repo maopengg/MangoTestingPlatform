@@ -4,6 +4,8 @@ import { getApiInfo } from '@/api/apitest/info'
 import { getApiHeaders } from '@/api/apitest/headers'
 import { getUserTestObject } from '@/api/system/resources/test-object'
 import { cloneLosslessJson, stringifyLosslessJson } from '@/utils/serialization/lossless-json'
+import { normalizeApiInfoRecord } from '../details/record'
+import type { ApiInfoId, ApiInfoRecord } from '../details/types'
 
 const httpMethods: Record<number, string> = {
   0: 'GET',
@@ -14,7 +16,21 @@ const httpMethods: Record<number, string> = {
   6: 'PATCH',
 }
 
-export function canCopyApiInfoCurl(record: any) {
+interface ApiInfoCurlBodyConfig {
+  source_type?: string
+  body_text?: string
+  content_type?: string
+  body?: unknown
+  fields?: Array<{ key?: string; value?: unknown }>
+  files?: Array<{ key?: string; file_name?: string }>
+}
+
+interface ApiTestObjectItem {
+  auto_type?: number
+  value?: string
+}
+
+export function canCopyApiInfoCurl(record: Pick<ApiInfoRecord, 'method' | 'protocol_type'>) {
   return record?.method !== null && record?.method !== undefined && record?.method !== '' &&
     ['http', 'sse'].includes(String(record?.protocol_type || 'http').toLowerCase()) &&
     Boolean(httpMethods[Number(record?.method)])
@@ -24,9 +40,9 @@ function quote(value: unknown) {
   return `'${String(value ?? '').replace(/'/g, `'\\''`)}'`
 }
 
-function parseObject(value: any, label: string): Record<string, any> {
+function parseObject(value: unknown, label: string): Record<string, unknown> {
   if (value === null || value === undefined || value === '') return {}
-  let parsed = value
+  let parsed: unknown = value
   if (typeof value === 'string') {
     try {
       parsed = JSON.parse(value)
@@ -37,24 +53,26 @@ function parseObject(value: any, label: string): Record<string, any> {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error(`${label}必须是 JSON 对象`)
   }
-  return parsed
+  return parsed as Record<string, unknown>
 }
 
-function projectProductId(record: any) {
-  return record?.project_product?.id ?? record?.project_product
+function projectProductId(record: Pick<ApiInfoRecord, 'project_product'>): ApiInfoId | null {
+  const product = record.project_product
+  if (product && typeof product === 'object') return product.id
+  return product ?? null
 }
 
-async function loadApiInfo(recordOrId: any) {
+async function loadApiInfo(recordOrId: ApiInfoRecord | ApiInfoId): Promise<ApiInfoRecord> {
   const id = typeof recordOrId === 'object' ? recordOrId?.id : recordOrId
   if (!id) throw new Error('未找到接口 ID')
   if (typeof recordOrId === 'object') return recordOrId
   const response = await getApiInfo({ id })
   const record = Array.isArray(response.data) ? response.data[0] : null
   if (!record) throw new Error('未找到接口配置')
-  return record
+  return normalizeApiInfoRecord(record, id)
 }
 
-async function loadHeaders(record: any): Promise<Record<string, any>> {
+async function loadHeaders(record: ApiInfoRecord): Promise<Record<string, unknown>> {
   if (record.headers !== null && record.headers !== undefined) {
     return parseObject(record.headers, '接口请求头')
   }
@@ -62,13 +80,16 @@ async function loadHeaders(record: any): Promise<Record<string, any>> {
   if (!productId) throw new Error('接口未绑定产品，无法查询默认请求头')
   const response = await getApiHeaders({ project_product: productId, status: 1 })
   if (!Array.isArray(response.data)) throw new Error('默认请求头查询失败')
-  return response.data.reduce((headers: Record<string, any>, item: any) => {
-    if (item.key) headers[item.key] = item.value
-    return headers
-  }, {})
+  return response.data.reduce(
+    (headers: Record<string, unknown>, item) => {
+      if (item.key) headers[item.key] = item.value
+      return headers
+    },
+    {},
+  )
 }
 
-async function loadUrl(record: any, environment: number | string | null) {
+async function loadUrl(record: ApiInfoRecord, environment: number | string | null) {
   const path = String(record.url || '').trim()
   if (!path) throw new Error('接口未配置请求路径')
   if (/^https?:\/\//i.test(path)) return new URL(path)
@@ -78,17 +99,17 @@ async function loadUrl(record: any, environment: number | string | null) {
   const productId = projectProductId(record)
   if (!productId) throw new Error('接口未绑定产品，无法查询测试环境地址')
   const response = await getUserTestObject({ project_product: productId, environment })
-  const objects = Array.isArray(response.data) ? response.data : []
-  const matches = objects.filter((item: any) => [0, 2].includes(Number(item.auto_type)))
+  const objects = (Array.isArray(response.data) ? response.data : []) as ApiTestObjectItem[]
+  const matches = objects.filter((item) => [0, 2].includes(Number(item.auto_type)))
   if (matches.length !== 1 || !matches[0].value) {
     throw new Error('当前产品和测试环境没有唯一的 API 服务地址')
   }
   return new URL(path, matches[0].value)
 }
 
-function appendParams(url: URL, value: any) {
+function appendParams(url: URL, value: unknown) {
   if (value === null || value === undefined || value === '') return
-  let params = value
+  let params: unknown = value
   if (typeof value === 'string') {
     try {
       params = JSON.parse(value)
@@ -99,8 +120,8 @@ function appendParams(url: URL, value: any) {
       params = Array.from(new URLSearchParams(value).entries())
     }
   }
-  const entries: Array<[string, any]> = Array.isArray(params)
-    ? params.map((item: any) => [String(item[0]), item[1]])
+  const entries: Array<[string, unknown]> = Array.isArray(params)
+    ? params.map((item): [string, unknown] => [String(item[0]), item[1]])
     : Object.entries(parseObject(params, '接口参数'))
   for (const [key, entryValue] of entries) {
     if (entryValue === null || entryValue === undefined) continue
@@ -118,9 +139,9 @@ function appendParams(url: URL, value: any) {
   }
 }
 
-function appendBody(parts: string[], record: any, headers: Record<string, any>) {
+function appendBody(parts: string[], record: ApiInfoRecord, headers: Record<string, unknown>) {
   const type = String(record.body_type || 'none')
-  const config = record.body_config || {}
+  const config = (record.body_config ?? {}) as ApiInfoCurlBodyConfig
   if (type === 'none') return
   if (type === 'json') {
     const body = config.source_type === 'template'
@@ -155,7 +176,7 @@ function appendBody(parts: string[], record: any, headers: Record<string, any>) 
   }
 }
 
-export async function buildApiInfoCurl(record: any, environment: number | string | null) {
+export async function buildApiInfoCurl(record: ApiInfoRecord, environment: number | string | null) {
   if (!canCopyApiInfoCurl(record)) {
     throw new Error('当前协议不支持生成 HTTP cURL')
   }
@@ -198,7 +219,7 @@ async function copyText(value: string) {
 export function useApiInfoCurl(context?: () => unknown) {
   const copyingId = ref<string | null>(null)
 
-  async function copyApiInfoCurl(recordOrId: any, environment: number | string | null) {
+  async function copyApiInfoCurl(recordOrId: ApiInfoRecord | ApiInfoId, environment: number | string | null) {
     const id = String(typeof recordOrId === 'object' ? recordOrId?.id : recordOrId)
     if (copyingId.value) return
     const token = context?.()
@@ -220,11 +241,15 @@ export function useApiInfoCurl(context?: () => unknown) {
       if (/\$\{\{[^}]+\}\}/.test(configuredValues) || /\$\{\{[^}]+\}\}/.test(command)) {
         Message.warning('cURL 中有运行时变量，请填入实际值后再执行')
       }
-      if (record.body_type === 'multipart' && record.body_config?.files?.length) {
+      const bodyFiles = record.body_config?.files
+      if (record.body_type === 'multipart' && Array.isArray(bodyFiles) && bodyFiles.length) {
         Message.warning('文件字段使用本地路径占位符，请替换后再执行')
       }
-    } catch (error: any) {
-      if (isCurrent()) Message.error(error?.message || '复制 cURL 失败')
+    } catch (error: unknown) {
+      if (isCurrent()) {
+        const message = error instanceof Error && error.message ? error.message : '复制 cURL 失败'
+        Message.error(message)
+      }
     } finally {
       copyingId.value = null
     }

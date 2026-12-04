@@ -108,7 +108,7 @@ def _validate_api_case_sql_datasources(front_sql: Any = None, posterior_sql: Any
 
 def _duplicate_api_info_response(duplicate: ApiInfo) -> dict:
     return fail(
-        f"接口定义已存在相同的项目产品、模块、端类型、请求方法、协议类型、请求体类型和URL，重复接口ID：{duplicate.id}",
+        f"接口定义已存在相同的项目产品、端类型、请求方法、协议类型、请求体类型和URL（不区分模块），重复接口ID：{duplicate.id}",
         "API_INFO_DUPLICATE",
         {"api_info_id": duplicate.id, "name": duplicate.name, "url": duplicate.url},
     )

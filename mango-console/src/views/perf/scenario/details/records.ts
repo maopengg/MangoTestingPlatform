@@ -1,7 +1,8 @@
 import { formatModulePath } from '@/utils/formatting/business-format'
 import { readLoadConfiguration } from './load-configuration'
 import { isRecommendedPerformanceGoal, performanceGoalFromApi } from './performance-goal'
-import type { ScenarioConfigurationRecord, SourceCaseRelease, SourceCaseStep } from './types'
+import type { SourceCaseStep } from '../../../../api/perf/scenario-types'
+import type { ScenarioConfigurationRecord, SourceCaseRelease } from './types'
 
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('场景响应格式不正确')

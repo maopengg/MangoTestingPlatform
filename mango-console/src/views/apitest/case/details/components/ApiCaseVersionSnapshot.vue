@@ -148,6 +148,7 @@
             <template #header>
               <a-space size="small">
                 <span>{{ scenario.name || `场景 ${scenarioIndex + 1}` }}</span>
+                <a-tag v-if="scenario.is_test_point === true" size="small" color="blue">测试点</a-tag>
                 <a-tag v-if="scenario.allow_failure" size="small" color="orange">允许失败</a-tag>
               </a-space>
             </template>
@@ -383,7 +384,7 @@
   import { stringifyLosslessJson } from '@/utils/serialization/lossless-json'
   import { parseApiCaseRevisionPayload } from '@/types/apitest/case-revision-payload'
 
-  type SnapshotRecord = Record<string, any>
+  type SnapshotRecord = Record<string, unknown>
   type SnapshotSection = { key: string; title: string; value: unknown }
 
   const props = defineProps<{ payload: Record<string, unknown> }>()

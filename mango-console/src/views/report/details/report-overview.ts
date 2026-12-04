@@ -51,6 +51,7 @@ export function parseReportOverview(response: unknown, expectedId: string): Repo
 export function emptyReportSummary() {
   return {
     count: 0, excluded_count: 0, fail_count: 0, success_count: 0, warning_count: 0,
+    not_executed_count: 0, api_counting_label: '',
     stay_begin_count: 0, proceed_count: 0, stopped_count: 0, blocked_count: 0,
     api_blocked_count: 0, ui_blocked_count: 0, pytest_blocked_count: 0,
     ui_count: 0, api_count: 0, pytest_count: 0, evaluation_count: 0,
@@ -64,9 +65,11 @@ export function parseReportSummary(response: unknown): ReportSummary {
   if (!row || row.count === undefined) throw new Error('报告统计缺少总数')
   const result = emptyReportSummary()
   for (const key of Object.keys(result) as Array<keyof ReportSummary>) {
+    if (key === 'api_counting_label') continue
     const fallbackKey = key.startsWith('raw_') ? key.slice(4) as keyof ReportSummary : key
     result[key] = count(row[key], count(row[fallbackKey]))
   }
+  result.api_counting_label = typeof row.api_counting_label === 'string' ? row.api_counting_label : ''
   return result
 }
 export interface ReportFailureReasons {

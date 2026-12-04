@@ -6,6 +6,7 @@ from django.db.models import Q
 from django.forms import model_to_dict
 
 from src.apps.auto_api.enums import ApiBodyTypeEnum, ApiProtocolTypeEnum
+from src.apps.auto_api.exceptions import McpRuntimeCallError
 from src.apps.auto_api.selectors.querysets import ApiQuerySelector
 from src.apps.auto_api.services.api_info.config import ApiInfoConfigService
 from src.apps.auto_api.services.api_info.curl_import import parse_import_curl
@@ -187,7 +188,7 @@ def register_api_info_tools(mcp):
         WebSocket接口可以用本工具创建：protocol_type=websocket，method 传 WEBSOCKET_CONNECT 对应枚举值，url 仍只传路径，body_type 固定按 json 保存，body_config 保存 {connect,messages,close} 消息脚本。
         body_type 支持 none/json/form/raw/multipart；protocol_type=websocket 时 body_config.messages[].direction 支持 send/receive/sleep/ping。
         body_type=raw 时 body_config.content_type 默认 application/json。文件上传使用 body_type=multipart，并在 body_config.files 中传 FileData.id。
-        接口重复校验包含 project_product_id、module_id、method、protocol_type、url 和 body_type；相同地址使用不同请求体类型时允许分别创建。
+        接口重复校验包含 project_product_id、method、protocol_type、url 和 body_type，不区分模块；相同地址使用不同请求体类型时允许分别创建。
         """
         if protocol_type == ApiProtocolTypeEnum.MCP.value:
             return fail(
@@ -224,7 +225,6 @@ def register_api_info_tools(mcp):
         }
         duplicate = ApiInfoConfigService.find_duplicate_api_config(
             project_product_id=project_product_id,
-            module_id=module_id,
             url=url,
             method=method,
             protocol_type=protocol_type,
@@ -274,7 +274,6 @@ def register_api_info_tools(mcp):
         ))
         duplicate = ApiInfoConfigService.find_duplicate_api_config(
             project_product_id=project_product_id,
-            module_id=module_id,
             url=path,
             method=payload["method"],
             protocol_type="http",
@@ -312,6 +311,8 @@ def register_api_info_tools(mcp):
 
         headers 为接口请求头对象，值可使用全局变量表达式；省略时保留原配置。
         如需更新请求体，请同时传 body_type/body_config；body_type=raw 时 body_config.content_type 默认 application/json；文件上传使用 body_config.files[].file_id。
+        MCP接口可用 headers 更新调用凭证、body_config 更新 Tool 参数，body_type 保持 json；
+        参数使用 {source_type:"value",body:{...}} 包装，并须符合导入的 inputSchema。省略 headers/body_config 时保留原值，headers={} 表示显式不使用接口请求头。
         MCP接口的协议、方法、请求体类型和Tool绑定由导入关系控制，不建议通过本工具修改 protocol_type。
         gRPC接口的协议、方法和 Method 绑定由导入关系控制，不允许把普通接口直接切成 gRPC。
         WebSocket接口可以通过本工具更新名称、模块、url、params、body_config；protocol_type=websocket 时 body_config 保存 {connect,messages,close} 消息脚本，messages[].direction 支持 send/receive/sleep/ping。
@@ -370,7 +371,6 @@ def register_api_info_tools(mcp):
         current = ApiQuerySelector.api_info().get(id=api_info_id)
         duplicate = ApiInfoConfigService.find_duplicate_api_config(
             project_product_id=current.project_product_id,
-            module_id=payload.get("module", current.module_id),
             url=payload.get("url", current_runtime.url),
             method=payload.get("method", current_runtime.method),
             protocol_type=payload.get("protocol_type", current_runtime.protocol_type),
@@ -733,6 +733,8 @@ def register_api_info_tools(mcp):
                 result_data=result,
                 trigger_user_id=user.id,
             )
+        except McpRuntimeCallError as exc:
+            return fail(str(exc), "API_INFO_RUN_FAILED", {"code": exc.code, **exc.details})
         except Exception as exc:
             return fail(str(exc), "API_INFO_RUN_FAILED")
         result["execution_result_id"] = execution_result.id

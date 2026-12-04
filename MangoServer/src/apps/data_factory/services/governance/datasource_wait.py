@@ -85,7 +85,10 @@ class DatasourceWaitService:
         finally:
             # 控制库行锁/网络耗时也不是被测 SQL 耗时；嵌套退避已累计的部分不重复计算。
             nested = max(0, _wait_elapsed.get() - waited)
-            _wait_elapsed.set(_wait_elapsed.get() + max(0, monotonic() - started - nested))
+            own_wait = max(0, monotonic() - started - nested)
+            _wait_elapsed.set(_wait_elapsed.get() + own_wait)
+            from src.apps.data_factory.services.cleanup.cleanup_persistence import CleanupPersistenceService
+            CleanupPersistenceService.record_resource_wait(own_wait)
             DatasourceWaitService.record_interval(started, monotonic())
 
     @staticmethod
@@ -110,6 +113,8 @@ class DatasourceWaitService:
             elapsed = monotonic() - started
             DatasourceWaitService.record_interval(started, monotonic())
             nested_wait = max(0, _wait_elapsed.get() - wait_before)
-            _wait_elapsed.set(_wait_elapsed.get() + max(0, elapsed - nested_wait))
+            own_wait = max(0, elapsed - nested_wait)
+            _wait_elapsed.set(_wait_elapsed.get() + own_wait)
+            CleanupPersistenceService.record_resource_wait(own_wait)
             own_time = max(0, elapsed - sum(Timing.delta(timing_before).values()) / 1000)
             Timing.waited(own_time, min(own_time, resumed[0]))

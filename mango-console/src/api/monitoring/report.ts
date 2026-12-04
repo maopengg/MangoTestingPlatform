@@ -1,4 +1,4 @@
-import { get, post } from '@/api/http'
+import { get, post, type Response } from '@/api/http'
 
 export interface MonitoringReport {
   id: number
@@ -6,14 +6,14 @@ export interface MonitoringReport {
   update_time: string
   task: number | null
   task_name: string
-  task_notice_group?: {
+  task_notice_group: {
     id: number
     name: string
   } | null
   status: number
   status_display: string
   msg: string | null
-  send_text?: string | null
+  send_text: string | null
   is_notice: number
 }
 
@@ -26,16 +26,16 @@ export interface MonitoringReportQuery {
 
 export interface CreateReportParams {
   task_id: number
-  status: number // 0: 信息，1: 失败，2: 警告，3: 调试
+  status: 0 | 1 | 2 | 3
   msg: string
-  detail?: string
+  detail?: string | null
 }
 
 /**
  * 获取预警监控报告列表
  */
-export function getMonitoringReportList(data: MonitoringReportQuery) {
-  return get<unknown>({
+export function getMonitoringReportList(data: MonitoringReportQuery): Promise<Response<MonitoringReport[]>> {
+  return get<MonitoringReport[]>({
     url: 'monitoring/report',
     data: () => {
       return { ...data }
@@ -46,8 +46,10 @@ export function getMonitoringReportList(data: MonitoringReportQuery) {
 /**
  * 创建预警监控报告（供监控脚本调用）
  */
-export function createMonitoringReport(data: CreateReportParams) {
-  return post({
+export type MonitoringReportCreateResult = Omit<MonitoringReport, 'task' | 'task_name' | 'task_notice_group' | 'status_display'> & { task: number }
+
+export function createMonitoringReport(data: CreateReportParams): Promise<Response<MonitoringReportCreateResult>> {
+  return post<MonitoringReportCreateResult>({
     url: 'monitoring/report/create',
     data: () => {
       return data
@@ -58,8 +60,8 @@ export function createMonitoringReport(data: CreateReportParams) {
 /**
  * 获取预警监控报告详情
  */
-export function getMonitoringReportDetail(id: number) {
-  return get<MonitoringReport[] | MonitoringReport | null>({
+export function getMonitoringReportDetail(id: number): Promise<Response<MonitoringReport | null>> {
+  return get<MonitoringReport[]>({
     url: 'monitoring/report',
     data: () => {
       return {
@@ -75,6 +77,6 @@ export function getMonitoringReportDetail(id: number) {
         data: report || null,
       }
     }
-    return res
+    return { ...res, data: res.data }
   })
 }

@@ -1,22 +1,18 @@
 import { copySettingsCache, settingsSuccess } from './settings-response'
+import type { GroupedSystemConfigRecord, SystemConfigGroup } from '@/api/system/operations/cache-data'
 
-export interface ConfigItem {
-  id: number | string
-  key: string
+export interface ConfigItem extends Pick<
+  GroupedSystemConfigRecord,
+  'id' | 'key' | 'value_type' | 'is_secret' | 'management_level' | 'has_value'
+> {
   describe: string
   value: unknown
-  value_type: number | null
-  is_secret: boolean
-  management_level: number
-  has_value: boolean
   placeholder?: string
   runtime_status?: unknown
   performance_notice?: string
 }
 
-export interface ConfigGroup {
-  key: string
-  title: string
+export interface ConfigGroup extends Pick<SystemConfigGroup, 'key' | 'title'> {
   items: ConfigItem[]
 }
 

@@ -159,7 +159,7 @@
   import type { NavigationCreateSelection } from '@/components/business/navigation/navigation-create-defaults'
   import { caseProductId } from '../form'
   import { createLibraryPlanForm, libraryPlanPayload } from '../plan-form'
-  import type { CasePlanSubject, CaseUserOption, PlanChoice, PlanChoiceRecord } from '../types'
+  import type { CasePlanSubject, CaseUserOption, PlanChoice } from '../types'
 
   const props = defineProps<{
     contextKey: string
@@ -270,7 +270,7 @@
         page: 1,
         pageSize: 500,
       })
-      const records: PlanChoiceRecord[] = response.data ?? []
+      const records = response.data ?? []
       if (owns()) planOptions.value = records.map((item) => ({ label: item.name, value: item.id }))
     } catch (loadFailure0) {
       if (owns()) (reportLoadError(loadFailure0, "加载失败，请重试", false), planError.value = true)
@@ -295,7 +295,7 @@
         page: 1,
         pageSize: 500,
       })
-      const records: PlanChoiceRecord[] = response.data ?? []
+      const records = response.data ?? []
       if (owns())
         requirementOptions.value = records.map((item) => ({
           label: `${item.name} · V${item.version_no ?? '-'}`,
@@ -324,7 +324,7 @@
         page: 1,
         pageSize: 500,
       })
-      const records: PlanChoiceRecord[] = response.data ?? []
+      const records = response.data ?? []
       if (owns())
         iterationOptions.value = records.map((item) => ({
           label: `${item.iteration_no ?? ''} ${item.name}`,
@@ -373,14 +373,16 @@
     saveError.value = false
     try {
       if (!joining && targetId === null) {
-        const response = await postFunctionalPlan(payload)
+        const { project_product, owner } = payload
+        if (project_product === null || owner === null) return false
+        const response = await postFunctionalPlan({ ...payload, project_product, owner })
         if (!current(version)) return false
         targetId = response.data.id
         // Keep the acknowledged plan when association fails; retry must not create another plan.
         createdPlanId.value = targetId
       }
       if (!current(version)) return false
-      if (ids.length) await addFunctionalPlanCases({ plan_id: targetId, case_ids: ids })
+      if (targetId !== null && ids.length) await addFunctionalPlanCases({ plan_id: targetId, case_ids: ids })
       if (current(version)) {
         reset()
         Message.success(

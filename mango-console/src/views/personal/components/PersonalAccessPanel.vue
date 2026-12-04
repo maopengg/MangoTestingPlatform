@@ -39,7 +39,7 @@
   import { reportLoadError } from '@/utils/request/load-error'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
   import { readPersonalAccess } from '../records'
-  import type { PersonalAccess } from '../types'
+  import type { PersonalAccess } from '@/api/user/profile-types'
 
   const user = useUserStore(), enumStore = useEnum()
   const access = ref<PersonalAccess | null>(null), loading = ref(false)

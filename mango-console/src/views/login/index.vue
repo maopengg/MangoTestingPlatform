@@ -1,5 +1,5 @@
 <template>
-  <main class="login-container">
+  <main class="login-container mango-login-surface">
     <div class="login-code-background" aria-hidden="true">
       <div ref="codeTextureTrack" class="code-texture-track">
         <img class="code-texture" :src="loginCodeTexture" alt="" />
@@ -39,7 +39,7 @@
           <div class="item-wrapper">
             <a-input
               v-model="loginForm.username"
-              placeholder="请输入账号邮箱"
+              placeholder="请输入登录账号或邮箱"
               allow-clear
               size="large"
               class="custom-input"
@@ -85,23 +85,33 @@
           </a-button>
         </div>
         <div v-else class="form-content">
-          <div class="form-kicker">create account</div>
           <h1 class="title">注册用户</h1>
-          <p class="subtitle">注册后，随机初始密码将发送到您的邮箱</p>
+          <p class="subtitle" aria-live="polite">{{ registrationMethod === 'account' ? '非邮箱账号无法通过邮件找回密码，请妥善保管密码。' : '注册后，随机初始密码将发送到您的邮箱' }}</p>
+          <div v-if="registrationState.allowNonEmail" class="item-wrapper">
+            <a-radio-group :model-value="registrationMethod" :disabled="busy" aria-label="注册方式" @change="setRegistrationMethod">
+              <a-radio value="email">邮箱注册</a-radio>
+              <a-radio value="account">非邮箱注册</a-radio>
+            </a-radio-group>
+          </div>
           <div class="item-wrapper">
             <a-input
               v-model="registrationForm.name"
-              placeholder="请输入用户昵称"
+              :placeholder="registrationMethod === 'account' ? '请输入用户名（显示昵称）' : '请输入用户昵称'"
+              aria-label="用户名（显示昵称）"
+              :max-length="64"
+              :disabled="busy"
               allow-clear
               size="large"
               class="custom-input"
               data-testid="qa-views-login-input-请输入用户昵称"
             />
           </div>
-          <div class="item-wrapper">
+          <div v-if="registrationMethod === 'email'" class="item-wrapper">
             <a-input
               v-model="registrationForm.email"
               placeholder="请输入登录邮箱"
+              aria-label="登录邮箱"
+              :disabled="busy"
               allow-clear
               size="large"
               class="custom-input"
@@ -112,6 +122,20 @@
               </template>
             </a-input>
           </div>
+          <template v-else>
+            <div class="item-wrapper">
+              <a-input v-model="accountForm.username" placeholder="请输入非邮箱登录账号" aria-label="登录账号"
+                autocomplete="username" :max-length="64" :disabled="busy" allow-clear size="large" class="custom-input" />
+            </div>
+            <div class="item-wrapper">
+              <a-input-password v-model="accountForm.password" placeholder="请输入密码（至少 8 个字符）" aria-label="密码"
+                autocomplete="new-password" :disabled="busy" allow-clear size="large" class="custom-input" />
+            </div>
+            <div class="item-wrapper">
+              <a-input-password v-model="accountForm.confirm_password" placeholder="请再次输入密码" aria-label="确认密码"
+                autocomplete="new-password" :disabled="busy" allow-clear size="large" class="custom-input" @keyup.enter="onRegister" />
+            </div>
+          </template>
           <a-button
             type="primary"
             class="login-btn"
@@ -187,7 +211,8 @@
   import { loginCapabilities, loginEmailPattern } from './config'
   import { readLoginUser } from './records'
   import { useRoute, useRouter } from 'vue-router'
-  import { loginAccount, registerAccount, resetAccountPassword } from '@/api/user/authentication'
+  import { loginAccount, registerAccount, registerWithoutEmail, resetAccountPassword, type NonEmailRegistrationPayload } from '@/api/user/authentication'
+  import { reportLoadError } from '@/utils/request/load-error'
   import { md5 } from 'js-md5'
   import { Message } from '@arco-design/web-vue'
   import usePlatformBrandingStore from '@/store/modules/platform-branding'
@@ -210,9 +235,11 @@
   const mode = ref<'login' | 'register'>('login')
   const loginForm = reactive({ username: '', password: '', remember: false })
   const registrationForm = reactive({ name: '', email: '' })
+  const registrationMethod = ref<'email' | 'account'>('email')
+  const accountForm = reactive({ username: '', password: '', confirm_password: '' })
   const submission = ref<'login' | 'register' | 'reset' | null>(null)
   const busy = computed(() => submission.value !== null)
-  const registrationState = reactive({ loading: false, configLoading: true, showAuthor: false })
+  const registrationState = reactive({ loading: false, configLoading: true, showAuthor: false, allowNonEmail: false })
   const resetPassword = reactive({ visible: false, email: '' })
   const codeTextureTrack = ref<HTMLElement>()
   let stopBackgroundMotion: (() => void) | undefined
@@ -226,6 +253,20 @@
   const available = () => mounted && active && route.path === '/login'
   const isCurrent = (version: number) => available() && generation === version
 
+  function clearRegistrationDraft() {
+    Object.assign(registrationForm, { name: '', email: '' })
+    Object.assign(accountForm, { username: '', password: '', confirm_password: '' })
+    registrationMethod.value = 'email'
+  }
+
+  function setRegistrationMethod(method: unknown) {
+    if (busy.value || mode.value !== 'register' || !registrationState.allowNonEmail) return
+    if ((method !== 'email' && method !== 'account') || method === registrationMethod.value) return
+    Object.assign(accountForm, { username: '', password: '', confirm_password: '' })
+    registrationForm.email = ''
+    registrationMethod.value = method
+  }
+
   function invalidate() {
     generation++
     configSequence++
@@ -236,7 +277,8 @@
     resetPassword.visible = false
     resetPassword.email = ''
     loginForm.password = ''
-    Object.assign(registrationForm, { name: '', email: '' })
+    registrationState.allowNonEmail = false
+    clearRegistrationDraft()
     mode.value = 'login'
   }
 
@@ -293,8 +335,8 @@
   async function onLogin() {
     if (!available() || busy.value || mode.value !== 'login') return
     const username = loginForm.username.trim()
-    const password = loginForm.password.trim()
-    if (!username) { Message.error('请输入用户名/手机号'); return }
+    const password = loginForm.password
+    if (!username) { Message.error('请输入登录账号或邮箱'); return }
     if (!password) { Message.error('请输入密码'); return }
     if (username === 'open') {
       Message.warning('open账号默认给执行器登录使用，请使用个人账号登录测试平台')
@@ -362,7 +404,8 @@
       const config = await loadRegistrationConfig()
       if (!isCurrent(version) || busy.value) return
       if (!config.allow_registration) { Message.info(config.disabled_message); return }
-      Object.assign(registrationForm, { name: '', email: '' })
+      clearRegistrationDraft()
+      registrationState.allowNonEmail = config.allow_non_email_registration === true
       loginForm.password = ''
       mode.value = 'register'
     } catch {
@@ -374,7 +417,7 @@
 
   function returnToLogin() {
     if (!available() || busy.value) return
-    Object.assign(registrationForm, { name: '', email: '' })
+    clearRegistrationDraft()
     mode.value = 'login'
   }
 
@@ -382,21 +425,32 @@
     if (!available() || busy.value || mode.value !== 'register') return
     const name = registrationForm.name.trim()
     const email = registrationForm.email.trim().toLowerCase()
-    if (!name || !email) { Message.error('用户昵称和登录邮箱不允许为空'); return }
-    if (!isEmail(email)) { Message.error('请输入正确的邮箱地址'); return }
+    let account: NonEmailRegistrationPayload | undefined
+    if (registrationMethod.value === 'account') {
+      if (!registrationState.allowNonEmail) return
+      const username = accountForm.username.trim()
+      const { password, confirm_password } = accountForm
+      if (!name || !username) { Message.error('登录账号和用户名不允许为空'); return }
+      if (Array.from(password).length < 8) { Message.error('密码至少需要 8 个字符'); return }
+      if (password !== confirm_password) { Message.error('两次输入的密码不一致'); return }
+      account = { username, name, password, confirm_password }
+    } else {
+      if (!name || !email) { Message.error('用户昵称和登录邮箱不允许为空'); return }
+      if (!isEmail(email)) { Message.error('请输入正确的邮箱地址'); return }
+    }
     const version = generation
     submission.value = 'register'
     try {
-      const res = await registerAccount(name, email)
+      const res = account ? await registerWithoutEmail(account) : await registerAccount(name, email)
       if (!isCurrent(version)) return
       if (res.code !== 200) throw new Error('Registration failed')
       Message.success(res.msg)
-      loginForm.username = email
+      loginForm.username = account?.username ?? email
       loginForm.password = ''
-      Object.assign(registrationForm, { name: '', email: '' })
+      clearRegistrationDraft()
       mode.value = 'login'
-    } catch {
-      if (isCurrent(version)) Message.error('注册失败，请稍后重试')
+    } catch (error) {
+      if (isCurrent(version)) reportLoadError(error, '注册失败，请稍后重试')
     } finally {
       submission.value = null
     }
@@ -425,11 +479,11 @@
   .login-container {
     position: relative;
     display: flex;
-    align-items: center;
+    align-items: safe center;
     justify-content: center;
     width: 100%;
-    min-height: 100vh;
-    min-height: 100dvh;
+    height: 100vh;
+    height: 100dvh;
     overflow-x: hidden;
     overflow-y: auto;
     padding: clamp(28px, 5vh, 48px) clamp(24px, 4vw, 56px) 64px;

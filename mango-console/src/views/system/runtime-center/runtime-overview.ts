@@ -1,13 +1,5 @@
-export interface RuntimeSummary {
-  healthy_service_count: number
-  total_service_count: number
-  api_worker_count: number
-  api_worker_desired_count: number
-  api_worker_thread_pool_size: number
-  api_total_concurrency: number
-  pending_task_count: number
-  recent_error_count: number
-}
+import type { RuntimeDiagnostic, RuntimeOverview, RuntimeSummary } from '@/api/system/operations/runtime-center'
+
 export interface RuntimeMetadata {
   thread_pool_size?: number | string
   running_count?: number | string
@@ -32,7 +24,6 @@ export interface RuntimeService {
   instance_count: number | null
   instances: RuntimeService[] | null
 }
-export interface RuntimeDiagnostic { key: string; title: string; status: string; status_name: string; message: string }
 const object = (value: unknown): Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
 const text = (value: unknown) => typeof value === 'string' ? value : ''
 function count(value: unknown): number {
@@ -40,7 +31,7 @@ function count(value: unknown): number {
   return value
 }
 const optionalCount = (value: unknown) => value == null ? null : count(value)
-export function runtimeOverviewData(value: unknown): Record<string, unknown> {
+export function runtimeOverviewData(value: unknown): { [Key in keyof RuntimeOverview]?: unknown } {
   const response = object(value)
   if (response.code !== 200 || response.data === null || typeof response.data !== 'object' || Array.isArray(response.data)) throw new Error('运行概览读取失败')
   return object(response.data)

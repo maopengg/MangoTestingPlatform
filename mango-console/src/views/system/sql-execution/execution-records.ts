@@ -1,44 +1,17 @@
 import { normalizeEmptyListTotal } from '@/utils/request/api-response'
-import type { SqlExecutionQuery } from '@/api/system/resources/sql-execution'
+import type { SqlExecutionApiOptions, SqlExecutionApiRecord, SqlExecutionOption, SqlExecutionQuery } from '@/api/system/resources/sql-execution'
 import { normalizeIdSearchParams } from '@/utils/search/id-search'
 
-export type AuditId = string | number
-export type AuditJson = null | string | number | boolean | AuditJson[] | { [key: string]: AuditJson }
-export interface AuditOption { value: string | number | boolean; label: string }
-export interface AuditOptions {
-  datasource_type_options: AuditOption[]
-  project_product_options: AuditOption[]
-  source_type_options: AuditOption[]
-  source_stage_options: AuditOption[]
-  environment_options: AuditOption[]
-  datasource_alias_options: AuditOption[]
-  status_options: AuditOption[]
-  slow_options: AuditOption[]
-}
-export interface SqlExecutionRecord {
-  id: AuditId
-  request_id: string
-  datasource_type_name: string
+type AuditId = SqlExecutionApiRecord['id']
+type AuditJson = SqlExecutionApiRecord['source_detail']
+export type AuditOptions = Record<keyof SqlExecutionApiOptions, SqlExecutionOption[]>
+export interface SqlExecutionRecord extends Omit<SqlExecutionApiRecord,
+  'update_time' | 'project_product' | 'datasource_alias' | 'database' | 'sql_fingerprint' |
+  'slow_threshold_ms' | 'datasource_type' | 'test_env'> {
   datasource_type: AuditId | null
-  create_time: string
   project_product_name: string
   datasource_alias_name: string
-  database_name: string
   test_env: AuditId | null
-  test_env_name: string | number
-  source_type: string
-  source_id: AuditId | null
-  source_stage: string
-  source_detail: AuditJson
-  status: string
-  duration_ms: number | string | null
-  is_slow: boolean
-  row_count: number
-  affected_rows: number
-  sql_text: string
-  sql_parameters: AuditJson
-  result_preview: string
-  result_truncated: boolean
   error_message: string
 }
 
@@ -107,7 +80,7 @@ export function parseAuditOptions(value: unknown): AuditOptions {
         (typeof option.value === 'number' && !Number.isFinite(option.value)) ||
         typeof option.label !== 'string' || seen.has(String(option.value))) throw new Error('Invalid execution option')
       seen.add(String(option.value))
-      return { value: option.value as AuditOption['value'], label: option.label }
+      return { value: option.value as SqlExecutionOption['value'], label: option.label }
     })
   }
   return result

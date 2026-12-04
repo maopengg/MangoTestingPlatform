@@ -54,6 +54,7 @@ class ApiCaseBoundTaskSerializers(serializers.ModelSerializer):
 
 class ApiCaseConfigurationSummaryQuery(serializers.Serializer):
     case_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), max_length=200)
+    include_test_points = serializers.BooleanField(default=False)
 
 
 class ApiCaseListExecutionQuery(serializers.Serializer):

@@ -252,7 +252,8 @@ import { reportLoadError } from '@/utils/request/load-error'
   import { browserOptions, h5Options, configDrawerWidth } from '../config'
   import { useActuatorScope } from '../composables/useActuatorScope'
   import { useConfigResult } from '../composables/useConfigResult'
-  import type { ActuatorRecord, ActuatorDraft } from '../types'
+  import type { ActuatorRecord } from '@/api/system/execution/actuator-types'
+  import type { ActuatorDraft } from '../types'
   const emit = defineEmits<{
     (event: 'saved'): void
     (event: 'busy-change', username: string, kind: 'read' | 'save', pending: boolean): void

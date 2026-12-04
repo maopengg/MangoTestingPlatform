@@ -11,7 +11,7 @@ from src.apps.user.models import User
 
 
 class TestSuite(models.Model):
-    api_count_by_scenario = models.BooleanField(verbose_name='API按场景统计快照', default=True)
+    api_count_by_scenario = models.BooleanField(verbose_name='API按场景统计快照', default=False)
     report_retained = models.BooleanField(verbose_name="保留完整报告", default=True)
     report_retention_policy = models.CharField(verbose_name="报告保留策略快照", max_length=32,
         choices=ReportRetentionPolicyEnum.choices(), default=ReportRetentionPolicyEnum.ALL.value)
@@ -95,7 +95,8 @@ class TestSuiteDetails(models.Model):
     success = models.SmallIntegerField(verbose_name="成功数", default=0)
     fail = models.SmallIntegerField(verbose_name="失败数", default=0)
     warning = models.SmallIntegerField(verbose_name="警告数", default=0)
-    summary_data = models.JSONField(verbose_name="轻量测试结果摘要", null=True, blank=True)
+    summary_data = models.JSONField(verbose_name="轻量测试结果摘要", null=True, blank=True,
+        help_text='children 保存轻量场景结果；meta 保存执行与统计快照：api_counting_version、api_count_by_scenario、api_scene_count、api_test_point_ids、api_test_point_count、api_test_point_counter；不随编辑或总开关变化改写。')
     is_excluded = models.BooleanField(verbose_name="排除报告统计", default=False)
     failure_reason = models.CharField(verbose_name="失败原因分类", max_length=32, choices=ReportFailureReasonEnum.choices(), blank=True, default='')
     failure_description = models.TextField(verbose_name="失败排查说明", max_length=1000, blank=True, default='')

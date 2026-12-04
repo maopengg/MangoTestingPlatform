@@ -1,5 +1,9 @@
-import { get, post } from '@/api/http'
+import { get, post, type Response } from '@/api/http'
 import request from '@/api/axios.config'
+import type { JsonValue } from '@/types/apitest/case'
+import type {
+  ExecutionResultAdminConfig, ExecutionResultCleanupResult, ExecutionResultDetail, ExecutionResultSummary,
+} from './execution-result-types'
 
 export interface ExecutionResultQuery {
   source_type?: string
@@ -15,22 +19,22 @@ export interface ExecutionResultQuery {
   pageSize?: number
 }
 
-export function getExecutionResultList(data: ExecutionResultQuery) {
-  return get({
+export function getExecutionResultList(data: ExecutionResultQuery): Promise<Response<ExecutionResultSummary[]>> {
+  return get<ExecutionResultSummary[]>({
     url: 'system/execution/result/list',
     data: () => data,
   })
 }
 
-export function getExecutionResultDetail(id: number | string) {
-  return get({
+export function getExecutionResultDetail(id: number | string): Promise<Response<ExecutionResultDetail | null>> {
+  return get<ExecutionResultDetail | null>({
     url: 'system/execution/result/detail',
     data: () => ({ id }),
   })
 }
 
-export function getExecutionResultLatest(data: ExecutionResultQuery, silentError = false) {
-  return get({
+export function getExecutionResultLatest(data: ExecutionResultQuery, silentError = false): Promise<Response<ExecutionResultDetail | null>> {
+  return get<ExecutionResultDetail | null>({
     url: 'system/execution/result/latest',
     silentError,
     data: () => data,
@@ -51,7 +55,22 @@ export interface AssertionAiAnalysisResult {
   }>
 }
 
-export function postAssertionAiAnalysis(assertions: Record<string, unknown>[]) {
+export interface AssertionAiEvidence {
+  status?: number | string
+  method?: string | null
+  ass_msg?: string | null
+  actual?: unknown
+  expect?: unknown
+  actual_source?: unknown
+  expect_source?: unknown
+  source_type?: string | null
+  group_name?: string | null
+  group_logic?: string | null
+  raw_config?: unknown
+  resolved_config?: unknown
+}
+
+export function postAssertionAiAnalysis(assertions: AssertionAiEvidence[]) {
   return post<AssertionAiAnalysisResult>({
     url: 'system/execution/result/assertion/ai-analysis',
     data: () => ({ assertions }),
@@ -145,41 +164,43 @@ export interface ExecutionResultAdminQuery {
   pageSize?: number
 }
 
-export function getExecutionResultAdminList(data: ExecutionResultAdminQuery) {
-  return get({
+export function getExecutionResultAdminList(data: ExecutionResultAdminQuery): Promise<Response<ExecutionResultSummary[]>> {
+  return get<ExecutionResultSummary[]>({
     url: 'system/execution/result/admin/list',
     data: () => data,
   })
 }
 
-export function getExecutionResultAdminConfig() {
-  return get({
+export function getExecutionResultAdminConfig(): Promise<Response<ExecutionResultAdminConfig>> {
+  return get<ExecutionResultAdminConfig>({
     url: 'system/execution/result/admin/config',
     data: () => ({}),
   })
 }
 
-export function postExecutionResultAdminCleanup() {
-  return post({
+export function postExecutionResultAdminCleanup(): Promise<Response<ExecutionResultCleanupResult>> {
+  return post<ExecutionResultCleanupResult>({
     url: 'system/execution/result/admin/cleanup',
     data: () => ({}),
   })
 }
 
-export async function getExecutionResultDetailResolved(id: number | string) {
+export async function getExecutionResultDetailResolved(id: number | string): Promise<Response<ExecutionResultDetail | null>> {
   const res = await getExecutionResultDetail(id)
   return resolveExecutionResultResponse(res)
 }
 
-export async function getExecutionResultLatestResolved(data: ExecutionResultQuery, silentError = false) {
+export async function getExecutionResultLatestResolved(data: ExecutionResultQuery, silentError = false): Promise<Response<ExecutionResultDetail | null>> {
   const res = await getExecutionResultLatest(data, silentError)
   return resolveExecutionResultResponse(res, silentError)
 }
 
-async function resolveExecutionResultResponse(res: any, silentError = false) {
+async function resolveExecutionResultResponse(
+  res: Response<ExecutionResultDetail | null>, silentError = false
+): Promise<Response<ExecutionResultDetail | null>> {
   const detail = res.data || null
   if (detail?.result_too_large && detail?.id) {
-    const response = await request.get('system/execution/result/content', {
+    const response = await request.get<JsonValue>('system/execution/result/content', {
       params: { id: detail.id },
       responseType: 'json',
       ...(silentError ? { silentError: true } : {}),

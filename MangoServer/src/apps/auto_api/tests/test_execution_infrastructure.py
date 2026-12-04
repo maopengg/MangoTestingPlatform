@@ -11,14 +11,25 @@ class ApiInfrastructureTests(SimpleTestCase):
     def runtime(self):
         from src.apps.auto_api.tests.test_api_case_recovery import ApiCaseRecoveryTests
         helper = ApiCaseRecoveryTests('test_success_runs_recovery_only_after_main')
-        return helper.lifecycle_runtime([helper.step(1), helper.step(2, True)])
+        runtime = helper.lifecycle_runtime([helper.step(1), helper.step(2, True)])
+        runtime.api_case_result.infrastructure_blocked = False
+        return runtime
+
+    def factory_failure(self, error):
+        from types import SimpleNamespace
+        from src.apps.auto_api.services.execution.base.case_base import CaseBase
+        runtime = self.runtime()
+        base = SimpleNamespace(api_case=runtime.api_case, case_data_factory=Mock())
+        base.case_data_factory.cleanup.side_effect = error
+        runtime.case_base.case_posterior_main.side_effect = lambda: CaseBase.cleanup_factory(base)
+        return runtime
 
     def test_platform_front_failure_is_incomplete_not_business_failure_and_cleanup_runs(self):
         runtime = self.runtime()
         runtime.case_base.case_front_main.side_effect = DataFactoryError(DATASOURCE_GOVERNOR_UNAVAILABLE)
         result = runtime.test_case()
         self.assertTrue(result.infrastructure_blocked)
-        self.assertEqual(result.status, TaskEnum.INFRASTRUCTURE_BLOCKED.value)
+        self.assertEqual(result.status, TaskEnum.FAIL.value)
         runtime.update_test_case.assert_called_with(runtime.case_id, TaskEnum.FAIL.value)
         runtime.update_test_case_detailed_unfinished.assert_not_called()
         runtime.case_base.case_posterior_main.assert_called_once()
@@ -45,13 +56,12 @@ class ApiInfrastructureTests(SimpleTestCase):
             else:
                 runtime.trace_recorder.fail_trace.assert_called_once()
 
-    def test_business_success_with_unsettled_cleanup_is_not_reported_pass_or_fail(self):
-        runtime = self.runtime()
-        runtime.case_base.case_posterior_main.side_effect = DataFactoryError(DATASOURCE_SETTLEMENT_FAILED)
+    def test_business_success_with_unsettled_auxiliary_cleanup_remains_pass(self):
+        runtime = self.factory_failure(DataFactoryError(DATASOURCE_SETTLEMENT_FAILED))
         result = runtime.test_case()
         self.assertEqual(result.main_status, TaskEnum.SUCCESS.value)
-        self.assertEqual(result.status, TaskEnum.INFRASTRUCTURE_BLOCKED.value)
-        self.assertTrue(result.infrastructure_blocked)
+        self.assertEqual(result.status, TaskEnum.SUCCESS.value)
+        self.assertFalse(result.infrastructure_blocked)
         runtime.case_base.case_posterior_main.assert_called_once()
 
     def test_platform_cleanup_faults_and_unsupported_cost_never_become_business_failure(self):
@@ -66,22 +76,20 @@ class ApiInfrastructureTests(SimpleTestCase):
                                    (DATASOURCE_ADMISSION_TIMEOUT, None), (DATASOURCE_AUDIT_REQUEST_CONFLICT, None),
                                    (DATASOURCE_AUDIT_RESULT_UNAVAILABLE, None)):
             with self.subTest(code=definition.code):
-                runtime = self.runtime()
-                runtime.case_base.case_posterior_main.side_effect = DataFactoryError(
-                    definition, **({'value': values} if values else {}))
+                runtime = self.factory_failure(DataFactoryError(
+                    definition, **({'value': values} if values else {})))
                 result = runtime.test_case()
                 self.assertEqual(result.main_status, TaskEnum.SUCCESS.value)
-                self.assertEqual(result.status, TaskEnum.INFRASTRUCTURE_BLOCKED.value)
-                self.assertTrue(result.infrastructure_blocked)
+                self.assertEqual(result.status, TaskEnum.SUCCESS.value)
+                self.assertFalse(result.infrastructure_blocked)
                 runtime.case_base.case_posterior_main.assert_called_once()
 
-    def test_genuine_es_cleanup_verification_failure_is_not_hidden_as_platform_fault(self):
+    def test_es_auxiliary_verification_failure_does_not_override_business_pass(self):
         from src.apps.data_factory.exceptions import DATA_FACTORY_ES_CLEANUP_TIMEOUT
-        runtime = self.runtime()
-        runtime.case_base.case_posterior_main.side_effect = DataFactoryError(DATA_FACTORY_ES_CLEANUP_TIMEOUT)
+        runtime = self.factory_failure(DataFactoryError(DATA_FACTORY_ES_CLEANUP_TIMEOUT))
         result = runtime.test_case()
         self.assertEqual(result.main_status, TaskEnum.SUCCESS.value)
-        self.assertEqual(result.status, TaskEnum.FAIL.value)
+        self.assertEqual(result.status, TaskEnum.SUCCESS.value)
         self.assertFalse(getattr(result, 'infrastructure_blocked', False))
 
     def test_read_row_limit_in_post_custom_function_is_case_failure_with_direct_reason(self):

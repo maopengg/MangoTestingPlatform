@@ -88,6 +88,9 @@ def register_system_variable_tools(mcp):
         type_label/class_label 可作为测试数据类型展示，method 是可调用的具体方法。
         expression_template 是参数名表达式模板，example 是示例值表达式。
 
+        需要随机测试数据时调用本工具查询方法和参数，再调用 evaluate_test_data_expression 试算，不猜方法名，也不只为生成随机值使用 SQL 或自定义函数。
+        同一次执行需要多处复用时，在 Case front_custom 保存表达式并生成一次，请求、断言和清理引用同一缓存变量。
+
         数据工厂字符串类字段优先使用这些方法生成：
         generator_type=13，generator_config={"value": "${{方法名(...)}}"}。
         """
@@ -162,7 +165,10 @@ def register_system_variable_tools(mcp):
 
     @mcp.tool()
     def evaluate_test_data_expression(expression: str) -> dict:
-        """试算一个平台变量表达式，等同于 GET /system/variable/value?name=${{...}}。"""
+        """试算 list_test_data_methods 查到的真实方法表达式，等同于 GET /system/variable/value?name=${{...}}。
+
+        仅验证表达式能力，不写入 Case 执行缓存。返回值是本次预览值，不应固化为业务前置；保存表达式到 Case front_custom，运行时生成一次，后续统一引用缓存变量。
+        """
         normalized = _normalize_expression(expression)
         if not normalized:
             return fail("请输入需要测试的方法", "TEST_DATA_EXPRESSION_EMPTY")

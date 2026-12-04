@@ -146,8 +146,8 @@
             pageSize: 1,
             status: 'pending',
           })
-          const payload = res.data || {}
-          const pendingCount = Number(payload.summary?.pending ?? payload.count ?? 0)
+          const payload = res.data
+          const pendingCount = Number(payload?.summary?.pending ?? payload?.count ?? 0)
           notificationMessage.setTodoPendingCount(pendingCount)
           checkTodoReminder(pendingCount, remindImmediately)
         } catch {

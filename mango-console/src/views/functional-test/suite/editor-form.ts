@@ -22,8 +22,8 @@ export interface SuiteEditorForm {
   owner: SuiteSelection
   iteration_ref: SuiteSelection
   development_owner: SuiteSelection
-  priority: number | null
-  status: number | null
+  priority: number
+  status: number
   planned_start_date: string | null
   planned_submit_date: string | null
 }

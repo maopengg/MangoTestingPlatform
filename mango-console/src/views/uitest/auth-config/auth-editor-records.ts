@@ -1,7 +1,7 @@
 import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
-import type { UiAuthConfigPayload } from '@/types/uitest/case'
+import type { UiAuthConfigCreate, UiAuthConfigUpdate, UiAuthId } from '@/api/uitest/auth-config-types'
 
-export type UiAuthId = number | string
+export type { UiAuthId } from '@/api/uitest/auth-config-types'
 export interface UiAuthOption { value: UiAuthId; label: string }
 export interface UiAuthDraft {
   project_product: UiAuthId | null
@@ -73,9 +73,9 @@ export function parseUiAuthJson(value: string): Record<string, unknown> {
   const parsed: unknown = JSON.parse(value || '{}')
   return uiAuthObject(parsed)
 }
-export function uiAuthPayload(form: UiAuthDraft, json: UiAuthJsonDraft, id: UiAuthId | null): UiAuthConfigPayload {
+export function uiAuthPayload(form: UiAuthDraft, json: UiAuthJsonDraft, id: UiAuthId | null): UiAuthConfigCreate & Partial<Pick<UiAuthConfigUpdate, 'id'>> {
   const manual = parseUiAuthJson(json.manual), auto = parseUiAuthJson(json.auto), api = parseUiAuthJson(json.api)
-  const product = uiAuthId(form.project_product), apiId = uiAuthId(form.api_info)
+  const product = requiredUiAuthId(form.project_product), apiId = uiAuthId(form.api_info)
   return {
     ...(id === null ? {} : { id: requiredUiAuthId(id) }), project_product: product, test_env: form.test_env ?? '', name: form.name, auth_type: form.auth_type, status: form.status,
     refresh_mode: form.auth_type === 3 ? 0 : form.refresh_mode, token_ttl: form.token_ttl ?? undefined, expire_notice_minutes: form.expire_notice_minutes ?? undefined,

@@ -4,6 +4,7 @@
 # @Time   : 2024-11-24 20:26
 # @Author : 毛鹏
 from mangotools.enums import StatusEnum, TaskEnum
+from django.db import transaction
 
 from src.apps.auto_api.exceptions import (
     API_VERSION_CASE_REVISION_NOT_FOUND,
@@ -69,6 +70,7 @@ class AddTasks:
         )
         self.api_count_by_scenario = suite.api_count_by_scenario is not False
 
+    @transaction.atomic
     def add_test_suite_details(
             self,
             case_id: int,
@@ -78,6 +80,7 @@ class AddTasks:
             api_case_release_id: int | None = None,
             bound_checksum: str | None = None,
     ):
+        point_ids = None
         def set_task(case_id, case_name, project_product, case_sum, parametrize=None):
             TestSuiteCreateService.create_detail(
                 suite_id=self.test_suite_id,
@@ -94,6 +97,7 @@ class AddTasks:
                 api_case_release_id=api_case_release_id,
                 config_checksum=bound_checksum,
                 api_count_by_scenario=self.api_count_by_scenario,
+                api_test_point_ids=point_ids,
             )
 
         if _type == TestCaseTypeEnum.UI:
@@ -108,6 +112,11 @@ class AddTasks:
             else:
                 set_task(case.id, case.name, case.project_product.id, TestCounter.case_ui(case_id))
         elif _type == TestCaseTypeEnum.API:
+            from src.apps.auto_api.services.api_case.dispatch_eligibility import ApiDispatchEligibilityService
+            from src.apps.test_center.services.reporting.test_suite.unstarted_detail import UnstartedDetailService
+            ApiDispatchEligibilityService.lock_case(case_id)
+            if UnstartedDetailService.invalid(case_id, requires_publication=bool(self.tasks_id)):
+                return False
             case = ApiCase.objects.get(id=case_id)
             if self.tasks_id:
                 ApiCaseRevisionService.resolve_current_published(case_id)
@@ -145,11 +154,16 @@ class AddTasks:
                     len(step.api_case_detailed_parameter or [])
                     for step in payload.api_case_detailed
                 )
+                point_ids = [parameter.model_extra.get('id') for step in payload.api_case_detailed
+                             for parameter in step.api_case_detailed_parameter
+                             if parameter.is_test_point is True and parameter.model_extra.get('id') is not None]
             else:
                 case_name = case.name
                 project_product_id = case.project_product_id
                 parametrize = case.parametrize or []
                 case_sum = TestCounter.case_api(case_id)
+                from src.apps.auto_api.selectors.test_points import ApiTestPointSelector
+                point_ids = ApiTestPointSelector.ids(case_id)
 
             if parametrize:
                 for i in parametrize:
@@ -165,6 +179,7 @@ class AddTasks:
             set_task(case.id, case.name, case.project_product.project_product.id, TestCounter.case_pytest(case_id))
         if _type in (TestCaseTypeEnum.UI, TestCaseTypeEnum.PYTEST):
             self.notify_actuator_task_available(_type)
+        return True
 
     def notify_actuator_task_available(self, task_type: TestCaseTypeEnum):
         try:

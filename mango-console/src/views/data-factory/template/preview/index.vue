@@ -578,7 +578,7 @@
       output_config: templateForm.output_config,
       post_insert_updates: templateForm.post_insert_updates || [],
       items: normalizeSceneItems(),
-      preview_mode: 'configuration',
+      preview_mode: 'configuration' as const,
     }
   }
 
@@ -674,12 +674,14 @@
       firstPreviewReady.value = true
       return
     }
+    const resolvedId = templateId.value
+    if (resolvedId === null) return
     const payload = clone(buildPreviewPayload()),
       signature = JSON.stringify(payload)
     previewLoading.value = true
     previewError.value = false
     try {
-      const response = await postDataFactoryTemplatePreview(payload)
+      const response = await postDataFactoryTemplatePreview({ ...payload, template_id: resolvedId })
       if (request === previewRequest && isCurrent(context)) {
         if (signature === JSON.stringify(buildPreviewPayload()))
           previewResult.value = response.data || {}

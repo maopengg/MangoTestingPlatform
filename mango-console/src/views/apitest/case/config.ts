@@ -364,6 +364,13 @@ export const tableColumns = useTableColumn([
     align: 'left',
   },
   {
+    title: '用例个数',
+    key: 'test_point_count',
+    dataIndex: 'test_point_count',
+    width: 120,
+    align: 'center',
+  },
+  {
     title: '优先级',
     key: 'level',
     dataIndex: 'level',
@@ -415,6 +422,7 @@ export const tableColumns = useTableColumn([
 export const configurationColumns = [
   { title: '配置类型', slotName: 'kind', width: 110, align: 'center' as const },
   { title: '所在位置', dataIndex: 'location', width: 330, ellipsis: true, tooltip: true },
+  { title: '执行环境', slotName: 'environments', width: 180, align: 'center' as const, ellipsis: true, tooltip: true },
   { title: '内容（展开查看完整配置）', slotName: 'content', ellipsis: true, tooltip: true },
   { title: '状态', slotName: 'enabled', width: 80, align: 'center' as const },
 ]

@@ -17,11 +17,12 @@ function setup(overrides = {}) {
   const api = {
     loginAccount: async (...args) => { calls.push(['login', ...args]); return { code: 200, data: account } },
     registerAccount: async (...args) => { calls.push(['register', ...args]); return { code: 200, msg: '已注册' } },
+    registerWithoutEmail: async (...args) => { calls.push(['register-account', ...args]); return { code: 200, msg: '已注册' } },
     resetAccountPassword: async (...args) => { calls.push(['reset', ...args]); return { code: 200, msg: '已发送' } },
     ...overrides.api,
   }
   const permission = { homePath: '/index/home', initPermissionRoute: async () => {}, ...overrides.permission }
-  const h = harness('index', 'mode,loginForm,registrationForm,submission,busy,registrationState,resetPassword,onLogin,onRegister,register1,returnToLogin,forgotPassword,cancelPasswordReset,resetPasswordByEmail,loadRegistrationConfig', {
+  const h = harness('index', 'mode,loginForm,registrationForm,registrationMethod,accountForm,setRegistrationMethod,submission,busy,registrationState,resetPassword,onLogin,onRegister,register1,returnToLogin,forgotPassword,cancelPasswordReset,resetPasswordByEmail,loadRegistrationConfig', {
     base: path.resolve('src/views/login'),
     modules: {
       vue: { ...vue, onMounted: fn => hooks.mounted.push(fn), onActivated: fn => hooks.activated.push(fn), onDeactivated: fn => hooks.deactivated.push(fn), onBeforeUnmount: fn => hooks.unmounted.push(fn) },
@@ -47,7 +48,7 @@ function dispose(h) { h.hooks.unmounted.forEach(fn => fn()); h.close() }
 
 test('login submits only the existing double digest protocol and allows null role and zero environment', async () => {
   const h = setup(); await flush(); await h.onLogin()
-  assert.deepEqual(h.calls[0], ['login', 'person@example.com', md5(md5('secret'))])
+  assert.deepEqual(h.calls[0], ['login', 'person@example.com', md5(md5(' secret '))])
   assert.equal(h.user.roleId, null); assert.equal(h.user.selected_environment, 0)
   assert.deepEqual(h.navigation, ['/index/home']); assert.equal(h.messages.at(-1)[0], 'success')
   assert.equal(h.submission.value, null); dispose(h)
@@ -138,6 +139,36 @@ test('registration physically locks duplicate requests and return while pending'
   const pending = deferred(); let count = 0; const h = setup({ api: { registerAccount: () => { count++; return pending.promise } } }); await flush(); await h.register1()
   Object.assign(h.registrationForm, { name: 'Example', email: 'person@example.com' }); const job = h.onRegister(); h.returnToLogin(); await h.onRegister()
   assert.equal(count, 1); assert.equal(h.mode.value, 'register'); pending.resolve({ code: 200, msg: 'ok' }); await job; dispose(h)
+})
+test('the account form is opt-in and email remains the default', async () => {
+  const closed = setup(); await closed.register1()
+  closed.setRegistrationMethod('account')
+  assert.equal(closed.registrationMethod.value, 'email'); dispose(closed)
+
+  const opened = setup({ config: async () => ({ ...config, allow_non_email_registration: true }) })
+  await opened.register1(); assert.equal(opened.registrationMethod.value, 'email')
+  opened.setRegistrationMethod('account')
+  assert.equal(opened.registrationMethod.value, 'account')
+  const password = ' 雾林松果远山月光 '
+  Object.assign(opened.accountForm, { username: ' 演示账号 ', password, confirm_password: 'different' })
+  opened.registrationForm.name = '显示用户名'
+  await opened.onRegister(); assert.equal(opened.calls.length, 0)
+  opened.accountForm.confirm_password = password
+  await opened.onRegister()
+  assert.deepEqual(opened.calls, [['register-account', { name: '显示用户名', username: '演示账号', password, confirm_password: password }]])
+  assert.equal(opened.loginForm.username, '演示账号')
+  assert.equal(opened.loginForm.password, '')
+  assert.equal(opened.accountForm.password, '')
+  assert.equal(opened.mode.value, 'login')
+  dispose(opened)
+})
+test('changing registration method clears the account password and confirmation', async () => {
+  const h = setup({ config: async () => ({ ...config, allow_non_email_registration: true }) })
+  await h.register1(); h.setRegistrationMethod('account')
+  Object.assign(h.accountForm, { password: 'fixture-pass', confirm_password: 'fixture-pass' })
+  h.setRegistrationMethod('email')
+  assert.deepEqual({ ...h.accountForm }, { username: '', password: '', confirm_password: '' })
+  dispose(h)
 })
 test('reset validates, blocks duplicate/cancel while pending, retains failed email and supports retry', async () => {
   const pending = deferred(); let count = 0; const h = setup({ api: { resetAccountPassword: () => { count++; return count === 1 ? pending.promise : Promise.resolve({ code: 200, msg: 'sent' }) } } })

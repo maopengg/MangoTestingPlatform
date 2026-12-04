@@ -126,7 +126,9 @@
 
   watch([() => props.modelValue, options], () => hydrateSelectedPath(), { deep: true })
 
-  function getLeafValue(value: any) {
+  type ModuleLevelValue = string | number | Array<string | number> | null | undefined
+
+  function getLeafValue(value: ModuleLevelValue) {
     return Array.isArray(value) ? value[value.length - 1] ?? null : value ?? null
   }
 
@@ -134,12 +136,12 @@
     return items.map(({ value, label }) => ({ value, label }))
   }
 
-  function findOption(items: ModuleOption[], key: any) {
+  function findOption(items: ModuleOption[], key: ModuleLevelValue) {
     if (key === undefined || key === null || key === '') return undefined
     return items.find((item) => String(item.value) === String(key))
   }
 
-  function findPath(items: ModuleOption[], target: any, path: Array<string | number> = []) {
+  function findPath(items: ModuleOption[], target: ModuleLevelValue, path: Array<string | number> = []) {
     for (const item of items) {
       const currentPath = [...path, item.value]
       if (String(item.value) === String(target)) return currentPath

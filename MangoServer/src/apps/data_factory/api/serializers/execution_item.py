@@ -17,13 +17,19 @@ class DataFactoryExecutionItemListSerializer(serializers.ListSerializer):
     def to_representation(self, data):
         items = list(data.all() if hasattr(data, 'all') else data)
         records_by_item = {}
-        for record in SqlExecutionRecord.objects.filter(
+        records = self.context.get('factory_sql_records')
+        if records is None:
+            records = SqlExecutionRecord.objects.filter(
                 source_type='data_factory',
                 source_id__in=[item.id for item in items],
-        ).order_by('create_time', 'id'):
-            records_by_item.setdefault(record.source_id, []).append(record)
+            ).order_by('create_time', 'id')
+        for record in records:
+            detail = record.source_detail or {}
+            item_id = detail.get('execution_item_id', record.source_id)
+            records_by_item.setdefault(item_id, []).append(record)
         for item in items:
-            item._sql_execution_records = records_by_item.get(item.id, [])
+            item._sql_execution_records = [record for record in records_by_item.get(item.id, [])
+                if (record.source_detail or {}).get('execution_id') in (None, item.execution_id)]
         return super().to_representation(items)
 
 

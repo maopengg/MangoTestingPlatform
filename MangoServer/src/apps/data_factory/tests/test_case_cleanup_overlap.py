@@ -47,6 +47,29 @@ class CaseCleanupOverlapTests(SimpleTestCase):
         enqueue.assert_not_called()
         self.assertEqual(cleanup.call_count, 3)
 
+    def test_business_only_completion_keeps_durable_observation_tasks_without_final_wait(self):
+        with patch.object(Schedule, 'current_owner', return_value={'parent_case_detail_id': 12, 'parent_attempt': 2}), \
+                patch('src.apps.data_factory.services.execution.case_config_runner.DataFactoryExecution.objects'), \
+                patch.object(Schedule, 'validate_report_owner'), \
+                patch.object(Schedule, 'enqueue', side_effect=[SimpleNamespace(id=i) for i in (17, 18, 19)]) as enqueue, \
+                patch.object(Schedule, 'wait') as wait, \
+                patch('src.apps.data_factory.services.execution.case_config_runner.DataFactoryCleanup.cleanup_execution') as complete:
+            self.runner.cleanup(wait_for_completion=False)
+        self.assertEqual(enqueue.call_count, 3)
+        self.assertEqual(wait.call_count, 3)
+        for call in wait.call_args_list:
+            self.assertTrue(call.kwargs['sql_only'])
+        complete.assert_not_called()
+
+    def test_business_only_mode_does_not_detach_without_report_owner(self):
+        with patch.object(Schedule, 'current_owner', return_value=None), \
+                patch.object(Schedule, 'enqueue') as enqueue, \
+                patch('src.apps.data_factory.services.execution.case_config_runner.DataFactoryCleanup.cleanup_execution',
+                      return_value={'fail': 0}) as cleanup:
+            self.runner.cleanup(wait_for_completion=False)
+        enqueue.assert_not_called()
+        self.assertEqual(cleanup.call_count, 3)
+
     def test_stage_failure_still_checks_every_execution_and_cannot_become_success(self):
         with patch.object(Schedule, 'current_owner', return_value={'parent_case_detail_id': 12, 'parent_attempt': 2}), \
                 patch('src.apps.data_factory.services.execution.case_config_runner.DataFactoryExecution.objects'), \

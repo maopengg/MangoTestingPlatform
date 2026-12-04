@@ -1,12 +1,5 @@
-export interface ReportDeliveryConfig {
-  version: 1
-  enabled: boolean
-  include_details: boolean
-  failed_cases_only: boolean
-  include_screenshots: boolean
-  link_ttl_seconds: number
-  html_public_base_url: string
-}
+import type { ReportDeliveryConfig } from '@/api/system/reports/offline-report'
+
 function object(value: unknown): Record<string, unknown> {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('报告配置格式异常')
   return value as Record<string, unknown>

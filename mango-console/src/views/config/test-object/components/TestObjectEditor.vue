@@ -123,13 +123,14 @@
     const id = editingId.value,
       current = session,
       version = scope.snapshot()
-    const payload = id === null ? targetPayload(draft) : { ...targetPayload(draft), id }
+    const payload = targetPayload(draft)
+    if (payload === null) return false
     saving.value = true
     emit('saving-change', id, true)
     try {
       const response = await (id === null
         ? postUserTestObject(payload)
-        : putUserTestObject(payload))
+        : putUserTestObject({ ...payload, id }))
       if (current !== session || !scope.current(version)) return false
       Message.success(response.msg)
       emit('saved')

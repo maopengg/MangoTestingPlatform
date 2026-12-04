@@ -289,10 +289,13 @@ import { requestFailureMessage } from '@/utils/request/load-error'
         Object.assign(payload, uploaded.metadata)
       }
       if (!current(version)) return false
-      const { id, ...createPayload } = payload
-      const response = await (draft.id
-        ? putFunctionalContextResource(payload)
-        : postFunctionalContextResource(createPayload))
+      const { id, ...fields } = payload
+      const response = await (id
+        ? putFunctionalContextResource({ ...fields, id })
+        : 'context_key' in fields
+        ? postFunctionalContextResource(fields)
+        : undefined)
+      if (!response) return false
       if (!current(version)) return false
       const saved = objectValue(response.data)
       if (

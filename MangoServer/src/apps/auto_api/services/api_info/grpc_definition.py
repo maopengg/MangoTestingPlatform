@@ -254,7 +254,6 @@ class GrpcDefinitionMutationService:
             raise AutoApiError(AUTO_API_GRPC_DEFINITION_PROJECT_PRODUCT_MODULE_INVALID)
         duplicate = ApiInfoConfigService.find_duplicate_api_config(
             project_product_id=project_product_id,
-            module_id=module_id,
             url=method.full_method,
             method=MethodEnum.GRPC_CALL.value,
             protocol_type=ApiProtocolTypeEnum.GRPC.value,

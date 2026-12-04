@@ -1,5 +1,7 @@
+import type { PerfCounters, PerfNumber, PerfSummary, PerfTiming } from '@/api/perf/run-types'
+
 // ORM Decimal values can arrive as JSON strings; formatting must preserve null and zero.
-export type RunNumber = number | string | null
+export type RunNumber = PerfNumber
 
 export interface RunIdentity {
   userId: number
@@ -49,14 +51,10 @@ export interface RunValidityResult {
 export type RequestColumnKey = 'request' | 'error_rate' | 'rps' |
   'request_count' | 'failure_count' | 'avg_ms' | 'p50_ms' | 'p95_ms' | 'p99_ms'
 
-export type TimingKey = 'dns_ms' | 'connect_ms' | 'tls_ms' | 'ttfb_ms' | 'download_ms'
-export type TimingBreakdown = Partial<Record<TimingKey, number | null>>
-export type SummaryKey = 'request_count' | 'failure_count' | 'response_time_sum_ms' | 'iteration_count' |
-  'dropped_count' | 'bytes_sent' | 'bytes_received' | 'connection_count' | 'connect_error_count' |
-  'min_ms' | 'max_ms' | 'avg_ms' | 'p50_ms' | 'p90_ms' | 'p95_ms' | 'p99_ms' | 'rps' | 'max_rps' |
-  'actual_peak_rps' | 'actual_peak_concurrency' | 'peak_generator_cpu_percent' |
-  'peak_generator_memory_bytes' | 'peak_event_loop_lag_ms'
-export type RunSummary = Partial<Record<SummaryKey, RunNumber>> & { timing_breakdown?: TimingBreakdown }
+export type TimingKey = keyof PerfTiming
+export type TimingBreakdown = PerfTiming
+export type SummaryKey = Exclude<keyof PerfSummary, 'timing_breakdown'>
+export type RunSummary = PerfSummary
 
 export interface RunOverview {
   id: number
@@ -117,9 +115,8 @@ export interface RunError {
   message_template: string
   samples: Array<{ response_status: number | null; response_excerpt: string | null }>
 }
-export type MetricCounterKey = 'request_count' | 'failure_count' | 'iteration_count' | 'dropped_count' |
-  'response_time_sum_ms' | 'bytes_sent' | 'bytes_received' | 'connection_count' | 'connect_error_count'
-export type MetricCounters = Record<MetricCounterKey, number>
+export type MetricCounterKey = keyof PerfCounters
+export type MetricCounters = PerfCounters
 export interface RunMetricPoint extends MetricCounters {
   node_id: number
   window_start: string

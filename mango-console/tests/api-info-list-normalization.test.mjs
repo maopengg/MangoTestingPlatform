@@ -22,7 +22,7 @@ function page(api={}){
  const table={dataList:reactive([]),tableLoading:ref(false),handleSuccess:response=>{table.dataList.splice(0,table.dataList.length,...response.data);table.tableLoading.value=false}}
  const pagination=reactive({page:1,pageSize:20,pageCount:0,setTotalSize(total){this.pageCount=total}})
  let refresh,pause,running=false
- const state=component('index','conditionItems,doRefresh,onResetSearch,onSearchRefresh,onSidebarFilterChange,switchProtocol,activeProtocol,onDelete,onConcurrency,onRunCase,runtimeParametersRef,deactivate,editorRef,grpcImportRef,batchImportRef,boundCasesRef,navigationCreateRef,onAdd,onUpdate,onStep,onBatchUpload,recordingLoading,deletingIds,userOptions,userOptionsLoading,getNickName',api,{
+ const state=component('index','conditionItems,caseCountRange,doRefresh,onResetSearch,onSearchRefresh,onSidebarFilterChange,switchProtocol,activeProtocol,onDelete,onConcurrency,onRunCase,runtimeParametersRef,deactivate,editorRef,grpcImportRef,batchImportRef,boundCasesRef,navigationCreateRef,onAdd,onUpdate,onStep,onBatchUpload,recordingLoading,deletingIds,userOptions,userOptionsLoading,getNickName,onBoundCases',api,{
   Modal:{confirm:config=>{const modal={config,closed:false,close(){modal.closed=true;config.onClose?.()}};prompts.push(modal);return modal}},
   modules:{
    '@/hooks/table/table':{...tableConfig,useTable:()=>table,useRowKey:()=> 'id',usePagination:()=>pagination,useRowSelection:()=>({selectedRowKeys:selection,showCheckedAll:ref(true),onSelectionChange:()=>{}})},
@@ -38,6 +38,44 @@ function page(api={}){
 test('list, five owned components and embedded case page compile',()=>{
  const files=[path.join(base,'index.vue'),...readdirSync(path.join(base,'components')).filter(file=>file.endsWith('.vue')).map(file=>path.join(base,'components',file)),path.resolve('src/views/apitest/case/details/index.vue')]
  for(const filename of files){const {descriptor,errors}=parse(readFileSync(filename,'utf8'));assert.deepEqual(errors,[]);const script=compileScript(descriptor,{id:filename});assert.deepEqual(compileTemplate({source:descriptor.template.content,filename,id:filename,compilerOptions:{bindingMetadata:script.bindings}}).errors,[])}
+})
+
+test('bound Case range preserves zero, supports one-sided bounds and resets with filters',async()=>{
+ const queries=[]
+ const state=page({getApiInfo:async query=>{queries.push({...query});return {data:[{...row(),bound_case_count:2}],totalSize:1}}})
+ state.caseCountRange.minimum=0;state.caseCountRange.maximum=0
+ await state.doRefresh(null,false,true)
+ assert.equal(queries.at(-1).bound_case_count_min,0)
+ assert.equal(queries.at(-1).bound_case_count_max,0)
+ assert.equal(queries.at(-1).summary,true)
+ state.caseCountRange.minimum=undefined;state.caseCountRange.maximum=5
+ await state.doRefresh()
+ assert.equal('bound_case_count_min' in queries.at(-1),false)
+ assert.equal(queries.at(-1).bound_case_count_max,5)
+ state.onResetSearch();await flush()
+ assert.equal(state.caseCountRange.minimum,undefined)
+ assert.equal(state.caseCountRange.maximum,undefined)
+ assert.equal('bound_case_count_max' in queries.at(-1),false)
+ assert.equal(state.pagination.page,1)
+ state.deactivate()
+})
+
+test('range changes ignore late counts and count links reuse the existing Case drawer',async()=>{
+ const first=deferred(),second=deferred();let requests=0
+ const state=page({getApiInfo:()=>++requests===1?first.promise:second.promise})
+ state.caseCountRange.minimum=1
+ const reading=state.doRefresh()
+ state.caseCountRange.minimum=2
+ const latest=state.doRefresh()
+ second.resolve({data:[{...row(2),bound_case_count:2}],totalSize:1});await latest
+ first.resolve({data:[{...row(1),bound_case_count:1}],totalSize:1});await reading
+ assert.equal(state.table.dataList[0].id,2)
+ assert.equal(state.table.dataList[0].bound_case_count,2)
+ let opened
+ state.boundCasesRef.value={open:record=>{opened=record},close(){}}
+ state.onBoundCases(state.table.dataList[0])
+ assert.equal(opened.id,2)
+ state.deactivate()
 })
 
 test('search factories isolate zero-valued multiple filters and editor defaults',()=>{

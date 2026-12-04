@@ -16,7 +16,7 @@ const activity = (ids = [0], total = ids.length) => ({ code: 200, data: {
 } })
 const groups = {
   uiStats: ['elementCount', 'pageCount', 'stepCount', 'caseCount', 'publicCount', 'authConfigCount'],
-  apiStats: ['interfaceCount', 'caseCount', 'scenarioCount', 'publicCount', 'headerCount', 'authConfigCount'],
+  apiStats: ['interfaceCount', 'caseCount', 'publicCount', 'headerCount', 'authConfigCount'],
   pytestStats: ['projectCount', 'caseCount', 'fileCount', 'boundProjectCount', 'boundProductCount'],
   dataFactoryStats: ['datasourceCount', 'datasourceBindingCount', 'entityCount', 'fieldCount', 'templateCount', 'caseConfigCount'],
   testConfigStats: ['projectCount', 'projectProductCount', 'databaseCount', 'testObjectCount', 'testFileCount'],
@@ -150,6 +150,17 @@ test('成功加载与零统计都渲染六组能力卡片，失败保留重试�
   assert.equal(renderCapabilities(p).filter(node => node.type === 'article').length, 6)
 })
 
+test('API 能力卡片只展示统计后的用例数，建设总量不再重复累加执行场景', async t => {
+  const p = panel('AutomationStats', { read: async () => statistics(2) }); t.after(p.close)
+  p.mount(); await flush()
+  const api = p.capabilityGroups.value.find(group => group.key === 'api')
+  assert.equal(api.metrics.length, 5)
+  assert.equal(api.metrics.some(metric => metric.label === '执行场景'), false)
+  assert.equal(api.metrics.find(metric => metric.label === '测试用例').value, 2)
+  assert.equal(api.total, 10)
+  assert.equal(renderCapabilities(p).some(node => node.children === '执行场景'), false)
+})
+
 for (const name of ['AutomationStats', 'FullYearSalesChart']) {
   test(`${name} 失败可重试且只接收最新快照，旧 finally 不结束当前 loading`, async () => {
     const requests = [], p = panel(name, { read: () => { const r = deferred(); requests.push(r); return r.promise } })
@@ -207,10 +218,11 @@ test('API 统计名称同步到趋势卡片、坐标轴和 tooltip 系列名称'
   }) })
   p.fullYearSalesChart.value = { clientWidth: 600 }; p.mount(); await flush(); p.flushFrames()
   const option = p.charts.at(-1).options.findLast(option => option.series)
-  assert.equal(p.apiLabel.value, 'API 用例')
-  assert.equal(option.yAxis[0].name, 'API 用例（个）')
-  assert.equal(option.series[1].name, 'API 用例')
-  assert.equal(p.records().readExecutionTrend(trend()).api_label, 'API 场景')
+  assert.equal(p.apiLabel.value, 'API用例')
+  assert.equal(option.yAxis[0].name, 'API用例（个）')
+  assert.equal(option.series[1].name, 'API用例')
+  assert.equal(p.records().readExecutionTrend(trend()).api_label, 'API用例')
+  assert.equal(p.records().readExecutionTrend({ ...trend(2), data: { ...trend(2).data, api_label: 'API 测试点（无标记按 Case 兜底）' } }).api_label, 'API用例')
   p.close()
 })
 

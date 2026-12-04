@@ -62,7 +62,7 @@ export interface TableSchema {
   columns: Array<{
     name: string
     db_type?: string
-    label?: string
+    label?: string | null
     nullable?: boolean
     primary_key?: boolean
     autoincrement?: boolean

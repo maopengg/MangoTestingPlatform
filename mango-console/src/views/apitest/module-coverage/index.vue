@@ -585,7 +585,7 @@ import { reportLoadError } from '@/utils/request/load-error'
   )
   const tableScrollX = computed(() => tableScrollXByTab[activeTab.value] || tableScrollXByTab.scans)
   const label = (value?: string) => (value ? labels[value] || value : '-')
-  const shortCommit = (value?: string) => (value ? value.slice(0, 12) : '-')
+  const shortCommit = (value?: string | null) => (value ? value.slice(0, 12) : '-')
   const enumTitle = (options: Array<{ value: string | number; label: string }>, value: unknown) =>
     options.find((item) => String(item.value) === String(value))?.label || '-'
   const enumTagColor = (options: Array<{ value: string | number; label: string }>, value: unknown) =>

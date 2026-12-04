@@ -1,4 +1,5 @@
 import { createDefectForm, defectFields, defectId, defectMetadata } from './form'
+import type { FunctionalDefectQuery } from '@/api/functional-test/defect-types'
 import type { DefectFilters, DefectListRecord, DefectStats, DefectUserOption } from './types'
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
@@ -84,12 +85,11 @@ export function snapshotDefectFilters(value: DefectFilters): DefectFilters {
     update_range: value.update_range ? [...value.update_range] : [],
   }
 }
-export function defectQuery(filters: DefectFilters): Record<string, unknown> {
-  const query: Record<string, unknown> = {}
+export function defectQuery(filters: DefectFilters): FunctionalDefectQuery {
+  const query: FunctionalDefectQuery = {}
   for (const key of [
     'project_product',
     'module',
-    'keyword',
     'status',
     'severity',
     'priority',
@@ -103,6 +103,7 @@ export function defectQuery(filters: DefectFilters): Record<string, unknown> {
       key === 'project_product' || key === 'module' ? defectId(filters[key]) : filters[key]
     if (value !== null && value !== undefined && value !== '') query[key] = value
   }
+  if (filters.keyword) query.keyword = filters.keyword
   for (const [field, prefix] of [
     ['create_range', 'create_time'],
     ['update_range', 'update_time'],

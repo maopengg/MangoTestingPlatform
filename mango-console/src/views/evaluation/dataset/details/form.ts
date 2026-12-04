@@ -1,4 +1,6 @@
 import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
+import type { EvaluationJsonObject, EvaluationJsonValue } from '@/api/evaluation/shared-types'
+import type { EvaluationDatasetItemCreate } from '@/api/evaluation/dataset-types'
 import type { DatasetItem, DatasetItemForm } from '../types'
 
 export function createItemForm(
@@ -13,7 +15,7 @@ export function createItemForm(
     context_text: JSON.stringify(record?.context ?? {}),
     tags_text: (record?.tags || []).join(','),
     priority: record?.priority || 'P1',
-    weight: record?.weight ?? 1,
+    weight: record?.weight == null ? 1 : Number(record.weight),
     enabled: record?.enabled ?? true,
     grading_config: cloneLosslessJson(
       record?.grading_config ?? { schema_version: 1, mode: 'inherit', graders: [] }
@@ -23,12 +25,20 @@ export function createItemForm(
   }
 }
 
-export function itemPayload(form: DatasetItemForm) {
+export function itemPayload(form: DatasetItemForm): EvaluationDatasetItemCreate & { id?: number } {
+  const { binding, ...source } = cloneLosslessJson(form.data_source)
+  const projectProductId = binding?.project_product_id
+  const resourceId = binding?.ref_id
+  if (binding && (projectProductId === undefined || resourceId === undefined))
+    throw new Error('请选择当前条目的数据来源资源')
+  const input: EvaluationJsonValue = JSON.parse(form.input_text)
+  const expected: EvaluationJsonObject = JSON.parse(form.expected_text)
+  const context: EvaluationJsonObject = JSON.parse(form.context_text || '{}')
   return {
     id: form.id,
-    input_data: JSON.parse(form.input_text) as unknown,
-    expected_output: JSON.parse(form.expected_text) as unknown,
-    context: JSON.parse(form.context_text || '{}') as unknown,
+    input_data: input,
+    expected_output: expected,
+    context: context,
     tags: form.tags_text
       .split(',')
       .map((item) => item.trim())
@@ -38,6 +48,11 @@ export function itemPayload(form: DatasetItemForm) {
     enabled: form.enabled,
     grading_config: cloneLosslessJson(form.grading_config),
     scenario: cloneLosslessJson(form.scenario),
-    data_source: cloneLosslessJson(form.data_source),
+    data_source: {
+      ...source,
+      ...(binding && projectProductId !== undefined && resourceId !== undefined
+        ? { binding: { ...binding, project_product_id: projectProductId, ref_id: resourceId } }
+        : binding === null ? { binding: null } : {}),
+    },
   }
 }

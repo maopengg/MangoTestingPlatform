@@ -401,6 +401,87 @@
   import TableFooter from '@/components/table/TableFooter.vue'
   import ProductModuleLevelSelect from '@/components/business/navigation/ProductModuleLevelSelect.vue'
 
+  interface ModuleConfigOption {
+    label: string
+    name: string
+    value: number
+    parent_id: number | null
+    level: number
+  }
+
+  interface ModuleConfigModule {
+    full_path: string
+    name: string
+    id: number
+    parent_id: number | null
+    level: number
+  }
+
+  interface ModuleFullConfigApiItem {
+    task_id?: number | null
+    placeholder?: boolean
+    module_id?: number | null
+    module_full_path?: string
+    name?: string
+    test_envs?: number[]
+    test_env?: number | null
+    case_types?: number[]
+    case_type?: number | null
+    execution_scenes?: string[]
+    execution_scene?: string | null
+    timing_strategies?: number[]
+    api_concurrency_limit?: number | null
+    case_people?: number | null
+    is_notice?: number
+    notice_group?: number | null
+    fail_notice?: number
+    status?: number
+    update_user_name?: string
+    update_time?: string
+  }
+
+  interface ModuleFullConfigRow {
+    task_id: number | null
+    local_key: string
+    placeholder: boolean
+    pending_delete: boolean
+    name: string
+    module_id: number | null
+    module_full_path: string
+    module_level_1: string
+    module_level_2: string
+    module_level_3: string
+    test_envs: number[]
+    case_types: number[]
+    execution_scenes: string[]
+    timing_strategies: number[]
+    api_concurrency_limit: number | null
+    case_people: number | null
+    is_notice: number
+    notice_group: number | null
+    fail_notice: number
+    status: number
+    update_user_name: string
+    update_time: string
+    saved_signature: string | null
+    realtime_saving?: boolean
+    realtime_save_pending?: boolean
+  }
+
+  interface ModuleBatchForm {
+    module_ids: number[]
+    timing_strategies: number[]
+    test_envs: number[]
+    case_types: number[]
+    execution_scenes: string[]
+    api_concurrency_limit: number | null
+    case_people: number | null
+    status: number
+    is_notice: number
+    notice_group: number | null
+    fail_notice: number
+  }
+
   const props = defineProps<{
     visible: boolean
     projectProductId: number | null
@@ -413,11 +494,11 @@
   }>()
   const enumStore = useEnum()
   const loading = ref(false)
-  const rows = ref<any[]>([])
-  const moduleOptions = ref<any[]>([])
+  const rows = ref<ModuleFullConfigRow[]>([])
+  const moduleOptions = ref<ModuleConfigOption[]>([])
   const timingOptions = ref<ApiOption[]>([])
-  const userOptions = ref<any[]>([])
-  const noticeOptions = ref<any[]>([])
+  const userOptions = ref<ApiOption[]>([])
+  const noticeOptions = ref<ApiOption[]>([])
   const moduleFilter = ref<number | undefined>()
   const environmentFilter = ref<number[]>([])
   const caseTypeFilter = ref<number[]>([])
@@ -427,7 +508,7 @@
   const saveStateFilter = ref<string | undefined>()
   const batchVisible = ref(false)
   const batchSaving = ref(false)
-  const batchForm = ref(defaultBatchForm())
+  const batchForm = ref<ModuleBatchForm>(defaultBatchForm())
   const paginationLoading = ref(false)
   const pagination = usePagination(() => {
     paginationLoading.value = false
@@ -457,12 +538,12 @@
   ]
   const sceneOptions = computed(() =>
     (enumStore.automation_execution_scene || []).filter(
-      (item: any) => !['unclassified', 'effectiveness_test'].includes(String(item.value))
+      (item: ApiOption) => !['unclassified', 'effectiveness_test'].includes(String(item.value))
     )
   )
   const environmentOptions = computed(() => enumStore.environment_type || [])
   const caseTypeOptions = computed(() =>
-    (enumStore.test_case_type || []).map((item: any) => ({
+    (enumStore.test_case_type || []).map((item: ApiOption) => ({
       ...item,
       disabled: [3, 4].includes(Number(item.value)),
     }))
@@ -471,7 +552,9 @@
     const selected = new Set(normalizeNumberArray(batchForm.value.module_ids))
     return rows.value.filter(
       (item) =>
-        item.task_id && [...ancestorIds(item.module_id)].some((moduleId) => selected.has(moduleId))
+        item.task_id &&
+        item.module_id != null &&
+        [...ancestorIds(item.module_id)].some((moduleId) => selected.has(moduleId))
     ).length
   })
   const filteredRows = computed(() =>
@@ -539,7 +622,7 @@
     }
   )
 
-  function normalize(item: any = {}) {
+  function normalize(item: ModuleFullConfigApiItem = {}): ModuleFullConfigRow {
     const placeholder = item.placeholder === true
     const modulePath = modulePathForId(item.module_id)
     const moduleFullPath =
@@ -585,7 +668,7 @@
     }
   }
 
-  function defaultBatchForm() {
+  function defaultBatchForm(): ModuleBatchForm {
     return {
       module_ids: [] as number[],
       timing_strategies: [] as number[],
@@ -601,19 +684,19 @@
     }
   }
 
-  function comparableValue(value: any) {
+  function comparableValue(value: unknown) {
     if (value && typeof value === 'object') {
       return value.id ?? value.value ?? ''
     }
     return value ?? ''
   }
 
-  function comparableArray(value: any) {
+  function comparableArray(value: unknown) {
     if (!Array.isArray(value)) return []
     return [...new Set(value.map(comparableValue).map(String))].sort()
   }
 
-  function rowSignature(item: any) {
+  function rowSignature(item: ModuleFullConfigRow) {
     return JSON.stringify({
       name: item.name ?? '',
       module_id: comparableValue(item.module_id),
@@ -630,11 +713,11 @@
     })
   }
 
-  function isRowSaved(item: any) {
+  function isRowSaved(item: ModuleFullConfigRow) {
     return Boolean(item.task_id && item.saved_signature === rowSignature(item))
   }
 
-  function rowSaveState(item: any) {
+  function rowSaveState(item: ModuleFullConfigRow) {
     if (item.realtime_saving) return 'saving'
     if (isDeletedRow(item)) return 'deleted'
     if (isCoveredRow(item)) return 'covered'
@@ -642,7 +725,7 @@
     return isConfiguredRow(item) ? 'unsaved' : 'unconfigured'
   }
 
-  function saveStateLabel(item: any) {
+  function saveStateLabel(item: ModuleFullConfigRow) {
     if (rowSaveState(item) === 'saving') return '保存中'
     if (rowSaveState(item) === 'deleted') return '已删除'
     if (rowSaveState(item) === 'covered') return '已覆盖'
@@ -651,7 +734,7 @@
     return '未配置'
   }
 
-  function saveStateColor(item: any) {
+  function saveStateColor(item: ModuleFullConfigRow) {
     if (rowSaveState(item) === 'saving') return 'blue'
     if (rowSaveState(item) === 'deleted') return 'red'
     if (rowSaveState(item) === 'covered') return 'blue'
@@ -660,7 +743,7 @@
     return 'gray'
   }
 
-  function isConfiguredRow(item: any) {
+  function isConfiguredRow(item: ModuleFullConfigRow) {
     return Boolean(item.task_id)
   }
 
@@ -676,15 +759,15 @@
         getUserName(),
         getSystemNoticeName(props.projectProductId),
       ])
-      moduleOptions.value = (matrix.data?.modules || [])
-        .map((item: any) => ({
+      moduleOptions.value = ((matrix.data?.modules as ModuleConfigModule[]) || [])
+        .map((item) => ({
           label: item.full_path,
           name: item.name,
           value: item.id,
           parent_id: item.parent_id,
           level: item.level,
         }))
-        .sort((left: any, right: any) =>
+        .sort((left: ModuleConfigOption, right: ModuleConfigOption) =>
           String(left.label).localeCompare(String(right.label), 'zh-CN', {
             numeric: true,
             sensitivity: 'base',
@@ -693,22 +776,22 @@
       const moduleOrder = new Map(
         moduleOptions.value.map((module, index) => [Number(module.value), index])
       )
-      rows.value = (matrix.data?.items || [])
-        .map((item: any) => normalize(item))
+      rows.value = ((matrix.data?.items as ModuleFullConfigApiItem[]) || [])
+        .map(normalize)
         .sort(
-          (left: any, right: any) =>
+          (left: ModuleFullConfigRow, right: ModuleFullConfigRow) =>
             (moduleOrder.get(Number(left.module_id)) ?? Number.MAX_SAFE_INTEGER) -
             (moduleOrder.get(Number(right.module_id)) ?? Number.MAX_SAFE_INTEGER)
         )
       timingOptions.value = timing.data || []
       userOptions.value = users.data || []
-      noticeOptions.value = notices.data || []
+      noticeOptions.value = (notices.data || []) as ApiOption[]
     } finally {
       loading.value = false
     }
   }
 
-  function moduleById(id: number) {
+  function moduleById(id: number): ModuleConfigOption | undefined {
     return moduleOptions.value.find((item) => Number(item.value) === Number(id))
   }
   function ancestorIds(id: number) {
@@ -722,7 +805,7 @@
   }
   function modulePathForId(id: number | null) {
     if (id == null) return []
-    const path = []
+    const path: ModuleConfigOption[] = []
     let current = moduleById(id)
     while (current) {
       path.unshift(current)
@@ -743,46 +826,46 @@
         .map((item) => Number(item.module_id))
     )
   }
-  function hasConfiguredAncestor(record: any) {
+  function hasConfiguredAncestor(record: ModuleFullConfigRow) {
     const configured = configuredModuleIds()
     return [...ancestorIds(record.module_id)].some((id) => configured.has(id))
   }
-  function isCoveredByConfiguredAncestor(record: any) {
+  function isCoveredByConfiguredAncestor(record: ModuleFullConfigRow) {
     return hasConfiguredAncestor(record)
   }
-  function isAutomaticallyDeleted(record: any) {
+  function isAutomaticallyDeleted(record: ModuleFullConfigRow) {
     return Boolean(record.task_id && isCoveredByConfiguredAncestor(record))
   }
-  function isDeletedRow(record: any) {
+  function isDeletedRow(record: ModuleFullConfigRow) {
     return Boolean(record.pending_delete || isAutomaticallyDeleted(record))
   }
-  function isCoveredRow(record: any) {
+  function isCoveredRow(record: ModuleFullConfigRow) {
     return Boolean(!record.task_id && isCoveredByConfiguredAncestor(record))
   }
-  function isReadOnlyRow(record: any) {
+  function isReadOnlyRow(record: ModuleFullConfigRow) {
     return isDeletedRow(record) || isCoveredRow(record)
   }
-  function matchesModuleFilter(moduleId: number) {
+  function matchesModuleFilter(moduleId: number | null) {
     if (moduleFilter.value == null) return true
     const targetId = Number(moduleFilter.value)
     return Number(moduleId) === targetId || ancestorIds(moduleId).has(targetId)
   }
-  function normalizeNumberArray(value: any): number[] {
+  function normalizeNumberArray(value: unknown): number[] {
     if (!Array.isArray(value)) return []
     return [...new Set(value.map(Number).filter(Number.isInteger))]
   }
 
-  function normalizeStringArray(value: any): string[] {
+  function normalizeStringArray(value: unknown): string[] {
     if (!Array.isArray(value)) return []
     return [...new Set(value.map(String).filter(Boolean))]
   }
 
-  function hasIntersection(left: any[], right: any[]) {
+  function hasIntersection(left: unknown[], right: unknown[]) {
     const values = new Set(left || [])
     return (right || []).some((item) => values.has(item))
   }
 
-  function hasNumberIntersection(left: any[], right: any[]) {
+  function hasNumberIntersection(left: unknown, right: unknown) {
     return hasIntersection(normalizeNumberArray(left), normalizeNumberArray(right))
   }
 
@@ -792,15 +875,15 @@
     const hasProduction = values.includes(2)
     const hasNonProduction = values.some((value) => value !== 2)
     if (hasProduction && hasNonProduction) return sceneOptions.value
-    return sceneOptions.value.filter((item: any) => {
+    return sceneOptions.value.filter((item: ApiOption) => {
       const scene = String(item.value)
       if (hasProduction) return productionScenes.includes(scene)
       return scene !== 'stability_monitoring'
     })
   }
-  function clearInvalidScene(record: any) {
+  function clearInvalidScene(record: ModuleFullConfigRow) {
     const allowed = new Set(
-      scenesForEnvironments(record.test_envs).map((item: any) => String(item.value))
+      scenesForEnvironments(record.test_envs).map((item: ApiOption) => String(item.value))
     )
     record.execution_scenes = normalizeStringArray(record.execution_scenes).filter((scene) =>
       allowed.has(scene)
@@ -808,7 +891,7 @@
   }
   function clearInvalidBatchScenes() {
     const allowed = new Set(
-      scenesForEnvironments(batchForm.value.test_envs).map((item: any) => String(item.value))
+      scenesForEnvironments(batchForm.value.test_envs).map((item: ApiOption) => String(item.value))
     )
     batchForm.value.execution_scenes = batchForm.value.execution_scenes.filter((scene) =>
       allowed.has(scene)
@@ -862,22 +945,22 @@
   function confirmBatchCreate() {
     return doBatchCreate()
   }
-  function supportsApi(record: any) {
+  function supportsApi(record: ModuleFullConfigRow) {
     const caseTypes = normalizeNumberArray(record.case_types)
     return !caseTypes.length || caseTypes.includes(1)
   }
-  function clearUnavailableApiConcurrency(record: any) {
+  function clearUnavailableApiConcurrency(record: ModuleFullConfigRow) {
     if (!supportsApi(record)) record.api_concurrency_limit = null
   }
-  function onEnvironmentChange(record: any) {
+  function onEnvironmentChange(record: ModuleFullConfigRow) {
     clearInvalidScene(record)
     scheduleSave(record)
   }
-  function onCaseTypeChange(record: any) {
+  function onCaseTypeChange(record: ModuleFullConfigRow) {
     clearUnavailableApiConcurrency(record)
     scheduleSave(record)
   }
-  function scheduleSave(record: any) {
+  function scheduleSave(record: ModuleFullConfigRow) {
     if (!record.task_id || isReadOnlyRow(record)) return
     if (record.realtime_saving) {
       record.realtime_save_pending = true
@@ -893,7 +976,7 @@
       }, 350)
     )
   }
-  async function saveExistingRow(record: any) {
+  async function saveExistingRow(record: ModuleFullConfigRow) {
     if (!record.task_id || record.saved_signature === rowSignature(record)) return
     if (record.realtime_saving) {
       record.realtime_save_pending = true
@@ -936,14 +1019,14 @@
       }
     }
   }
-  function addRule(record: any) {
+  function addRule(record: ModuleFullConfigRow) {
     batchForm.value = {
       ...defaultBatchForm(),
       module_ids: [Number(record.module_id)],
     }
     batchVisible.value = true
   }
-  function deleteSavedRow(record: any) {
+  function deleteSavedRow(record: ModuleFullConfigRow) {
     if (!record.task_id) return
     Modal.confirm({
       title: '删除任务组',
@@ -980,7 +1063,7 @@
   function applyFilters() {
     pagination.page = 1
   }
-  function missingRequiredFields(item: any) {
+  function missingRequiredFields(item: ModuleFullConfigRow) {
     const fields = []
     if (!item.name?.trim()) fields.push('任务名称')
     if (!item.module_id) fields.push('模块')

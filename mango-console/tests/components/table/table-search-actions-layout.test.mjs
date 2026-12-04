@@ -73,6 +73,16 @@ test('API case search receives shared actions from the navigation workbench', ()
   assert.match(headerSource, /showDefaultSearchActions/)
 })
 
+test('API info keeps ID first and contains the final case-count range in one search cell', () => {
+  const config = read('src/views/apitest/info/config.ts')
+  assert.match(config, /label: 'ID'/)
+  assert.ok(infoFiltersSource.indexOf('v-for="item of items"') < infoFiltersSource.indexOf('label="绑定Case数"'))
+  assert.match(infoFiltersSource, /mango-api-info-count-range mango-table-filter-range/)
+  assert.match(infoFiltersSource, /grid-template-columns:\s*minmax\(0, 1fr\) auto minmax\(0, 1fr\)/)
+  assert.match(headerSource, /mango-table-filter-range \.arco-input-number/)
+  assert.match(headerSource, /mango-table-filter-range \.arco-input-wrapper\)[^{]*\{[^}]*width:\s*100%\s*!important;[^}]*min-width:\s*0\s*!important;/s)
+})
+
 test('all project navigation pages receive the shared search actions', () => {
   const navigationPages = collectVueFiles('src/views').filter((file) => {
     const source = read(file)

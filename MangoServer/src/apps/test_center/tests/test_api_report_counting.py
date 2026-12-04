@@ -23,11 +23,11 @@ class ApiReportCountingTests(SimpleTestCase):
                                case_sum=4 if by_scenario else 1, success=0, fail=0, warning=0,
                                summary_data={'children': None, 'meta': {'api_count_by_scenario': by_scenario}})
 
-    def test_registered_configuration_is_default_on_in_report_delivery(self):
+    def test_registered_configuration_is_default_off_in_api_settings(self):
         config = next(item for item in SYSTEM_CONFIG_REGISTRY if item.key == 'API_REPORT_COUNT_BY_SCENARIO')
-        self.assertIs(config.default_value, True)
-        self.assertEqual(config.group, 'report_delivery')
-        self.assertIs(TestSuite._meta.get_field('api_count_by_scenario').default, True)
+        self.assertIs(config.default_value, False)
+        self.assertEqual(config.group, 'api')
+        self.assertIs(TestSuite._meta.get_field('api_count_by_scenario').default, False)
 
     def test_report_snapshots_configuration_once_at_creation(self):
         with patch('src.apps.test_center.services.reporting.test_suite.create.SystemConfigService.get', return_value=False) as config, \
@@ -40,7 +40,7 @@ class ApiReportCountingTests(SimpleTestCase):
             )
             config.return_value = True
             self.assertIs(suite.api_count_by_scenario, False)
-            config.assert_called_once_with('API_REPORT_COUNT_BY_SCENARIO', default=True)
+            config.assert_called_once_with('API_REPORT_COUNT_BY_SCENARIO', default=False)
 
     def test_two_parameter_groups_times_four_scenarios_yields_eight_or_two(self):
         for mode, expected in ((True, 8), (False, 2)):
@@ -51,8 +51,11 @@ class ApiReportCountingTests(SimpleTestCase):
             with self.subTest(mode=mode), \
                     patch('src.apps.task_center.services.execution.add_tasks.ApiCase.objects.get', return_value=case), \
                     patch.object(TestCounter, 'case_api', return_value=4), \
+                    patch('src.apps.auto_api.selectors.test_points.ApiTestPointSelector.ids', return_value=[11, 12, 13, 14]), \
+                    patch('src.apps.auto_api.services.api_case.dispatch_eligibility.ApiDispatchEligibilityService.lock_case'), \
+                    patch('src.apps.test_center.services.reporting.test_suite.unstarted_detail.UnstartedDetailService.invalid', return_value=False), \
                     patch('src.apps.test_center.services.reporting.test_suite.create.TestSuiteDetails.objects.create') as create:
-                add.add_test_suite_details(9, TestCaseTypeEnum.API)
+                add.add_test_suite_details.__wrapped__(add, 9, TestCaseTypeEnum.API)
                 self.assertEqual(create.call_count, 2)
                 self.assertEqual(sum(call.kwargs['case_sum'] for call in create.call_args_list), expected)
                 self.assertTrue(all(call.kwargs['summary_data']['meta']['api_count_by_scenario'] is mode
@@ -144,6 +147,8 @@ class ApiReportCountingTests(SimpleTestCase):
         detail = self.detail(False, TaskEnum.FAIL.value)
         detail.save = Mock()
         with patch('src.apps.test_center.services.reporting.test_suite.retry.TestSuiteDetails.objects') as details, \
+                patch('src.apps.test_center.services.reporting.test_suite.retry.TestSuite.objects') as suites, \
+                patch('src.apps.test_center.services.reporting.test_suite.unstarted_detail.UnstartedDetailService.delete_locked', return_value=False), \
                 patch.object(TestSuiteRetryService, 'ensure_infrastructure_reviewed'), \
                 patch.object(TestSuiteRetryService, 'ensure_retry_supported'), \
                 patch.object(TestSuiteRetryService, 'refresh_current_api_release'), \
@@ -151,6 +156,8 @@ class ApiReportCountingTests(SimpleTestCase):
                 patch('src.apps.system.services.configuration.system_config.SystemConfigService.get',
                       side_effect=AssertionError('重试不能重新读取全局统计配置')):
             details.select_for_update.return_value.get.return_value = detail
+            details.filter.return_value.values_list.return_value.get.return_value = 1
+            suites.select_for_update.return_value.get.return_value = SimpleNamespace(id=1)
             TestSuiteRetryService.retry_detail.__wrapped__(TestSuiteRetryService, detail.id)
         self.assertEqual(detail.case_sum, 1)
         self.assertIs(detail.summary_data['meta']['api_count_by_scenario'], False)

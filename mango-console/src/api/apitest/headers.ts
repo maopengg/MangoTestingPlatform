@@ -1,14 +1,18 @@
-import { deleted, get, post, put } from '@/api/http'
+import { deleted, get, post, put, type Response } from '@/api/http'
+import type {
+  ApiConfigurationReferenceCase, ApiHeaderCreate, ApiHeaderId, ApiHeaderQuery,
+  ApiHeaderRow, ApiHeaderSaved, ApiHeaderUpdate,
+} from './header-types'
 
-export function getApiHeaderReferenceCounts(ids: Array<string | number>) {
-  return get({ url: '/api/headers/reference-counts', data: () => ({ ids: ids.join(',') }) })
+export function getApiHeaderReferenceCounts(ids: ApiHeaderId[]): Promise<Response<Record<string, number>>> {
+  return get<Record<string, number>>({ url: '/api/headers/reference-counts', data: () => ({ ids: ids.join(',') }) })
 }
-export function getApiHeaderReferenceCases(id: string | number, page = 1, pageSize = 20) {
-  return get({ url: '/api/headers/reference-cases', data: () => ({ id, page, pageSize }) })
+export function getApiHeaderReferenceCases(id: ApiHeaderId, page = 1, pageSize = 20): Promise<Response<ApiConfigurationReferenceCase[]>> {
+  return get<ApiConfigurationReferenceCase[]>({ url: '/api/headers/reference-cases', data: () => ({ id, page, pageSize }) })
 }
 
-export function getApiHeaders(data: object) {
-  return get({
+export function getApiHeaders(data: ApiHeaderQuery): Promise<Response<ApiHeaderRow[]>> {
+  return get<ApiHeaderRow[]>({
     url: '/api/headers',
     data: () => {
       return data
@@ -16,8 +20,8 @@ export function getApiHeaders(data: object) {
   })
 }
 
-export function postApiHeaders(data: object) {
-  return post({
+export function postApiHeaders(data: ApiHeaderCreate): Promise<Response<ApiHeaderSaved>> {
+  return post<ApiHeaderSaved>({
     url: '/api/headers',
     data: () => {
       return data
@@ -25,32 +29,20 @@ export function postApiHeaders(data: object) {
   })
 }
 
-export function putApiHeaders(data: object) {
-  return put({ url: '/api/headers',
+export function putApiHeaders(data: ApiHeaderUpdate): Promise<Response<ApiHeaderSaved>> {
+  return put<ApiHeaderSaved>({ url: '/api/headers',
     data: () => {
       return data
     },
   })
 }
 
-export function deleteApiHeaders(id: number | string[] | number[]) {
-  return deleted({
+export function deleteApiHeaders(id: number | string[] | number[]): Promise<Response<null>> {
+  return deleted<null>({
     url: '/api/headers',
     data: () => {
       return {
         id: id,
-      }
-    },
-  })
-}
-
-export function putApiHeadersPutStatus(id: number, status: number) {
-  return put({
-    url: '/api/headers/status',
-    data: () => {
-      return {
-        id: id,
-        status: status,
       }
     },
   })

@@ -5,16 +5,16 @@ import { TableColumnData } from '@arco-design/web-vue/es/table/interface'
 
 type TableColumnPops = TableColumnData & { key: string | number }
 
-interface Table {
-  dataList: Array<any>
+interface Table<Row extends object> {
+  dataList: Row[]
   bordered: Ref<boolean>
   striped: Ref<boolean>
   tableLoading: Ref<boolean>
   tableHeaderRef: Ref<TableHeaderType | null>
   tableFooterRef: Ref<TableFooterType | null>
   tableHeight: Ref<number>
-  handleSuccess: (res: any) => Promise<any>
-  useTableColumn: (columns: TableColumnPops[], options: TableColumnPops) => Array<any>
+  handleSuccess: (res: { data?: Row[] }) => Promise<Row[]>
+  useTableColumn: (columns: TableColumnPops[], options: TableColumnPops) => TableColumnPops[]
   indexColumn: {
     title: string
     key: string
@@ -23,38 +23,15 @@ interface Table {
   }
 }
 
-// export const useTableHeight = async function (currentIns: any): Promise<number> {
-//   return new Promise((resolve) => {
-//     setTimeout(() => {
-//       const clientHeight =
-//         document.querySelector('.main-section')?.getBoundingClientRect().height || 0
-//       const tableHeaderHeight =
-//         document.querySelector('.arco-table-header')?.getBoundingClientRect().height || 41
-//       if (currentIns) {
-//         let tempHeight = tableHeaderHeight
-//         if (currentIns.refs.tableHeaderRef) {
-//           const header = (currentIns.refs as any).tableHeaderRef.$el
-//           tempHeight += header.clientHeight
-//         }
-//         if (currentIns.refs.tableFooterRef) {
-//           tempHeight += 56
-//         }
-//         resolve(clientHeight - tempHeight)
-//       }
-//       resolve(150)
-//     }, 500)
-//   })
-// }
-
-export const useTable = function (): Table {
-  const dataList = shallowReactive([]) as Array<any>
+export const useTable = function <Row extends object = Record<string, unknown>>(): Table<Row> {
+  const dataList = shallowReactive<Row[]>([])
   const tableHeaderRef = ref<TableHeaderType | null>(null)
   const tableFooterRef = ref<TableFooterType | null>(null)
   const tableHeight = ref(200)
   const bordered = ref(false)
   const striped = ref(false)
   const tableLoading = ref(true)
-  const handleSuccess = ({ data = [] }): Promise<any> => {
+  const handleSuccess = ({ data = [] }: { data?: Row[] }): Promise<Row[]> => {
     tableLoading.value = false
     dataList.length = 0
     dataList.push(...data)
@@ -96,7 +73,7 @@ export const useRowSelection = function () {
 export const useTableColumn = function (
   columns: TableColumnPops[],
   options: TableColumnPops = { dataIndex: '', key: '', align: 'center' }
-): any {
+): TableColumnPops[] {
   return columns.map((it) => {
     return {
       ...options,

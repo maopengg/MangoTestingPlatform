@@ -1,6 +1,7 @@
 import type { App, ComponentPublicInstance } from 'vue'
 import { baseURL } from '@/api/axios.config'
 import { isApiBusinessError } from '@/api/errors'
+import type { FrontendErrorReport } from '@/api/system/operations/error-record'
 import { useUserStoreContext } from '@/store/modules/user'
 
 const REPORT_INTERVAL = 60_000
@@ -73,7 +74,7 @@ export async function reportFrontendError(error: unknown, operation: string) {
         exception_type: normalized.exceptionType,
         message: normalized.message,
         traceback: normalized.traceback,
-      }),
+      } satisfies FrontendErrorReport),
       keepalive: true,
     })
   } catch {

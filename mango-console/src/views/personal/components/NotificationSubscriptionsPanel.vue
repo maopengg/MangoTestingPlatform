@@ -28,12 +28,11 @@
   import { useRoute } from 'vue-router'
   import { Message } from '@arco-design/web-vue'
   import useUserStore from '@/store/modules/user'
-  import { getNotificationSubscriptions } from '@/api/user/notification-subscriptions'
+  import { getNotificationSubscriptions, type NotificationSubscription } from '@/api/user/notification-subscriptions'
   import { updateUserConfig } from '@/api/user/user'
   import { reportLoadError } from '@/utils/request/load-error'
   import { successResponse } from '../records'
   import { readNotificationSubscriptions, subscriptionDisabledKeys } from '../notification-subscriptions'
-  import type { NotificationSubscription } from '../notification-subscriptions'
   import { notificationSubscriptionColumns, notificationSubscriptionScrollX } from '../config'
 
   const user = useUserStore(), route = useRoute()

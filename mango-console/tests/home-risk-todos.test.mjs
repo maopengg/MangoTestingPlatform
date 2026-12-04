@@ -22,6 +22,11 @@ test('平台受阻待办跳转对应报告而非数据工厂', async t => {
   await p.goToSource({ ...todo(), source_type: 7, source_id: '2071505428254720' })
   assert.deepEqual(p.pushes[0], { path: '/report/system/details', query: { id: '2071505428254720' } })
 })
+test('API资源清理待办跳转原Case而非预发布筛选', async t => {
+  const p = panel(); t.after(p.close); await p.mount(); await flush()
+  await p.goToSource({ ...todo(), source_type: 6, event_type: 11, source_id: 847 })
+  assert.deepEqual(p.pushes[0], { path: '/apitest/case/details', query: { id: '847' } })
+})
 function panel(api = {}) {
   const hooks = { mount: [], activate: [], deactivate: [], unmount: [] }, timers = new Map(), listeners = new Set(), reads = [], writes = [], dialogs = [], messages = [], pushes = [], badges = []
   let timerId = 0

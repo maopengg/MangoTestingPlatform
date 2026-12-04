@@ -29,12 +29,13 @@ export default ({ options, store }: PiniaPluginContext) => {
     presist.option!.key = key
     const storage = presist.option?.storage || 'local'
     presist.option!.storage = storage
+    const storageApi = storage === 'session' ? window.sessionStorage : window.localStorage
 
     // 恢复状态
     if (presist.resetToState) {
       if (typeof presist.resetToState === 'boolean') {
         try {
-          const json = (window as any)[presist.option?.storage + 'Storage'].getItem(
+          const json = storageApi.getItem(
             presist.option?.key
           )
           if (json) {
@@ -42,7 +43,7 @@ export default ({ options, store }: PiniaPluginContext) => {
           }
         } catch (error) {
           console.error(`恢复 ${store.$id} 状态失败，已清理本地缓存`, error)
-          ;(window as any)[storage + 'Storage'].removeItem(key)
+          storageApi.removeItem(key)
         }
       } else if (typeof presist.resetToState === 'function') {
         presist.resetToState.call(presist, store)
@@ -64,7 +65,7 @@ export default ({ options, store }: PiniaPluginContext) => {
               }
             })
           }
-          ;(window as any)[storage + 'Storage'].setItem(key, JSON.stringify(toPersistObj))
+          storageApi.setItem(key, JSON.stringify(toPersistObj))
         } catch (error) {
           console.error(`持久化 ${store.$id} 状态失败`, error)
         }

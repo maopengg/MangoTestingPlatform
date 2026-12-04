@@ -2424,7 +2424,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     const promise = Promise.resolve().then(async () => {
       try {
         if (!current()) return
-        const response: unknown = await getAutomationEffectivenessOverview(params, true)
+        const response = await getAutomationEffectivenessOverview(params, true)
         if (!current()) return
         const evidence = effectivenessPayload(response)
         Object.assign(overview, normalizeEffectivenessOverview(evidence))

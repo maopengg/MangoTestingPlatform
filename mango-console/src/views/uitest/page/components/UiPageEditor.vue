@@ -93,12 +93,13 @@ import { requestFailureMessage } from '@/utils/request/load-error'
     const valid = scope.capture(),
       version = session,
       current = () => valid() && version === session && visible.value
-    const isAdd = editingId.value === null
     saving.value = true
     emit('busy-change', true)
     error.value = ''
     try {
-      pageResponse(await (isAdd ? postUiPage(payload) : putUiPage(payload)))
+      pageResponse(await (payload.id === undefined
+        ? postUiPage(payload)
+        : putUiPage({ ...payload, id: payload.id })))
       if (!current()) return false
       Message.success('保存成功')
       close()

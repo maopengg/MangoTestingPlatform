@@ -324,7 +324,6 @@ import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
     GraderBinding,
     GraderCatalogEntry,
     GradingPreview,
-    ResultPage,
   } from '../types'
   const props = defineProps<{
     caseId: number
@@ -502,7 +501,7 @@ import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
       const caseId = props.caseId
       const responses = await Promise.allSettled(
         missing.map(async (item) => {
-          const response: { data?: ItemResult } = await getCaseExecutionItem(
+          const response = await getCaseExecutionItem(
             caseId,
             execution,
             item.id
@@ -555,7 +554,7 @@ import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
       recordError.value = false
     }
     try {
-      const response: { data?: ExecutionRecord | null } = id
+      const response = id
         ? await runLoadRequest(silent, () => getCaseExecution(caseId, id))
         : await runLoadRequest(silent, () => getLatestCaseExecution(caseId, environment ? Number(environment) : undefined))
       if (!scope.current(version) || request !== generation || (context && !context.isCurrent()))
@@ -607,7 +606,7 @@ import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
       itemsError.value = false
     }
     try {
-      const response: ResultPage<ItemResult> = await runLoadRequest(silent, () => getCaseExecutionItems(props.caseId, id, {
+      const response = await runLoadRequest(silent, () => getCaseExecutionItems(props.caseId, id, {
         page: itemPagination.page,
         pageSize: itemPagination.pageSize,
         verdict__in: verdictFilter.value.length ? verdictFilter.value.join(',') : undefined,
@@ -640,7 +639,7 @@ import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
     historyLoading.value = true
     historyError.value = false
     try {
-      const response: ResultPage<ExecutionRecord> = await getCaseExecutions(caseId, {
+      const response = await getCaseExecutions(caseId, {
         page: 1,
         pageSize: 20,
         test_env: environment || undefined,
@@ -653,7 +652,7 @@ import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
         !historyRows.value.some((item) => item.id === props.executionId)
       ) {
         try {
-          const selected: { data?: ExecutionRecord } = await getCaseExecution(
+          const selected = await getCaseExecution(
             caseId,
             props.executionId
           )
@@ -728,7 +727,7 @@ import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
     const key = retryKeys.get(retryScope)!
     retrying.value = true
     try {
-      const response: { data: { id: number } } = await retryCaseExecution(caseId, execution, key)
+      const response = await retryCaseExecution(caseId, execution, key)
       if (retryKeys.get(retryScope) === key) retryKeys.delete(retryScope)
       if (!scope.current(version) || record.value?.id !== execution) return false
       Message.success('已提交失败子集重试')

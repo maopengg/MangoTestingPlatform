@@ -242,7 +242,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     createCaseLibraryColumns,
     mergeLibraryGridColumns,
   } from './config'
-  import type { LibraryGridPreferences } from './config'
+  import type { FunctionalGridViewColumn } from '@/api/functional-test/types'
   import { useCaseLibraryList } from './composables/useCaseLibraryList'
   import { useCaseInlineSave } from './composables/useCaseInlineSave'
   import { useCaseSpreadsheet } from './composables/useCaseSpreadsheet'
@@ -302,7 +302,7 @@ import { reportLoadError } from '@/utils/request/load-error'
   let viewWrite: Promise<void> | null = null
   let pendingView: {
     identity: string
-    columns: Array<Pick<FunctionalGridColumn, 'field' | 'visible' | 'width'>>
+    columns: Array<Pick<FunctionalGridViewColumn, 'field' | 'visible' | 'width'>>
   } | null = null
 
   const selectedPersistedRows = computed(() => selectedRows.value.filter(isPersistedCaseRow))
@@ -667,7 +667,7 @@ import { reportLoadError } from '@/utils/request/load-error'
         }))
         return
       }
-      const views: Array<{ is_default: boolean; config?: LibraryGridPreferences }> = view.data ?? []
+      const views = view.data ?? []
       const merged = mergeLibraryGridColumns(
         defaults,
         views.find((item) => item.is_default)?.config ?? {}

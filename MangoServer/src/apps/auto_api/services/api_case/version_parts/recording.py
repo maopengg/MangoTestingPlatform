@@ -379,6 +379,8 @@ class ApiCaseRevisionRecordingMixin:
         if updated != 1:
             raise AutoApiError(API_VERSION_VERSION_INVALID)
         release.refresh_from_db()
+        from src.apps.test_center.services.reporting.test_suite.unstarted_detail import UnstartedDetailService
+        UnstartedDetailService.prune_case_locked(case_id)
         return release
 
     @classmethod

@@ -41,8 +41,8 @@
 </template>
 <script setup lang="ts">
   import { computed } from 'vue'
-  import type { TestTargetConfig } from '../target-config'
-  const props = defineProps<{ value?: string | null; config?: TestTargetConfig | null }>()
+  import type { TestTargetConfig } from '@/api/system/resources/test-object'
+  const props = defineProps<{ value?: string | null; config?: Partial<TestTargetConfig> | null }>()
   const defaultAddress = computed(() => props.value || props.config?.default || '未设置')
   const entries = computed(() => Object.entries(props.config?.mapping || {}))
 </script>

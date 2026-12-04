@@ -1,12 +1,19 @@
-import { deleted, get, post, put } from '@/api/http'
+import { get, post } from '@/api/http'
 import request from '@/api/axios.config'
+import type {
+  ReportApiExportRequest, ReportApiExportTask, ReportDispositionRequest, ReportExecutionCapacity,
+  ReportRetryAllQuery, ReportRetryAllResult, ReportTraceQuery, ReportTraceResult, TestSuiteDetailQuery,
+  TestSuiteDetailRecord, TestSuiteDetailResult, TestSuiteDetailShareQuery, TestSuiteFailureReasons,
+  TestSuiteResultOption, TestSuiteSummary,
+} from './test-suite-detail-types'
+import type { TestSuiteFilters, TestSuiteOverview } from './test-suite-types'
 
-export function updateReportDisposition(id: number | string, data: { is_excluded: boolean; failure_reason: string; failure_description: string }) {
-  return post({ url: 'test/suite/details/disposition', data: () => ({ id, ...data }) })
+export function updateReportDisposition(id: number | string, data: ReportDispositionRequest) {
+  return post<ReportDispositionRequest>({ url: 'test/suite/details/disposition', data: () => ({ id, ...data }) })
 }
 
-export function getSystemTestSuiteDetails(data: object) {
-  return get({
+export function getSystemTestSuiteDetails(data: TestSuiteDetailQuery) {
+  return get<TestSuiteDetailRecord[]>({
     url: 'system/test/suite/details',
     data: () => {
       return data
@@ -14,44 +21,15 @@ export function getSystemTestSuiteDetails(data: object) {
   })
 }
 
-export function postSystemTestSuiteDetails(data: object) {
-  return post({
-    url: 'system/test/suite/details',
-    data: () => {
-      return data
-    },
-  })
-}
-
-export function putSystemTestSuiteDetails(data: object) {
-  return put({
-    url: 'system/test/suite/details',
-    data: () => {
-      return data
-    },
-  })
-}
-
-export function deleteSystemTestSuiteDetails(id: number | string[] | number[]) {
-  return deleted({
-    url: 'system/test/suite/details',
-    data: () => {
-      return {
-        id: id,
-      }
-    },
-  })
-}
-
-export function getSystemTestSuiteDetailsReport(data: Record<string, any> = {}) {
-  return get({
+export function getSystemTestSuiteDetailsReport(data: TestSuiteFilters = {}) {
+  return get<TestSuiteOverview>({
     url: 'system/test/suite/details/report',
     data: () => data,
   })
 }
 
 export function getSystemTestSuiteDetailsExecutionOptions() {
-  return get({
+  return get<ReportExecutionCapacity>({
     url: 'system/test/suite/details/execution/options',
     data: () => ({}),
   })
@@ -63,10 +41,10 @@ export function getSystemTestSuiteDetailsAllRetry(
   apiConcurrencyLimit?: number | null,
   confirmInfrastructureRetry = false
 ) {
-  return get({
+  return get<ReportRetryAllResult>({
     url: 'system/test/suite/details/all/retry',
     data: () => {
-      const params: Record<string, any> = {
+      const params: ReportRetryAllQuery = {
         test_suite_id: test_suite_id,
         test_env: testEnv,
         confirm_infrastructure_retry: confirmInfrastructureRetry,
@@ -79,7 +57,7 @@ export function getSystemTestSuiteDetailsAllRetry(
   })
 }
 export function getSystemTestSuiteDetailsRetry(id: number | string, confirmInfrastructureRetry = false) {
-  return get({
+  return get<null>({
     url: 'system/test/suite/details/retry',
     data: () => {
       return { id: id, confirm_infrastructure_retry: confirmInfrastructureRetry }
@@ -88,14 +66,14 @@ export function getSystemTestSuiteDetailsRetry(id: number | string, confirmInfra
 }
 
 export function retryFailedReportCases(testSuiteId: number | string, confirmInfrastructureRetry = false) {
-  return post({
+  return post<{ retry_count: number }>({
     url: 'system/test/suite/details/failed/retry',
     data: () => ({ test_suite_id: testSuiteId, confirm_infrastructure_retry: confirmInfrastructureRetry }),
   })
 }
 
 export function getSystemTestSuiteDetailsSummary(test_suite_id: number) {
-  return get({
+  return get<TestSuiteSummary>({
     url: 'system/test/suite/details/summary',
     data: () => {
       return { test_suite_id: test_suite_id }
@@ -103,15 +81,15 @@ export function getSystemTestSuiteDetailsSummary(test_suite_id: number) {
   })
 }
 
-export function getSystemTestSuiteDetailsExecutionTrace(data: object) {
-  return get({
+export function getSystemTestSuiteDetailsExecutionTrace(data: ReportTraceQuery) {
+  return get<ReportTraceResult>({
     url: 'system/test/suite/details/execution-trace',
     data: () => data,
   })
 }
 
-export function getSystemTestSuiteDetailsShare(data: object, silentError = false) {
-  return get({
+export function getSystemTestSuiteDetailsShare(data: TestSuiteDetailShareQuery, silentError = false) {
+  return get<TestSuiteDetailRecord[]>({
     url: 'system/test/suite/details/share',
     silentError,
     data: () => {
@@ -124,10 +102,10 @@ export function getSystemTestSuiteDetailsResultShare(
   testSuiteDetailId: number | string,
   resultId?: number | string | null
 ) {
-  return get({
+  return get<TestSuiteDetailResult | null>({
     url: 'system/test/suite/details/result/share',
     data: () => {
-      const params: Record<string, any> = { test_suite_detail_id: testSuiteDetailId }
+      const params: { test_suite_detail_id: number | string; result_id?: number | string } = { test_suite_detail_id: testSuiteDetailId }
       if (resultId !== null && resultId !== undefined && resultId !== '') {
         params.result_id = resultId
       }
@@ -140,7 +118,7 @@ export function getSystemTestSuiteDetailsResultOptionsShare(
   testSuiteDetailId: number | string,
   limit = 20
 ) {
-  return get({
+  return get<TestSuiteResultOption[]>({
     url: 'system/test/suite/details/result/options/share',
     data: () => {
       return { test_suite_detail_id: testSuiteDetailId, limit }
@@ -149,7 +127,7 @@ export function getSystemTestSuiteDetailsResultOptionsShare(
 }
 
 export function getSystemTestSuiteDetailsSummaryShare(test_suite_id: number | string, silentError = false) {
-  return get({
+  return get<TestSuiteSummary>({
     url: 'system/test/suite/details/summary/share',
     silentError,
     data: () => {
@@ -159,7 +137,7 @@ export function getSystemTestSuiteDetailsSummaryShare(test_suite_id: number | st
 }
 
 export function getSystemTestSuiteDetailsFailureReasonsShare(test_suite_id: number | string, silentError = false) {
-  return get({
+  return get<TestSuiteFailureReasons>({
     url: 'system/test/suite/details/failure-reasons/share',
     silentError,
     data: () => {
@@ -168,22 +146,22 @@ export function getSystemTestSuiteDetailsFailureReasonsShare(test_suite_id: numb
   })
 }
 
-export function postSystemTestSuiteDetailsApiExport(data: object) {
-  return post({
+export function postSystemTestSuiteDetailsApiExport(data: ReportApiExportRequest) {
+  return post<ReportApiExportTask>({
     url: 'system/test/suite/details/api/export',
     data: () => data,
   })
 }
 
 export function getSystemTestSuiteDetailsApiExportStatus(task_id: string) {
-  return get({
+  return get<ReportApiExportTask>({
     url: 'system/test/suite/details/api/export/status',
     data: () => ({ task_id }),
   })
 }
 
-export function downloadSystemTestSuiteDetailsApiExport(task_id: string) {
-  return request.get('system/test/suite/details/api/export/download', {
+export function downloadSystemTestSuiteDetailsApiExport(task_id: string): Promise<import('axios').AxiosResponse<Blob>> {
+  return request.get<Blob>('system/test/suite/details/api/export/download', {
     params: { task_id },
     responseType: 'blob',
   })

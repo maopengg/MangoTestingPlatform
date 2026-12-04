@@ -1,4 +1,5 @@
 import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
+import type { AssertionGroupTestOutcome, GroupedAssertionTestRequest } from '@/api/system/operations/system'
 import type {
   AssertionEditorGroup,
   AssertionMethodTypeGroup,
@@ -7,9 +8,7 @@ import type {
   AssertionTestGroupResult,
   AssertionTestItemResult,
 } from '@/types/assertion'
-export interface AssertionTestResult {
-  status: boolean
-  message: string
+export interface AssertionTestResult extends Pick<AssertionGroupTestOutcome, 'status' | 'message'> {
   groups: AssertionTestGroupResult[]
 }
 export function object(value: unknown): Record<string, unknown> {
@@ -127,7 +126,7 @@ export function catalog(value: unknown): AssertionMethodTypeGroup[] {
         : 0
     )
 }
-export function testPayload(groups: AssertionEditorGroup[]) {
+export function testPayload(groups: AssertionEditorGroup[]): GroupedAssertionTestRequest {
   return cloneLosslessJson({
     assertions: groups.map((group) => ({
       name: group.name,
@@ -138,7 +137,7 @@ export function testPayload(groups: AssertionEditorGroup[]) {
 }
 export function testResult(
   value: unknown,
-  request: ReturnType<typeof testPayload>
+  request: GroupedAssertionTestRequest
 ): AssertionTestResult {
   const response = object(value),
     data = object(response.data)

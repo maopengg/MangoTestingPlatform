@@ -11,6 +11,41 @@ from src.apps.user.services.authorization.permission import PermissionMenuServic
 
 
 class ApiCaseConfigurationTests(SimpleTestCase):
+    def test_point_count_uses_only_selected_revision_and_parameter_groups(self):
+        cases = MagicMock()
+        cases.values.return_value = [{'id': 1, 'name': 'Example'}]
+        def payload(flags, groups):
+            return {'api_case': {'parametrize': [{}] * groups}, 'api_case_detailed': [
+                {'api_case_detailed_parameter': [{'is_test_point': flag} for flag in flags]}]}
+        with patch.object(ApiCaseConfigurationSelector, 'scoped_cases', return_value=cases), patch(
+                'src.apps.auto_api.selectors.case_configuration.ApiCaseRelease.objects.filter') as releases, \
+                patch.object(ApiCaseConfigurationSelector, '_collect_editing') as editing:
+            releases.return_value.order_by.return_value.values.return_value = [
+                {'api_case_id': 1, 'status': 'published', 'revision_id': 2,
+                 'revision__payload': payload([True] * 9, 1)},
+                {'api_case_id': 1, 'status': 'prepublished', 'revision_id': 3,
+                 'revision__payload': payload([True, False, None, True], 3)}]
+            result = ApiCaseConfigurationSelector.collect([1], user=SimpleNamespace(id=1), include_test_points=True)[1]
+        editing.assert_not_called()
+        self.assertEqual(result['test_point_scene_count'], 2)
+        self.assertEqual(result['parametrize_count'], 3)
+        self.assertEqual(result['test_point_count'], 6)
+        self.assertEqual(result['revision_id'], 3)
+
+    def test_summary_opt_in_keeps_old_contract_and_reads_authoritative_switch(self):
+        user = SimpleNamespace(id=1)
+        for enabled in (True, False):
+            request = SimpleNamespace(query_params=QueryDict('case_ids=1&include_test_points=true'),
+                                      user=SimpleNamespace(user_obj=user))
+            with patch('src.apps.system.services.configuration.system_config.SystemConfigService.get', return_value=enabled), \
+                    patch.object(ApiCaseConfigurationSelector, 'collect', return_value={1: {'id': 1}}) as collect:
+                data = ApiCaseViews().configuration_summary(request).data['data']
+            self.assertEqual(data, {'test_point_counting_enabled': enabled, 'items': [{'id': 1}]})
+            collect.assert_called_once_with([1], user=user, include_test_points=enabled)
+        request.query_params = QueryDict('case_ids=1')
+        with patch.object(ApiCaseConfigurationSelector, 'collect', return_value={1: {'id': 1}}):
+            self.assertEqual(ApiCaseViews().configuration_summary(request).data['data'], [{'id': 1}])
+
     def test_single_configuration_filter_batches_and_combines_choices_with_and(self):
         queryset = MagicMock()
         queryset.order_by.return_value.values_list.return_value.iterator.return_value = iter(range(1, 206))
@@ -44,14 +79,14 @@ class ApiCaseConfigurationTests(SimpleTestCase):
         self.assertEqual(query.validated_data['execution_configuration'], ['has_sql', 'no_data_factory'])
         self.assertFalse(ApiCaseConfigurationFilterQuery(data={'execution_configuration': ['unknown']}).is_valid())
 
-    def collect(self, include_content=False):
+    def collect(self, include_content=False, include_test_points=False):
         cases = MagicMock()
         cases.values.return_value = [
             {'id': 1, 'name': '用例一', 'front_sql': [{'value': 'select 1'}],
-             'posterior_sql': [], 'front_public': [8]},
+             'posterior_sql': [], 'front_public': [8], 'parametrize': [{}, {}]},
             {'id': 2, 'name': '无配置', 'front_sql': [], 'posterior_sql': [], 'front_public': []},
         ]
-        parameter = {'id': 11, 'name': '正常场景', 'case_detailed__case_id': 1,
+        parameter = {'id': 11, 'name': '正常场景', 'case_detailed__case_id': 1, 'is_test_point': True,
                      'case_detailed__case_sort': 1, 'case_detailed__api_info__name': '查询接口',
                      'front_sql': [], 'posterior_sql': [{'value': 'delete from example_table'}],
                      'ass_sql': [{'actual': 'select count(*) from example_table'}]}
@@ -70,10 +105,21 @@ class ApiCaseConfigurationTests(SimpleTestCase):
             public.return_value.values.return_value = [{'id': 8, 'status': 1}]
             releases.return_value.order_by.return_value.values.return_value = []
             factory.return_value.filter.return_value.order_by.return_value.values.return_value = factories
-            result = ApiCaseConfigurationSelector.collect([1, 2], user=SimpleNamespace(id=7), include_content=include_content)
+            result = ApiCaseConfigurationSelector.collect([1, 2], user=SimpleNamespace(id=7),
+                include_content=include_content, include_test_points=include_test_points)
             params.assert_called_once()
             factory.assert_called_once()
+            selected_fields = params.return_value.order_by.return_value.values.call_args.args
+            self.assertEqual('is_test_point' in selected_fields, include_test_points)
             return result
+
+    def test_editing_count_reuses_parameter_batch_and_keeps_real_zero(self):
+        result = self.collect(include_test_points=True)
+        self.assertEqual(result[1]['test_point_scene_count'], 1)
+        self.assertEqual(result[1]['test_point_count'], 2)
+        self.assertEqual(result[2]['test_point_count'], 1)
+        self.assertEqual(result[2]['parametrize_count'], 1)
+        self.assertEqual(ApiCaseConfigurationSelector.test_point_counts(0, [{}, {}, {}])['test_point_count'], 3)
 
     def test_configuration_follows_active_publication_state_and_never_falls_back_to_editing(self):
         cases = MagicMock()
@@ -168,12 +214,12 @@ class ApiCaseConfigurationTests(SimpleTestCase):
                                       query_params=QueryDict(), user=SimpleNamespace(user_obj=SimpleNamespace(id=7)))
             with (
                 patch.object(PermissionMenuService, 'is_effective_super_admin', return_value=False),
-                patch.object(PermissionMenuService, 'permission_keys_for_user', return_value={required}),
+                patch('src.apps.user.middleware.permission.EndpointPermissionService.allows', return_value=True),
             ):
                 self.assertTrue(MenuActionPermission().has_permission(request, view))
             with (
                 patch.object(PermissionMenuService, 'is_effective_super_admin', return_value=False),
-                patch.object(PermissionMenuService, 'permission_keys_for_user', return_value={'index.home'}),
+                patch('src.apps.user.middleware.permission.EndpointPermissionService.allows', return_value=False),
             ):
                 self.assertFalse(MenuActionPermission().has_permission(request, view))
 
