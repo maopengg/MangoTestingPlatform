@@ -193,6 +193,7 @@ class ApiExecutionResponse(StrictSchema):
     url: str | None = None
     response_mode: str = ApiProtocolTypeEnum.HTTP.value
     request_protocol_type: str | None = None
+    request_method: str | None = None
     request_body_type: str | None = None
     request_headers: dict | None = None
     request_params: dict | list | str | None = None

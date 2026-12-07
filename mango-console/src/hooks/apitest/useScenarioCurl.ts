@@ -31,6 +31,7 @@ function quote(value: unknown) {
 }
 
 interface ScenarioCurlItem {
+  requireRecordedMethod?: boolean
   result_data?: {
     request?: Record<string, unknown>
     response?: Record<string, unknown>
@@ -55,6 +56,9 @@ function getRequestData(item: ScenarioCurlItem) {
 
 function buildCurl(item: ScenarioCurlItem) {
   const { request, response, params, body, files } = getRequestData(item)
+  if (item.requireRecordedMethod && !request.method && !response.request_method && !item.method) {
+    throw new Error('该历史结果未记录请求方法，无法准确生成 cURL，请重新执行接口后复制')
+  }
   const method = String(
     request.method || response.request_method || item?.method || 'GET'
   ).toUpperCase()

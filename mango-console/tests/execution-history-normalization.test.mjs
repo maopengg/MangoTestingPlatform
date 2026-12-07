@@ -229,6 +229,51 @@ test('api case compatibility overrides target with exact caseId while retaining 
   h.dispose()
 })
 
+test('独立接口历史的平铺协议响应展示完整，不改原始结果或推断 HTTP 成功', async () => {
+  const payload = { name: 'Example API', status: 1, code: 400, time: 0.52,
+    url: 'https://example.com/query', json: { count: 0, enabled: false }, text: '',
+    headers: { 'Content-Type': 'application/json' }, request_headers: { 'X-Example': 'saved' },
+    request_params: { page: 0 }, request_body: { active: false }, cache_all: { sample: 0 },
+    error_msg: 'saved protocol message' }
+  const original = structuredClone(payload)
+  const h = setup({ props: { query: { target_type: 'api_info', target_id: 4831 } },
+    list: async () => response([row(1, 4831, 'api_info')]),
+    detail: async () => response({ ...row(1, 4831, 'api_info'), result_data: payload }) })
+  try {
+    h.open(); await settle()
+    const selected = h.selectedApiResult.value
+    assert.equal(h.detailFailed.value, false)
+    assert.equal(selected.id, 4831)
+    assert.equal(selected.request.url, payload.url)
+    assert.equal(selected.response, payload)
+    assert.deepEqual(selected.cache_data, { sample: 0 })
+    const report = h.load('../../reports/api-report.ts').apiReport(selected)
+    assert.equal(report.response.code, 400)
+    assert.equal(report.response.time, 0.52)
+    assert.equal(report.status, 1)
+    assert.deepEqual(report.response.json, { count: 0, enabled: false })
+    assert.deepEqual(report.response.request_params, { page: 0 })
+    assert.deepEqual(report.response.request_body, { active: false })
+    assert.deepEqual(report.ass, [])
+    assert.deepEqual(payload, original)
+  } finally { h.dispose() }
+})
+
+test('已有嵌套接口历史继续使用保存的请求响应，不替换成外层对象', async () => {
+  const payload = { id: 10, status: 0, request: { method: 'POST', url: 'https://example.com/query' },
+    response: { code: 500, json: false }, ass: [{ status: 0 }], cache_data: { empty: false } }
+  const h = setup({ props: { query: { target_type: 'api_info', target_id: 10 } },
+    list: async () => response([row(1, 10, 'api_info')]),
+    detail: async () => response({ ...row(1, 10, 'api_info'), result_data: payload }) })
+  try {
+    h.open(); await settle()
+    assert.equal(h.selectedApiResult.value.request, payload.request)
+    assert.equal(h.selectedApiResult.value.response, payload.response)
+    assert.deepEqual(h.selectedApiResult.value.ass, [{ status: 0 }])
+    assert.deepEqual(h.selectedApiResult.value.cache_data, { empty: false })
+  } finally { h.dispose() }
+})
+
 test('custom UI/Pytest result slots receive intact evidence without API scenario navigation', async () => {
   for (const target_type of ['pytest_case', 'ui_case']) {
     const payload = target_type === 'pytest_case' ? [{ name: 'test_example', status: 'broken', custom: { value: 0 } }] : { children: [{ status: 0, response: false }] }

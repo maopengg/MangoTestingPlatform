@@ -117,7 +117,7 @@
                 {{ selectedErrorMessage }}
               </a-alert>
               <div v-if="selectedApiResult" class="execution-result-history__report">
-                <ApiTestReport :result-data="selectedApiResult" contained />
+                <ApiTestReport :result-data="selectedApiResult" :kind="selectedDetail.target_type === 'api_info' ? 'api_info' : 'api_case'" contained />
               </div>
               <div v-else class="execution-result-history__empty mango-empty-state">本次执行没有生成测试结果</div>
             </template>
@@ -241,8 +241,21 @@ import { reportLoadError } from '@/utils/request/load-error'
   const directApiResult = computed(() => {
     const resultData = historyObject(selectedDetail.value?.result_data)
     if (!resultData || stepOptions.value.length) return null
+    if (selectedDetail.value?.target_type === 'api_info') {
+      // 独立接口执行保存协议响应本身；Case 场景结果才包含 request/response 外壳。
+      return {
+        ...resultData,
+        id: historyId(resultData.id) ?? selectedDetail.value.target_id,
+        request: historyObject(resultData.request) || {
+          url: resultData.url, method: resultData.request_method,
+        },
+        response: historyObject(resultData.response) || resultData,
+        error_message: resultData.error_message ?? resultData.error_msg,
+        cache_data: resultData.cache_data ?? resultData.cache_all,
+        posterior_skipped_reason: resultData.posterior_skipped_reason ?? resultData.api_info_posterior_skipped_reason,
+      }
+    }
     if (
-      selectedDetail.value?.target_type === 'api_info' ||
       resultData.request ||
       resultData.response ||
       resultData.ass

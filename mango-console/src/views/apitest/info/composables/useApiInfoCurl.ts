@@ -25,11 +25,6 @@ interface ApiInfoCurlBodyConfig {
   files?: Array<{ key?: string; file_name?: string }>
 }
 
-interface ApiTestObjectItem {
-  auto_type?: number
-  value?: string
-}
-
 export function canCopyApiInfoCurl(record: Pick<ApiInfoRecord, 'method' | 'protocol_type'>) {
   return record?.method !== null && record?.method !== undefined && record?.method !== '' &&
     ['http', 'sse'].includes(String(record?.protocol_type || 'http').toLowerCase()) &&
@@ -99,12 +94,21 @@ async function loadUrl(record: ApiInfoRecord, environment: number | string | nul
   const productId = projectProductId(record)
   if (!productId) throw new Error('接口未绑定产品，无法查询测试环境地址')
   const response = await getUserTestObject({ project_product: productId, environment })
-  const objects = (Array.isArray(response.data) ? response.data : []) as ApiTestObjectItem[]
+  const objects = Array.isArray(response.data) ? response.data : []
   const matches = objects.filter((item) => [0, 2].includes(Number(item.auto_type)))
-  if (matches.length !== 1 || !matches[0].value) {
+  if (matches.length !== 1) {
     throw new Error('当前产品和测试环境没有唯一的 API 服务地址')
   }
-  return new URL(path, matches[0].value)
+  const target = matches[0]
+  // 配置复制没有执行缓存；与执行时未命中映射的规则一致，使用默认地址，不能猜测租户分支。
+  const address = target.value || target.target_config?.default
+  if (!address) {
+    if (target.target_config?.selector) {
+      throw new Error('API 服务地址依赖运行时变量且未配置默认地址，请从执行结果复制 cURL')
+    }
+    throw new Error('当前产品和测试环境未配置 API 服务地址')
+  }
+  return new URL(path, address)
 }
 
 function appendParams(url: URL, value: unknown) {
@@ -232,15 +236,6 @@ export function useApiInfoCurl(context?: () => unknown) {
       await copyText(command)
       if (!isCurrent()) return
       Message.success('复制 cURL 成功')
-      const configuredValues = stringifyLosslessJson({
-        url: record.url,
-        headers: record.headers,
-        params: record.params,
-        body_config: record.body_config,
-      })
-      if (/\$\{\{[^}]+\}\}/.test(configuredValues) || /\$\{\{[^}]+\}\}/.test(command)) {
-        Message.warning('cURL 中有运行时变量，请填入实际值后再执行')
-      }
       const bodyFiles = record.body_config?.files
       if (record.body_type === 'multipart' && Array.isArray(bodyFiles) && bodyFiles.length) {
         Message.warning('文件字段使用本地路径占位符，请替换后再执行')

@@ -64,7 +64,7 @@
         <span>响应类型</span>
         <strong>{{ responseType }}</strong>
       </div>
-      <div class="mango-api-report__metric">
+      <div v-if="kind !== 'api_info'" class="mango-api-report__metric">
         <span>断言结果</span>
         <strong>{{ assertionSummary }}</strong>
       </div>
@@ -156,6 +156,7 @@
       </a-tab-pane>
 
       <a-tab-pane
+        v-if="kind !== 'api_info'"
         key="assertion"
         title="断言数据"
         data-testid="qa-components-reports-apitestreport-tab-pane-断言数据"
@@ -238,11 +239,11 @@
     showToolbar?: boolean
   }
 
-  const props = withDefaults(defineProps<{ resultData: unknown; contained?: boolean }>(), { contained: false })
+  const props = withDefaults(defineProps<{ resultData: unknown; contained?: boolean; kind?: 'api_case' | 'api_info' }>(), { contained: false, kind: 'api_case' })
   const resultData = computed(() => apiReport(props.resultData))
   const correlationIds = computed(() => responseCorrelationIds(resultData.value.response.headers))
   const { copying, copyScenarioCurl } = useScenarioCurl()
-  const copyCurl = () => copyScenarioCurl({ result_data: props.resultData })
+  const copyCurl = () => copyScenarioCurl({ result_data: props.resultData, requireRecordedMethod: props.kind === 'api_info' })
 
   const activeTab = ref('response')
 
@@ -444,9 +445,9 @@
   })
 
   watch(
-    () => props.resultData,
+    () => [props.resultData, props.kind],
     () => {
-      activeTab.value = resultData.value?.status === 0 ? 'response' : 'assertion'
+      activeTab.value = props.kind === 'api_info' || resultData.value?.status === 0 ? 'response' : 'assertion'
     },
     { immediate: true }
   )

@@ -423,6 +423,7 @@ APPEND_SLASH = False  # 可选：True / False；是否自动补全 URL 末尾斜
 CORS_ALLOW_CREDENTIALS = True  # 可选：True / False；跨域请求是否允许携带凭证
 CORS_ORIGIN_ALLOW_ALL = True  # 可选：True / False；是否允许所有来源跨域访问
 CORS_ALLOW_HEADERS = ('*',)  # 允许的跨域请求头；* 表示全部
+CORS_EXPOSE_HEADERS = ('Content-Disposition',)
 CORS_ORIGIN_WHITELIST = (  # 允许的跨域来源，仅允许所有来源关闭时生效
     'http://localhost:5173',
 )

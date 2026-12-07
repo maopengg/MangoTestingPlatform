@@ -688,6 +688,7 @@
   } from 'vue'
   import { useRoute } from 'vue-router'
   import { Message, Modal } from '@arco-design/web-vue'
+  import { reportLoadError } from '@/utils/request/load-error'
   import { usePageData } from '@/store/modules/page-data'
   import { formatJson, formatJsonObj } from '@/utils/serialization/json'
   import {
@@ -2523,7 +2524,8 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
       latestExecutionResultData = latest.resultData
       applyLatestExecutionResultToSnapshot(latest.resultData)
     } catch (error) {
-      console.log(error)
+      if (!isCurrentExecutionResultLoad(loadToken) || (context && !context.isCurrent())) return
+      reportLoadError(error, '执行结果读取失败，请重试；若结果已清理或存储不可用，请查看历史结果', silent)
     }
   }
 
