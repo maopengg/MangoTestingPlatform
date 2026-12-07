@@ -81,6 +81,7 @@ class HttpSseProtocolClient:
             url=str(response.url),
             response_mode=request_data.protocol_type,
             request_protocol_type=request_data.protocol_type,
+            request_method=response.request.method,
             request_body_type=request_data.body_type,
             request_headers=dict(response.request.headers),
             request_params=request_data.params,
@@ -109,6 +110,7 @@ class HttpSseProtocolClient:
         headers = {}
         request_headers = request_data.headers
         url = request_data.url
+        request_method = request_data.method
         try:
             request_timeout = httpx.Timeout(connect=timeout, read=max_duration, write=timeout, pool=timeout)
             with httpx.Client(timeout=request_timeout, trust_env=False, follow_redirects=True) as client:
@@ -122,6 +124,7 @@ class HttpSseProtocolClient:
                     status_code = response.status_code
                     headers = dict(response.headers)
                     request_headers = dict(response.request.headers)
+                    request_method = response.request.method
                     url = str(response.url)
                     if not 200 <= status_code < 300:
                         response.read()
@@ -173,6 +176,7 @@ class HttpSseProtocolClient:
             time=time.time() - start_time,
             url=url,
             response_mode='sse',
+            request_method=request_method,
             request_protocol_type=request_data.protocol_type,
             request_body_type=request_data.body_type,
             request_headers=request_headers,
