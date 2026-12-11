@@ -43,7 +43,7 @@ export function createFirstLoginGuide(deps: Dependencies) {
       const response = snapshot === undefined ? await deps.read() : snapshot
       if (!valid(current, identity)) return
       const existing = entry(response, key)
-      if (existing?.value !== false) return
+      if (existing && existing.value !== false) return
       const saved = await deps.write(true, targetPage)
       if (!valid(current, identity)) return
       if (entry(saved, key)?.value !== true || !saved || typeof saved !== 'object' || !('claimed_keys' in saved) || !Array.isArray(saved.claimed_keys)) throw new Error('Invalid guide claim response')

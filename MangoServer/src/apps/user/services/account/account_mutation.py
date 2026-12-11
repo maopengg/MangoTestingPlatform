@@ -12,7 +12,6 @@ from src.apps.user.exceptions import (
 from src.apps.user.models import Role, User, UserDepartment
 from src.apps.user.services.authentication.credential import UserCredentialService
 from src.apps.user.services.authentication.password import encode_plain_password, validate_new_password
-from src.apps.user.services.preferences.user_config import UserConfigService
 
 
 class UserAccountMutationService:
@@ -74,7 +73,6 @@ class UserAccountMutationService:
             is_super_admin=is_super_admin,
             api_key=User.unique_api_key(),
             update_user=operator,
-            config=UserConfigService.initial_registration_config(),
         )
         UserCredentialService.send_password(email=email, name=name, password=password, action="账号注册")
         return user
@@ -104,7 +102,6 @@ class UserAccountMutationService:
                 return User.objects.create(
                     username=username, name=name, password=encode_plain_password(password),
                     role=role, is_super_admin=False, api_key=User.unique_api_key(),
-                    config=UserConfigService.initial_registration_config(),
                 )
         except IntegrityError:
             # 并发注册以数据库唯一约束为准；仅把已确认的身份冲突转换为业务提示。

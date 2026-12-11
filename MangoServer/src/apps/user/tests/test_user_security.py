@@ -124,8 +124,6 @@ class UserSecurityTests(SimpleTestCase):
         self.assertEqual(create_kwargs["role"], role)
         self.assertTrue(create_kwargs["is_super_admin"])
         self.assertEqual(create_kwargs["update_user"], operator)
-        self.assertEqual(len(create_kwargs["config"]), 18)
-        self.assertTrue(all(item["value"] is False for item in create_kwargs["config"]))
         password = send_password.call_args.kwargs["password"]
         self.assertRegex(password, r"^[a-hjkmnp-z2-9]{8}$")
         self.assertTrue(check_password(double_md5(password), create_kwargs["password"]))

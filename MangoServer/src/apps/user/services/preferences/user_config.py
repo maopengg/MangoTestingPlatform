@@ -12,6 +12,11 @@ from src.apps.system.services.catalog.notification import NotificationCatalog
 from src.apps.test_center.enums.environment import EnvironmentEnum
 
 
+LEGACY_GLOBAL_GUIDE_PAGES = frozenset({
+    'home', 'ui_elements', 'ui_steps', 'ui_case_details', 'api_case', 'api_case_details', 'report', 'tasks',
+})
+
+
 class UserConfigService:
     """User.config 为固定字段的扁平配置列表；配置写入统一在此校验和合并。"""
 
@@ -94,9 +99,10 @@ class UserConfigService:
             existing = {item['key'] for item in items}
             value = legacy['value']
             pages = value.get('pages') if isinstance(value, dict) else None
+            legacy_pages = pages if isinstance(pages, dict) else LEGACY_GLOBAL_GUIDE_PAGES
             for key in USER_GUIDE_CONFIG_ITEMS:
                 page = key.removeprefix('first_login_guide_')
-                if key in existing or isinstance(pages, dict) and page not in pages:
+                if key in existing or page not in legacy_pages:
                     continue
                 state = pages[page] if isinstance(pages, dict) else value
                 if isinstance(state, dict):
@@ -147,10 +153,6 @@ class UserConfigService:
         return value
 
     @classmethod
-    def initial_registration_config(cls) -> list[dict]:
-        return [cls._entry(key, False) for key in USER_GUIDE_CONFIG_ITEMS]
-
-    @classmethod
     def suppress_first_login_guide(cls, user: User) -> bool:
         with transaction.atomic():
             current = User.objects.select_for_update().get(pk=user.id)
@@ -183,7 +185,7 @@ class UserConfigService:
             for item in patches:
                 if item.key in USER_GUIDE_CONFIG_ITEMS:
                     guide = cls._guide_value(item.value)
-                    if item.key in items and guide != items[item.key]['value']:
+                    if item.key not in items or guide != items[item.key]['value']:
                         normalized[item.key] = guide
                         if guide and claimed_keys is not None:
                             claimed_keys.append(item.key)
@@ -206,13 +208,10 @@ class UserConfigService:
         with transaction.atomic():
             current = User.objects.select_for_update().get(pk=user.id)
             items = cls._items(current)
-            if not any(item['key'] == key for item in items):
+            remaining = [item for item in items if item['key'] != key]
+            if len(remaining) == len(items):
                 return 0
-            if key in USER_GUIDE_CONFIG_ITEMS:
-                current.config = [cls._entry(key, False, updated_at=cls._now_text()) if item['key'] == key else item
-                                  for item in items]
-            else:
-                current.config = [item for item in items if item['key'] != key]
+            current.config = remaining
             current.update_user_id = user.id
             current.save(update_fields=['config', 'update_user', 'update_time'])
         user.config = deepcopy(current.config)

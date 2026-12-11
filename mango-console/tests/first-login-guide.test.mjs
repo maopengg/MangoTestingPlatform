@@ -13,8 +13,11 @@ function setup(overrides = {}) {
     '@/utils/request/load-error': { reportLoadError: (...args) => errors.push(args) },
   })
   const guide = createFirstLoginGuide({ identity: () => state.identity,
-    read: async () => response([state.saved || row(false)]),
-    write: async value => { writes.push(value);state.saved = row(value);return response([state.saved], [config.guideKey]) },
+    read: async () => response(state.saved ? [state.saved] : []),
+    write: async (value, page) => {
+      const key = config.guideConfigKey(page)
+      writes.push(value);state.saved = row(value, key);return response([state.saved], [key])
+    },
     ...overrides,
   })
   return { guide, errors, writes, state }
@@ -59,11 +62,16 @@ test('existing true and legacy objects suppress automatic display; false remains
   assert.equal(h.guide.visible.value, true)
 })
 
-test('a missing preference on an existing account does not request or open an onboarding guide', async () => {
-  const h = setup({read: async () => response([])})
-  await h.guide.initialize(undefined, 'api_coverage')
+test('a missing test-object preference on an existing account opens that guide once', async () => {
+  const key = config.guideConfigKey('test_object')
+  const h = setup()
+  await h.guide.initialize(response([row(true)]), 'test_object')
+  assert.equal(h.guide.visible.value, true)
+  assert.deepEqual(h.state.saved, row(true, key))
+  h.guide.reset()
+  await h.guide.initialize(response([row(true), h.state.saved]), 'test_object')
   assert.equal(h.guide.visible.value, false)
-  assert.deepEqual(h.writes, [])
+  assert.deepEqual(h.writes, [true])
 })
 
 test('only the winner of an atomic claim opens and each view checks once', async () => {
@@ -110,7 +118,7 @@ test('each feature stores only a boolean and clearing one leaves other features 
   await h.guide.initialize(undefined,'api_coverage');assert.equal(h.guide.visible.value,true)
   assert.equal(records.get(config.guideConfigKey('home')),true)
   h.guide.reset();await h.guide.initialize(undefined,'home');assert.equal(h.guide.visible.value,false)
-  records.set(moduleGuide, false);h.guide.reset();await h.guide.initialize(undefined,'api_coverage')
+  records.delete(moduleGuide);h.guide.reset();await h.guide.initialize(undefined,'api_coverage')
   assert.equal(h.guide.visible.value,true);assert.equal(records.get(config.guideConfigKey('home')),true)
   assert.equal(config.pageGuideSteps('home').length,5)
   assert.ok(config.pageGuideSteps('home').some(step=>step.targets.includes('personal-center')))

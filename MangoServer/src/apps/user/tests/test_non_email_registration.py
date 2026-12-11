@@ -60,8 +60,6 @@ class NonEmailRegistrationTests(SimpleTestCase):
         self.assertEqual(stored['name'], self.payload['name'])
         self.assertIs(stored['role'], default_role.return_value)
         self.assertFalse(stored['is_super_admin'])
-        self.assertEqual(len(stored['config']), 18)
-        self.assertTrue(all(item['value'] is False for item in stored['config']))
         self.assertTrue(verify_password_digest(double_md5(self.payload['password']), stored['password'])[0])
         send_password.assert_not_called()
 

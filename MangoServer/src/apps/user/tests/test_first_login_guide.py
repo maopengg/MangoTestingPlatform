@@ -1,4 +1,3 @@
-from copy import deepcopy
 from io import StringIO
 from concurrent.futures import ThreadPoolExecutor
 from threading import RLock
@@ -16,7 +15,7 @@ from src.apps.user.api.views.user import UserViews
 
 class FirstLoginGuideTests(SimpleTestCase):
     def setUp(self):
-        self.current = SimpleNamespace(id=4, config=UserConfigService.initial_registration_config(), save=MagicMock())
+        self.current = SimpleNamespace(id=4, config=[], save=MagicMock())
         self.stale = SimpleNamespace(id=4, config=[])
         manager = patch('src.apps.user.services.preferences.user_config.User.objects').start()
         manager.select_for_update.return_value.get.return_value = self.current
@@ -72,7 +71,7 @@ class FirstLoginGuideTests(SimpleTestCase):
         UserConfigService.clear(self.current, key='first_login_guide_home')
         with self.assertRaises(UserError):
             self.update({'status': 'completed', 'presentation_id': 'old'})
-        self.assertIs(self.value(), False)
+        self.assertIsNone(UserConfigService.read(self.current, 'first_login_guide_home'))
         self.assertEqual(self.update()[1], ['first_login_guide_home'])
 
     def test_invalid_values_never_save(self):
@@ -87,7 +86,7 @@ class FirstLoginGuideTests(SimpleTestCase):
         self.update(page='api_coverage')
         UserConfigService.clear(self.current, key='first_login_guide_api_coverage')
         self.assertIs(self.value(), True)
-        self.assertIs(UserConfigService.value(self.current, 'first_login_guide_api_coverage'), False)
+        self.assertIsNone(UserConfigService.read(self.current, 'first_login_guide_api_coverage'))
         self.assertEqual(UserConfigService.value(self.current, 'interface'), {'sideWidth': 220})
         self.assertEqual(self.update(page='api_coverage')[1], ['first_login_guide_api_coverage'])
         with self.assertRaises(UserError):
@@ -111,9 +110,10 @@ class FirstLoginGuideTests(SimpleTestCase):
         items = UserConfigService.read(self.current)
         self.assertTrue(all(item['value'] is True for item in items))
         self.assertFalse(any(item['key'] == 'first_login_guide_mcp' for item in items))
+        self.assertIsNone(UserConfigService.read(self.current, 'first_login_guide_test_object'))
         UserConfigService.clear(self.current, key='first_login_guide_ui_elements')
         self.assertIs(self.value(), True)
-        self.assertIs(UserConfigService.value(self.current, 'first_login_guide_ui_elements'), False)
+        self.assertIsNone(UserConfigService.read(self.current, 'first_login_guide_ui_elements'))
         self.current.config = [UserConfigService._entry('first_login_guide', {'pages': {'home': {'status': 'completed'}}})]
         self.assertEqual([item['key'] for item in UserConfigService.read(self.current)], ['first_login_guide_home'])
 
@@ -149,12 +149,10 @@ class FirstLoginGuideTests(SimpleTestCase):
                     call_command('initialize_first_login_guide', before=before)
             users.assert_not_called()
 
-    def test_registration_initializes_exactly_eighteen_pending_pages(self):
-        self.assertEqual(len(self.current.config), 18)
-        self.assertTrue(all(item['value'] is False for item in self.current.config))
-
-    def test_existing_account_cannot_automatically_claim_a_missing_page(self):
+    def test_existing_account_claims_missing_test_object_guide_without_reopening_home(self):
         self.current.config = [UserConfigService._entry('first_login_guide_home', True)]
-        self.assertEqual(self.update(page='api_coverage')[1], [])
-        self.assertIsNone(UserConfigService.read(self.current, 'first_login_guide_api_coverage'))
-        self.current.save.assert_not_called()
+        self.assertEqual(self.update(page='test_object')[1], ['first_login_guide_test_object'])
+        self.assertIs(UserConfigService.value(self.current, 'first_login_guide_test_object'), True)
+        self.assertEqual(self.update(page='test_object')[1], [])
+        self.assertEqual(self.update()[1], [])
+        self.current.save.assert_called_once()

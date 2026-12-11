@@ -305,6 +305,8 @@ export function createMetadataFormItems(): FormItem[] {
   ]
 }
 
+export const caseTableScrollX = 2580
+
 export const tableColumns = useTableColumn([
   { ...useTableIndexColumn(), align: 'center' },
   {
@@ -312,7 +314,7 @@ export const tableColumns = useTableColumn([
     key: 'name',
     dataIndex: 'name',
     align: 'left',
-    width: 240,
+    width: 300,
     ellipsis: true,
     tooltip: true,
   },

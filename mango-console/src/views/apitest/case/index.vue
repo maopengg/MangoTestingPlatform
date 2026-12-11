@@ -111,7 +111,7 @@
             </template>
           </TableTabs>
         </template>
-        <StickyHorizontalTable :scroll-x="2520">
+        <StickyHorizontalTable :scroll-x="caseTableScrollX">
           <a-table
             :bordered="false"
             :columns="tableColumns"
@@ -120,7 +120,7 @@
             :pagination="false"
             :row-selection="{ selectedRowKeys, showCheckedAll }"
             :rowKey="rowKey"
-            :scroll="{ x: 2520, y: '100%' }"
+            :scroll="{ x: caseTableScrollX, y: '100%' }"
             @selection-change="onApiCaseSelectionChange"
           >
             <template #columns>
@@ -404,7 +404,7 @@
   import TestExecutionModal from '@/components/overlays/TestExecutionModal.vue'
   import ApiCaseExecutionTraceDrawer from './details/components/ApiCaseExecutionTraceDrawer.vue'
   import type { ReportTraceQuery } from '@/api/system/reports/test-suite-detail-types'
-  import { tableColumns, createConditionItems, publicationTabs } from './config'
+  import { caseTableScrollX, tableColumns, createConditionItems, publicationTabs } from './config'
   import { IconQuestionCircle } from '@arco-design/web-vue/es/icon'
   import type { CaseListRow, UserOption } from './types'
   import ApiCaseMetadataEditor from './components/ApiCaseMetadataEditor.vue'
