@@ -102,8 +102,6 @@ class PerfScenarioIR(TrimmedStrictSchema):
     engine: Literal["k6"]
     source_case_id: int
     source_case_release_id: int
-    source_case_revision_id: int
-    source_case_revision_checksum: str = Field(min_length=64, max_length=64)
     source_case_version_label: str
     test_env: int | None = None
     initial_variables: list[PerfCaseVariableIR] = Field(default_factory=list, max_length=500)

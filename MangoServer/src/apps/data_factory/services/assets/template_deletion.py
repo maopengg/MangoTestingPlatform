@@ -6,8 +6,9 @@ from src.apps.data_factory.exceptions import (
     DataFactoryError,
 )
 from src.apps.data_factory.models import (
-    DataFactoryCaseConfig, DataFactoryExecutionItem, DataFactoryTemplate, DataFactoryTemplateItem,
+    DataFactoryCaseConfig, DataFactoryExecution, DataFactoryExecutionItem, DataFactoryTemplate, DataFactoryTemplateItem,
 )
+from src.apps.data_factory.services.assets.execution_history_deletion import history_delete_blocker
 
 
 class DataFactoryTemplateDeletionService:
@@ -23,7 +24,7 @@ class DataFactoryTemplateDeletionService:
                      if item['source_type'] == DataFactoryCaseSourceTypeEnum.API_CASE_PARAMETER.value]
         scene_cases = dict(ApiQuerySelector.api_case_detailed_parameter().using(using).filter(
             pk__in=scene_ids,
-        ).values_list('id', 'case_detailed__case_id')) if scene_ids else {}
+        ).values_list('id', 'case_detailed__release__api_case_id')) if scene_ids else {}
         for item in config_preview:
             item['source_label'] = DataFactoryCaseSourceTypeEnum.get_value(item['source_type'])
             item['case_id'] = scene_cases.get(item['source_id']) if (
@@ -42,8 +43,14 @@ class DataFactoryTemplateDeletionService:
             cases = '、'.join(f"Case {item['api_case_id']} / 发布 {item['id']}" for item in releases[:10])
             blockers.append(f'被发布版本引用（{cases}）')
         item_count = execution_items.count()
+        history_blocker = None
         if item_count:
-            blockers.append(f'存在 {item_count} 条受保护的执行明细')
+            executions = DataFactoryExecution.objects.using(using).filter(
+                pk__in=execution_items.order_by().values('execution_id'),
+            )
+            history_blocker = history_delete_blocker(execution_items, executions)
+            if history_blocker:
+                blockers.append(history_blocker.msg)
         return {
             'template_id': template.pk,
             'bound_case_config_count': configs.count(),
@@ -52,7 +59,8 @@ class DataFactoryTemplateDeletionService:
             'parent_templates_preview': parent_preview,
             'published_release_count': len(releases),
             'published_releases_preview': releases[:10],
-            'protected_execution_item_count': item_count,
+            'protected_execution_item_count': item_count if history_blocker else 0,
+            'execution_item_count': item_count,
             'can_delete': not blockers,
             'delete_blockers': blockers,
         }

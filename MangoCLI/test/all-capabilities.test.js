@@ -8,6 +8,36 @@ import { run } from "../src/cli.js";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
+test("relational version commands dispatch current routes and preserve binding/concurrency inputs", async () => {
+  const routes = [
+    ["checkout-api-info-release-to-editing", "POST", "api/info/release/checkout"],
+    ["create-api-info-release-from-current", "POST", "api/info/release/freeze"],
+    ["publish-api-info-release", "POST", "api/info/release"],
+    ["delete-api-info-release", "DELETE", "api/info/release"],
+    ["checkout-api-case-revision-to-editing", "POST", "api/case/version/checkout"],
+    ["create-api-case-revision-from-current", "POST", "api/case/version/freeze"],
+    ["delete-api-case-revision", "DELETE", "api/case/version"],
+  ];
+  const claims = Buffer.from(JSON.stringify({ id: 7, exp: 4102444800 })).toString("base64url");
+  for (const [command, method, route] of routes) {
+    let observed;
+    await run(["node", "mango", "--server", "https://example.com", "api", command,
+      "-p", "api_info_id=1", "-p", "case_id=2", "-p", "release_id=3",
+      "-p", "expected_update_time=2026-12-06T10:00:00+08:00"], {
+      stdin: new PassThrough(), stdout: sink(), stderr: sink(),
+      env: { MANGO_TOKEN: `header.${claims}.signature` },
+      fetchImpl: async (url, init) => {
+        observed = { url: new URL(url), init };
+        return new Response('{"code":200,"data":{}}', { headers: { "Content-Type": "application/json" } });
+      },
+    });
+    assert.equal(observed.init.method, method);
+    assert.equal(observed.url.pathname, `/api/${route}`);
+    assert.equal(JSON.parse(observed.init.body).release_id, 3);
+    assert.equal(JSON.parse(observed.init.body).expected_update_time, "2026-12-06T10:00:00+08:00");
+  }
+});
+
 function sink() {
   return new Writable({ write(_chunk, _encoding, callback) { callback(); } });
 }

@@ -23,12 +23,14 @@ from src.apps.user.models import User
 
 class DataFactoryTemplateQuerySet(models.QuerySet):
     def delete(self):
+        from src.apps.data_factory.services.assets.execution_history_deletion import remove_execution_history
         from src.apps.data_factory.services.assets.template_deletion import DataFactoryTemplateDeletionService
 
         with transaction.atomic(using=self.db):
             templates = list(self.select_for_update().order_by('pk'))
             for template in templates:
                 DataFactoryTemplateDeletionService.validate(template, using=self.db)
+            remove_execution_history(using=self.db, template_id__in=[template.pk for template in templates])
             try:
                 return super().delete()
             except ProtectedError as error:
@@ -96,12 +98,14 @@ class DataFactoryTemplate(models.Model):
         return self.name
 
     def delete(self, using=None, keep_parents=False):
+        from src.apps.data_factory.services.assets.execution_history_deletion import remove_execution_history
         from src.apps.data_factory.services.assets.template_deletion import DataFactoryTemplateDeletionService
 
         using = using or self._state.db or 'default'
         with transaction.atomic(using=using):
             type(self).objects.using(using).select_for_update().get(pk=self.pk)
             DataFactoryTemplateDeletionService.validate(self, using=using)
+            remove_execution_history(using=using, template_id=self.pk)
             try:
                 return super().delete(using=using, keep_parents=keep_parents)
             except ProtectedError as error:
@@ -150,6 +154,8 @@ class DataFactoryCaseConfig(models.Model):
         db_index=True,
     )
     source_id = models.IntegerField(verbose_name="用例ID", db_index=True)
+    api_case_release = models.ForeignKey(to='auto_api.ApiCaseRelease', verbose_name='API用例版本',
+        related_name='factory_configs', on_delete=models.CASCADE, null=True, blank=True)
     template = models.ForeignKey(to="DataFactoryTemplate", to_field="id", on_delete=models.PROTECT)
     update_user = models.ForeignKey(to=User, to_field="id", related_name="data_factory_case_config_update_user",
                                     on_delete=models.SET_NULL, null=True, blank=True)

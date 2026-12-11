@@ -353,9 +353,6 @@ class ApiCaseExecutionResult(StrictSchema):
     user_id: int
     trace_id: str | None = None
     execution_context_id: str | None = None
-    case_revision_id: int | None = None
-    case_revision_no: int | None = None
     case_release_id: int | None = None
     version_label: str | None = None
-    config_checksum: str | None = None
     steps: list[ApiCaseStepResult] = []

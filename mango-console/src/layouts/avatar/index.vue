@@ -1,5 +1,5 @@
 <template>
-  <div class="mango-avatar-container">
+  <div class="mango-avatar-container" data-onboarding="personal-center">
     <a-dropdown size="large" trigger="hover" @select="handleSelect">
       <div class="mango-action-wrapper" :title="avatarTitle">
         <span class="mango-name-avatar-wrap">

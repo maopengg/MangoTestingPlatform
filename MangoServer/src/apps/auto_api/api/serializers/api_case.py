@@ -6,7 +6,7 @@
 from rest_framework import serializers
 
 from src.apps.task_center.models import TasksDetails
-from src.apps.auto_api.enums.case import ApiCaseConfigurationFilterEnum
+from src.apps.auto_api.enums.case import ApiCaseConfigurationFilterEnum, ApiCaseReleaseStatusEnum
 
 
 class ApiCaseBoundTaskSerializers(serializers.ModelSerializer):
@@ -73,6 +73,7 @@ class ApiCaseVersionResultsQuery(serializers.Serializer):
 
 
 class ApiCaseConfigurationFilterQuery(serializers.Serializer):
+    version_status = serializers.ChoiceField(choices=ApiCaseReleaseStatusEnum.choices(), required=False)
     execution_configuration = serializers.ListField(
         child=serializers.ChoiceField(choices=ApiCaseConfigurationFilterEnum.choices()),
         required=False, default=list, max_length=4,

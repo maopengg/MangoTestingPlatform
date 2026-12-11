@@ -2,6 +2,19 @@
 
 from src.common.exceptions.definitions import ErrorDefinition
 
+API_CASE_EDIT_CONFLICT = ErrorDefinition(code=43201, message='用例配置已被其他操作修改，请刷新后重试')
+API_CASE_VERSION_FROZEN = ErrorDefinition(code=43202, message='该版本配置已冻结，请在草稿中修改')
+API_CASE_VERSION_STATE_CONFLICT = ErrorDefinition(code=43203, message='用例版本状态不一致，请刷新后重试')
+API_CASE_VERSION_BINDING_INVALID = ErrorDefinition(code=43204, message='用例、版本、步骤或场景归属不一致')
+API_CASE_VERSION_HEADERS_INVALID = ErrorDefinition(code=43205, message='请求头配置无效或引用已失效')
+API_CASE_VERSION_NOT_VERIFIED = ErrorDefinition(code=43206, message='该版本尚未完整验证通过，或草稿配置已变化，请重新执行')
+API_CASE_VERSION_DELETE_NOT_ALLOWED = ErrorDefinition(code=43207, message='仅可删除用例历史版本或冻结配置')
+API_CASE_LATEST_RELEASE_DELETE_NOT_ALLOWED = ErrorDefinition(code=43208, message='最新的正式版本暂不可删除，发布新版本后可重试')
+API_CASE_DELETE_EXECUTION_ACTIVE = ErrorDefinition(code=43209, message='该用例仍有执行未结束或结果待复核，请先处理执行记录再删除')
+API_CASE_BATCH_APPROVAL_REJECTED = ErrorDefinition(code=43210, message='整批发布未提交。用例 #{}：{}')
+API_CASE_BATCH_APPROVAL_DUPLICATE = ErrorDefinition(code=43211, message='用例 #{} 重复提交')
+API_CASE_BATCH_APPROVAL_OUT_OF_SCOPE = ErrorDefinition(code=43212, message='无法访问所选用例')
+
 API_CASE_LIST_VERSION_CHANGED = ErrorDefinition(code=31235, message='用例版本或编辑配置已更新，请刷新列表后执行')
 API_CASE_LIST_ALREADY_RUNNING = ErrorDefinition(code=31236, message='该版本在当前环境已有执行中的任务，请勿重复提交')
 API_CASE_LIST_TRACE_UNAVAILABLE = ErrorDefinition(code=31237, message='执行记录创建失败，本次尚未发送请求，请稍后重试')
@@ -278,11 +291,13 @@ AUTO_API_API_CASE_VERSION_PARTS_EDITING_REVISION_TASK_DELETE_BINDING_NOT_ALLOWED
 AUTO_API_API_INFO_API_INFO_SCENARIO_ASSERTION_GENERATE_INVALID = ErrorDefinition(code=31053,
                                                                                  message='接口定义级结构化断言已停用，请在 API case 场景的结构化断言中生成或维护')
 AUTO_API_API_INFO_VERSION_REVISION_VERSION_DELETE_NOT_ALLOWED = ErrorDefinition(code=31054,
-                                                                                message='该修订已发布为版本，不能删除')
+                                                                                message='仅可删除接口历史版本或未发布配置')
 AUTO_API_API_INFO_VERSION_STEP_REVISION_DELETE_NOT_ALLOWED = ErrorDefinition(code=31055,
                                                                              message='该修订已被API Case步骤固定引用，不能删除')
 AUTO_API_API_INFO_VERSION_REVISION_DELETE_NOT_ALLOWED = ErrorDefinition(code=31056,
                                                                         message='该修订存在后续子修订，不能删除')
+API_INFO_VERSION_EXECUTION_EVIDENCE_EXISTS = ErrorDefinition(code=43301,
+    message='该接口版本已有执行记录，不能删除')
 AUTO_API_BASE_API_BASE_TEST_SETUP_AUTH_MANAGER_AUTH_FAILED = ErrorDefinition(code=31057,
                                                                              message='API授权Token刷新失败：{}')
 AUTO_API_BASE_API_BASE_TEST_SETUP_AUTH_MANAGER_AUTH_UNSUPPORTED = ErrorDefinition(code=31058,
@@ -473,9 +488,9 @@ API_RECOVERY_CONFIG_INVALID = ErrorDefinition(code=31215, message='步骤执行�
 API_CURL_IMPORT_INVALID = ErrorDefinition(code=31216, message='cURL 命令格式不正确，请提供包含有效 HTTP/HTTPS 地址的 cURL（bash）命令')
 API_INFO_PATH_VARIABLE_INVALID = ErrorDefinition(
     code=31234,
-    message='接口路径中的变量格式不正确，不能使用 {变量名}、${变量名} 或 {{变量名}}。'
-            '请填写 ${{变量名}}，例如将 /categories/{CATEGORY_ID} 改为 /categories/${{CATEGORY_ID}}；'
-            '变量名不能为空，并须与 Case 中准备的缓存变量名一致（区分大小写）。固定路径无需添加占位符。',
+    message='URL 中的变量格式不正确。测试平台使用 ${{变量名}} 引用全局变量或用例缓存变量。'
+            '请将 URL 中的 {变量名} 替换为 ${{变量名}}，例如将 /url/{id} 改为 /url/${{id}}。'
+            '变量名不能为空，且区分大小写。',
 )
 API_AUTH_PUBLIC_VARIABLES_INVALID = ErrorDefinition(code=31217, message='授权关联公共变量无效：请选择同产品、适用当前被测环境且键名不重复的有效变量')
 API_AUTH_CONTEXT_MISMATCH = ErrorDefinition(code=31218, message='用例与授权的租户或地址条件不匹配，请在用例中选择与该授权一致的公共变量')

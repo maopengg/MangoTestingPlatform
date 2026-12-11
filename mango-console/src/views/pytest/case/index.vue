@@ -15,6 +15,7 @@
               type="primary"
               size="small"
               @click="openUpdateModal"
+              data-onboarding="pytest-case-sync"
               data-testid="qa-views-pytest-case-button-更新目录"
             >
               更新目录
@@ -123,7 +124,7 @@
                 </div>
                 <span :title="selectedExplorerRecord.file_path">{{ selectedExplorerRecord.file_path }}</span>
               </div>
-              <a-space class="mango-pytest-source-panel__actions" size="small" wrap>
+              <a-space class="mango-pytest-source-panel__actions" data-onboarding="pytest-case-result" size="small" wrap>
                 <a-button
                   size="small"
                   status="success"

@@ -52,7 +52,7 @@ class ApiAssertionVerificationService:
 
         cls._validate_assertion_payload(assertions)
         result_data = ExecutionResultService.latest_api_case_parameter_result(
-            case_id=parameter.case_detailed.case_id,
+            case_id=parameter.case_detailed.release.api_case_id,
             parameter_id=parameter.id,
             test_env=test_env,
         )

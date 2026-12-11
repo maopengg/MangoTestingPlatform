@@ -2,6 +2,7 @@ from django.db import models, transaction
 from django.db.models.deletion import ProtectedError
 
 from src.apps.test_center.exceptions import (
+    PRODUCT_DELETE_FILE_REFERENCED,
     PRODUCT_MODULE_COVERAGE_DELETE_PROTECTED,
     PRODUCT_MODULE_DELETE_PROTECTED,
     TestCenterError,
@@ -31,7 +32,6 @@ from src.apps.system.exceptions import (
     SYSTEM_PYTEST_CASE_DELETE_PROTECTED,
     SYSTEM_CATALOG_ENTITY_RELATION_DELETE_BINDING_INVALID,
     SYSTEM_CATALOG_STATUS_TEMPLATE_RELATION_DELETE_BINDING_INVALID,
-    SYSTEM_CATALOG_RECORD_RELATION_EXECUTION_DELETE_BINDING_INVALID,
     SYSTEM_CATALOG_TASK_RELATION_DELETE_BINDING_INVALID_CODE_TASK_RELATION_DELETE_BINDING_INVALID,
     SYSTEM_CATALOG_REQUIREMENT_RELATION_DELETE_BINDING_INVALID,
     SYSTEM_FUNCTIONAL_CASE_DELETE_PROTECTED,
@@ -122,12 +122,18 @@ class ProjectProduct(models.Model):
         from src.apps.auto_pytest.models import PytestProduct
         if PytestProduct.objects.filter(project_product=self).exists():
             raise SystemError(SYSTEM_CATALOG_RELATION_DELETE_BINDING_INVALID_CODE_RELATION_DELETE_BINDING_INVALID)
+        from src.apps.test_center.models.file_asset import FileData
+        if FileData.objects.filter(project_product=self).exists():
+            raise TestCenterError(PRODUCT_DELETE_FILE_REFERENCED)
+        from src.apps.auto_api.services.coverage.deletion import remove_scope_coverage
+        from src.apps.data_factory.services.assets.execution_history_deletion import remove_execution_history
+        using = self._state.db or 'default'
+        remove_scope_coverage(project_product_id=self.pk, using=using)
+        remove_execution_history(using=using, execution_scope={'project_product_id': self.pk})
         if apps.get_model("test_center", "TestSuiteDetails").objects.filter(project_product=self).exists():
             apps.get_model("test_center", "TestSuiteDetails").objects.filter(project_product=self).delete()
         if apps.get_model("test_center", "TestSuite").objects.filter(project_product=self).exists():
             apps.get_model("test_center", "TestSuite").objects.filter(project_product=self).delete()
-        if apps.get_model("test_center", "FileData").objects.filter(project_product=self).exists():
-            apps.get_model("test_center", "FileData").objects.filter(project_product=self).delete()
         super().delete(*args, **kwargs)
 
 
@@ -181,6 +187,7 @@ class ProductModule(models.Model):
             current = current.parent if current.parent_id else None
         return '/'.join(reversed(names))
 
+    @transaction.atomic
     def delete(self, *args, **kwargs):
         if self.children.exists():
             raise SystemError(
@@ -203,13 +210,11 @@ class ProductModule(models.Model):
         from src.apps.auto_pytest.models import PytestCase
         if PytestCase.objects.filter(module=self).exists():
             raise SystemError(SYSTEM_PYTEST_CASE_DELETE_PROTECTED)
-        from src.apps.data_factory.models import DataFactoryEntity, DataFactoryExecution, DataFactoryTemplate
+        from src.apps.data_factory.models import DataFactoryEntity, DataFactoryTemplate
         if DataFactoryEntity.objects.filter(module=self).exists():
             raise SystemError(SYSTEM_CATALOG_ENTITY_RELATION_DELETE_BINDING_INVALID)
         if DataFactoryTemplate.objects.filter(module=self).exists():
             raise SystemError(SYSTEM_CATALOG_STATUS_TEMPLATE_RELATION_DELETE_BINDING_INVALID)
-        if DataFactoryExecution.objects.filter(module=self).exists():
-            raise SystemError(SYSTEM_CATALOG_RECORD_RELATION_EXECUTION_DELETE_BINDING_INVALID)
         if apps.get_model("task_center", "Tasks").objects.filter(module=self).exists():
             raise SystemError(
                 SYSTEM_CATALOG_TASK_RELATION_DELETE_BINDING_INVALID_CODE_TASK_RELATION_DELETE_BINDING_INVALID)
@@ -219,7 +224,14 @@ class ProductModule(models.Model):
         if ManualTestCase.objects.filter(module=self).exists():
             raise SystemError(SYSTEM_FUNCTIONAL_CASE_DELETE_PROTECTED)
         try:
-            super().delete(*args, **kwargs)
+            from src.apps.auto_api.services.coverage.deletion import remove_scope_coverage
+            from src.apps.data_factory.services.assets.execution_history_deletion import remove_execution_history
+            from src.apps.perf.services.scenario.deletion import detach_finished_module_runs
+            using = self._state.db or 'default'
+            remove_scope_coverage(project_product_id=self.project_product_id, module_id=self.pk, using=using)
+            remove_execution_history(using=using, execution_scope={'module_id': self.pk})
+            detach_finished_module_runs(self.pk, using=using)
+            return super().delete(*args, **kwargs)
         except ProtectedError as error:
             from src.apps.auto_api.models import (
                 ModuleCoverageCase, ModuleCoverageInterfaceSnapshot, ModuleCoverageModuleInterface, ModuleCoverageScan,

@@ -377,18 +377,20 @@ class ApiTestCaseExecutionMixin:
             context_id: str | None = None,
     ) -> ApiCaseExecutionResult:
         self.is_step_debug = True
-        state = ApiCaseStepDebugContextService.prepare(
-            case_id=self.api_case.id,
-            case_detailed_id=case_detailed_id,
-            test_env=self.test_env,
-            user_id=self.user_id,
-            context_id=context_id,
-        )
         lock_name = f'mango:api-step-debug:{self.api_case.id}'
         if not acquire_mysql_lock(lock_name, timeout=0):
             raise AutoApiError(API_CASE_STEP_DEBUG_BUSY)
         try:
+            state = ApiCaseStepDebugContextService.prepare(
+                case_id=self.api_case.id,
+                case_detailed_id=case_detailed_id,
+                test_env=self.test_env,
+                user_id=self.user_id,
+                context_id=context_id,
+            )
             return self._debug_step_with_state(state)
         finally:
-            self.run_resource_cleanup()
-            release_mysql_lock(lock_name)
+            try:
+                self.run_resource_cleanup()
+            finally:
+                release_mysql_lock(lock_name)

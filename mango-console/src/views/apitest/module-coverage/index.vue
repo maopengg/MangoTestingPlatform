@@ -20,10 +20,10 @@
         <template #search>
           <a-form :model="filters" layout="inline" @keyup.enter="autoSearch.run">
             <a-form-item label="仓库">
-              <a-input @mouseleave="autoSearch.schedule" v-model="filters.repository_key" allow-clear placeholder="仓库标识" @blur="autoSearch.schedule" @clear="autoSearch.schedule" />
+              <a-input @mouseleave="autoSearch.schedule" v-model="sharedFilters.repository_key" allow-clear placeholder="仓库标识" @blur="autoSearch.schedule" @clear="autoSearch.schedule" />
             </a-form-item>
             <a-form-item label="分支">
-              <a-input @mouseleave="autoSearch.schedule" v-model="filters.branch" allow-clear placeholder="分支名称" @blur="autoSearch.schedule" @clear="autoSearch.schedule" />
+              <a-input @mouseleave="autoSearch.schedule" v-model="sharedFilters.branch" allow-clear placeholder="分支名称" @blur="autoSearch.schedule" @clear="autoSearch.schedule" />
             </a-form-item>
             <a-form-item v-if="activeTab === 'cases'" label="Case标题">
               <a-input @mouseleave="autoSearch.schedule" v-model="filters.name" allow-clear placeholder="Case标题" @blur="autoSearch.schedule" @clear="autoSearch.schedule" />
@@ -156,7 +156,7 @@
           </a-form>
         </template>
         <template #tabs>
-          <a-tabs v-model:active-key="activeTab" class="mango-tabs-nav-only" @change="onTabChange">
+          <a-tabs v-model:active-key="activeTab" class="mango-tabs-nav-only" data-onboarding="api-coverage" @change="onTabChange">
             <a-tab-pane key="overview" title="覆盖概览" />
             <a-tab-pane key="interfaces" title="接口覆盖" />
             <a-tab-pane key="cases" title="Case明细" />
@@ -551,8 +551,15 @@ import { reportLoadError } from '@/utils/request/load-error'
   const projectProductId = ref<number>(),
     moduleId = ref<number>(),
     moduleIds = ref<Array<string | number>>([])
-  const activeTab = ref<CoverageTab>('overview'),
-    filters = reactive(createCoverageFilters())
+  const activeTab = ref<CoverageTab>('overview')
+  const sharedFilters = reactive({ repository_key: '', branch: '' })
+  const tabFilters = reactive({
+    overview: createCoverageFilters(),
+    interfaces: createCoverageFilters(),
+    cases: createCoverageFilters(),
+    scans: createCoverageFilters(),
+  })
+  const filters = computed(() => tabFilters[activeTab.value])
   const overview = ref<CoverageOverviewData>(),
     overviewLoading = ref(false),
     overviewError = ref(false)
@@ -598,7 +605,7 @@ import { reportLoadError } from '@/utils/request/load-error'
   function query(tab = activeTab.value) {
     return coverageQuery(
       tab,
-      filters,
+      { ...tabFilters[tab], ...sharedFilters },
       {
         projectProduct: projectProductId.value,
         module: moduleId.value,
@@ -680,15 +687,10 @@ import { reportLoadError } from '@/utils/request/load-error'
       if (request === overviewRequest) overviewLoading.value = false
     }
   }
-  function resetTabFilters() {
-    resetRowScope()
-    const { repository_key, branch } = filters
-    Object.assign(filters, createCoverageFilters(), { repository_key, branch })
-    pagination.page = 1
-  }
   function onTabChange() {
     invalidateScope()
-    resetTabFilters()
+    pagination.page = 1
+    autoSearch.sync()
     void reloadAll()
   }
   function search() {
@@ -697,7 +699,8 @@ import { reportLoadError } from '@/utils/request/load-error'
     void reloadAll()
   }
   function resetFilters() {
-    Object.assign(filters, createCoverageFilters())
+    Object.assign(sharedFilters, { repository_key: '', branch: '' })
+    Object.assign(filters.value, createCoverageFilters())
     search()
   }
   function onNavigationFilterChange(filter: {
@@ -723,9 +726,10 @@ import { reportLoadError } from '@/utils/request/load-error'
     moduleId.value = row.id
     moduleIds.value = [row.id]
     activeTab.value = tab
-    resetTabFilters()
-    if (drillQuery.analysis_statuses) filters.analysis_statuses = [...drillQuery.analysis_statuses]
-    if (drillQuery.coverage_statuses) filters.coverage_statuses = [...drillQuery.coverage_statuses]
+    pagination.page = 1
+    if (drillQuery.analysis_statuses) filters.value.analysis_statuses = [...drillQuery.analysis_statuses]
+    if (drillQuery.coverage_statuses) filters.value.coverage_statuses = [...drillQuery.coverage_statuses]
+    autoSearch.sync()
     void reloadAll()
   }
   function openApiCase(id: number) {
@@ -743,7 +747,9 @@ import { reportLoadError } from '@/utils/request/load-error'
   function locateDetailFlow(row: CoverageRecord) {
     detailDrawer.value?.close()
     activeTab.value = 'interfaces'
-    resetTabFilters()
+    resetRowScope()
+    pagination.page = 1
+    autoSearch.sync()
     void loadRows()
     void openInterfaceFlow(row, row.id)
   }
@@ -823,7 +829,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     }
   })
 
-  const autoSearch = useDebouncedSearch(search, () => filters)
+  const autoSearch = useDebouncedSearch(search, () => [sharedFilters, filters.value])
 </script>
 
 <style lang="less" scoped>

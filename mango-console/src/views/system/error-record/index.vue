@@ -190,6 +190,7 @@ import { reportLoadError } from '@/utils/request/load-error'
   import BaseSidePanel from '@/components/overlays/BaseSidePanel.vue'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import { useEnum } from '@/store/modules/get-enum'
+  import { writeClipboardText } from '@/utils/clipboard'
   import { getEnumTagColor } from '@/utils/formatting/business-format'
   import { createConditionItems, sourceTagOptions, tableColumns, tableScrollX } from './config'
   import { buildErrorRecordQuery, resetErrorRecordConditions, parseErrorRecords, errorRecordDetail, errorRecordSourcePath, errorRecordLogUrl, errorRecordStatusColor } from './error-record'
@@ -266,8 +267,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     const valid = () => current(context, key) && (!fromDetail || (detail.visible && generation === detailVersion))
     copying.value = true
     try {
-      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable')
-      await navigator.clipboard.writeText(text)
+      await writeClipboardText(text)
       if (valid()) Message.success(`${label}已复制`)
     } catch { if (valid()) Message.error('复制失败，请手动选择文本复制') }
     finally { copying.value = false }

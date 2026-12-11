@@ -1,190 +1,45 @@
-from django.test import TestCase
+from django.test import SimpleTestCase
 
 from src.apps.auto_api.exceptions import AutoApiError
-from src.apps.auto_api.models import (
-    ApiCase,
-    ApiCaseDetailed,
-    ApiCaseDetailedParameter,
-    ApiInfo,
-    ApiInfoHttpConfig,
-)
-from src.apps.auto_api.services.api_case.version import ApiCaseRevisionService
-from src.apps.auto_api.services.api_info.version import ApiInfoRevisionService
-from src.apps.test_center.models import ProductModule, Project, ProjectProduct
-from src.apps.user.models import User
+from src.apps.auto_api.services.api_case.runtime import ApiCaseRuntimeService
+from src.apps.auto_api.services.api_case.version import ApiCaseVersionService as Versions
+from src.apps.auto_api.tests import test_case_version as fixtures
 
 
-class ApiCaseSelfContainedRevisionTests(TestCase):
+class ApiCasePinnedDependencyTests(SimpleTestCase):
+    setUp = fixtures.ApiCaseVersionTests.setUp
+    setUpDatabase = fixtures.ApiCaseVersionTests.setUpDatabase
+    restore_connection = fixtures.ApiCaseVersionTests.restore_connection
+    freeze = fixtures.ApiCaseVersionTests.freeze
+    token = fixtures.ApiCaseVersionTests.token
 
-    def setUp(self):
-        project = Project.objects.create(name='自包含快照测试项目')
-        self.product = ProjectProduct.objects.create(project=project, name='开放平台')
-        self.module = ProductModule.objects.create(
-            project_product=self.product,
-            name='接口模块',
-        )
-        self.owner = User.objects.create(
-            name='版本负责人',
-            username='case_snapshot_owner',
-            password='pwd',
-            is_super_admin=True,
-        )
-        self.api_info = ApiInfo.objects.create(
-            project_product=self.product,
-            module=self.module,
-            update_user=self.owner,
-            name='获取令牌',
-            url='/open-apis/token',
-            protocol_type='http',
-            status=1,
-        )
-        ApiInfoHttpConfig.objects.create(
-            api_info=self.api_info,
-            method=2,
-            url='/open-apis/token',
-            headers={'Content-Type': 'application/json'},
-            params=None,
-            is_text_params=1,
-            body_type='json',
-            body_config={
-                'source_type': 'value',
-                'body': {'app_id': '${{app_id}}', 'app_secret': '${{app_secret}}'},
-            },
-            sse_config=None,
-        )
-        self.api_revision = ApiInfoRevisionService.record_current(
-            self.api_info.id,
-            operator_id=self.owner.id,
-            source='test',
-        )
-        ApiInfoRevisionService.publish(
-            self.api_info.id,
-            self.api_revision.id,
-            publisher_id=self.owner.id,
-        )
-        self.case = ApiCase.objects.create(
-            project_product=self.product,
-            module=self.module,
-            name='令牌登录',
-            case_people=self.owner,
-            case_flow='1',
-            status=1,
-        )
-        self.step = ApiCaseDetailed.objects.create(
-            case=self.case,
-            api_info=self.api_info,
-            pinned_api_info_revision=self.api_revision,
-            case_sort=1,
-            status=1,
-        )
-        self.parameter = ApiCaseDetailedParameter.objects.create(
-            case_detailed=self.step,
-            update_user=self.owner,
-            name='登录成功',
-            headers=[],
-            body_config=None,
-            ass_jsonpath=[{
-                'actual': '$.code',
-                'expect': '0',
-                'method': 'p_is_equal_to',
-            }],
-            status=1,
-        )
+    def test_scenario_without_explicit_assertions_can_be_frozen(self):
+        frozen = self.freeze()
+        self.assertEqual(frozen.steps.get().parameters.get().ass_general, [])
 
-    def test_revision_and_release_allow_scenario_without_assertion(self):
-        self.parameter.ass_jsonpath = []
-        self.parameter.save(update_fields=['ass_jsonpath', 'update_time'])
-
-        revision = ApiCaseRevisionService.record_current(
-            self.case.id,
-            operator_id=self.owner.id,
-            source='test',
-        )
-        release = ApiCaseRevisionService._publish_revision(
-            self.case.id,
-            revision.id,
-            publisher_id=self.owner.id,
-        )
-
-        self.assertEqual(release.revision_id, revision.id)
-
-    def create_revision_and_remove_live_dependency(self):
-        self.original_api_info_id = self.api_info.id
-        self.original_api_revision_id = self.api_revision.id
-        revision = ApiCaseRevisionService.record_current(
-            self.case.id,
-            operator_id=self.owner.id,
-            source='test',
-        )
-        self.assertEqual(
-            revision.payload['api_case_detailed'][0]['api_info_snapshot']['name'],
-            '获取令牌',
-        )
-        self.step.delete()
-        self.api_info.delete()
-        return revision
-
-    def test_execution_uses_embedded_api_snapshot_after_live_api_deleted(self):
-        revision = self.create_revision_and_remove_live_dependency()
-
-        aggregate = ApiCaseRevisionService.load_execution_revision(revision.id)
-
-        self.assertEqual(aggregate.steps[0].api_info.name, '获取令牌')
-        self.assertEqual(aggregate.steps[0].api_info.url, '/open-apis/token')
-        self.assertEqual(
-            aggregate.steps[0].api_info.body_config['body']['app_secret'],
-            '${{app_secret}}',
-        )
-
-    def test_checkout_can_restore_deleted_dependency_with_new_ids(self):
-        revision = self.create_revision_and_remove_live_dependency()
-        impact = ApiCaseRevisionService.inspect_checkout_impact(self.case.id, revision.id)
-
-        self.assertTrue(impact['can_checkout'])
-        self.assertTrue(impact['requires_restore'])
-        self.assertEqual(impact['items'][0]['status'], 'restorable')
+    def test_bound_interface_cannot_be_deleted_in_place_of_embedded_snapshot(self):
+        frozen = self.freeze()
         with self.assertRaises(AutoApiError):
-            ApiCaseRevisionService.checkout_to_editing(
-                self.case.id,
-                revision.id,
-                operator_id=self.owner.id,
-            )
+            self.api.delete()
+        self.assertEqual(frozen.steps.get().api_info_id, self.api.id)
 
-        ApiCaseRevisionService.checkout_to_editing(
-            self.case.id,
-            revision.id,
-            operator_id=self.owner.id,
-            restore_missing_dependencies=True,
-        )
+    def test_runtime_keeps_pinned_api_definition_after_current_identity_changes(self):
+        frozen = self.freeze()
+        self.api.name = '当前接口已改名'
+        self.api.save(update_fields=['name'])
+        result = ApiCaseRuntimeService.load(frozen.id)
+        self.assertEqual(result.steps[0].api_info.url, '/v1/items')
+        self.assertEqual(result.api_revision_dependencies[0]['api_info_release_id'], self.revision.id)
 
-        restored_step = ApiCaseDetailed.objects.select_related(
-            'api_info',
-            'pinned_api_info_revision',
-        ).get(case_id=self.case.id)
-        self.assertNotEqual(restored_step.api_info_id, self.original_api_info_id)
-        self.assertNotEqual(
-            restored_step.pinned_api_info_revision_id,
-            self.original_api_revision_id,
-        )
-        self.assertEqual(restored_step.api_info.name, '获取令牌（历史恢复）')
-        self.assertEqual(restored_step.api_info.http_config.body_type, 'json')
+    def test_restore_keeps_existing_interface_revision_instead_of_recreating_dependencies(self):
+        frozen = self.freeze()
+        restored = Versions.checkout_to_editing(self.case.id, frozen.id, operator_id=None,
+                                                expected_update_time=self.token())
+        self.assertNotEqual(restored.steps.get().id, self.step.id)
+        self.assertEqual(restored.steps.get().api_info_release_id, self.revision.id)
 
-    def test_legacy_case_snapshot_blocks_api_deletion(self):
-        revision = ApiCaseRevisionService.record_current(
-            self.case.id,
-            operator_id=self.owner.id,
-            source='test',
-        )
-        payload = revision.payload
-        payload['api_case_detailed'][0].pop('api_info_snapshot', None)
-        revision.payload = payload
-        revision.checksum = ApiCaseRevisionService.checksum(payload)
-        revision.save(update_fields=['payload', 'checksum'])
-        self.step.delete()
-
-        impact = ApiCaseRevisionService.inspect_api_info_delete_dependencies(self.api_info.id)
-
-        self.assertFalse(impact['can_delete'])
-        self.assertEqual(len(impact['legacy_history_references']), 1)
-        with self.assertRaises(AutoApiError):
-            self.api_info.delete()
+    def test_literal_and_runtime_values_are_preserved_without_runtime_resolution(self):
+        self.parameter.body_config = {'body': {'credential': '${{credential}}', 'page_token': 'opaque-value'}}
+        self.parameter.save(update_fields=['body_config'])
+        frozen = self.freeze()
+        self.assertEqual(frozen.steps.get().parameters.get().body_config, self.parameter.body_config)

@@ -32,6 +32,7 @@ class ExecutionResultService:
     SOURCE_RETRY = 'retry'
     TARGET_API_INFO = 'api_info'
     TARGET_API_CASE = 'api_case'
+    TARGET_API_CASE_STEP = 'api_case_step'
     TARGET_UI_PAGE_STEP = 'ui_page_step'
     TARGET_UI_CASE = 'ui_case'
     TARGET_PYTEST_CASE = 'pytest_case'
@@ -44,6 +45,7 @@ class ExecutionResultService:
     TARGET_TYPE_NAMES = {
         TARGET_API_INFO: 'API接口',
         TARGET_API_CASE: 'API用例',
+        TARGET_API_CASE_STEP: 'API用例单步调试',
         TARGET_UI_PAGE_STEP: 'UI页面步骤',
         TARGET_UI_CASE: 'UI用例',
         TARGET_PYTEST_CASE: 'Pytest用例',
@@ -149,17 +151,17 @@ class ExecutionResultService:
         execution_result = ExecutionResult.objects.create(**fields, attempt_no=(latest_attempt_no or 0) + 1)
         if fields['target_type'] == cls.TARGET_API_CASE:
             transaction.on_commit(lambda: cls.sync_coverage_result(
-                fields['target_id'], fields['status'], fields['revision_id']))
+                fields['target_id'], fields['status'], fields['release_id']))
         return execution_result
 
     @staticmethod
-    def sync_coverage_result(case_id, status, revision_id):
+    def sync_coverage_result(case_id, status, release_id):
         from src.apps.auto_api.services.coverage.module_coverage import ModuleCoverageService
         try:
             with transaction.atomic():
-                ModuleCoverageService.sync_api_case_execution_result(case_id, status, revision_id)
+                ModuleCoverageService.sync_api_case_execution_result(case_id, status, release_id)
         except Exception:
-            log.system.exception('覆盖状态同步失败，执行结果已保存：case=%s revision=%s', case_id, revision_id)
+            log.system.exception('覆盖状态同步失败，执行结果已保存：case=%s release=%s', case_id, release_id)
 
     @classmethod
     def prepare_result_payload(
@@ -414,7 +416,7 @@ class ExecutionResultService:
     @classmethod
     def latest_result_detail(cls, filters: dict, *, queryset=None, prefer_file=False) -> dict | None:
         queryset = ExecutionResult.objects.all() if queryset is None else queryset
-        item = queryset.filter(**filters).select_related('trigger_user').defer(None).order_by(
+        item = queryset.filter(**filters).exclude(source_snapshot__has_key='legacy_api_version').select_related('trigger_user').defer(None).order_by(
             '-create_time',
             '-id',
         ).first()
@@ -444,9 +446,23 @@ class ExecutionResultService:
             filters['test_env'] = test_env
         if source_type:
             filters['source_type'] = source_type
-        item = ExecutionResult.objects.filter(**filters).order_by('-create_time', '-id').first()
+        item = ExecutionResult.objects.filter(**filters).exclude(
+            source_snapshot__has_key='legacy_api_version').order_by('-create_time', '-id').first()
         result_data = cls.load_result_data(item)
         return result_data if isinstance(result_data, dict) else {}
+
+    @classmethod
+    def api_case_step_debug_result(cls, *, step_id, release_id, test_env, user_id, trace_id) -> dict:
+        item = ExecutionResult.objects.filter(
+            target_type=cls.TARGET_API_CASE_STEP,
+            target_id=step_id,
+            release_id=release_id,
+            test_env=test_env,
+            trigger_user_id=user_id,
+            trace_id=trace_id,
+        ).order_by('-id').first()
+        data = cls.load_result_data(item)
+        return data if isinstance(data, dict) else {}
 
     @classmethod
     def latest_api_case_parameter_result(
@@ -465,7 +481,8 @@ class ExecutionResultService:
             filters['test_env'] = test_env
         if source_type:
             filters['source_type'] = source_type
-        for item in ExecutionResult.objects.filter(**filters).order_by('-create_time', '-id')[:20]:
+        for item in ExecutionResult.objects.filter(**filters).exclude(
+                source_snapshot__has_key='legacy_api_version').order_by('-create_time', '-id')[:20]:
             parameter_result = cls.find_api_case_parameter_result(cls.load_result_data(item), parameter_id)
             if parameter_result:
                 return parameter_result
@@ -487,7 +504,11 @@ class ExecutionResultService:
 
     @classmethod
     def serialize_summary(cls, item: ExecutionResult) -> dict:
+        snapshot = getattr(item, 'source_snapshot', None)
+        legacy = snapshot.get('legacy_api_version') if isinstance(snapshot, dict) else None
+        migrated_history = isinstance(legacy, dict) and legacy.get('configuration_migrated') is False
         return {
+            **({'migration_legacy': True} if migrated_history else {}),
             'id': item.id,
             'source_type': item.source_type,
             'source_type_name': cls.SOURCE_TYPE_NAMES.get(item.source_type, item.source_type or '-'),

@@ -102,20 +102,18 @@
             <article
               v-for="section in responseSections"
               :key="section.key"
-              class="mango-api-report__evidence-card"
-              :class="{ 'mango-api-report__evidence-card--wide': section.wide }"
+              :class="{ 'mango-api-report__evidence-card': section.key !== 'headers', 'mango-api-report__evidence-card--wide': section.wide }"
             >
-              <div class="mango-api-report__section-head">
-                <div>
-                  <h3>{{ section.title }}</h3>
-                  <p>{{ section.description }}</p>
+              <HttpHeadersDisplay v-if="section.key === 'headers'" :title="section.title" :data="section.data" />
+              <template v-else>
+                <div class="mango-api-report__section-head">
+                  <div>
+                    <h3>{{ section.title }}</h3>
+                    <p>{{ section.description }}</p>
+                  </div>
                 </div>
-              </div>
-              <JsonDisplay
-                :data="section.data"
-                :default-expanded="section.defaultExpanded"
-                :show-toolbar="section.showToolbar !== false"
-              />
+                <JsonDisplay :data="section.data" :default-expanded="section.defaultExpanded" />
+              </template>
             </article>
           </div>
         </div>
@@ -136,20 +134,18 @@
             <article
               v-for="section in requestSections"
               :key="section.key"
-              class="mango-api-report__evidence-card"
-              :class="{ 'mango-api-report__evidence-card--wide': section.wide }"
+              :class="{ 'mango-api-report__evidence-card': section.key !== 'headers', 'mango-api-report__evidence-card--wide': section.wide }"
             >
-              <div class="mango-api-report__section-head">
-                <div>
-                  <h3>{{ section.title }}</h3>
-                  <p>{{ section.description }}</p>
+              <HttpHeadersDisplay v-if="section.key === 'headers'" :title="section.title" :data="section.data" />
+              <template v-else>
+                <div class="mango-api-report__section-head">
+                  <div>
+                    <h3>{{ section.title }}</h3>
+                    <p>{{ section.description }}</p>
+                  </div>
                 </div>
-              </div>
-              <JsonDisplay
-                :data="section.data"
-                :default-expanded="section.defaultExpanded"
-                :show-toolbar="section.showToolbar !== false"
-              />
+                <JsonDisplay :data="section.data" :default-expanded="section.defaultExpanded" />
+              </template>
             </article>
           </div>
         </div>
@@ -226,6 +222,7 @@
 <script lang="ts" setup>
   import { computed, ref, watch } from 'vue'
   import AssertionResult from '@/components/feedback/AssertionResult.vue'
+  import HttpHeadersDisplay from '@/components/display/HttpHeadersDisplay.vue'
   import { useScenarioCurl } from '@/hooks/apitest/useScenarioCurl'
   import { apiReport, responseCorrelationIds } from './api-report'
 
@@ -236,7 +233,6 @@
     data: unknown
     wide?: boolean
     defaultExpanded?: boolean | string
-    showToolbar?: boolean
   }
 
   const props = withDefaults(defineProps<{ resultData: unknown; contained?: boolean; kind?: 'api_case' | 'api_info' }>(), { contained: false, kind: 'api_case' })
@@ -340,11 +336,9 @@
       {
         key: 'headers',
         title: '请求头',
-        description: 'Headers 信息，常用于排查鉴权、租户和内容类型。',
+        description: '',
         data: response.request_headers ?? request.headers,
         wide: true,
-        defaultExpanded: false,
-        showToolbar: false,
       },
       {
         key: 'params',
@@ -385,11 +379,9 @@
       {
         key: 'headers',
         title: '响应头',
-        description: '响应 Headers 默认收起，按需查看服务端元信息。',
+        description: '',
         data: response.headers,
         wide: true,
-        defaultExpanded: false,
-        showToolbar: false,
       },
       {
         key: 'json',

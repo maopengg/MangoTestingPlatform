@@ -327,9 +327,7 @@ class ApiWorkerRunner:
                 case_id=case_model.case_id,
                 test_suite=case_model.test_suite,
                 test_suite_details=case_model.test_suite_details,
-                revision_id=case_model.case_revision_id,
                 release_id=case_model.case_release_id,
-                config_checksum=case_model.config_checksum,
                 db_context=db_context,
             )
             from src.apps.data_factory.services.governance.datasource_wait import DatasourceWaitService

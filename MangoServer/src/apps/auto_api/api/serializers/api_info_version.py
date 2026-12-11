@@ -1,74 +1,45 @@
 from rest_framework import serializers
+from src.apps.auto_api.enums.info import ApiInfoVersionStatusEnum as VersionStatus
+from src.apps.auto_api.models import ApiInfoRelease
+from src.apps.auto_api.formatters import api_info_configuration
 
-from src.apps.auto_api.models import ApiInfoRelease, ApiInfoRevision
-from src.apps.auto_api.schemas.version import ApiInfoRevisionPayloadModel
 
-
-class ApiInfoReleaseSerializer(serializers.ModelSerializer):
-    published_at = serializers.DateTimeField(format='%Y-%m-%d %H:%M:%S', read_only=True)
+class ApiInfoVersionSerializer(serializers.ModelSerializer):
+    version_label = serializers.SerializerMethodField()
+    created_by_name = serializers.CharField(source='created_by.name', read_only=True, allow_null=True)
+    updated_by_name = serializers.SerializerMethodField()
     published_by_name = serializers.CharField(source='published_by.name', read_only=True, allow_null=True)
-    revision_no = serializers.IntegerField(source='revision.revision_no', read_only=True)
+    create_time = serializers.DateTimeField(format='%Y-%m-%d %H:%M:%S', read_only=True)
+    published_at = serializers.DateTimeField(format='%Y-%m-%d %H:%M:%S', read_only=True)
 
     class Meta:
         model = ApiInfoRelease
-        fields = (
-            'id',
-            'api_info',
-            'revision',
-            'revision_no',
-            'version_no',
-            'version_label',
-            'status',
-            'is_current',
-            'release_note',
-            'published_by',
-            'published_by_name',
-            'published_at',
-            'replaced_release',
-        )
-
-
-class ApiInfoRevisionListSerializer(serializers.ModelSerializer):
-    create_time = serializers.DateTimeField(format='%Y-%m-%d %H:%M:%S', read_only=True)
-    operator_name = serializers.CharField(source='operator.name', read_only=True, allow_null=True)
-    release = serializers.SerializerMethodField()
-
-    class Meta:
-        model = ApiInfoRevision
-        fields = (
-            'id',
-            'api_info',
-            'revision_no',
-            'parent_revision',
-            'restored_from_revision',
-            'snapshot_schema_version',
-            'checksum',
-            'source',
-            'operator',
-            'operator_name',
-            'summary',
-            'create_time',
-            'release',
-        )
+        fields = ('id', 'api_info', 'version_no', 'version_label', 'status', 'parent_version',
+                  'create_time', 'created_by_name', 'updated_by_name', 'published_by', 'published_by_name', 'published_at')
 
     @staticmethod
-    def get_release(instance):
-        releases = list(instance.releases.all())
-        if not releases:
-            return None
-        return ApiInfoReleaseSerializer(
-            instance=sorted(releases, key=lambda item: item.version_no, reverse=True)[0],
-        ).data
-
-
-class ApiInfoRevisionDetailSerializer(ApiInfoRevisionListSerializer):
-    payload = serializers.SerializerMethodField()
-
-    class Meta(ApiInfoRevisionListSerializer.Meta):
-        fields = ApiInfoRevisionListSerializer.Meta.fields + ('payload',)
+    def get_updated_by_name(instance):
+        editor = instance.updated_by
+        if editor is None and instance.status == VersionStatus.DRAFT.value:
+            editor = instance.api_info.update_user
+        return editor.name if editor else None
 
     @staticmethod
-    def get_payload(instance):
-        return ApiInfoRevisionPayloadModel.from_payload(
-            instance.payload if isinstance(instance.payload, dict) else {}
-        ).model_dump()
+    def get_version_label(instance):
+        if instance.version_no is not None:
+            return f'V{instance.version_no}'
+        status = instance.status
+        if status == VersionStatus.FROZEN.value:
+            return VersionStatus.FROZEN.label
+        return status
+
+
+class ApiInfoVersionDetailSerializer(ApiInfoVersionSerializer):
+    configuration = serializers.SerializerMethodField()
+
+    class Meta(ApiInfoVersionSerializer.Meta):
+        fields = ApiInfoVersionSerializer.Meta.fields + ('configuration',)
+
+    @staticmethod
+    def get_configuration(instance):
+        return api_info_configuration(instance)

@@ -107,10 +107,12 @@ function harness() {
   const requests = []
   const errors = []
   const user = vue.reactive({ userId: 1, roleId: 1, selected_environment: 1 })
+  const route = vue.reactive({ path: '/apitest/case/index' })
   let scheduled
   const modules = {
     vue: { ...vue, onBeforeUnmount() {} },
-    'vue-router': { useRouter: () => ({ push: async () => undefined }) },
+    'vue-router': { useRoute: () => route, useRouter: () => ({ push: async () => undefined }) },
+    '@/layouts/route-view-state': { useMenuRouteTarget: () => (path) => path },
     '@/store/modules/permission': { default: () => store },
     '@/store/modules/user': { default: () => user },
     '@/api/http': {
@@ -133,7 +135,7 @@ function harness() {
     }
   )
   const state = compiled.default.setup({}, { expose() {} })
-  return { state, requests, errors, store, user, schedule: () => scheduled }
+  return { state, requests, errors, store, user, route, schedule: () => scheduled }
 }
 
 test('debounces input and only queries sources from the current sidebar', async () => {
@@ -193,6 +195,13 @@ test('search failures use shared feedback and release loading; closing discards 
   await pending
   assert.equal(h.state.groups.value.length, 0)
   assert.equal(h.state.loading.value, false)
+  assert.equal(h.state.keyword.value, '搜索')
+  h.state.show()
+  assert.equal(h.requests.length, 3)
+  h.route.path = '/redirect/apitest/case/index'
+  await vue.nextTick()
+  assert.equal(h.state.keyword.value, '')
+  h.requests[2].resolve({ code: 200, data: [], totalSize: 0 })
 })
 
 test('identity and environment changes close the search and discard pending requests immediately', async () => {

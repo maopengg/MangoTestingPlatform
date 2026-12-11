@@ -45,7 +45,7 @@ from .helpers import (
 
 def _api_info_mutation_result(instance: ApiInfo) -> dict:
     data = model_to_dict(instance)
-    data.update(ApiInfoRuntimeService.capture_runtime_payload(instance))
+    data.update(ApiInfoRuntimeService.current_payload(instance, materialize_descriptors=False))
     return data
 
 
@@ -66,41 +66,41 @@ def register_api_info_tools(mcp):
         )
 
     @mcp.tool()
-    def checkout_api_info_revision_to_editing(api_info_id: int, revision_id: int) -> dict:
-        """把接口历史修订迁出到当前编辑态；会覆盖当前编辑态，原历史修订保留。"""
-        from src.apps.auto_api.services.api_info.version import ApiInfoRevisionService
+    def checkout_api_info_release_to_editing(api_info_id: int, release_id: int) -> dict:
+        """把接口历史版本复制到当前编辑态；会覆盖当前编辑态，原历史版本保留。"""
+        from src.apps.auto_api.services.api_info.version import ApiInfoVersionService
 
-        ApiInfoRevisionService.checkout_to_editing(
-            api_info_id, revision_id, operator_id=current_user().id,
+        ApiInfoVersionService.checkout_to_editing(
+            api_info_id, release_id, operator_id=current_user().id,
         )
-        return ok({'api_info_id': api_info_id, 'revision_id': revision_id, 'status': 'editing'})
+        return ok({'api_info_id': api_info_id, 'release_id': release_id, 'status': 'editing'})
 
     @mcp.tool()
-    def create_api_info_revision_from_current(api_info_id: int, summary: str | None = None) -> dict:
-        """把已调试成功的接口当前编辑态保存为不可变 Revision。
+    def create_api_info_release_from_current(api_info_id: int, summary: str | None = None) -> dict:
+        """把已确认的接口当前编辑态保存为不可变的冻结配置，返回版本状态 frozen。
 
-        确认接口编辑态配置完成后调用。创建或导入接口、普通编辑和失败调试都不会自动生成修订；
-        生成修订不等于发布，调试结果仍会单独记录。
+        确认接口编辑态配置完成后调用。创建或导入接口、普通编辑和失败调试都不会自动冻结版本；
+        冻结不等于发布，调试结果仍会单独记录。
         """
-        from src.apps.auto_api.services.api_info.version import ApiInfoRevisionService
+        from src.apps.auto_api.services.api_info.version import ApiInfoVersionService
 
-        revision = ApiInfoRevisionService.record_current(
+        revision = ApiInfoVersionService.record_current(
             api_info_id, operator_id=current_user().id, summary=summary, source='mcp',
         )
-        return ok({'revision_id': revision.id, 'revision_no': revision.revision_no})
+        return ok({'release_id': revision.id, 'status': revision.status})
 
     @mcp.tool()
-    def publish_api_info_revision(api_info_id: int, revision_id: int, release_note: str | None = None) -> dict:
-        """发布已确认的接口 Revision。
+    def publish_api_info_release(api_info_id: int, release_id: int) -> dict:
+        """发布已确认的接口版本。
 
         仅用于接口调试成功并准备提供给 Case 绑定时；不要在创建、导入、失败调试或普通编辑后直接发布。
         """
-        from src.apps.auto_api.services.api_info.version import ApiInfoRevisionService
+        from src.apps.auto_api.services.api_info.version import ApiInfoVersionService
 
-        release = ApiInfoRevisionService.publish(
-            api_info_id, revision_id, publisher_id=current_user().id, release_note=release_note,
+        release = ApiInfoVersionService.publish(
+            api_info_id, release_id, publisher_id=current_user().id,
         )
-        return ok({'release_id': release.id, 'version_label': release.version_label})
+        return ok({'release_id': release.id, 'version_label': f'V{release.version_no}'})
 
     @mcp.tool()
     def search_api_infos(
@@ -165,7 +165,7 @@ def register_api_info_tools(mcp):
         """查询接口定义详情。"""
         item = ApiInfoRuntimeService.resolve_runtime(api_info_id, allow_draft=True)
         data = model_to_dict(item)
-        data.update(ApiInfoRuntimeService.capture_runtime_payload(item))
+        data.update(ApiInfoRuntimeService.current_payload(item, materialize_descriptors=False))
         data.update(_api_info_version_summary(api_info_id))
         return ok(data)
 
@@ -597,7 +597,7 @@ def register_api_info_tools(mcp):
                 "imported_api_info_id": (
                     ApiQuerySelector.api_info_grpc_config()
                     .filter(grpc_method_id=method.id)
-                    .values_list("api_info_id", flat=True)
+                    .values_list("release__api_info_id", flat=True)
                     .first()
                 ),
             })
@@ -631,7 +631,7 @@ def register_api_info_tools(mcp):
                     "imported_api_info_id": (
                         ApiQuerySelector.api_info_grpc_config()
                         .filter(grpc_method_id=method.id)
-                        .values_list("api_info_id", flat=True)
+                        .values_list("release__api_info_id", flat=True)
                         .first()
                     ),
                 }
@@ -669,8 +669,8 @@ def register_api_info_tools(mcp):
         3. 导入后只创建 protocol_type=grpc、method=GRPC_CALL、body_type=json 的接口编辑态，不自动生成修订或发布。
         4. grpc_target 可传 host:port，用于同一产品 HTTP 与 gRPC 地址不同的场景；也可放在 grpc_config.target。
         5. body_config 使用标准包装 {source_type:"value", body:{...}}；场景可直接传 Message 简写，后端会兼容归一化。
-        6. 可先调用 run_api_info 调试；确认编辑态配置后调用 create_api_info_revision_from_current，
-           再按需调用 publish_api_info_revision，之后才能绑定到 API Case。
+        6. 可先调用 run_api_info 调试；确认编辑态配置后调用 create_api_info_release_from_current，
+           再按需调用 publish_api_info_release，之后才能绑定到 API Case。
         7. 一期只执行 unary RPC；client_streaming/server_streaming 方法可以导入但执行时会返回明确业务错误。
         """
         try:
@@ -701,13 +701,12 @@ def register_api_info_tools(mcp):
             api_info_id: int,
             test_env_id: int | None = None,
             user_id: int | None = None,
-            revision_id: int | None = None,
             release_id: int | None = None,
             runtime_parameters: dict | None = None,
     ) -> dict:
         """可选地调试单个接口定义并返回请求、响应和错误信息。
 
-        可指定 revision_id 或 release_id。该工具不执行 API Case 的前置、场景或提取器。
+        可指定 release_id 固定接口版本。该工具不执行 API Case 的前置、场景或提取器。
         runtime_parameters 仅注入本次运行缓存，保留 JSON 类型，不修改接口或公共变量。
         请求中的 ${{变量}} 在缓存存在时正常替换；缓存不存在时保留原表达式发送，避免在
         请求前中断。Case 运行期变量仍由 run_api_case 严格验证，授权管理调用也保持缺失
@@ -719,7 +718,6 @@ def register_api_info_tools(mcp):
             runtime_options = {"runtime_parameters": runtime_parameters} if runtime_parameters is not None else {}
             result = TestApiInfo(user.id, env_id).api_info_run(
                 api_info_id,
-                revision_id=revision_id,
                 release_id=release_id,
                 **runtime_options,
             )
@@ -727,7 +725,6 @@ def register_api_info_tools(mcp):
                 source_type=ExecutionResultService.SOURCE_MCP,
                 target_type=ExecutionResultService.TARGET_API_INFO,
                 target_id=api_info_id,
-                revision_id=revision_id,
                 release_id=release_id,
                 test_env=env_id,
                 result_data=result,

@@ -25,6 +25,9 @@ PRODUCT_MODULE_COVERAGE_DELETE_PROTECTED = ErrorDefinition(
 PRODUCT_MODULE_DELETE_PROTECTED = ErrorDefinition(
     code=40051, message='模块仍被业务数据引用，不能删除；请先处理相关业务资产。',
 )
+PRODUCT_DELETE_FILE_REFERENCED = ErrorDefinition(
+    code=40052, message='产品下仍有测试文件，请先在测试文件页面删除或移走后再删除产品。',
+)
 
 
 EXECUTION_EFFICIENCY_RANGE_INVALID = ErrorDefinition(code=40105, message='执行效能查询时间范围须为正且不超过31天')
@@ -40,6 +43,9 @@ TEST_DATABASE_TYPE_REQUIRED = ErrorDefinition(code=1065,
 TEST_ENVIRONMENT_INVALID = ErrorDefinition(code=1113, message='测试环境参数无效，请重新选择')
 TEST_REPORT_NOT_FOUND = ErrorDefinition(code=1114, message='测试报告不存在，请刷新页面后重试')
 TEST_REPORT_RETRY_RUNNING = ErrorDefinition(code=40100, message='报告仍有待执行或执行中的用例，请完成后再重试失败项')
+TEST_REPORT_RETRY_PARAMETER_GROUP_UNAVAILABLE = ErrorDefinition(
+    code=40114, message='用例 #{} 的已发布配置无法匹配报告中的参数组，请从用例列表重新执行',
+)
 TEST_REPORT_INFRASTRUCTURE_REVIEW_REQUIRED = ErrorDefinition(code=40107, message='原请求可能已执行，重试可能重复写入。请确认相关数据及清理状态后，再确认重试')
 TEST_REPORT_INFRASTRUCTURE_REVIEW_STALE = ErrorDefinition(code=40108, message='复核记录对应的执行轮次与当前轮次不一致，暂不能重试。请核查当前轮次的请求结果和清理状态，重新保存该用例的排查记录后再重试')
 TEST_REPORT_INFRASTRUCTURE_RESOURCES_UNREADY = ErrorDefinition(code=40109, message='本次执行的数据清理或数据源配额核查未通过，暂不能重试。请检查关联数据工厂执行记录是否已完成清理，并由管理员核查数据源是否仍有结果未确认或已过期的配额占用；处理后再重试，不要直接清空配额')

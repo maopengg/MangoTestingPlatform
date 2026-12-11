@@ -39,10 +39,9 @@ export function setupAssetLoadRecovery(router: Pick<Router, 'onError'>) {
     })
   }
 
-  router.onError((error) => {
-    if (!isModuleLoadError(error)) return
-    reportFrontendError(error, 'router:load')
-    showRecovery()
+  router.onError((error, to) => {
+    reportFrontendError(error, `router:${to?.fullPath || 'unknown'}`)
+    if (isModuleLoadError(error)) showRecovery()
   })
   window.addEventListener('error', (event) => {
     if (isAppAsset(event.target)) showRecovery()

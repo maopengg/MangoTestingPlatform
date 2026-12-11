@@ -21,6 +21,7 @@ from src.apps.auto_api.api.serializers.api_info import (
 )
 from src.apps.auto_api.api.serializers.api_info_mutation import ApiInfoSerializers
 from src.apps.auto_api.enums import ApiProtocolTypeEnum, MethodEnum
+from src.apps.auto_api.enums.info import ApiInfoVersionStatusEnum as VersionStatus
 from src.apps.auto_api.exceptions import (
     AUTO_API_API_INFO_API_INFO_SCENARIO_ASSERTION_GENERATE_INVALID,
     AutoApiError,
@@ -44,6 +45,7 @@ from src.apps.auto_api.api.serializers.api_info_execution import (
 )
 from src.apps.auto_api.services.api_info.runtime import ApiInfoRuntimeService
 from src.apps.auto_api.selectors.info_case_count import ApiInfoCaseCountSelector
+from src.apps.auto_api.selectors.info_version import ApiInfoVersionSelector
 from src.apps.auto_api.services.execution.cases.test_api_info import TestApiInfo
 from src.apps.test_center.models import ProjectProduct, ProductModule
 from src.apps.test_center.services.results.execution_result import ExecutionResultService
@@ -101,7 +103,8 @@ class ApiInfoCRUD(ApiUpdateUserCRUDMixin, ModelCRUD):
 
     def is_valid_query_param(self, key: str) -> bool:
         """检查API 接口查询参数是否合法"""
-        if key in ('summary', 'bound_case_count_min', 'bound_case_count_max'):
+        if key in ('summary', 'bound_case_count_min', 'bound_case_count_max',
+                   'publication_status', 'publication_status__in', 'version_status', 'version_status__in'):
             return False
         return super().is_valid_query_param(key)
 
@@ -110,13 +113,23 @@ class ApiInfoCRUD(ApiUpdateUserCRUDMixin, ModelCRUD):
         """获取API 接口列表或指定记录"""
         query = ApiInfoListQuery(data=request.query_params)
         query.is_valid(raise_exception=True)
-        self.case_count_query = query.validated_data
+        self.list_query = query.validated_data
         return super().get(request)
 
     def list_response(self, request, books, paging):
-        bounds = getattr(self, 'case_count_query', {})
+        if books.query.is_empty():
+            return ResponseData.success(RESPONSE_MSG_0001, [], 0)
+        filters = getattr(self, 'list_query', {})
+        statuses = filters.get('publication_status__in') or (
+            [filters['publication_status']] if 'publication_status' in filters else []
+        )
+        books = ApiInfoVersionSelector.filter_publication_status(books, statuses)
+        version_statuses = filters.get('version_status__in') or (
+            [filters['version_status']] if 'version_status' in filters else []
+        )
+        books = ApiInfoVersionSelector.filter_version_statuses(books, version_statuses)
         books = ApiInfoCaseCountSelector.filter_range(books,
-            minimum=bounds.get('bound_case_count_min'), maximum=bounds.get('bound_case_count_max'))
+            minimum=filters.get('bound_case_count_min'), maximum=filters.get('bound_case_count_max'))
         return super().list_response(request, books, paging)
 
     @staticmethod
@@ -262,7 +275,7 @@ class ApiInfoViews(ViewSet):
             return ResponseData.fail(RESPONSE_MSG_0210)
         return ResponseData.success(RESPONSE_MSG_0001, {
             'variables': ApiInfoExecutionParametersService.names(
-                target['id'], revision_id=target.get('revision_id'), release_id=target.get('release_id'),
+                target['id'], release_id=target.get('release_id'),
             ),
         })
 
@@ -275,7 +288,6 @@ class ApiInfoViews(ViewSet):
         target = query.validated_data
         api_info_id = target['id']
         test_env = target['test_env']
-        revision_id = target.get('revision_id')
         release_id = target.get('release_id')
         api_info = ApiInfo.objects.filter(id=api_info_id).first()
         if api_info is not None and not ApiInfoCRUD().has_instance_data_scope_permission(request, api_info):
@@ -287,7 +299,6 @@ class ApiInfoViews(ViewSet):
         else:
             api_info_res: dict = TestApiInfo(request.user['id'], test_env).api_info_run(
                 api_info_id,
-                revision_id=int(revision_id) if revision_id else None,
                 release_id=int(release_id) if release_id else None,
                 **({'runtime_parameters': target['runtime_parameters']} if target['runtime_parameters'] else {}),
             )
@@ -295,7 +306,6 @@ class ApiInfoViews(ViewSet):
                 source_type=ExecutionResultService.SOURCE_PAGE,
                 target_type=ExecutionResultService.TARGET_API_INFO,
                 target_id=int(api_info_id),
-                revision_id=int(revision_id) if revision_id else None,
                 release_id=int(release_id) if release_id else None,
                 test_env=int(test_env) if test_env not in [None, ''] else None,
                 result_data=api_info_res,
@@ -334,10 +344,10 @@ class ApiInfoViews(ViewSet):
             except (TypeError, ValueError):
                 blocked_items.append({'index': index, 'reason': '接口ID或发布版本ID不合法'})
                 continue
-            release = ApiInfoRelease.objects.select_related('revision', 'api_info').filter(
+            release = ApiInfoRelease.objects.select_related('api_info').filter(
                 id=release_id,
                 api_info_id=api_info_id,
-                status=ApiInfoRelease.STATUS_PUBLISHED,
+                status=VersionStatus.PUBLISHED.value,
             ).first()
             if not release:
                 blocked_items.append({
@@ -361,7 +371,6 @@ class ApiInfoViews(ViewSet):
             try:
                 api_info_res: dict = TestApiInfo(request.user['id'], test_env).api_info_run(
                     api_info_id,
-                    revision_id=release.revision_id,
                     release_id=release.id,
                     **({'runtime_parameters': runtime_parameters} if runtime_parameters else {}),
                 )
@@ -369,7 +378,6 @@ class ApiInfoViews(ViewSet):
                     source_type=ExecutionResultService.SOURCE_PAGE,
                     target_type=ExecutionResultService.TARGET_API_INFO,
                     target_id=api_info_id,
-                    revision_id=release.revision_id,
                     release_id=release.id,
                     test_env=test_env,
                     result_data=api_info_res,
@@ -385,14 +393,12 @@ class ApiInfoViews(ViewSet):
                 error_result = {
                     'api_info_id': api_info_id,
                     'release_id': release.id,
-                    'revision_id': release.revision_id,
                     'error_msg': str(error),
                 }
                 execution_result = ExecutionResultService.save_result(
                     source_type=ExecutionResultService.SOURCE_PAGE,
                     target_type=ExecutionResultService.TARGET_API_INFO,
                     target_id=api_info_id,
-                    revision_id=release.revision_id,
                     release_id=release.id,
                     test_env=test_env,
                     status=StatusEnum.FAIL.value,
@@ -419,29 +425,28 @@ class ApiInfoViews(ViewSet):
         """
         current_release = ApiInfoRelease.objects.filter(
             api_info_id=OuterRef('pk'),
-            is_current=True,
-            status=ApiInfoRelease.STATUS_PUBLISHED,
+            status=VersionStatus.PUBLISHED.value,
         ).order_by('-version_no')
         queryset = self.model.objects.filter(
             module=request.query_params.get('module_id'),
         ).annotate(
             published_release_id=Subquery(current_release.values('id')[:1]),
-            published_revision_id=Subquery(current_release.values('revision_id')[:1]),
-            published_version_label=Subquery(current_release.values('version_label')[:1]),
+            published_version_no=Subquery(current_release.values('version_no')[:1]),
         ).order_by('-id')
         queryset = ApiInfoCRUD().filter_queryset_by_data_scope(request, queryset)
         data = []
         for item in queryset:
             is_published = bool(item.published_release_id)
-            publish_text = f"已发布 {item.published_version_label}" if item.published_version_label else '已发布'
+            version_label = f'V{item.published_version_no}' if item.published_version_no else None
+            publish_text = f"已发布 {version_label}" if version_label else '已发布'
             data.append({
                 'value': item.id,
                 'label': f"{item.name}（{publish_text if is_published else '未发布'}）",
                 'name': item.name,
                 'publication_status': 'published' if is_published else 'unpublished',
                 'published_release_id': item.published_release_id,
-                'published_revision_id': item.published_revision_id,
-                'published_version_label': item.published_version_label,
+                'published_version_no': item.published_version_no,
+                'published_version_label': version_label,
                 'disabled': not is_published,
             })
         return ResponseData.success(RESPONSE_MSG_0071, data)
@@ -457,7 +462,8 @@ class ApiInfoViews(ViewSet):
         if not ApiInfoCRUD().has_instance_data_scope_permission(request, api_info):
             return ResponseData.fail(RESPONSE_MSG_0210)
 
-        queryset = ApiCase.objects.filter(apicasedetailed__api_info=api_info) \
+        queryset = ApiCase.objects.filter(versions__steps__api_info=api_info,
+            versions__status__in=ApiInfoCaseCountSelector.ACTIVE_VERSION_STATES) \
             .select_related(
             'project_product',
             'module',
@@ -466,6 +472,8 @@ class ApiInfoViews(ViewSet):
         ) \
             .distinct() \
             .order_by('id')
+        from src.apps.auto_api.api.views.api_case import ApiCaseCRUD
+        queryset = ApiCaseCRUD().filter_queryset_by_data_scope(request, queryset)
         data = ApiInfoBoundCaseSerializers(instance=queryset, many=True).data
         return ResponseData.success(RESPONSE_MSG_0001, data, queryset.count())
 

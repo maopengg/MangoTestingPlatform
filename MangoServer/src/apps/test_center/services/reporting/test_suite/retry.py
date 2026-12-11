@@ -1,15 +1,18 @@
 from django.db import transaction
 from django.utils import timezone
 from mangotools.enums import TaskEnum
-from src.apps.auto_api.services.api_case.version import ApiCaseRevisionService
+from src.apps.auto_api.enums.case import ApiCaseReleaseStatusEnum
+from src.apps.auto_api.exceptions import API_VERSION_CASE_VERSION_EXECUTION_INVALID, AutoApiError
+from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
+from src.apps.auto_api.services.api_case.version import ApiCaseVersionService
 
-from src.apps.task_center.services.selection.api_case_binding import ApiCaseTaskBindingService
 from src.apps.task_center.services.selection.api_concurrency import ApiConcurrencyService
 from src.apps.test_center.enums import TestCaseTypeEnum
 from src.apps.test_center.enums.environment import EnvironmentEnum
 from src.apps.test_center.exceptions import (
     TEST_ENVIRONMENT_INVALID,
     TEST_REPORT_NOT_FOUND,
+    TEST_REPORT_RETRY_PARAMETER_GROUP_UNAVAILABLE,
     TEST_REPORT_RETRY_RUNNING,
     TEST_REPORT_EVALUATION_OPERATION_UNSUPPORTED,
     TEST_REPORT_INFRASTRUCTURE_REVIEW_REQUIRED,
@@ -74,36 +77,37 @@ class TestSuiteRetryService:
         return retried
 
     @staticmethod
-    def refresh_current_api_release(
-            detail: TestSuiteDetails,
-            version_policy: str | None = None,
-    ) -> None:
+    def refresh_current_api_release(detail: TestSuiteDetails) -> None:
         if detail.type != TestCaseTypeEnum.API.value:
             return
-        # 重试不能因 Case 失效而抹去之前已执行的记录；沿用版本校验拒绝重放。
-        if not detail.api_case_release_id and not detail.test_suite.tasks_id:
-            selection = ApiCaseRevisionService.resolve_manual_revision_retry(
-                detail.case_id, detail.api_case_revision_id,
-            )
-            if selection is not None:
-                detail.api_case_revision_id = selection.case_revision_id
-                detail.config_checksum = selection.checksum
-                return
-            # 手动批量执行选择编辑态时，重试继续执行当前编辑态。
-            # 同时兼容清理旧版批量执行曾绑定的未发布执行快照。
-            detail.api_case_revision_id = None
-            detail.api_case_release_id = None
-            detail.config_checksum = None
-            return
-        if version_policy is None:
-            version_policy = ApiCaseTaskBindingService.report_detail_version_policy(detail)
-        selection = ApiCaseTaskBindingService.resolve_execution_selection(
-            detail.case_id,
-            version_policy,
+        release = ApiCaseVersionService.single(detail.case_id, ApiCaseReleaseStatusEnum.PUBLISHED.value, required=False)
+        if release is None:
+            raise AutoApiError(API_VERSION_CASE_VERSION_EXECUTION_INVALID)
+        version = ApiCaseVersionSelector.versions().get(pk=release.pk)
+
+        case_name = version.api_case.name
+        parameters = []
+        if version.parametrize:
+            groups = [
+                group for group in version.parametrize
+                if detail.case_name.endswith(f' - {group.get("name")}')
+            ]
+            if len(groups) != 1:
+                raise TestCenterError(TEST_REPORT_RETRY_PARAMETER_GROUP_UNAVAILABLE, value=(detail.case_id,))
+            case_name = f'{case_name} - {groups[0].get("name")}'
+            parameters = groups[0].get('parametrize') or []
+
+        metadata = ApiReportCountingService.execution_metadata(
+            by_scenario=ApiReportCountingService.by_scenario(detail),
+            scene_count=sum(len(step.parameters.all()) for step in version.steps.all()),
+            point_ids=ApiCaseVersionSelector.point_ids(version),
         )
-        detail.api_case_revision_id = selection.case_revision_id if selection else None
-        detail.api_case_release_id = selection.case_release_id if selection else None
-        detail.config_checksum = selection.checksum if selection else None
+        detail.summary_data = {'children': None, 'meta': {**ApiReportCountingService.metadata(detail), **metadata}}
+        detail.case_sum = metadata['api_test_point_count'] if metadata['api_count_by_scenario'] else 1
+        detail.case_name = case_name
+        detail.parametrize = parameters
+        detail.api_case_release_id = version.pk
+        detail.config_checksum = None
 
     @staticmethod
     def resolve_test_env(value, default: int) -> int:
@@ -149,29 +153,11 @@ class TestSuiteRetryService:
             raise TestCenterError(TEST_REPORT_RETRY_RUNNING)
         detail_ids = [detail.id for detail in details]
         cls.ensure_retry_supported(details)
-        from src.apps.test_center.services.reporting.test_suite.unstarted_detail import UnstartedDetailService
-        details = [detail for detail in details if not UnstartedDetailService.delete_locked(
-            test_suite, detail, historical=True)]
         if not details:
             return resolved_test_env, resolved_concurrency_limit
-        version_policy_by_case = {}
-        if test_suite.tasks_id:
-            from src.apps.task_center.models import TasksDetails
-            version_policy_by_case = dict(
-                TasksDetails.objects.filter(
-                    task_id=test_suite.tasks_id,
-                    type=TestCaseTypeEnum.API.value,
-                ).values_list('api_case_id', 'version_policy')
-            )
         for detail in details:
             cls.ensure_infrastructure_reviewed(detail, confirmed=confirm_infrastructure_retry)
-            cls.refresh_current_api_release(
-                detail,
-                version_policy_by_case.get(
-                    detail.case_id,
-                    ApiCaseTaskBindingService.VERSION_STATUS_PUBLISHED,
-                ),
-            )
+            cls.refresh_current_api_release(detail)
         now = timezone.now()
         for detail in details:
             prior_control = (detail.summary_data or {}).get('meta', {}).get('execution_control')
@@ -210,7 +196,9 @@ class TestSuiteRetryService:
                 'failure_reason',
                 'failure_description',
                 'test_env',
-                'api_case_revision',
+                'case_name',
+                'case_sum',
+                'parametrize',
                 'api_case_release',
                 'config_checksum',
                 'update_time',
@@ -231,13 +219,13 @@ class TestSuiteRetryService:
         suite_id = TestSuiteDetails.objects.filter(id=test_suite_detail_id).values_list('test_suite_id', flat=True).get()
         suite = TestSuite.objects.select_for_update().get(id=suite_id)
         detail = TestSuiteDetails.objects.select_for_update().get(id=test_suite_detail_id)
-        if detail.status in (TaskEnum.STAY_BEGIN.value, TaskEnum.PROCEED.value):
+        suite_stopped = suite.status == TaskEnum.STOPPED.value
+        # 旧版单条重试可能已把明细置为待开始，但停止的报告无法被领取。
+        if detail.status == TaskEnum.PROCEED.value or (
+                detail.status == TaskEnum.STAY_BEGIN.value and not suite_stopped):
             raise TestCenterError(TEST_REPORT_RETRY_RUNNING)
         cls.ensure_infrastructure_reviewed(detail, confirmed=confirm_infrastructure_retry)
         cls.ensure_retry_supported([detail])
-        from src.apps.test_center.services.reporting.test_suite.unstarted_detail import UnstartedDetailService
-        if UnstartedDetailService.delete_locked(suite, detail, historical=True):
-            return
         cls.refresh_current_api_release(detail)
         prior_control = (detail.summary_data or {}).get('meta', {}).get('execution_control')
         detail.retry = 0
@@ -271,9 +259,14 @@ class TestSuiteRetryService:
             'is_excluded',
             'failure_reason',
             'failure_description',
-            'api_case_revision',
+            'case_name',
+            'case_sum',
+            'parametrize',
             'api_case_release',
             'config_checksum',
             'update_time',
         ])
         TestSuiteExecutionResultService.clear_result([detail.id])
+        if suite_stopped:
+            suite.status = TaskEnum.STAY_BEGIN.value
+            suite.save(update_fields=['status', 'update_time'])

@@ -21,7 +21,13 @@ export function getApiCase(data: ApiCaseQuery) {
     data: () => {
       return data
     },
-  })
+  }).then(response => ({
+    ...response,
+    data: (response.data || []).map(record => ({
+      ...record,
+      expected_update_time: record.expected_update_time ?? record.update_time,
+    })),
+  }))
 }
 
 export function getApiCaseConfigurationSummary(caseIds: number[]) {
@@ -40,6 +46,7 @@ export interface ApiCaseVersionResult {
   phase?: string | null
   started_at: string | null
   trace_id: string | null
+  release_id: number | null
 }
 
 export function getApiCaseVersionResults(id: number) {
@@ -104,7 +111,6 @@ export function getApiCaseRun(
   caseId: number | string,
   test_env: number | string,
   caseSort: number | string | null,
-  revisionId?: number,
   releaseId?: number | null,
   versionToken?: string
 ) {
@@ -115,7 +121,6 @@ export function getApiCaseRun(
         case_id: caseId,
         test_env: test_env,
         case_sort: caseSort,
-        revision_id: revisionId,
         release_id: releaseId,
         version_token: versionToken,
       }
@@ -127,7 +132,6 @@ export function getApiCaseRunRaw(
   caseId: number | string,
   test_env: number | string,
   caseSort: number | string | null,
-  revisionId?: number,
   releaseId?: number | null
 ): Promise<AxiosResponse<Response<ExecutionResultSummary | null>>> {
   return request.get<Response<ExecutionResultSummary | null>>('/api/case/test', {
@@ -135,7 +139,6 @@ export function getApiCaseRunRaw(
       case_id: caseId,
       test_env,
       case_sort: caseSort,
-      revision_id: revisionId,
       release_id: releaseId,
     },
   })

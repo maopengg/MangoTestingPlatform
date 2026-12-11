@@ -212,7 +212,7 @@ test('latest product list request owns rows/loading, and cache return reloads on
     await flush()
     assert.equal(s.rows.value[0].id, 2)
     s.lifecycle.deactivate()
-    assert.deepEqual(s.rows.value, [])
+    assert.equal(s.rows.value[0].id, 2)
     s.lifecycle.activate()
     await flush()
     assert.equal(count, 3)
@@ -569,7 +569,7 @@ test('table discovery includes product, alias, environment zero and paginates fi
     s.dispose()
   }
 })
-test('table pagination preserves cross-page selections and resets on binding switch', async () => {
+test('table pagination keeps cross-page selections and a binding switch preserves the keyword', async () => {
   const s = tables({ postDataFactoryDiscoverTables: async () => ({
     data: Array.from({ length: 65 }, (_, i) => ({ name: `table-${i}` })),
   }) }, { bindings: [binding(1), binding(2)] })
@@ -592,7 +592,8 @@ test('table pagination preserves cross-page selections and resets on binding swi
     s.bindingId.value = 2
     await flush()
     assert.equal(s.pagination.page, 1)
-    assert.equal(s.pagination.pageCount, 65)
+    assert.equal(s.keyword.value, 'table-64')
+    assert.equal(s.pagination.pageCount, 1)
     assert.deepEqual(s.selectedKeys.value, [])
   } finally {
     s.dispose()

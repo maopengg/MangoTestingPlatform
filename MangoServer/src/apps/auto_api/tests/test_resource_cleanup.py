@@ -43,22 +43,19 @@ def document(**changes):
 
 
 class ApiResourceRuleTests(SimpleTestCase):
-    def test_rules_frozen_in_revision_and_empty_rules_preserve_snapshot_shape(self):
+    def test_runtime_configuration_preserves_rules_without_mutating_version(self):
         from src.apps.auto_api.models import ApiCase
-        from src.apps.auto_api.services.api_case.snapshot import ApiExecutableSnapshotService as Snapshots
+        from src.apps.auto_api.schemas.case_version import CASE_VERSION_CONFIG_FIELDS
+        from src.apps.auto_api.services.api_case.runtime import ApiCaseRuntimeService
         case = ApiCase(id=1, project_product_id=3, module_id=4, case_people_id=5, name='AUTO_fixture')
-        with patch.object(Snapshots, 'current_case_config', return_value={}), \
-             patch.object(Snapshots, 'resolve_case_headers', return_value=({}, [])), \
-             patch('src.apps.auto_api.services.api_case.snapshot.ApiCaseDetailed.objects') as steps, \
-             patch('src.apps.auto_api.services.api_case.snapshot.ApiConfigSnapshotService.serialize_data_factory_configs',
-                   return_value=[]):
-            steps.filter.return_value.select_related.return_value.order_by.return_value = []
-            empty = Snapshots.capture_case(case, Mock())
-            self.assertNotIn('resource_cleanup', empty['api_case'])
-            case.resource_cleanup = [rule_data()]
-            frozen = Snapshots.capture_case(case, Mock())
-            case.resource_cleanup[0]['document_id_field'] = 'changed'
-            self.assertEqual(frozen['api_case']['resource_cleanup'][0].get('document_id_field', 'group_id'), 'group_id')
+        config = {field: [] for field in CASE_VERSION_CONFIG_FIELDS}
+        config['case_flow'] = None
+        config['resource_cleanup'] = [rule_data()]
+        ApiCaseRuntimeService.apply_case_execution_config(case, config)
+        case.resource_cleanup[0]['document_id_field'] = 'changed'
+        self.assertEqual(config['resource_cleanup'][0].get('document_id_field', 'group_id'), 'group_id')
+        ApiCaseRuntimeService.apply_case_execution_config(case, {**config, 'resource_cleanup': []})
+        self.assertEqual(case.resource_cleanup, [])
 
     def test_three_identifiers_and_children_are_distinct(self):
         rule = ApiResourceCleanupRule.model_validate(rule_data())

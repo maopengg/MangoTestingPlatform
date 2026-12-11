@@ -128,7 +128,7 @@ class UpdateTestSuite:
                             target_type=ExecutionResultService.TARGET_API_CASE,
                             target_id=test_suite_detail.case_id,
                             test_env=test_suite_detail.test_env,
-                            revision_id=test_suite_detail.api_case_revision_id,
+                            revision_id=None,
                             release_id=test_suite_detail.api_case_release_id,
                             test_suite_id=data.test_suite, test_suite_detail_id=data.id,
                             status=data.status, error_message=data.error_message,

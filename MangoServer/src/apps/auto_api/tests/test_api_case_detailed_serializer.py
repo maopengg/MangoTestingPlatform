@@ -13,15 +13,11 @@ class ApiCaseDetailedSerializerTests(SimpleTestCase):
         serializer.return_value.data = {'id': 12, 'name': '上传附件'}
         step = SimpleNamespace(
             api_info=SimpleNamespace(),
-            pinned_api_info_revision_id=34,
-            pinned_api_info_revision=SimpleNamespace(payload={
-                'api_info': {
-                    'method': 1,
-                    'url': '/resources',
-                    'protocol_type': 'http',
-                    'body_type': 'multipart',
-                },
-            }),
+            api_info_release_id=34,
+            api_info_release=SimpleNamespace(url='/resources', protocol_type='http', execution_status=2,
+                posterior_json_path=[], posterior_re=[], posterior_func=None,
+                http_config=SimpleNamespace(method=1, headers=None, params=None, is_text_params=1,
+                    body_type='multipart', body_config=None, sse_config=None)),
         )
 
         data = ApiCaseDetailedSerializersC.get_api_info(step)
@@ -47,7 +43,7 @@ class ApiCaseDetailedSerializerTests(SimpleTestCase):
         }
         step = SimpleNamespace(
             api_info=SimpleNamespace(),
-            pinned_api_info_revision_id=None,
+            api_info_release_id=None,
         )
 
         data = ApiCaseDetailedSerializersC.get_api_info(step)

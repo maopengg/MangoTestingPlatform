@@ -41,6 +41,8 @@
           :case-id="draft.id"
           :project-product-id="String(projectProductId || '')"
           :source-type="3"
+          :write-draft="writeDraft"
+          :readonly="props.editLocked"
           @count-change="emit('count-change', draft.id, $event)"
         />
       </div>
@@ -58,6 +60,8 @@
   import type { ApiOption } from '@/api/option-response'
   import CodeEditor from '@/components/editors/CodeEditor.vue'
   import DataFactoryCaseConfigPanel from '@/components/DataFactory/CaseConfigPanel.vue'
+  import { useApiCaseDraftWrite } from '../composables/useApiCaseAutoSave'
+  const writeDraft = useApiCaseDraftWrite()
   import DataSourceOperationList from '@/components/forms/DataSourceOperationList.vue'
 
   const props = withDefaults(

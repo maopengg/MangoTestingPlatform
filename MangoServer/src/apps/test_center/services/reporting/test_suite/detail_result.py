@@ -127,7 +127,7 @@ class TestSuiteExecutionResultService:
             target_id=detail.case_id,
             result_data=result_data,
             test_env=detail.test_env,
-            revision_id=detail.api_case_revision_id,
+            revision_id=None,
             release_id=detail.api_case_release_id,
             test_suite_id=detail.test_suite_id,
             test_suite_detail_id=detail.id,
@@ -793,7 +793,7 @@ class TestSuiteExecutionResultService:
         if not case_id:
             return result_data
         parameters = ApiCaseDetailedParameter.objects.filter(
-            case_detailed__case_id=case_id,
+            case_detailed__release__api_case_id=case_id,
         ).select_related(
             'case_detailed',
             'case_detailed__api_info',

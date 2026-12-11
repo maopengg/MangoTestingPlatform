@@ -115,3 +115,13 @@ async def application(scope, receive, send):
         scope = _mount_mcp_scope(scope, MCP_PATH)
         return await mcp_lifespan_managed_application(scope, receive, send)
     return await django_application(scope, receive, send)
+
+
+def development_application():
+    from django.apps import apps
+    from django.conf import settings
+    from django.contrib.staticfiles.handlers import ASGIStaticFilesHandler
+
+    if settings.DEBUG and apps.is_installed('django.contrib.staticfiles'):
+        return ASGIStaticFilesHandler(application)
+    return application

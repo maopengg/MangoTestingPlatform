@@ -21,6 +21,7 @@
     saving = ref(false),
     session = ref(0),
     caseId = ref<number | null>(null)
+  const expectedUpdateTime = ref('')
   const draft = ref<CaseParametrizeSuite[]>([])
   function close() {
     session.value++
@@ -30,6 +31,7 @@
     if (saving.value) return
     session.value++
     caseId.value = record.id
+    expectedUpdateTime.value = record.expected_update_time || ''
     draft.value = cloneLosslessJson(record.parametrize || [])
     visible.value = true
   }
@@ -43,7 +45,8 @@
     )
     saving.value = true
     try {
-      const response = await putApiCase({ id, parametrize: hasData ? suites : [] })
+      const response = await putApiCase({ id, parametrize: hasData ? suites : [],
+        expected_update_time: expectedUpdateTime.value })
       if (token !== session.value) return
       Message.success(response.msg)
       emit('saved')

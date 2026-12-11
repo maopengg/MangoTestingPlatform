@@ -45,7 +45,7 @@ class ApiCaseExecutionTraceRecorder:
     summary生命周期字段：execution_owner={process_token, process_started_at}；
     review_required为布尔；interrupted_stage为Trace阶段；exception_type仅保存类名。
     对账额外保存reconciled_at（ISO时间）、execution_result_id（精确结果ID或null）。
-    结果查询使用case_revision_id与execution_source；editing_fingerprint仅供执行配置并发校验；
+    结果查询使用 case_release_id 与版本记录；execution_source 记录当时的执行来源。
     partial_execution标识仅执行部分步骤，不作为完整Case的验证结果。
     """
 

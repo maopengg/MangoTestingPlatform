@@ -6,10 +6,11 @@ from pydantic import ValidationError
 
 from src.apps.auto_api.enums import ApiBodyTypeEnum, ApiProtocolTypeEnum
 from src.apps.auto_api.exceptions import AutoApiError
-from src.apps.auto_api.models import ApiInfoRevision
-from src.apps.auto_api.services.api_case.version import ApiCaseRevisionService
+from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
+from src.apps.auto_api.selectors.case_headers import resolve_case_headers
+from src.apps.auto_api.services.api_case.version import ApiCaseVersionService
 from src.apps.auto_api.services.api_info.runtime import ApiInfoRuntimeService
-from src.apps.auto_api.services.api_info.version import ApiInfoRevisionService
+from src.apps.auto_api.services.api_info.version import ApiInfoVersionService
 from src.apps.perf.exceptions import (
     PERF_SCENARIO_CONFIG_PERF_INVALID,
     PerfError,
@@ -18,6 +19,7 @@ from src.apps.perf.models import PerfScenario
 from src.apps.perf.schemas.execution import PerfScenarioIR
 from src.apps.perf.services.compilation.functions import collect_perf_functions
 from src.apps.perf.services.scenario.load_stage import PerfLoadStageService
+from src.apps.perf.services.scenario.source_api import PerfSourceCaseService
 
 SENSITIVE_KEYS = {"authorization", "cookie", "password", "passwd", "secret", "token", "api_key", "apikey"}
 
@@ -186,7 +188,7 @@ class PerfScenarioCompiler:
             "name": name, "sort": sort, "weight": 1,
             "think_time_ms": int(parameter.get("posterior_sleep") or 0) * 1000,
             "api_info_id": int(step.get("api_info_id") or step.get("api_info")),
-            "api_revision_id": int(step.get("api_info_revision_id") or step.get("pinned_api_info_revision")),
+            "api_revision_id": int(step.get("api_info_release_id") or step.get("api_info_release")),
             "api_revision_checksum": str(step.get("api_info_snapshot", {}).get("checksum") or ""),
             "request": request,
             "request_override": {"headers": headers, "params": cls._as_dict(parameter.get("params")), "body": body},
@@ -199,17 +201,15 @@ class PerfScenarioCompiler:
     @classmethod
     def compile_with_secrets(cls, scenario: PerfScenario) -> tuple[dict, str, dict[str, Any]]:
         release = scenario.source_case_release
-        revision = scenario.source_case_revision
-        if not scenario.source_api_case_id or not release or not revision:
+        if not scenario.source_api_case_id or not release:
             raise PerfError(PERF_SCENARIO_CONFIG_PERF_INVALID, value=("请先选择一个已发布的API自动化 Case",))
-        if release.api_case_id != scenario.source_api_case_id or release.revision_id != revision.id:
-            raise PerfError(PERF_SCENARIO_CONFIG_PERF_INVALID, value=("来源 Case、发布版本与固定修订不一致",))
         try:
-            ApiCaseRevisionService.verify_execution_revision(revision)
+            ApiCaseVersionService.resolve_release(scenario.source_api_case_id, release.id, source='published')
         except AutoApiError as error:
             raise PerfError(PERF_SCENARIO_CONFIG_PERF_INVALID,
                             value=("来源 Case 修订不可执行或完整性校验失败",)) from error
-        payload = revision.payload or {}
+        release = ApiCaseVersionSelector.versions().get(pk=release.id)
+        payload = PerfSourceCaseService.compilation_input(release)
         case_payload = payload.get("api_case") or {}
         dependencies = payload.get("dependencies") or {}
         unsupported_case = []
@@ -229,42 +229,31 @@ class PerfScenarioCompiler:
             raise PerfError(PERF_SCENARIO_CONFIG_PERF_INVALID,
                             value=(f"来源 Case 包含性能模式暂不支持的能力：{'、'.join(unsupported_case)}",))
 
-        raw_steps = payload.get("api_case_detailed") or []
-        legacy_revision_ids = [int(item.get("api_info_revision_id") or item.get("pinned_api_info_revision")) for item in
-                               raw_steps if not item.get("api_info_snapshot")]
-        revisions = {item.id: item for item in ApiInfoRevision.objects.filter(id__in=legacy_revision_ids)}
+        rows = {step.id: step for step in release.steps.all()}
         steps = []
-        for source_step in sorted(raw_steps, key=lambda item: item.get("case_sort") or 0):
-            api_snapshot = source_step.get("api_info_snapshot") or {}
-            api_revision_id = int(
-                source_step.get("api_info_revision_id") or source_step.get("pinned_api_info_revision") or 0)
-            if api_snapshot:
-                api_payload = ApiInfoRuntimeService.normalize_payload(api_snapshot.get("payload") or {})
-                api_checksum = api_snapshot.get("checksum") or ""
-            else:
-                api_revision = revisions.get(api_revision_id)
-                if not api_revision:
-                    raise PerfError(PERF_SCENARIO_CONFIG_PERF_INVALID, value=("来源 Case 引用的 API 修订不存在",))
-                ApiInfoRevisionService.verify_revision(api_revision, executable=True)
-                api_payload = ApiInfoRuntimeService.normalize_payload(api_revision.payload)
-                api_checksum = api_revision.checksum
-            for parameter in source_step.get("api_case_detailed_parameter") or []:
-                compiled = cls._compile_parameter(step=source_step, parameter=parameter, api_payload=api_payload,
-                                                  sort=len(steps))
-                compiled["api_revision_checksum"] = api_checksum
+        for source_step in payload['api_case_detailed']:
+            step = rows[source_step['id']]
+            api_revision = step.api_info_release
+            if api_revision is None or api_revision.api_info_id != step.api_info_id:
+                raise PerfError(PERF_SCENARIO_CONFIG_PERF_INVALID, value=('来源 Case 未固定有效接口修订',))
+            ApiInfoVersionService.verify_version(api_revision, executable=True)
+            api_payload = ApiInfoRuntimeService.version_configuration(api_revision, materialize_descriptors=True)
+            for parameter in source_step['api_case_detailed_parameter']:
+                header_ids = parameter['headers'] or release.front_headers
+                resolved, missing = resolve_case_headers(release.api_case.project_product_id, header_ids)
+                if missing:
+                    raise PerfError(PERF_SCENARIO_CONFIG_PERF_INVALID, value=('来源 Case 引用的请求头不存在',))
+                compiled = cls._compile_parameter(step=source_step,
+                    parameter={**parameter, 'resolved_headers': resolved}, api_payload=api_payload, sort=len(steps))
+                compiled['api_revision_checksum'] = ApiInfoVersionService.checksum(api_payload)
                 steps.append(compiled)
-
-        case_headers = (payload.get("runtime") or {}).get("resolved_front_headers") or {}
-        for step in steps:
-            step["request_override"]["headers"] = {**case_headers, **step["request_override"]["headers"]}
         stages = PerfLoadStageService.build_stages(scenario)
         ensure_required_scenario_components(steps, stages)
         raw = {
             "schema_version": 1, "scenario_id": scenario.id, "scenario_version": scenario.version,
             "name": scenario.name, "project_product_id": scenario.project_product_id, "module_id": scenario.module_id,
             "engine": scenario.engine, "source_case_id": scenario.source_api_case_id,
-            "source_case_release_id": release.id, "source_case_revision_id": revision.id,
-            "source_case_revision_checksum": revision.checksum, "source_case_version_label": release.version_label,
+            "source_case_release_id": release.id, "source_case_version_label": f"V{release.version_no}",
             "initial_variables": cls._variable_items(case_payload.get("front_custom") or []),
             "execution_mode": "sequential", "load_type": scenario.load_type,
             "load_profile": PerfLoadStageService.serialize(scenario)["profile"],

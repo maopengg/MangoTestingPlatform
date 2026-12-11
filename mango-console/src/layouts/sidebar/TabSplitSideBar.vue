@@ -37,6 +37,7 @@
   import useAppConfigStore from '@/store/modules/app-config'
   import { transformSplitTabMenu } from '@/store/modules/help'
   import { SideTheme, SplitTab } from '@/store/types'
+  import { useMenuRouteTarget } from '../route-view-state'
   import MenuStatusBadge from './components/MenuStatusBadge.vue'
 
   export default defineComponent({
@@ -55,6 +56,7 @@
       const routes = shallowReactive<Array<RouteRecordRaw>>([])
       const route = useRoute()
       const router = useRouter()
+      const menuTarget = useMenuRouteTarget()
       watch(
         () => route.fullPath,
         () => {
@@ -109,7 +111,7 @@
               routes.push(...(item.children as Array<RouteRecordRaw>))
               window.open(firstItem.path)
             } else {
-              router.push(firstItem.path || '/').then((error) => {
+              router.push(menuTarget(firstItem.path || '/')).then((error) => {
                 if (error) {
                   if (firstItem.path === route.path || firstItem.path === route.fullPath) {
                     routes.length = 0

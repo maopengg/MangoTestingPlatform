@@ -14,6 +14,8 @@ from src.apps.test_center.services.results.execution_result import ExecutionResu
 from src.apps.test_center.services.reporting.test_suite.detail_result import TestSuiteExecutionResultService
 from src.apps.test_center.services.reporting.test_suite.infrastructure import TestSuiteInfrastructureService
 from src.apps.test_center.services.reporting.test_suite.update_test_suite import UpdateTestSuite
+# 在替换 transaction.atomic 前完成恢复服务导入，避免把装饰器误当成测试事务调用。
+from src.apps.test_center.services.reporting.test_suite import recovery
 
 
 class ResultWriteTransactionTests(SimpleTestCase):
@@ -135,7 +137,7 @@ class ResultWriteTransactionTests(SimpleTestCase):
     def callback_context(self, case_type=TestCaseTypeEnum.API):
         detail = SimpleNamespace(
             id=3, test_suite_id=2, case_id=1, type=case_type.value, test_env=0,
-            api_case_revision_id=None, api_case_release_id=None, status=TaskEnum.PROCEED.value,
+            api_case_release_id=None, status=TaskEnum.PROCEED.value,
             error_message=None, case_name='case', summary_data=None, retry=1,
             case_sum=1,
         )
@@ -282,7 +284,7 @@ class ResultWriteTransactionTests(SimpleTestCase):
         self.callback_context()
         detail = SimpleNamespace(
             id=3, test_suite_id=2, case_id=1, type=TestCaseTypeEnum.API.value, test_env=0,
-            api_case_revision_id=None, api_case_release_id=None, status=TaskEnum.PROCEED.value, error_message=None,
+            api_case_release_id=None, status=TaskEnum.PROCEED.value, error_message=None,
             save=Mock(), retry=1,
         )
         snapshot = {

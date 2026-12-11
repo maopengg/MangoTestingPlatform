@@ -6,16 +6,14 @@
     <template v-if="appStore.layoutMode === 'ttb'">
       <VAWHeader />
       <InnerSideBar />
-      <MainLayout :show-nav-bar="false" />
     </template>
     <template v-else-if="appStore.layoutMode === 'lcr'">
       <TabSplitSideBar />
-      <MainLayout />
     </template>
     <template v-else>
       <SideBar />
-      <MainLayout />
     </template>
+    <MainLayout :show-nav-bar="appStore.layoutMode !== 'ttb'" />
     <div
       v-if="appStore.deviceType === 'mobile'"
       :class="[appStore.isCollapse ? 'mango-close-shadow' : 'mango-show-shadow']"
@@ -35,11 +33,13 @@
   import { applyDisplayDensity } from '@/hooks/app/useDisplayDensity'
   import { DeviceType } from '@/store/types'
   import MangoOnboardingHost from '@/components/overlays/MangoOnboardingHost.vue'
+  import { provideRouteViewState } from './route-view-state'
 
   export default defineComponent({
     name: 'Layout',
     components: { MangoOnboardingHost },
     setup() {
+      provideRouteViewState()
       const settingRef = ref()
       const searchContentRef = ref()
       const appStore = useAppConfigStore()

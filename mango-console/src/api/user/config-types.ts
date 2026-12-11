@@ -3,8 +3,10 @@ import type { InterfacePreferences } from '@/utils/preferences/interface-prefere
 import type { UserConfigItem } from './profile-types'
 
 export type GuidePage =
-  | 'home' | 'ui_page' | 'ui_elements' | 'ui_steps' | 'ui_case' | 'ui_case_details'
-  | 'api_case' | 'api_case_details' | 'report' | 'tasks'
+  | 'home' | 'product' | 'test_object' | 'api_coverage' | 'api_service'
+  | 'api_case' | 'api_case_details' | 'ui_elements' | 'ui_steps' | 'ui_case_details'
+  | 'pytest_repository' | 'pytest_binding' | 'pytest_case' | 'report' | 'tasks'
+  | 'data_template' | 'perf_scenario' | 'evaluation_case'
 export type GuideConfigKey = `first_login_guide_${GuidePage}`
 
 export type UserConfigUpdate = Array<

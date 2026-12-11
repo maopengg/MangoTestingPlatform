@@ -158,7 +158,7 @@ class ApiCaseDetailedParameterSerializers(serializers.ModelSerializer):
         if case_detailed in [None, ''] and self.instance:
             case_detailed = self.instance.case_detailed_id
         return ApiCaseDetailed.objects.filter(id=case_detailed).values_list(
-            'case__project_product_id',
+            'release__api_case__project_product_id',
             flat=True,
         ).first()
 

@@ -3,6 +3,7 @@ import { Message } from '@arco-design/web-vue'
 import { getApiInfo } from '@/api/apitest/info'
 import { getApiHeaders } from '@/api/apitest/headers'
 import { getUserTestObject } from '@/api/system/resources/test-object'
+import { reportLoadError } from '@/utils/request/load-error'
 import { cloneLosslessJson, stringifyLosslessJson } from '@/utils/serialization/lossless-json'
 import { normalizeApiInfoRecord } from '../details/record'
 import type { ApiInfoId, ApiInfoRecord } from '../details/types'
@@ -25,10 +26,15 @@ interface ApiInfoCurlBodyConfig {
   files?: Array<{ key?: string; file_name?: string }>
 }
 
+type ApiInfoCurlRecord = Omit<ApiInfoRecord, 'headers'> & {
+  headers: ApiInfoRecord['headers'] | string
+}
+
 export function canCopyApiInfoCurl(record: Pick<ApiInfoRecord, 'method' | 'protocol_type'>) {
-  return record?.method !== null && record?.method !== undefined && record?.method !== '' &&
-    ['http', 'sse'].includes(String(record?.protocol_type || 'http').toLowerCase()) &&
-    Boolean(httpMethods[Number(record?.method)])
+  const method = record?.method
+  return method != null && String(method) !== '' &&
+    ['http', 'sse'].includes(String(record.protocol_type || 'http').toLowerCase()) &&
+    Boolean(httpMethods[Number(method)])
 }
 
 function quote(value: unknown) {
@@ -53,11 +59,11 @@ function parseObject(value: unknown, label: string): Record<string, unknown> {
 
 function projectProductId(record: Pick<ApiInfoRecord, 'project_product'>): ApiInfoId | null {
   const product = record.project_product
-  if (product && typeof product === 'object') return product.id
-  return product ?? null
+  if (typeof product === 'object') return product?.id ?? null
+  return product
 }
 
-async function loadApiInfo(recordOrId: ApiInfoRecord | ApiInfoId): Promise<ApiInfoRecord> {
+async function loadApiInfo(recordOrId: ApiInfoCurlRecord | ApiInfoId): Promise<ApiInfoCurlRecord> {
   const id = typeof recordOrId === 'object' ? recordOrId?.id : recordOrId
   if (!id) throw new Error('未找到接口 ID')
   if (typeof recordOrId === 'object') return recordOrId
@@ -67,7 +73,7 @@ async function loadApiInfo(recordOrId: ApiInfoRecord | ApiInfoId): Promise<ApiIn
   return normalizeApiInfoRecord(record, id)
 }
 
-async function loadHeaders(record: ApiInfoRecord): Promise<Record<string, unknown>> {
+async function loadHeaders(record: ApiInfoCurlRecord): Promise<Record<string, unknown>> {
   if (record.headers !== null && record.headers !== undefined) {
     return parseObject(record.headers, '接口请求头')
   }
@@ -84,7 +90,7 @@ async function loadHeaders(record: ApiInfoRecord): Promise<Record<string, unknow
   )
 }
 
-async function loadUrl(record: ApiInfoRecord, environment: number | string | null) {
+async function loadUrl(record: ApiInfoCurlRecord, environment: number | string | null) {
   const path = String(record.url || '').trim()
   if (!path) throw new Error('接口未配置请求路径')
   if (/^https?:\/\//i.test(path)) return new URL(path)
@@ -143,7 +149,7 @@ function appendParams(url: URL, value: unknown) {
   }
 }
 
-function appendBody(parts: string[], record: ApiInfoRecord, headers: Record<string, unknown>) {
+function appendBody(parts: string[], record: ApiInfoCurlRecord, headers: Record<string, unknown>) {
   const type = String(record.body_type || 'none')
   const config = (record.body_config ?? {}) as ApiInfoCurlBodyConfig
   if (type === 'none') return
@@ -180,7 +186,7 @@ function appendBody(parts: string[], record: ApiInfoRecord, headers: Record<stri
   }
 }
 
-export async function buildApiInfoCurl(record: ApiInfoRecord, environment: number | string | null) {
+export async function buildApiInfoCurl(record: ApiInfoCurlRecord, environment: number | string | null) {
   if (!canCopyApiInfoCurl(record)) {
     throw new Error('当前协议不支持生成 HTTP cURL')
   }
@@ -223,7 +229,7 @@ async function copyText(value: string) {
 export function useApiInfoCurl(context?: () => unknown) {
   const copyingId = ref<string | null>(null)
 
-  async function copyApiInfoCurl(recordOrId: ApiInfoRecord | ApiInfoId, environment: number | string | null) {
+  async function copyApiInfoCurl(recordOrId: ApiInfoCurlRecord | ApiInfoId, environment: number | string | null) {
     const id = String(typeof recordOrId === 'object' ? recordOrId?.id : recordOrId)
     if (copyingId.value) return
     const token = context?.()
@@ -243,7 +249,7 @@ export function useApiInfoCurl(context?: () => unknown) {
     } catch (error: unknown) {
       if (isCurrent()) {
         const message = error instanceof Error && error.message ? error.message : '复制 cURL 失败'
-        Message.error(message)
+        reportLoadError(error, message)
       }
     } finally {
       copyingId.value = null

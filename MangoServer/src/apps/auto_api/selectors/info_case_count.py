@@ -2,15 +2,19 @@ from django.db.models import Count, Exists, IntegerField, OuterRef, Subquery, Va
 from django.db.models.functions import Coalesce
 
 from src.apps.auto_api.models import ApiCaseDetailed
+from src.apps.auto_api.enums.case import ApiCaseReleaseStatusEnum as VersionStatus
 
 
 class ApiInfoCaseCountSelector:
     """与绑定 Case 明细入口一致：当前步骤绑定按 Case 去重，不扫描历史快照。"""
 
-    @staticmethod
-    def count_expression():
-        bindings = ApiCaseDetailed.objects.filter(api_info_id=OuterRef('pk')).order_by().values(
-            'api_info_id').annotate(total=Count('case_id', distinct=True))
+    ACTIVE_VERSION_STATES = (VersionStatus.DRAFT.value, VersionStatus.PREPUBLISHED.value, VersionStatus.PUBLISHED.value)
+
+    @classmethod
+    def count_expression(cls):
+        bindings = ApiCaseDetailed.objects.filter(api_info_id=OuterRef('pk'),
+            release__status__in=cls.ACTIVE_VERSION_STATES).order_by().values(
+            'api_info_id').annotate(total=Count('release__api_case_id', distinct=True))
         return Coalesce(Subquery(bindings.values('total')[:1], output_field=IntegerField()), Value(0))
 
     @classmethod
@@ -22,7 +26,8 @@ class ApiInfoCaseCountSelector:
     def filter_range(cls, queryset, *, minimum=None, maximum=None):
         if minimum in (None, 0) and maximum is None:
             return queryset
-        bindings = ApiCaseDetailed.objects.filter(api_info_id=OuterRef('pk'))
+        bindings = ApiCaseDetailed.objects.filter(api_info_id=OuterRef('pk'),
+                                                  release__status__in=cls.ACTIVE_VERSION_STATES)
         if maximum == 0:
             return queryset.filter(~Exists(bindings))
         if minimum == 1 and maximum is None:

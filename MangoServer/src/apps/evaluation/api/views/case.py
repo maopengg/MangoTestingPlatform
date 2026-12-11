@@ -84,7 +84,7 @@ class CaseViews(ViewSet):
     @error_response("system")
     def delete(self, request):
         """删除评测用例"""
-        get_case(request.data.get("id"), request_user(request)).delete()
+        EvaluationCaseService.delete(request.query_params.get("id") or request.data.get("id"), request_user(request))
         return ResponseData.success(RESPONSE_MSG_0002)
 
     @error_response("system")

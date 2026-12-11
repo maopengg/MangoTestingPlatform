@@ -138,7 +138,7 @@ import { reportLoadError } from '@/utils/request/load-error'
       version = scope.snapshot()
     const dialog = Modal.confirm({
       title: '删除模块',
-      content: `确认删除模块「${record.name}」吗？存在子模块或业务引用时后端会阻止删除。`,
+      content: `确认删除模块「${record.name}」？请先手动删除子模块和关联业务资产。该模块的覆盖记录和可清理的执行历史也将删除。`,
       okText: '删除',
       cancelText: '取消',
       okButtonProps: { status: 'danger' },

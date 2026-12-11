@@ -16,7 +16,7 @@ export function coveragePage(api = {}) {
     confirmations = []
   const state = harness(
     'index',
-    'activeTab,filters,rows,loading,rowsError,overview,overviewLoading,overviewError,projectProductId,moduleId,moduleIds,pagination,loadRows,loadOverview,reloadAll,search,onTabChange,onNavigationFilterChange,resetFilters,drillOverview,deactivate,archiveRow,archivingIds,assetPanel,openApiInfo,openApiCase',
+    'activeTab,filters,sharedFilters,rows,loading,rowsError,overview,overviewLoading,overviewError,projectProductId,moduleId,moduleIds,pagination,loadRows,loadOverview,reloadAll,search,onTabChange,onNavigationFilterChange,resetFilters,drillOverview,deactivate,archiveRow,archivingIds,assetPanel,openApiInfo,openApiCase',
     {
       base,
       api,

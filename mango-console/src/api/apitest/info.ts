@@ -13,7 +13,7 @@ export function postApiImportUrl(data: InfoContract.ApiInfoCurlImport) {
 }
 
 export type ApiInfoNameOption = ApiOption & {
-  published_revision_id?: string | number | null
+  published_release_id?: string | number | null
   published_version_label?: string | null
   disabled?: boolean
 }
@@ -30,7 +30,7 @@ export function getApiInfoName(moduleId: string | number) {
 }
 
 export function getApiInfo(data: InfoContract.ApiInfoListQuery) {
-  return get<InfoContract.ApiInfoListRecord[]>({
+  return get<InfoContract.ApiInfoDetail[]>({
     url: '/api/info',
     losslessJson: true,
     data: () => {
@@ -97,7 +97,7 @@ export function deleteApiInfo(id: number | string | Array<number | string>) {
   })
 }
 
-export function getApiInfoExecutionParameters(target: { id: number | string; revision_id?: number; release_id?: number }) {
+export function getApiInfoExecutionParameters(target: { id: InfoContract.ApiInfoId } & InfoContract.ApiInfoExecutionVersion) {
   return get<{ variables: string[] }>({ url: '/api/info/execution/parameters', data: () => target })
 }
 

@@ -299,6 +299,7 @@ import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
   import EvaluationDrawer from './EvaluationDrawer.vue'
   import { computed, reactive, ref } from 'vue'
   import { Message } from '@arco-design/web-vue'
+  import { uuid } from '@/utils/identifier'
   import useUserStore from '@/store/modules/user'
   import ExecutionHistoryList from '@/components/business/execution/ExecutionHistoryList.vue'
   import { useEvaluationEnums } from './useEvaluationEnums'
@@ -723,7 +724,7 @@ import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
       execution = record.value.id,
       version = scope.snapshot()
     const retryScope = `${user.userId}:${user.roleId}:${caseId}:${execution}:${user.selected_environment}`
-    if (!retryKeys.has(retryScope)) retryKeys.set(retryScope, crypto.randomUUID())
+    if (!retryKeys.has(retryScope)) retryKeys.set(retryScope, uuid())
     const key = retryKeys.get(retryScope)!
     retrying.value = true
     try {

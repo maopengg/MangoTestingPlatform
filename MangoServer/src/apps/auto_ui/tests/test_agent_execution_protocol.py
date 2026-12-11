@@ -29,6 +29,11 @@ class _McpRecorder:
 
 
 class AgentUiExecutionProtocolTests(SimpleTestCase):
+    def test_custom_es_request_cache_preserves_full_response(self):
+        body = {'_source': {'name': 'AUTO'}, '_seq_no': 123, '_primary_term': 7}
+        result = {'request_format': True, 'result': body, 'rows': [body]}
+        self.assertEqual(AgentUiRuntimeOperationService._cache_record('response', result), {'response': body})
+
     def test_protocol_is_stateless_and_uses_neutral_prefix(self):
         mcp = _McpRecorder()
 

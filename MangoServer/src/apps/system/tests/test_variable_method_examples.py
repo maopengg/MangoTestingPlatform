@@ -68,3 +68,9 @@ class VariableMethodExampleTests(SimpleTestCase):
         with self.assertRaises(MangoToolsError) as caught:
             ObtainTestData().replace('${{random_str(24)}}')
         self.assertEqual(caught.exception.code, 3047)
+
+    def test_university_expression_can_be_evaluated_from_method_directory(self):
+        tools = registered_tools(register_system_variable_tools)
+        result = tools['evaluate_test_data_expression']('${{str_university()}}')
+        self.assertTrue(result['success'])
+        self.assertTrue(result['data']['value'].endswith('大学'))

@@ -2,7 +2,7 @@
 # @Project: 芒果测试平台
 # @Description: 数据工厂模型
 
-from django.db import models
+from django.db import models, router, transaction
 from mangotools.enums import StatusEnum
 
 from src.apps.data_factory.exceptions import (
@@ -50,10 +50,16 @@ class Database(models.Model):
         db_table = "data_base"
         ordering = ["-id"]
 
-    def delete(self, *args, **kwargs):
-        if DataFactoryDatasourceBinding.objects.filter(database=self).exists():
-            raise DataFactoryError(DATA_SOURCE_DATABASE_CONFIG_DELETE_BINDING_INVALID)
-        super().delete(*args, **kwargs)
+    def delete(self, using=None, keep_parents=False):
+        from src.apps.data_factory.services.assets.execution_history_deletion import remove_execution_history
+
+        using = using or router.db_for_write(type(self), instance=self)
+        with transaction.atomic(using=using):
+            type(self).objects.using(using).select_for_update().get(pk=self.pk)
+            if DataFactoryDatasourceBinding.objects.using(using).filter(database=self).exists():
+                raise DataFactoryError(DATA_SOURCE_DATABASE_CONFIG_DELETE_BINDING_INVALID)
+            remove_execution_history(using=using, database_id=self.pk)
+            return super().delete(using=using, keep_parents=keep_parents)
 
 
 class DataFactoryDatasourceAlias(models.Model):
@@ -109,6 +115,15 @@ class DataFactoryDatasourceBinding(models.Model):
                 name='uniq_datasource_alias_environment',
             ),
         ]
+
+    def delete(self, using=None, keep_parents=False):
+        from src.apps.data_factory.services.assets.execution_history_deletion import remove_execution_history
+
+        using = using or router.db_for_write(type(self), instance=self)
+        with transaction.atomic(using=using):
+            type(self).objects.using(using).select_for_update().get(pk=self.pk)
+            remove_execution_history(using=using, datasource_binding_id=self.pk)
+            return super().delete(using=using, keep_parents=keep_parents)
 
     def __str__(self):
         return f"{self.datasource_alias.name}:{self.environment}->{self.database_id}"

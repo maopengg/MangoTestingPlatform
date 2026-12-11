@@ -5,7 +5,8 @@ import useUserStore from '@/store/modules/user'
 export function useProductDatasourceScope(
   context: () => unknown[],
   reset: () => void,
-  resume: () => void = () => {}
+  resume: () => void = () => {},
+  pause: () => void = reset
 ) {
   const route = useRoute(),
     user = useUserStore(),
@@ -19,10 +20,11 @@ export function useProductDatasourceScope(
   }
   function deactivate() {
     active = false
-    invalidate()
+    ++version
+    pause()
   }
   onDeactivated(deactivate)
-  onBeforeUnmount(deactivate)
+  onBeforeUnmount(() => { active = false; invalidate() })
   onActivated(() => {
     if (!active) {
       active = true

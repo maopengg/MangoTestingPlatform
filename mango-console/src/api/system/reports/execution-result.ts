@@ -6,6 +6,7 @@ import type {
 } from './execution-result-types'
 
 export interface ExecutionResultQuery {
+  current_configuration_only?: number
   source_type?: string
   target_type: string
   target_id?: number | string
@@ -14,6 +15,7 @@ export interface ExecutionResultQuery {
   revision_id?: number | string | null
   revision_id_isnull?: boolean | number | string
   release_id?: number | string | null
+  api_case_editing?: number
   test_env?: number | string | null
   page?: number
   pageSize?: number

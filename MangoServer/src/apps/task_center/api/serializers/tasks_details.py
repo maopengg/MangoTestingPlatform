@@ -73,13 +73,9 @@ class TasksDetailsSerializersC(serializers.ModelSerializer):
     ui_case = RelatedObjectField(formatter=format_ui_case, read_only=True)
     api_case = RelatedObjectField(formatter=format_api_case, read_only=True)
     pytest_case = RelatedObjectField(formatter=format_pytest_case, read_only=True)
-    api_case_version_label = serializers.CharField(
-        source='api_case_release.version_label',
-        read_only=True,
-        allow_null=True,
-    )
-    api_case_revision_no = serializers.IntegerField(
-        source='api_case_revision.revision_no',
+    api_case_version_label = serializers.SerializerMethodField()
+    api_case_version_no = serializers.IntegerField(
+        source='api_case_release.version_no',
         read_only=True,
         allow_null=True,
     )
@@ -90,12 +86,16 @@ class TasksDetailsSerializersC(serializers.ModelSerializer):
         fields = '__all__'
 
     @staticmethod
+    def get_api_case_version_label(item):
+        release = item.api_case_release
+        return f'V{release.version_no}' if release and release.version_no else None
+
+    @staticmethod
     def setup_eager_loading(queryset):
         queryset = queryset.select_related(
             'task',
             'ui_case',
             'api_case',
-            'api_case_revision',
             'api_case_release',
             'update_user',
             'pytest_case'

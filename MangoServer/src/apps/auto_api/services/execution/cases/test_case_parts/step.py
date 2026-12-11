@@ -36,66 +36,25 @@ class ApiTestCaseStepMixin:
         return {'parametrize': parametrize}
 
     def get_case_detailed_queryset(self, case_id: int, case_sort: int | None):
-        if self.revision_aggregate is not None:
-            steps = self.revision_aggregate.steps
-            if case_sort is not None and str(case_sort) != '':
-                steps = tuple(step for step in steps if step.case_sort <= int(case_sort))
-            return steps
+        steps = self.version_aggregate.steps
         if case_sort is not None and str(case_sort) != '':
-            return ApiCaseDetailed \
-                .objects \
-                .filter(case=case_id, case_sort__lte=case_sort) \
-                .order_by('case_sort')
-        return ApiCaseDetailed \
-            .objects \
-            .filter(case=case_id) \
-            .order_by('case_sort')
+            steps = tuple(step for step in steps if step.case_sort is not None and step.case_sort <= int(case_sort))
+        return steps
 
     def get_parameters_for_step(self, case_detailed: ApiCaseDetailed):
-        if self.revision_aggregate is not None:
-            return self.revision_aggregate.parameters_for_step(case_detailed)
-        return ApiCaseDetailedParameter.objects.filter(case_detailed_id=case_detailed.id).order_by('id')
+        return self.version_aggregate.parameters_for_step(case_detailed)
 
     def update_test_case_detailed_proceed(self, case_id: int, case_sort: int | None):
-        if self.revision_aggregate is None:
-            self.get_case_detailed_queryset(case_id, case_sort).update(
-                status=TaskEnum.PROCEED.value,
-                error_message=None,
-            )
-            return
-        step_ids = [step.id for step in self.get_case_detailed_queryset(case_id, case_sort)]
-        ApiCaseDetailed.objects.filter(case_id=case_id, id__in=step_ids).update(
-            status=TaskEnum.PROCEED.value,
-            error_message=None,
-        )
+        for step in self.get_case_detailed_queryset(case_id, case_sort):
+            step.status, step.error_message = TaskEnum.PROCEED.value, None
 
     def update_test_case_detailed_unfinished(self, case_id: int, case_sort: int | None, error_message: str):
-        if self.revision_aggregate is None:
-            self.get_case_detailed_queryset(case_id, case_sort) \
-                .filter(status=TaskEnum.PROCEED.value) \
-                .update(
-                status=StatusEnum.FAIL.value,
-                error_message=error_message,
-            )
-            return
-        step_ids = [step.id for step in self.get_case_detailed_queryset(case_id, case_sort)]
-        ApiCaseDetailed.objects.filter(
-            case_id=case_id,
-            id__in=step_ids,
-            status=TaskEnum.PROCEED.value,
-        ).update(
-            status=StatusEnum.FAIL.value,
-            error_message=error_message,
-        )
+        for step in self.get_case_detailed_queryset(case_id, case_sort):
+            if step.status == TaskEnum.PROCEED.value:
+                step.status, step.error_message = StatusEnum.FAIL.value, error_message
 
     def save_case_detailed_runtime_state(self, case_detailed: ApiCaseDetailed):
-        ApiCaseDetailed.objects.filter(
-            case_id=self.case_id,
-            id=case_detailed.id,
-        ).update(
-            status=case_detailed.status,
-            error_message=case_detailed.error_message,
-        )
+        return
 
     def case_detailed(self,
                       case_id: int,
@@ -218,7 +177,7 @@ class ApiTestCaseStepMixin:
         skip_message = '该用例前置步骤失败，未被执行'
         warning_results = []
         for case_detailed in case_detailed_list:
-            if self.revision_aggregate is None:
+            if self.version_aggregate is None:
                 api_info = ApiCaseStepService.resolve_step_api_runtime(case_detailed, allow_draft=True)
             else:
                 api_info = case_detailed.api_info

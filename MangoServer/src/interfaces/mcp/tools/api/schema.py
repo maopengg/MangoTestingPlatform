@@ -71,7 +71,7 @@ def register_schema_tools(mcp):
                     "protocols": {
                         "http": {
                             "status": "enabled",
-                            "create_flow": "create_api_info 创建编辑态 -> 确认接口配置后 create_api_info_revision_from_current 生成修订 -> 按需 publish_api_info_revision 发布 -> create_complete_api_case 通过 api_info_id 创建 Case 编辑态。run_api_info 可用于调试但不是生成修订的前置条件。method 使用 GET/POST/PUT/DELETE/OPTIONS/PATCH。",
+                            "create_flow": "create_api_info 创建编辑态 -> 确认接口配置后 create_api_info_release_from_current 生成修订 -> 按需 publish_api_info_release 发布 -> create_complete_api_case 通过 api_info_id 创建 Case 编辑态。run_api_info 可用于调试但不是生成修订的前置条件。method 使用 GET/POST/PUT/DELETE/OPTIONS/PATCH。",
                             "debug_scope": "run_api_info 不执行 Case 前置、场景或提取器；请求变量有缓存则替换，无缓存则保留 ${{变量}} 原文发送，不在请求前报错。Case 运行期变量由 run_api_case 严格验证，授权管理调用仍要求变量完整。单接口调试只确认响应状态，不要为此临时创建共享公共变量。",
                             "scenario_body_config": "按 ApiInfo.body_type 使用 none/json/form/raw/multipart。",
                         },
@@ -377,16 +377,16 @@ def register_schema_tools(mcp):
                     "publish_cleanup_review_rule": "调用 update_api_case_publication_status(target_status='prepublished') 前，调用方 AI 必须先调用 get_api_case_detail_full 读取并复核待发布 Case 的完整配置：纯查询、鉴权校验等不产生持久数据的 Case 可以提交；任何新增、修改或占用持久化业务数据的步骤，都必须有明确且可执行的删除、撤销、恢复、用例级后置 SQL/函数或数据工厂清理闭环，并使用本次执行产生的唯一标识。写请求使用数据工厂前置时，还必须逐场景核对 API 创建的子表、关联表、业务或异步数据；这些数据不属于数据工厂 execution，必须由 Case 用例级后置先清理，之后才能清理工厂子表和根数据。仅有数据工厂清理、仅删除工厂根数据、仅有可能被请求失败绕过的场景响应后置，均不构成完整清理链。只有执行步骤而没有完整清理闭环、无法确认是否产生数据、无法确认清理有效性，或无法核对待发布修订完整配置时，不得提交预发布，应先向用户说明缺少的清理项。该规则由 MCP 调用方 AI 执行，平台服务端不额外调用 AI。",
                     "lifecycle_rule": [
                         "API Info：创建/导入编辑态后可按需 run_api_info 调试；变量有缓存则替换，无缓存则保留表达式发送。HTTP 单接口调试只确认响应状态；Case 运行期变量由 run_api_case 严格验证。",
-                        "API Info 配置确认后：create_api_info_revision_from_current -> 按需 publish_api_info_revision；调试成功不是生成修订的前置条件。",
+                        "API Info 配置确认后：create_api_info_release_from_current 生成冻结配置（frozen），再按需 publish_api_info_release；调试成功不是冻结的前置条件。发布新版本后，旧正式版本转为历史正式版（deprecated）。",
                         "API Case：只能绑定已发布 API Info；创建后保持编辑态，配置步骤、场景、前后置和断言。",
-                        "API Case：run_api_case 执行当前编辑态；失败则继续修改，不生成修订。",
-                        "API Case 当前配置确认后：先完成数据清理闭环复核，再执行 create_api_case_revision_from_current -> update_api_case_publication_status(target_status='prepublished', revision_id=修订ID)；产品负责人调用同一工具传 target_status='published' 正式发布；具备用例修改权限且在产品范围内的用户均可传 target_status='unpublished' 退回。场景未配置断言也允许生成和提交预发布，但写数据场景缺少清理闭环时不得提交。",
-                        "任何创建、导入、编辑、排序和场景保存操作都不会自动生成修订或发布。",
+                        "API Case：run_api_case 不传 release_id 时冻结并执行当前草稿；传 release_id 时只执行指定版本，不回退。调试或部分执行不能作为发布证据。",
+                        "API Case：保存草稿使用最新 expected_update_time；读取工具 get_api_case_detail_full 会返回该令牌。先完成数据清理复核，再将完整执行通过的 release_id 提交 update_api_case_publication_status(target_status='prepublished')；产品负责人审批后保持同一个 release_id，原正式版才转历史。",
+                        "创建、导入、编辑、排序和场景保存不触发发布。修正冻结版本的测试点只用 update_api_case_version_test_point。",
                     ],
                     "api_info_version_rule": "Case 步骤只能绑定已发布的接口版本。add_api_case_step 推荐传 api_info_release_id；只传 api_info_id 时会自动绑定当前已发布版本，接口未发布会拒绝添加。",
-                    "api_info_revision_delete_rule": "删除未发布接口修订使用 preview_delete_api_info_revision_impact(api_info_id, revision_id) -> delete_api_info_revision(api_info_id, revision_id, preview_token, confirm_text)。已发布、被 API Case 步骤固定引用或存在后续子修订的修订不能删除；存在修订链时应从最新的叶子修订开始倒序删除。",
-                    "api_case_revision_delete_rule": "删除未发布 API Case 修订使用 preview_delete_api_case_revision_impact(case_id, revision_id) -> delete_api_case_revision(case_id, revision_id, preview_token, confirm_text)。已发布、存在后续子修订或被定时任务绑定的修订不能删除；历史测试报告不会阻止删除，删除时会解除其修订引用；存在修订链时应从最新的叶子修订开始倒序删除。",
-                    "api_case_unpublish_rule": "取消 API Case 当前发布版本使用 unpublish_api_case_revision(case_id, release_id, revision_id)，无需预览。release_id/revision_id 可省略，传入时用于防止误取消已变更的当前版本。取消发布不删除修订、历史报告和执行结果。",
+                    "api_info_release_delete_rule": "删除历史正式版（deprecated）或冻结配置（frozen）使用 preview_delete_api_info_release_impact(api_info_id, release_id) -> delete_api_info_release(api_info_id, release_id, preview_token, confirm_text)。当前发布、编辑态及仍被引用的版本不可删除。",
+                    "api_case_revision_delete_rule": "删除历史版本或冻结配置使用 preview_delete_api_case_revision_impact(case_id, release_id) -> delete_api_case_revision(case_id, release_id, expected_update_time, preview_token, confirm_text)。当前发布、预发布、编辑态、最新正式版及仍被引用的版本不可删除。",
+                    "api_case_unpublish_rule": "取消正式版本使用 unpublish_api_case_revision(case_id, release_id, expected_update_time)。取消发布不删除版本、历史报告或执行结果。",
                     "edit_rule": "MCP 不允许通过编辑已有步骤的 api_info 来替换接口；这会绕过页面真实操作，也容易留下旧场景参数。",
                     "api_info_delete_rule": "删除接口定义使用 preview_delete_api_info_impact(api_info_id) -> delete_api_info(api_info_id, preview_token, confirm_text)。如果接口定义已被 API case 步骤绑定，删除会被阻止并返回绑定 case/步骤。",
                     "replace_interface_flow": [
@@ -586,9 +586,9 @@ def register_schema_tools(mcp):
                         "重跑任一前置步骤会生成新 snapshot，依赖旧 snapshot 的后续结果自动失效，必须按顺序重新调试。",
                         "单步调试不执行 API case 用例后置，不修改整个 case 状态，也不生成测试报告；当前步骤和场景仍会写入最新结果。",
                         "参数化 API case 暂不支持单步调试，应使用 run_api_case 完整执行。",
-                        "checkout_api_case_revision_to_editing 只在场景有变化、需要基于历史修订继续调整，或需要先备份/恢复当前编辑态数据时使用；普通调试不要迁出修订。",
-                        "run_api_case 默认执行当前编辑态，适合 MCP 创建、修改、调试和临时验证；只有需要验证不可变历史修订或正式发布版本时，才显式传 revision_id/release_id。",
-                        "确认当前编辑态和断言配置完成后即可调用 create_api_case_revision_from_current；它只生成候选修订，不会发布，执行成功不是前置条件。",
+                        "checkout_api_case_revision_to_editing 按 release_id 复制历史版本到草稿，原版本不变；普通验证无需恢复草稿。",
+                        "run_api_case 不传 release_id 时冻结并执行草稿；传入时只执行指定版本。返回的 release_id 用于定位本次实际执行。",
+                        "create_api_case_revision_from_current 生成冻结配置（frozen），不提交预发布。提交预发布必须使用已完整执行通过的 release_id。",
                         "update_api_case_publication_status(target_status='prepublished', revision_id=修订ID) 仅用于确认完成后提交产品负责人处理，不是调试执行的前置条件；调用前必须复核数据清理闭环。只有项目产品负责人才能传 target_status='published' 生成正式版本；具备用例修改权限且在产品范围内的用户均可传 target_status='unpublished' 退回。",
                     ],
                     "result_query": [
@@ -598,7 +598,7 @@ def register_schema_tools(mcp):
                     "request_payload": [
                         "protocol_type/body_type 以 ApiInfo 为准，case 场景阶段不允许编辑；场景级 protocol_type/body_type 字段已删除，不要再传。",
                         "ApiInfo 现在是统一调用定义主表；协议专属配置优先读取 api_info_http_config/api_info_websocket_config/api_info_mcp_config/api_info_grpc_config，MCP 工具定义保存在接口自身的 binding_snapshot，不依赖 AI 管理表。",
-                        "API Info Revision 会保存完整可执行 protocol_config，发布版本不会被后续协议配置编辑态直接污染。",
+                        "API Info 配置直接保存于接口版本及协议子表，Case 使用 api_info_release_id 固定版本；接口发布不自动升级已有 Case。run_api_info 选版本只传 release_id，不再使用 revision_id。",
                         "MCP接口的 ApiInfo 通过 MCP Tool 导入生成：protocol_type=mcp，通过 ApiInfoMcpConfig 绑定具体 Tool；method/body_type 由 MCP 协议配置推导。",
                         "MCP 接口直接保存服务地址、工具名称及输入输出 Schema，无需登记 AI MCP 服务。",
                         "MCP场景的 body_config 是 Tool Arguments；如需 expected_result、validate_input_schema、timeout_seconds，请放到 body_config.mcp_config。",
@@ -667,7 +667,7 @@ def register_schema_tools(mcp):
                     "mcp_case_with_existing_api_info": {
                         "create_flow": [
                             "调用 import_mcp_tool_to_api_info(server_url, tool_name, project_product_id, module_id, input_schema) 创建 MCP 接口。",
-                            "可调用 run_api_info 调试编辑态；配置确认后调用 create_api_info_revision_from_current，再按需 publish_api_info_revision。",
+                            "可调用 run_api_info 调试编辑态；配置确认后调用 create_api_info_release_from_current，再按需 publish_api_info_release。",
                             "调用 create_complete_api_case，并在 api 中传 api_info_id=上一步返回的 api_info_id。",
                             "scenarios[].body_config 传 Tool Arguments，body_config.mcp_config 可传 expected_result/timeout_seconds。",
                         ],
@@ -681,7 +681,7 @@ def register_schema_tools(mcp):
                     "grpc_case_with_existing_api_info": {
                         "create_flow": [
                             "调用 list_grpc_services -> get_grpc_service_detail -> sync_grpc_methods -> import_grpc_method_to_api_info 导入 Method 为 ApiInfo。",
-                            "可调用 run_api_info 调试编辑态；配置确认后调用 create_api_info_revision_from_current，再按需 publish_api_info_revision。",
+                            "可调用 run_api_info 调试编辑态；配置确认后调用 create_api_info_release_from_current，再按需 publish_api_info_release。",
                             "调用 create_complete_api_case，并在 api 中传 api_info_id=上一步返回的 api_info_id。",
                             "scenarios[].body_config 推荐传 {source_type:'value', body:{...}}；也兼容直接请求 Message 简写。body_config.grpc_config 可传 target/expected_status/timeout_seconds。",
                         ],

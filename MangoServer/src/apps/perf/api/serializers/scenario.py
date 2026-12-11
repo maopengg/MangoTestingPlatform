@@ -82,10 +82,10 @@ class PerfScenarioListSerializer(serializers.ModelSerializer):
 
     @staticmethod
     def get_step_count(obj):
-        payload = obj.source_case_revision.payload if obj.source_case_revision_id else {}
-        return sum(len(item.get("api_case_detailed_parameter") or []) for item in
-                   (payload or {}).get("api_case_detailed") or [])
+        return sum(len(step.parameters.all()) for step in obj.source_case_release.steps.all()) \
+            if obj.source_case_release_id else 0
 
     @staticmethod
     def setup_eager_loading(queryset):
-        return queryset.select_related("project_product", "module", "owner", "update_user", "source_case_revision")
+        return queryset.select_related("project_product", "module", "owner", "update_user", "source_case_release"
+                                       ).prefetch_related("source_case_release__steps__parameters")

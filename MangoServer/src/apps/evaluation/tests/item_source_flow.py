@@ -113,4 +113,4 @@ def verify_reference_api_flow(user, product):
         assert result.details['turns'][0]['context'] == {'source_evidence': [{'excerpt': '隐藏标准答案'}]}
         assert not run.item_results.get(dataset_item_id=items[1].id).attempts
         assert runtime.return_value.api_info_run.call_count == 2
-        assert all(call.kwargs['revision_id'] == 12 for call in runtime.return_value.api_info_run.call_args_list)
+        assert all(call.kwargs['release_id'] == 12 for call in runtime.return_value.api_info_run.call_args_list)

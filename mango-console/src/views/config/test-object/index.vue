@@ -74,6 +74,7 @@
               size="small"
               :disabled="editorSaving"
               @click="onAdd"
+              data-onboarding="test-object-create"
               data-testid="qa-views-config-test-object-button-新增"
               >新增</a-button
             >
@@ -82,6 +83,7 @@
 
 
         <a-table
+          data-onboarding="test-object-config"
           class="mango-native-scroll-table"
           :scroll="{ x: tableScrollX, y: '100%' }"
           :bordered="false"

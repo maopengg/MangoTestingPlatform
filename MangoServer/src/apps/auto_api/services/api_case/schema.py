@@ -17,13 +17,14 @@ class ApiCaseScenarioSchemaService:
             cls,
             scenario_id: int,
             *,
+            expected_update_time,
             operator_id: int | None = None,
             source: str = "page",
     ) -> dict:
         parameter = ApiCaseDetailedParameter.objects.select_related("case_detailed").get(
             id=scenario_id
         )
-        case_id = parameter.case_detailed.case_id
+        case_id = parameter.case_detailed.release.api_case_id
         result_data = ExecutionResultService.latest_api_case_parameter_result(
             case_id=case_id,
             parameter_id=parameter.id,
@@ -41,17 +42,15 @@ class ApiCaseScenarioSchemaService:
                 id=scenario_id
             )
             locked_parameter.ass_schema = schema
-            update_fields = ["ass_schema", "update_time"]
-            if operator_id is not None:
-                locked_parameter.update_user_id = operator_id
-                update_fields.append("update_user")
-            locked_parameter.save(update_fields=update_fields)
+            locked_parameter.save(update_fields=['ass_schema', 'update_time'])
 
         ApiCaseAggregateMutationService.mutate(
             case_id,
+            release_id=parameter.case_detailed.release_id,
             action="auto_schema",
             operation=save_schema,
             operator_id=operator_id,
+            expected_update_time=expected_update_time,
             source=source,
             refresh_case_flow=False,
         )

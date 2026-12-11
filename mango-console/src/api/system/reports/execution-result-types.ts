@@ -2,6 +2,7 @@ import type { ApiOption } from '@/api/option-response'
 import type { JsonObject, JsonValue } from '@/types/apitest/case'
 
 export interface ExecutionResultSummary {
+  migration_legacy?: boolean
   id: number | string
   source_type: string
   source_type_name: string

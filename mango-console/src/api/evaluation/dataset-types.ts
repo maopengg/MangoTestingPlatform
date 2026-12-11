@@ -41,7 +41,7 @@ export interface EvaluationWorkflowBinding {
   project_product_id: number
   ref_id: number
   name?: string
-  revision_id?: number | null
+  release_id?: number | null
   content_hash?: string
   target_ref_id?: number | null
 }

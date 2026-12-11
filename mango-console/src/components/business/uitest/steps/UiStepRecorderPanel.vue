@@ -207,6 +207,7 @@
   import { requestFailureMessage, reportLoadError } from '@/utils/request/load-error'
   import { computed, onMounted, reactive, ref, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
+  import { uuid } from '@/utils/identifier'
   import { postUiPageStepRecordingCommit } from '@/api/uitest/page-steps'
   import { useSelectValueStore } from '@/store/modules/get-ope-value'
   import UiStepNodeConfigForm from '@/components/business/uitest/steps/UiStepNodeConfigForm.vue'
@@ -393,7 +394,7 @@
       6: { type: 6, ope_key: null, ope_value: [{ f: 'seconds', v: 1 }] },
     }
     return {
-      client_id: crypto.randomUUID(),
+      client_id: uuid(),
       action: 'manual',
       name: nodeTypeName(type),
       status: 'review',

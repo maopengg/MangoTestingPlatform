@@ -4,20 +4,27 @@ from unittest.mock import patch
 
 from django.db import connections
 from django.db.backends.sqlite3.base import DatabaseWrapper
+from django.http import QueryDict
 from django.test import override_settings
 from mangotools.enums import StatusEnum
 
+from src.apps.data_factory.api.views.entity import DataFactoryEntityCRUD
 from src.apps.data_factory.api.views.template import DataFactoryTemplateCRUD, DataFactoryTemplateViews
 from src.apps.data_factory.enums import DataFactoryTemplateConfigStatusEnum
-from src.apps.data_factory.exceptions import DATA_FACTORY_CONFIG_INVALID, DataFactoryError
+from src.apps.data_factory.exceptions import (
+    DATA_FACTORY_CONFIG_INVALID,
+    DATA_FACTORY_ENTITY_SCENARIO_TEMPLATE_RELATION_DELETE_BINDING_INVALID,
+    DataFactoryError,
+)
 from src.apps.data_factory.models import (
-    DataFactoryDatasourceAlias, DataFactoryEntity, DataFactoryTemplate, DataFactoryTemplateItem,
+    DataFactoryDatasourceAlias, DataFactoryEntity, DataFactoryEntityStatusLog, DataFactoryField,
+    DataFactoryTemplate, DataFactoryTemplateItem,
 )
 from src.apps.data_factory.services.assets.template import DataFactoryTemplateService
 from src.apps.data_factory.services.assets.template_mutation import DataFactoryTemplateMutationService
 from src.apps.test_center.models import ProductModule, Project, ProjectProduct
 from src.apps.user.models import Role, User
-from src.common.responses.response_msg import RESPONSE_MSG_0002, RESPONSE_MSG_0082
+from src.common.responses.response_msg import RESPONSE_MSG_0002, RESPONSE_MSG_0005, RESPONSE_MSG_0082
 
 
 class TemplateMutationTests(unittest.TestCase):
@@ -40,7 +47,8 @@ class TemplateMutationTests(unittest.TestCase):
         self.addCleanup(isolated.disable)
         with database.schema_editor() as editor:
             for model in (Role, User, Project, ProjectProduct, ProductModule, DataFactoryDatasourceAlias,
-                          DataFactoryEntity, DataFactoryTemplate, DataFactoryTemplateItem):
+                          DataFactoryEntity, DataFactoryEntityStatusLog, DataFactoryField,
+                          DataFactoryTemplate, DataFactoryTemplateItem):
                 editor.create_model(model)
 
         self.operator = User.objects.create(name="测试操作人", username="operator@example.com")
@@ -58,6 +66,29 @@ class TemplateMutationTests(unittest.TestCase):
 
     def request(self, data):
         return SimpleNamespace(data=data, user={"id": self.operator.pk})
+
+    def delete_entity(self, entity):
+        request = SimpleNamespace(
+            query_params=QueryDict(f"id={entity.pk}"),
+            user={"id": self.operator.pk},
+        )
+        view = DataFactoryEntityCRUD()
+        with patch.object(view, "has_instance_data_scope_permission", return_value=True):
+            return view.delete(request)
+
+    def test_entity_delete_rejects_a_template_reference(self):
+        response = self.delete_entity(self.entity)
+        expected = DATA_FACTORY_ENTITY_SCENARIO_TEMPLATE_RELATION_DELETE_BINDING_INVALID
+        self.assertEqual(response.data["code"], expected.code, response.data)
+        self.assertEqual(response.data["msg"], expected.message)
+        self.assertTrue(DataFactoryEntity.objects.filter(pk=self.entity.pk).exists())
+        self.assertTrue(DataFactoryTemplate.objects.filter(pk=self.child.pk).exists())
+
+    def test_entity_delete_removes_an_unreferenced_entity(self):
+        entity = DataFactoryEntity.objects.create(project_product=self.product, name="未关联实体")
+        response = self.delete_entity(entity)
+        self.assertEqual(response.data["code"], RESPONSE_MSG_0005[0], response.data)
+        self.assertFalse(DataFactoryEntity.objects.filter(pk=entity.pk).exists())
 
     def test_http_and_service_use_same_save_rules_and_keep_response_shape(self):
         old = self.make_template("旧默认模板", is_default=True)

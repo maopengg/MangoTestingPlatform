@@ -55,7 +55,7 @@ class ApiCaseParameterValidationService:
     def project_product_id(payload: dict, instance: ApiCaseDetailedParameter | None) -> int | None:
         detailed_id = payload.get("case_detailed") or getattr(instance, "case_detailed_id", None)
         return ApiCaseDetailed.objects.filter(id=detailed_id).values_list(
-            "case__project_product_id", flat=True,
+            "release__api_case__project_product_id", flat=True,
         ).first()
 
     @classmethod

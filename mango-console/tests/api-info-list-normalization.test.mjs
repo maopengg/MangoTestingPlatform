@@ -11,7 +11,7 @@ import { loadTableHooks } from './helpers/table-hooks.mjs'
 const base=path.resolve('src/views/apitest/info')
 const tableConfig={useTableIndexColumn:()=>({key:'index'}),useTableColumn:items=>items,usePagination:loadTableHooks().usePagination}
 const enums={method:[{ value: 0, label: 'GET'},{ value: 1, label: 'POST'},{ value: 7, label: 'MCP_CALL'},{ value: 8, label: 'GRPC_CALL'},{ value: 9, label: 'WEBSOCKET_CONNECT'}]}
-const row=(id=1)=>({id,name:'Example API',url:'/example',protocol_type:'http',method:0,body_type:'json',status:1,project_product:{id:2,name:'Example'},module:{id:3},published_release_id:10,published_revision_id:11})
+const row=(id=1)=>({id,name:'Example API',url:'/example',protocol_type:'http',method:0,body_type:'json',status:1,project_product:{id:2,name:'Example'},module:{id:3},published_release_id:10})
 function component(name,bindings,api={},options={}) {
  return harness(name,bindings,{base,api,...options,modules:{'@/hooks/table/table':tableConfig,'@/store/modules/get-enum':{useEnum:()=>enums},...options.modules}})
 }
@@ -241,6 +241,21 @@ test('unpublished batch entries never request runtime parameters or execute',asy
  let prepared=0;const state=page();state.table.dataList.push({...row(),published_release_id:null});state.selection.value=['1']
  state.runtimeParametersRef.value={prepare:async()=>{prepared++;return {}},cancel(){}}
  await state.onConcurrency();assert.equal(prepared,0);state.close()
+})
+
+test('single execution follows the displayed release and pins it during parameter discovery', async t => {
+ const parameters=deferred(), writes=[], targets=[]
+ const state=page({getApiCaseInfoRun:async (...args)=>{writes.push(args);return {data:{},msg:'ok'}}})
+ t.after(state.close)
+ state.runtimeParametersRef.value={prepare(value){targets.push(value);return parameters.promise},cancel(){}}
+ const published={...row(1), publication_status:'draft_changed', published_release_id:'9007199254740993'}
+ const run=state.onRunCase(published)
+ published.published_release_id=99
+ parameters.resolve({input:'example'})
+ await run
+ await state.onRunCase({...row(2), publication_status:'unpublished',published_release_id:null})
+ assert.deepEqual(targets, [[{id:1,release_id:'9007199254740993'}],[{id:2}]])
+ assert.deepEqual(writes, [[1,0,{release_id:'9007199254740993'},{input:'example'}],[2,0,undefined,{input:'example'}]])
 })
 
 test('leaving the page cancels runtime discovery and closes all owned windows',async()=>{

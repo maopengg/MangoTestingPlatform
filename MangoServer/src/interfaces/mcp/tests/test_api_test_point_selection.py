@@ -88,7 +88,7 @@ class ApiTestPointSelectionTests(SimpleTestCase):
         module = 'src.interfaces.mcp.tools.api.helper_parts.execution'
         with patch(f'{module}.ApiCaseStepService.create_step_with_default_parameter') as create:
             create.return_value = SimpleNamespace(step=SimpleNamespace(id=1),
-                                                  parameter=SimpleNamespace(id=2), api_info_revision_id=3)
+                                                  parameter=SimpleNamespace(id=2), api_info_release_id=3)
             _create_case_step(1, 1, 0, is_test_point=False, record_config=False, operator_id=1)
             self.assertIs(create.call_args.kwargs['is_test_point'], False)
 

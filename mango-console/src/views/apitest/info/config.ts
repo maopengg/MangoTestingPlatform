@@ -128,6 +128,17 @@ export function createConditionItems(): FormItem[] {
       optionItems: [],
       reset: function () {},
     },
+    {
+      key: 'publication_status',
+      label: '发布状态',
+      type: 'select',
+      placeholder: '请选择发布状态',
+      optionItems: [
+        { label: '编辑态', value: 'unpublished' },
+        { label: '已发布', value: 'published' },
+      ],
+      reset: function () {},
+    },
     createUpdateUserCondition(),
   ]
   return enableMultiSelectSearch(reactive(fields))
@@ -351,19 +362,24 @@ export const tableColumns = useTableColumn([
     title: '方法',
     key: 'method',
     dataIndex: 'method',
-    width: 190,
+    width: 112,
+    cellClass: 'mango-api-info-compact-cell',
+    ellipsis: true,
+    tooltip: true,
   },
   {
     title: '协议',
     key: 'protocol_type',
     dataIndex: 'protocol_type',
-    width: 130,
+    width: 108,
+    cellClass: 'mango-api-info-compact-cell',
   },
   {
     title: '结果',
     key: 'status',
     dataIndex: 'status',
-    width: 100,
+    width: 76,
+    cellClass: 'mango-api-info-compact-cell',
   },
   {
     title: '发布状态',

@@ -91,25 +91,38 @@ def publication_configuration_summary(content, *, include_content=True):
     return {**counts, 'configuration_items': items, 'configuration_details': configuration_details}
 
 
-def publication_review_summary(case, *, product, case_type, status, is_pending, content, operator_id, revision=None):
+def publication_review_eligibility(*, is_pending, execution_status, is_owner):
     eligibility = []
     if not is_pending:
         eligibility.append('当前不是预发布状态')
-    if case.status != StatusEnum.SUCCESS.value:
+    if execution_status != StatusEnum.SUCCESS.value:
         eligibility.append('用例尚未处于执行通过状态')
-    if not TestCenterQuerySelector.is_project_product_owner(product.id, operator_id):
+    if not is_owner:
         eligibility.append('只有项目产品负责人可以通过发布')
-    latest = TestCenterQuerySelector.test_suite_details().filter(
+    return eligibility
+
+
+def publication_review_summary(case, *, product, case_type, status, is_pending, content, operator_id,
+                               release_id=None, execution_status=None):
+    case_status = execution_status if release_id is not None else case.status
+    eligibility = publication_review_eligibility(
+        is_pending=is_pending, execution_status=case_status,
+        is_owner=TestCenterQuerySelector.is_project_product_owner(product.id, operator_id),
+    )
+    details = TestCenterQuerySelector.test_suite_details().filter(
         case_id=case.id, type=case_type, test_suite__project_product_id=product.id,
-    ).order_by('-id').values('id', 'status', 'create_time', 'test_suite__test_env', 'api_case_revision_id').first()
+    )
+    if release_id is not None:
+        details = details.filter(api_case_release_id=release_id)
+    latest = details.order_by('-id').values('id', 'status', 'create_time', 'test_suite__test_env', 'api_case_release_id').first()
     if latest:
         latest['test_env'] = latest.pop('test_suite__test_env')
         latest['create_time'] = latest['create_time'].isoformat() if latest['create_time'] else None
-        latest['matches_revision'] = latest['api_case_revision_id'] == revision.id if revision else None
+        latest['matches_revision'] = latest['api_case_release_id'] == release_id if release_id else None
     return {'id': case.id, 'name': case.name, 'owner': case.case_people.name if case.case_people else '未设置',
             'product': product.name, 'module': case.module.get_full_path() if case.module else '未设置',
-            'status': case.status, 'publication_status': status, 'scenario_tags': case.scenario_tags or [],
+            'status': case_status, 'publication_status': status, 'scenario_tags': case.scenario_tags or [],
             'description': case.scenario_description or '', 'latest_execution': latest,
-            'revision': f'r{revision.revision_no}' if revision else None,
+            'revision': f'#{release_id}' if release_id else None,
             'steps': content.get('steps', []), 'step_details': content.get('step_details', []),
             'eligibility_reasons': eligibility, **publication_configuration_summary(content)}

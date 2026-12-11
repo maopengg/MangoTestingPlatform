@@ -1,5 +1,5 @@
 import { deleted, get, post, put } from '@/api/http'
-import type { ApiCaseParameterRecord, ApiCaseParameterSaved } from './case-types'
+import type { ApiCaseDraftWrite, ApiCaseDraftWriteResult, ApiCaseParameterRecord, ApiCaseParameterSaved } from './case-types'
 import type { JsonObject, JsonValue } from '@/types/apitest/case'
 import type {
   ApiAssertionVerifyPayload,
@@ -50,11 +50,12 @@ export function putApiCaseDetailedParameter(data: ApiCaseParameterPayload) {
   })
 }
 
-export function deleteApiCaseDetailedParameter(id: number | string[] | number[]) {
+export function deleteApiCaseDetailedParameter(id: number | string | string[] | number[], draft: ApiCaseDraftWrite) {
   const data = {
     id: id,
+    ...draft,
   }
-  return deleted<null>({
+  return deleted<ApiCaseDraftWriteResult>({
     url: '/api/case/detailed/parameter',
     data: () => {
       return data
@@ -79,12 +80,13 @@ export function postCaseDetailedParameterTestExtractResponseAfter(
   })
 }
 
-export function putSetSchema(id: number) {
-  return put<JsonObject>({
+export function putSetSchema(id: number, draft: ApiCaseDraftWrite) {
+  return put<ApiCaseDraftWriteResult & { ass_schema: JsonObject }>({
     url: '/api/case/detailed/parameter/schema',
     data: () => {
       return {
         id: id,
+        ...draft,
       }
     },
   })

@@ -36,7 +36,6 @@ export interface ScheduledCaseSaved {
   ui_case: number | null
   api_case: number | null
   pytest_case: number | null
-  api_case_revision: number | null
   api_case_release: number | null
   update_user: number | null
   version_policy: string
@@ -60,7 +59,7 @@ export interface ScheduledCaseRow extends Omit<ScheduledCaseSaved, 'task' | 'ui_
   api_case: ScheduledCaseReference | null
   pytest_case: ScheduledCaseReference | null
   api_case_version_label: string | null
-  api_case_revision_no: number | null
+  api_case_version_no: number | null
   update_user_name: string | null
 }
 export interface ScheduledCaseOptionFilters {
@@ -80,16 +79,14 @@ export interface ScheduledCaseOptionFilters {
 export interface ScheduledCaseOption extends ApiOption {
   module: { id: number; name: string; full_path: string } | null
   publication_status?: 'prepublished' | 'unpublished' | 'published'
-  current_revision_id?: number | null
-  current_revision_no?: number | null
+  draft_version_id?: number | null
   published_release_id?: number | null
-  published_revision_id?: number | null
+  prepublished_release_id?: number | null
   published_version_label?: string | null
   has_unpublished_changes?: boolean
   release_options?: Array<{
     release_id: number
-    revision_id: number
-    revision_no: number
+    version_no: number
     version_label: string
     status: string
     is_current: boolean

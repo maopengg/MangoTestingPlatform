@@ -286,12 +286,12 @@ class ModuleCoverageCaseUploadItem(StrictSchema):
     module_id: int | None = Field(default=None, ge=1)
     content_hash: str | None = Field(default=None, pattern=r"^[0-9a-fA-F]{64}$")
     api_case_id: int | None = Field(default=None, ge=1)
-    api_case_revision_id: int | None = Field(default=None, ge=1)
+    api_case_release_id: int | None = Field(default=None, ge=1)
 
     @model_validator(mode="after")
     def validate_binding_contract(self):
-        if self.api_case_revision_id and not self.api_case_id:
-            raise ValueError("api_case_revision_id 必须与 api_case_id 一起提交")
+        if self.api_case_release_id and not self.api_case_id:
+            raise ValueError("api_case_release_id 必须与 api_case_id 一起提交")
         if (self.payload.current_status == "completed") != bool(self.api_case_id):
             raise ValueError("current_status=completed 必须且只能在绑定 ApiCase 时提交")
         return self

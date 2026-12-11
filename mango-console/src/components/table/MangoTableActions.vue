@@ -1,20 +1,26 @@
 <template>
   <div class="mango-table-actions" @click.stop>
-    <a-button
+    <a-tooltip
       v-for="action in visibleInlineActions"
       :key="actionKey(action)"
-      class="mango-table-action-btn"
-      :class="{ 'mango-table-action-btn--danger': action.danger }"
-      :disabled="action.disabled"
-      :loading="action.loading"
-      :title="action.tooltip"
-      size="mini"
-      :status="action.danger ? 'danger' : undefined"
-      type="text"
-      @click="handleClick(action)"
+      :content="action.tooltip"
+      :disabled="!action.tooltip"
+      :trigger="['hover', 'focus']"
+      position="top"
     >
-      {{ action.label }}
-    </a-button>
+      <a-button
+        class="mango-table-action-btn"
+        :class="{ 'mango-table-action-btn--danger': action.danger }"
+        :disabled="action.disabled"
+        :loading="action.loading"
+        size="mini"
+        :status="action.danger ? 'danger' : undefined"
+        type="text"
+        @click="handleClick(action)"
+      >
+        {{ action.label }}
+      </a-button>
+    </a-tooltip>
     <a-dropdown v-if="overflowActions.length" content-class="mango-table-actions-dropdown" trigger="hover">
       <a-button class="mango-table-action-more" size="mini" type="text" data-testid="qa-components-table-mangotableactions-button-更多">更多</a-button>
       <template #content>

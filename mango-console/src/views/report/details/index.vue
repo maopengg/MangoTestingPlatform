@@ -3,7 +3,7 @@
     <a-alert v-if="reportInfo?.retained_summary" type="info">本次执行成功，已按保留策略清理完整报告，仅保留执行质量摘要。</a-alert>
     
     <mango-panel-spin :loading="reportInfoLoading" class="mango-report-head-spin">
-    <section class="report-head">
+    <section class="report-head" data-onboarding="report-detail">
       <div class="head-main">
         <div class="report-title">
           <p class="eyebrow">TEST REPORT WORKBENCH</p>
@@ -110,7 +110,7 @@
             />
           </div>
 
-          <div class="overview-panel failure-panel">
+          <div class="overview-panel failure-panel" data-onboarding="report-failures">
             <div class="panel-title">
               <div>
                 <span>失败聚焦</span>

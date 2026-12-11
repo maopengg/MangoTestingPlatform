@@ -8,7 +8,7 @@ export interface ApiCaseDetailedParameterSnapshot extends ApiCaseSnapshotRecord 
 export interface ApiCaseDetailedSnapshot extends ApiCaseSnapshotRecord {
   logical_id: string
   api_info_id: number
-  api_info_revision_id: number
+  api_info_release_id: number
   api_info_snapshot?: {
     id: number
     name: string

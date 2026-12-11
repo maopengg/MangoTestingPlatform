@@ -173,7 +173,7 @@ class EvaluationWorkflowRunner:
             runtime = TestApiInfo(user_id=self.execution.created_by_id, test_env=self.execution.test_env)
             runtime.test_setup.timeout = timeout
             parameters = arguments if isinstance(arguments, dict) else {"case_input": arguments}
-            output = runtime.api_info_run(binding.ref_id, revision_id=binding.revision_id, runtime_parameters=parameters)
+            output = runtime.api_info_run(binding.ref_id, release_id=binding.release_id, runtime_parameters=parameters)
             BaseTargetAdapter.ensure_response_available(output, failed=output.get("call_success") is False)
             return output
         if step.action == Action.SQL:

@@ -119,6 +119,7 @@ import ExecutionSceneSelect from '@/components/business/execution/ExecutionScene
   const visible = ref(false),
     saving = ref(false),
     editingId = ref<number | null>(null)
+  const expectedUpdateTime = ref('')
   const draft = reactive<CaseMetadataDraft>(createMetadataDraft())
   const formItems = createMetadataFormItems()
   for (const item of formItems) {
@@ -138,6 +139,7 @@ import ExecutionSceneSelect from '@/components/business/execution/ExecutionScene
     if (saving.value) return
     session++
     editingId.value = record?.id ?? null
+    expectedUpdateTime.value = record?.expected_update_time || ''
     Object.assign(draft, createMetadataDraft(record, defaults))
     visible.value = true
   }
@@ -159,7 +161,8 @@ import ExecutionSceneSelect from '@/components/business/execution/ExecutionScene
     const payload = { ...values, project_product, module, case_people }
     saving.value = true
     try {
-      const response = await (id === null ? postApiCase(payload) : putApiCase({ ...payload, id }))
+      const response = await (id === null ? postApiCase(payload)
+        : putApiCase({ ...payload, id, expected_update_time: expectedUpdateTime.value }))
       if (token !== session) return false
       Message.success(response.msg)
       emit('saved')

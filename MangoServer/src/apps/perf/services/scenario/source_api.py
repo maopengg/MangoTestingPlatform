@@ -1,7 +1,9 @@
 from src.apps.auto_api.exceptions import AutoApiError
 
-from src.apps.auto_api.models import ApiCaseRelease
-from src.apps.auto_api.services.api_case.version import ApiCaseRevisionService
+from src.apps.auto_api.enums.case import ApiCaseReleaseStatusEnum as VersionStatus
+from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
+from src.apps.auto_api.services.api_case.version import ApiCaseVersionService
+from src.apps.auto_api.services.api_info.runtime import ApiInfoRuntimeService
 from src.apps.perf.services.compilation.functions import collect_perf_functions
 
 
@@ -58,41 +60,50 @@ class PerfSourceCaseService:
 
     @classmethod
     def serialize_release(cls, release) -> dict:
-        preview = cls._preview_payload(release.revision.payload or {})
+        preview = cls._preview_payload(cls.compilation_input(release))
         module = release.api_case.module
+        label = f'V{release.version_no}'
         return {
             "value": release.id, "release_id": release.id, "case_id": release.api_case_id,
-            "revision_id": release.revision_id, "revision_no": release.revision.revision_no,
-            "revision_checksum": release.revision.checksum, "version_label": release.version_label,
+            "version_no": release.version_no, "version_label": label,
             "name": release.api_case.name, "module_id": release.api_case.module_id,
             "module_full_path": module.get_full_path(),
-            "label": f"{release.api_case.name} · {module.get_full_path()}（{release.version_label}）",
+            "label": f"{release.api_case.name} · {module.get_full_path()}（{label}）",
             "disabled": not preview["compatible"], **preview,
         }
 
     @classmethod
     def list_options(cls, scenario) -> list[dict]:
-        queryset = ApiCaseRelease.objects.filter(api_case__project_product_id=scenario.project_product_id,
-                                                 is_current=True,
-                                                 status=ApiCaseRelease.STATUS_PUBLISHED).select_related("api_case",
-                                                                                                        "api_case__module",
-                                                                                                        "revision")
+        queryset = ApiCaseVersionSelector.versions().filter(
+            api_case__project_product_id=scenario.project_product_id, status=VersionStatus.PUBLISHED.value,
+        ).select_related('api_case__module')
         options = [cls.serialize_release(item) for item in queryset]
         return sorted(options, key=lambda item: (item["module_full_path"], item["name"], item["case_id"]))
 
     @classmethod
     def resolve_release(cls, scenario, release_id: int):
-        queryset = ApiCaseRelease.objects.select_related("api_case", "api_case__module", "revision").filter(
+        queryset = ApiCaseVersionSelector.versions().select_related('api_case__module').filter(
             id=release_id,
             api_case__project_product_id=scenario.project_product_id,
         )
         if release_id != scenario.source_case_release_id:
-            queryset = queryset.filter(is_current=True, status=ApiCaseRelease.STATUS_PUBLISHED)
+            queryset = queryset.filter(status=VersionStatus.PUBLISHED.value)
         release = queryset.first()
         if release is None:
             return None
         try:
-            ApiCaseRevisionService.verify_execution_revision(release.revision)
+            ApiCaseVersionService.resolve_release(release.api_case_id, release.id, source='published')
         except AutoApiError:
             return None
         return release
+    @staticmethod
+    def compilation_input(version):
+        source = ApiCaseVersionSelector.configuration(version)
+        steps = []
+        for step in source['steps']:
+            api_config = ApiInfoRuntimeService.normalize_payload(step['api_info_configuration'])
+            parameters = [{**parameter, 'protocol_type': api_config.get('protocol_type'),
+                           'body_type': api_config.get('body_type')} for parameter in step['parameters']]
+            steps.append({**step, 'api_info_id': step['api_info'], 'api_case_detailed_parameter': parameters})
+        return {'api_case': source['configuration'], 'api_case_detailed': steps,
+                'dependencies': {'data_factory_configs': source['factory_configs']}}

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from src.apps.auto_api.enums.info import ApiInfoVersionStatusEnum
 
 from django.db import transaction
 
@@ -8,7 +9,7 @@ from src.apps.auto_api.models import (
 )
 from src.apps.auto_api.selectors.querysets import ApiQuerySelector
 from src.apps.auto_api.services.api_case.parameter_validation import ApiCaseParameterValidationService
-from src.apps.auto_api.services.api_case.mutation import ApiCaseAggregateMutationService
+from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
 from src.apps.auto_api.services.api_case.mutation_io import (
     ApiCaseMutationService,
     ApiCaseParameterMutationService,
@@ -59,10 +60,8 @@ def register_case_complete_tools(mcp):
 
         随机测试数据先调用 list_test_data_methods 查询方法和参数，再调用 evaluate_test_data_expression 试算；需要复用时，创建后用 update_api_case.front_custom 保存表达式，一次生成并缓存，请求、断言和清理引用同一变量。
 
-        创建完成后仅保留 API Case 当前编辑态，不自动生成或发布 Case 修订。
-        run_after_create=true 时同样执行当前编辑态；只有准备上线或需要版本留档时，
-        才单独调用 create_api_case_revision_from_current 和
-        update_api_case_publication_status(target_status='prepublished', revision_id=修订ID)；
+        创建只保存草稿。run_after_create=true 时先冻结草稿再执行，不自动发布。
+        使用完整执行通过的 release_id 提交 update_api_case_publication_status(target_status='prepublished')；
         正式发布由项目产品负责人通过同一工具传 target_status='published' 完成。
 
         未提供 case_people_id 时默认使用当前 MCP APIKey/JWT 对应用户作为负责人。
@@ -76,7 +75,7 @@ def register_case_complete_tools(mcp):
         api 必须传 api_info_id，并且该接口已经完成调试、生成修订和发布。
         新接口请先调用 create_api_info；MCP/gRPC 请先分别调用
         import_mcp_tool_to_api_info / import_grpc_method_to_api_info。接口调试成功后显式调用
-        create_api_info_revision_from_current 和 publish_api_info_revision，最后再调用本工具创建 Case。
+        create_api_info_release_from_current 和 publish_api_info_release，最后再调用本工具创建 Case。
         接口协议和请求体类型取已发布 ApiInfo；场景请求数据使用 scenarios[].body_config/sse_config。
         简单/嵌套 JSON 直接填 body_config，变量、提取和常规断言用平台配置；仅无法表达的计算/解码才用场景函数，遵循 get_api_case_schema.execution_rules.function_usage，不用函数兜底失败清理。
         sse_config 暂时保留，后续会并入 body_config；MCP/gRPC 执行配置请放入 body_config.mcp_config/body_config.grpc_config。
@@ -128,8 +127,8 @@ def register_case_complete_tools(mcp):
                     "required_flow": [
                         "create_api_info 或协议导入工具创建接口编辑态",
                         "run_api_info 调试当前编辑态",
-                        "create_api_info_revision_from_current 生成接口修订",
-                        "publish_api_info_revision 发布接口版本",
+                        "create_api_info_release_from_current 生成接口修订",
+                        "publish_api_info_release 发布接口版本",
                         "create_complete_api_case 传 api.api_info_id 创建 Case 编辑态",
                     ],
                 },
@@ -148,7 +147,7 @@ def register_case_complete_tools(mcp):
             caller_user = current_user(user_id)
             with transaction.atomic():
                 api_info_release_id = None
-                api_info_revision_id = None
+                api_info_release_id = None
                 api_obj = ApiQuerySelector.api_info().filter(id=api_info_id).first()
                 if api_obj is None:
                     return fail("api.api_info_id 对应接口定义不存在", "API_INFO_NOT_FOUND",
@@ -165,8 +164,7 @@ def register_case_complete_tools(mcp):
                     )
                 api_release = ApiQuerySelector.api_info_release().filter(
                     api_info_id=api_obj.id,
-                    is_current=True,
-                    status=ApiInfoRelease.STATUS_PUBLISHED,
+                    status=ApiInfoVersionStatusEnum.PUBLISHED.value,
                 ).first()
                 if api_release is None:
                     return fail(
@@ -175,7 +173,6 @@ def register_case_complete_tools(mcp):
                         {"api_info_id": api_info_id},
                     )
                 api_info_release_id = api_release.id
-                api_info_revision_id = api_release.revision_id
                 api_info = {"id": api_obj.id, "name": api_obj.name}
                 api_case = ApiCaseMutationService.create(
                     mcp_with_update_user(
@@ -206,9 +203,10 @@ def register_case_complete_tools(mcp):
                     api_info["id"],
                     0,
                     is_test_point=scenarios[0]['is_test_point'],
-                    record_config=False,
+                    release_id=api_case['draft_version_id'],
+                    expected_update_time=api_case['update_time'],
                     operator_id=caller_user.id,
-                    pinned_api_info_revision_id=api_info_revision_id,
+                    api_info_release_id=api_info_release_id,
                 )
                 default_parameter_id = step["default_parameter_id"]
                 scenario_ids: list[int] = []
@@ -220,6 +218,8 @@ def register_case_complete_tools(mcp):
                     ApiCaseParameterMutationService.update(
                         default_parameter_id,
                         mcp_with_update_user(update_payload),
+                        operator_id=caller_user.id,
+                        expected_update_time=step['expected_update_time'],
                         record_config=False,
                         source="mcp",
                     )
@@ -233,11 +233,13 @@ def register_case_complete_tools(mcp):
                         scenario_payload = _normalize_scenario_payload(scenario_payload)
                         created_scenario = ApiCaseParameterMutationService.create(
                             mcp_with_update_user(scenario_payload),
+                            operator_id=caller_user.id,
+                            expected_update_time=ApiCaseVersionSelector.identity(
+                                api_case['draft_version_id'])['expected_update_time'],
                             record_config=False,
                             source="mcp",
                         )
                         scenario_ids.append(created_scenario["id"])
-                ApiCaseAggregateMutationService.rebuild_case_flow(api_case["id"])
                 run_result = None
                 if run_after_create:
                     user = current_user(user_id)
@@ -252,7 +254,7 @@ def register_case_complete_tools(mcp):
                         source_type=ExecutionResultService.SOURCE_MCP,
                         target_type=ExecutionResultService.TARGET_API_CASE,
                         target_id=api_case["id"],
-                        revision_id=None,
+                        release_id=run_result.get("case_release_id"),
                         test_env=env_id,
                         status=run_result.get("status"),
                         error_message=run_result.get("error_message"),
@@ -266,9 +268,12 @@ def register_case_complete_tools(mcp):
                         "case_people_id": case_people_id,
                         "api_info_id": api_info["id"],
                         "api_info_release_id": api_info_release_id,
-                        "api_info_revision_id": api_info_revision_id,
+                        "api_info_release_id": api_info_release_id,
                         "case_id": api_case["id"],
-                        "revision_id": None,
+                        "draft_version_id": api_case["draft_version_id"],
+                        "release_id": run_result.get("case_release_id") if run_result else None,
+                        "expected_update_time": ApiCaseVersionSelector.identity(
+                            api_case['draft_version_id'])['expected_update_time'],
                         "step_id": step["step_id"],
                         "header_ids": case_front_headers or [],
                         "front_public": case_front_public or [],

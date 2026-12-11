@@ -32,7 +32,7 @@
   import { updateUserConfig } from '@/api/user/user'
   import { reportLoadError } from '@/utils/request/load-error'
   import { successResponse } from '../records'
-  import { readNotificationSubscriptions, subscriptionDisabledKeys } from '../notification-subscriptions'
+  import { readNotificationSubscriptions, subscriptionDisabledKeys } from '@/utils/notifications/subscriptions'
   import { notificationSubscriptionColumns, notificationSubscriptionScrollX } from '../config'
 
   const user = useUserStore(), route = useRoute()

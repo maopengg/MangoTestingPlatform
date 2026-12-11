@@ -26,14 +26,12 @@
         >
           <div class="version-card-head">
             <strong>当前配置</strong>
-            <a-tag v-if="!currentRelease" size="small" color="orange">尚未发布</a-tag>
-            <a-tag v-else-if="hasUnpublishedChanges" size="small" color="orange">
-              未发布变更
-            </a-tag>
-            <a-tag v-else size="small" color="blue">编辑态</a-tag>
+            <a-tag size="small" color="blue">编辑态</a-tag>
           </div>
           <small>{{ currentVersionSummary }}</small>
-          <small>调试通过后生成修订</small>
+          <small>创建人：{{ draftRevision?.created_by_name || '未记录' }}</small>
+          <small>编辑人：{{ currentPayload?.update_user?.name || draftRevision?.updated_by_name || '未记录' }}</small>
+          <small>调试通过后冻结配置</small>
         </button>
 
         <a-popover
@@ -55,11 +53,12 @@
           >
             <div class="version-card-head">
               <strong>{{ getRevisionTitle(revision) }}</strong>
-              <a-tag v-if="revision.release?.is_current" size="small" color="green">当前发布</a-tag>
-              <a-tag v-else-if="revision.release" size="small" color="gray">历史版本</a-tag>
-              <a-tag v-else size="small" color="orange">未发布修订</a-tag>
+              <a-tag size="small" :color="revisionStatus[revision.status].color">
+                {{ revisionStatus[revision.status].label }}
+              </a-tag>
             </div>
-            <small>{{ getRevisionUserMeta(revision) }}</small>
+            <small>创建人：{{ revision.created_by_name || '未记录' }}</small>
+            <small>编辑人：{{ revision.updated_by_name || '未记录' }}</small>
             <small>{{ getRevisionUpdateTimeMeta(revision) }}</small>
           </button>
           <template #content>
@@ -100,19 +99,19 @@
         :disabled="busy"
         :loading="creatingRevision"
         @click="createRevision"
-        data-testid="qa-views-apitest-info-details-components-apiinfoversionpanel-button-生成修订"
+        data-testid="qa-views-apitest-info-details-components-apiinfoversionpanel-button-冻结配置"
       >
-        生成修订
+        冻结配置
       </a-button>
       <a-button
-        v-if="selectedRevision && !selectedRevision.release?.is_current"
+        v-if="selectedRevision && selectedRevision.status !== 'published'"
         long
         :disabled="busy"
         type="primary"
         :loading="publishing"
         @click="publishSelected"
       >
-        {{ selectedRevision.release ? '设为当前发布' : `发布 ${nextReleaseLabel}` }}
+        {{ selectedRevision.version_no !== null ? '设为当前发布' : `发布 ${nextReleaseLabel}` }}
       </a-button>
       <a-button
         v-if="selectedRevision"
@@ -125,15 +124,15 @@
         迁出到编辑态
       </a-button>
       <a-button
-        v-if="selectedRevision && !selectedRevision.release"
+        v-if="canDeleteRevision(selectedRevision)"
         long
         :disabled="busy"
         status="danger"
         :loading="deletingRevision"
         @click="deleteSelectedRevision"
-        data-testid="qa-views-apitest-info-details-components-apiinfoversionpanel-button-删除修订"
+        data-testid="qa-views-apitest-info-details-components-apiinfoversionpanel-button-删除未发布配置"
       >
-        删除修订
+        {{ selectedRevision.status === 'frozen' ? '删除冻结配置' : '删除历史正式版' }}
       </a-button>
     </div>
   </aside>
@@ -160,15 +159,15 @@
   import ExecutionResultHistoryDrawer from '@/components/business/execution/ExecutionResultHistoryDrawer.vue'
   import type { ApiVersionCompareTarget } from '@/types/apitest/version-compare'
   import {
-    checkoutApiInfoRevision,
-    createApiInfoRevision,
-    deleteApiInfoRevision,
-    getApiInfoRevisionDetail,
-    getApiInfoRevisionList,
-    publishApiInfoRevision,
+    checkoutApiInfoVersion,
+    createApiInfoVersion,
+    deleteApiInfoVersion,
+    getApiInfoVersionDetail,
+    getApiInfoVersionList,
+    publishApiInfoVersion,
   } from '@/api/apitest/info-version'
-  import type { ApiInfoRevisionListItem } from '@/types/apitest/info-version'
-  import { parseApiInfoRevisionPayload } from '@/types/apitest/info-revision-payload'
+  import type { ApiInfoVersionRow } from '@/api/apitest/info-version-types'
+  import { normalizeApiInfoRecord } from '../record'
 
   import {
     cloneLosslessJson,
@@ -177,7 +176,7 @@
   } from '@/utils/serialization/lossless-json'
   import { apiInfoEditableFields } from '../config'
   import type { ApiInfoRecord, ApiVersionSelection } from '../types'
-  import type { ApiInfoRevisionDetail } from '@/types/apitest/info-version'
+  import type { ApiInfoVersionDetail } from '@/api/apitest/info-version-types'
 
   const props = defineProps<{
     apiInfoId: number | string
@@ -188,7 +187,14 @@
     (event: 'select', value: ApiVersionSelection): void
     (event: 'checkout'): void
   }>()
-  const revisions = ref<ApiInfoRevisionListItem[]>([])
+  const revisions = ref<ApiInfoVersionRow[]>([])
+  const draftRevision = ref<ApiInfoVersionRow | null>(null)
+  const revisionStatus = {
+    draft: { label: '编辑态', color: 'blue' },
+    frozen: { label: '已冻结', color: 'orange' },
+    published: { label: '已发布', color: 'green' },
+    deprecated: { label: '历史正式版', color: 'gray' },
+  } satisfies Record<ApiInfoVersionRow['status'], { label: string; color: string }>
   const selectedKey = ref('current')
   const loading = ref(false)
   const selecting = ref(false)
@@ -210,7 +216,7 @@
     const revisionId = Number(selectedKey.value.replace('revision-', ''))
     return revisions.value.find((item) => item.id === revisionId) || null
   })
-  const currentRelease = computed(() => revisions.value.find((item) => item.release?.is_current))
+  const currentRelease = computed(() => revisions.value.find((item) => item.status === 'published'))
   const hasUnpublishedChanges = computed(() => {
     if (!currentRelease.value) return true
     if (!publishedRevisionPayloadLoaded.value || !publishedRevisionPayload.value) return false
@@ -233,15 +239,15 @@
     return hasUnpublishedChanges.value ? '当前修改尚未发布' : '当前编辑态与发布版本一致'
   })
   const versionStateDescription = computed(() => {
-    if (!currentRelease.value) return '生成修订并发布后，才能作为正式版本供用例选择。'
+    if (!currentRelease.value) return '冻结配置并发布后，才能作为正式版本供用例选择。'
     if (hasUnpublishedChanges.value) {
-      return '需生成修订并发布新版本；已有用例仍使用原接口版本。'
+      return '需冻结配置并发布新版本；已有用例仍使用原接口版本。'
     }
     return '后续修改只保存到编辑态，不会直接覆盖已发布版本。'
   })
   const nextReleaseLabel = computed(() => {
     const latestVersionNo = revisions.value.reduce(
-      (maximum, item) => Math.max(maximum, item.release?.version_no || 0),
+      (maximum, item) => Math.max(maximum, item.version_no || 0),
       0
     )
     return `V${latestVersionNo + 1}`
@@ -263,8 +269,8 @@
     target_type: 'api_info',
     target_id: props.apiInfoId,
     ...(selectedRevision.value
-      ? { revision_id: selectedRevision.value.id }
-      : { revision_id_isnull: 1 }),
+      ? { release_id: selectedRevision.value.id }
+      : { release_id_isnull: 1 }),
   }))
 
   function stableSerialize(value: unknown): string {
@@ -320,7 +326,7 @@
       payload: cloneLosslessJson(props.currentPayload || {}),
     })
   }
-  async function selectRevision(revision: ApiInfoRevisionListItem) {
+  async function selectRevision(revision: ApiInfoVersionRow) {
     if (selecting.value || busy.value || !active) return
     const token = generation,
       request = ++selectRequestSeq,
@@ -330,13 +336,13 @@
     try {
       try { await props.beforeAction?.() } catch { /* 只读查看不被之前的保存失败阻止。 */ }
       if (!current(token) || request !== selectRequestSeq) return
-      const detail = unwrap<ApiInfoRevisionDetail>(await getApiInfoRevisionDetail(revision.id))
+      const detail = unwrap<ApiInfoVersionDetail>(await getApiInfoVersionDetail(revision.id))
       if (!current(token) || request !== selectRequestSeq) return
       emit('select', {
-        kind: 'revision',
+        kind: 'release',
         id: revision.id,
         label: getRevisionTitle(revision),
-        payload: cloneLosslessJson(parseApiInfoRevisionPayload(detail.payload).api_info),
+        payload: normalizeApiInfoRecord(detail.configuration, props.apiInfoId),
       })
     } catch {
       if (current(token) && request === selectRequestSeq) selectedKey.value = previous
@@ -351,13 +357,15 @@
       target = props.apiInfoId
     loading.value = true
     try {
-      const rows = unwrap<ApiInfoRevisionListItem[]>(await getApiInfoRevisionList(target)) || []
+      const rows = unwrap<ApiInfoVersionRow[]>(await getApiInfoVersionList(target)) || []
       if (!current(token) || request !== listRequest) return
-      revisions.value = rows
+      draftRevision.value = rows.find((item) => item.status === 'draft') ?? null
+      revisions.value = rows.filter((item) => item.status !== 'draft')
       await loadPublishedRevisionPayload()
       if (!current(token) || request !== listRequest) return
       if (!selectedKey.value || selectedKey.value === 'current' || !selectedRevision.value)
         selectCurrent()
+      return true
     } catch {
       /* 公共请求层反馈错误，保留版本列表。 */
     } finally {
@@ -375,10 +383,10 @@
       return
     }
     try {
-      const detail = unwrap<ApiInfoRevisionDetail>(await getApiInfoRevisionDetail(revision.id))
+      const detail = unwrap<ApiInfoVersionDetail>(await getApiInfoVersionDetail(revision.id))
       if (!current(token) || request !== publishedRequest) return
       publishedRevisionPayload.value = pickApiInfoEditablePayload(
-        parseApiInfoRevisionPayload(detail.payload).api_info
+        detail.configuration
       )
       publishedRevisionPayloadLoaded.value = true
     } catch {
@@ -393,18 +401,18 @@
     try {
       await props.beforeAction?.()
       if (!current(token)) return
-      const revision = unwrap<ApiInfoRevisionListItem>(
-        await createApiInfoRevision(target, '从当前配置生成修订')
+      const revision = unwrap<ApiInfoVersionRow>(
+        await createApiInfoVersion(target)
       )
       if (!current(token)) return
-      Message.success('已从当前编辑态生成修订，尚未发布')
+      Message.success('已从当前编辑态冻结配置，尚未发布')
       await refresh()
       if (!current(token)) return
       const row = revisions.value.find((item) => item.id === revision.id)
       creatingRevision.value = false
       if (row) await selectRevision(row)
     } catch {
-      /* 公共请求层反馈错误，可重新生成修订。 */
+      /* 公共请求层反馈错误，可重新冻结配置。 */
     } finally {
       creatingRevision.value = false
     }
@@ -416,7 +424,7 @@
       busy.value ||
       confirmation ||
       !active ||
-      (action === 'delete' && revision.release)
+      (action === 'delete' && !canDeleteRevision(revision))
     )
       return
     const token = generation,
@@ -424,11 +432,13 @@
       revisionId = revision.id
     const pending =
       action === 'publish' ? publishing : action === 'checkout' ? checkingOut : deletingRevision
+    const deleteTarget = revision.status === 'frozen' ? '冻结配置' : '历史正式版'
+    const deleteLabel = revision.status === 'frozen' ? `#${revision.id}` : getRevisionTitle(revision)
     const config =
       action === 'publish'
         ? {
             title: '发布接口版本',
-            content: revision.release
+            content: revision.version_no !== null
               ? '确认将该版本设为当前发布吗？已有用例不会自动切换到该版本。'
               : '确认发布该修订为正式版本吗？已有用例不会自动切换到新版本。',
             okText: '确认发布',
@@ -440,8 +450,8 @@
             okText: '确认迁出',
           }
         : {
-            title: '删除未发布修订',
-            content: `确认删除修订 r${revision.revision_no} 吗？删除后不可恢复。`,
+            title: `删除${deleteTarget}`,
+            content: `确认删除${deleteTarget} ${deleteLabel} 吗？删除后不可恢复。`,
             okText: '确认删除',
           }
     const modal = Modal.confirm({
@@ -453,16 +463,16 @@
         try {
           await props.beforeAction?.()
           if (!current(token)) return false
-          if (action === 'publish') await publishApiInfoRevision(target, revisionId)
-          else if (action === 'checkout') await checkoutApiInfoRevision(target, revisionId)
-          else await deleteApiInfoRevision(target, revisionId)
+          if (action === 'publish') await publishApiInfoVersion(target, revisionId)
+          else if (action === 'checkout') await checkoutApiInfoVersion(target, revisionId)
+          else await deleteApiInfoVersion(target, revisionId)
           if (!current(token)) return true
           Message.success(
             action === 'publish'
               ? '已发布；已有用例版本未变'
               : action === 'checkout'
               ? '已迁出到编辑态'
-              : '修订已删除'
+              : `${deleteTarget}已删除`
           )
           if (action === 'checkout') {
             emit('checkout')
@@ -489,7 +499,27 @@
   function checkoutSelectedRevision() {
     confirmRevision('checkout')
   }
-  function deleteSelectedRevision() {
+  async function deleteSelectedRevision() {
+    const revision = selectedRevision.value
+    if (!canDeleteRevision(revision) || busy.value || confirmation || !active) return
+    const revisionId = revision.id
+    const token = generation
+    deletingRevision.value = true
+    try {
+      if (!(await refresh())) return
+    } finally {
+      deletingRevision.value = false
+    }
+    if (!current(token)) return
+    if (!revisions.value.some((item) => item.id === revisionId)) {
+      Message.warning('该版本已不在当前列表，请重新选择')
+      return
+    }
+    if (selectedRevision.value?.id !== revisionId) return
+    if (!canDeleteRevision(selectedRevision.value)) {
+      Message.warning('版本状态已更新，当前状态不可删除')
+      return
+    }
     confirmRevision('delete')
   }
   function openCompareDrawer() {
@@ -502,9 +532,9 @@
     if (target.payload) return target.payload
     const token = generation,
       revisionId = Number(target.key.replace('revision-', ''))
-    const detail = unwrap<ApiInfoRevisionDetail>(await getApiInfoRevisionDetail(revisionId))
+    const detail = unwrap<ApiInfoVersionDetail>(await getApiInfoVersionDetail(revisionId))
     if (!current(token)) return {}
-    return pickApiInfoEditablePayload(parseApiInfoRevisionPayload(detail.payload).api_info)
+    return pickApiInfoEditablePayload(detail.configuration)
   }
   function close() {
     active = false
@@ -543,6 +573,7 @@
       close()
       active = true
       revisions.value = []
+      draftRevision.value = null
       selectedKey.value = 'current'
       publishedRevisionPayload.value = null
       publishedRevisionPayloadLoaded.value = false
@@ -559,35 +590,34 @@
     }
   })
   defineExpose({ refresh, openResultHistoryDrawer, close })
-  function getRevisionTitle(revision: ApiInfoRevisionListItem) {
-    return revision.release?.version_label || `修订 r${revision.revision_no}`
+  function canDeleteRevision(
+    revision: ApiInfoVersionRow | null
+  ): revision is ApiInfoVersionRow & { status: 'frozen' | 'deprecated' } {
+    return revision?.status === 'frozen' || revision?.status === 'deprecated'
   }
 
-  function getRevisionUserMeta(revision: ApiInfoRevisionListItem) {
-    return `创建/编辑：${revision.operator_name || '-'}`
+  function getRevisionTitle(revision: ApiInfoVersionRow) {
+    if (revision.version_no === null) return '冻结配置'
+    return revision.version_label || `V${revision.version_no}`
   }
 
-  function getRevisionUpdateTimeMeta(revision: ApiInfoRevisionListItem) {
-    return `更新时间：${revision.create_time || '-'}`
+  function getRevisionUpdateTimeMeta(revision: ApiInfoVersionRow) {
+    return `创建时间：${revision.create_time || '-'}`
   }
 
-  function getRevisionPopoverKey(revision: ApiInfoRevisionListItem) {
+  function getRevisionPopoverKey(revision: ApiInfoVersionRow) {
     return `revision-${revision.id}`
   }
 
-  function getRevisionPopoverItems(revision: ApiInfoRevisionListItem) {
+  function getRevisionPopoverItems(version: ApiInfoVersionRow) {
     return [
-      { label: '类型', value: revision.release ? '发布版本' : '修订版本' },
-      {
-        label: '状态',
-        value: revision.release?.is_current ? '当前发布' : revision.release ? '历史版本' : '未发布',
-      },
-      { label: '修订ID', value: revision.id },
-      { label: '修订号', value: revision.revision_no },
-      { label: '创建/编辑', value: revision.operator_name || '-' },
-      { label: '更新时间', value: revision.create_time || '-' },
-      { label: '来源', value: revision.summary || '-' },
-      { label: '哈希', value: revision.checksum || '-' },
+      { label: '类型', value: version.version_no !== null ? '发布版本' : '冻结配置' },
+      { label: '状态', value: revisionStatus[version.status].label },
+      { label: '版本ID', value: version.id },
+      { label: '创建人', value: version.created_by_name || '未记录' },
+      { label: '编辑人', value: version.updated_by_name || '未记录' },
+      { label: '发布人', value: version.published_by_name || '-' },
+      { label: '创建时间', value: version.create_time },
     ]
   }
 

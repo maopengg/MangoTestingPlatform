@@ -10,7 +10,7 @@ from src.apps.auto_api.exceptions import (
     AutoApiError,
 )
 from src.apps.auto_api.models import ApiCase
-from src.apps.auto_api.services.api_case.version import ApiCaseRevisionService
+from src.apps.auto_api.services.api_case.version import ApiCaseVersionService
 from src.apps.task_center.services.execution.add_tasks import AddTasks
 from src.apps.task_center.services.selection.api_concurrency import ApiConcurrencyService
 from src.apps.test_center.enums import TestCaseTypeEnum
@@ -40,13 +40,13 @@ class ApiCaseBatchExecutionService:
             error_message=API_TEST_ENVIRONMENT_EXECUTION_REQUIRED,
         )
         normalized_execution_version = (
-            ApiCaseRevisionService.normalize_batch_execution_version(execution_version)
+            ApiCaseVersionService.normalize_batch_execution_version(execution_version)
         )
         normalized_concurrency_limit = ApiConcurrencyService.resolve_report_limit(
             api_concurrency_limit,
             AutoApiError,
         )
-        selections = ApiCaseRevisionService.resolve_batch_executions(
+        selections = ApiCaseVersionService.resolve_batch_executions(
             normalized_case_ids,
             execution_version=normalized_execution_version,
             operator_id=user_id,
@@ -90,20 +90,15 @@ class ApiCaseBatchExecutionService:
             add_tasks.add_test_suite_details(
                 case_id,
                 TestCaseTypeEnum.API,
-                api_case_revision_id=selection.case_revision_id,
-                api_case_release_id=selection.case_release_id,
-                bound_checksum=selection.checksum,
+                api_case_release_id=selection.release_id,
             )
 
         executions = [
             {
                 "case_id": case_id,
-                "case_release_id": selections[case_id].case_release_id,
-                "case_revision_id": selections[case_id].case_revision_id,
-                "case_revision_no": selections[case_id].case_revision_no,
-                "version_label": selections[case_id].version_label,
+                "case_release_id": selections[case_id].release_id,
+                "version_no": selections[case_id].version_no,
                 "execution_source": selections[case_id].execution_source,
-                "config_checksum": selections[case_id].checksum,
             }
             for case_id in normalized_case_ids
         ]

@@ -13,7 +13,7 @@ from src.apps.auto_api.exceptions import (
     AutoApiError,
     MODULE_COVERAGE_ANALYSIS_BLOCKED,
 )
-from src.apps.auto_api.models import ApiCaseRevision
+from src.apps.auto_api.models import ApiCaseRelease
 from src.apps.auto_api.models import (
     ModuleCoverageCase,
     ModuleCoverageCaseSnapshot,
@@ -38,11 +38,11 @@ class ModuleCoverageExecutionMixin:
             status__in=[TaskEnum.SUCCESS.value, TaskEnum.FAIL.value, TaskEnum.WARNING.value],
         )
         if revision_id is not None:
-            rows = rows.filter(revision_id=revision_id)
-        latest = rows.order_by("-create_time", "-id").only("status", "revision_id").first()
+            rows = rows.filter(release_id=revision_id)
+        latest = rows.order_by("-create_time", "-id").only("status", "release_id").first()
         if latest is None:
             return None, None
-        return cls.execution_result_from_status(latest.status), latest.revision_id
+        return cls.execution_result_from_status(latest.status), latest.release_id
 
     @classmethod
     def sync_api_case_execution_result(
@@ -55,11 +55,11 @@ class ModuleCoverageExecutionMixin:
         if execution_result is None:
             return 0
         updates: dict = {"execution_result": execution_result}
-        if revision_id and ApiCaseRevision.objects.filter(
+        if revision_id and ApiCaseRelease.objects.filter(
                 id=revision_id,
                 api_case_id=api_case_id,
         ).exists():
-            updates["api_case_revision_id"] = revision_id
+            updates["api_case_release_id"] = revision_id
         rows = ModuleCoverageCase.objects.filter(
             api_case_id=api_case_id,
             status=ModuleCoverageCaseStatus.COMPLETED,
@@ -70,7 +70,7 @@ class ModuleCoverageExecutionMixin:
         cross_module = rows.filter(pinned)
         # 跨模块复用固定修订，别的编辑态/修订执行不能给它补通过结果或换版本。
         if revision_id:
-            same_module += cross_module.filter(api_case_revision_id=revision_id).update(execution_result=execution_result)
+            same_module += cross_module.filter(api_case_release_id=revision_id).update(execution_result=execution_result)
         return same_module
 
     @classmethod
@@ -127,12 +127,12 @@ class ModuleCoverageExecutionMixin:
     @classmethod
     @transaction.atomic
     def bind_api_case(cls, coverage_case_id: int, api_case_id: int, *,
-                      api_case_revision_id: int | None = None) -> ModuleCoverageCase:
+                      api_case_release_id: int | None = None) -> ModuleCoverageCase:
         item = ModuleCoverageCase.objects.get(id=coverage_case_id, removed_at__isnull=True)
         ProjectProduct.objects.select_for_update().get(id=item.project_product_id)
         item = ModuleCoverageCase.objects.select_for_update().get(id=coverage_case_id, removed_at__isnull=True)
         if item.api_case_id != api_case_id or (
-                api_case_revision_id is not None and item.api_case_revision_id != api_case_revision_id):
+                api_case_release_id is not None and item.api_case_release_id != api_case_release_id):
             from src.apps.test_center.services.project.product_module import ProductModuleService
             ProductModuleService.validate_business_binding(item.module_id)
         cls.repair_case_target(item)
@@ -140,8 +140,8 @@ class ModuleCoverageExecutionMixin:
             raise AutoApiError(MODULE_COVERAGE_ANALYSIS_BLOCKED)
         from src.apps.auto_api.services.coverage.parts.binding import ModuleCoverageCaseBindingService
         interface = item.current_snapshot.interface_snapshot if item.current_snapshot_id else None
-        old_revision_id = item.api_case_revision_id if item.api_case_id == api_case_id else None
-        revision_id = api_case_revision_id if api_case_revision_id is not None else old_revision_id
+        old_revision_id = item.api_case_release_id if item.api_case_id == api_case_id else None
+        revision_id = api_case_release_id if api_case_release_id is not None else old_revision_id
         api_case, preserved_revision = ModuleCoverageCaseBindingService.validate(
             item.project_product_id, item.module_id, api_case_id, revision_id,
             interface=interface, previous=item,
@@ -158,19 +158,19 @@ class ModuleCoverageExecutionMixin:
         item.api_case = api_case
         execution_result, executed_revision_id = cls.latest_api_case_execution(api_case.id,
             **({'revision_id': preserved_revision.id} if preserved_revision and (
-                api_case.module_id != item.module_id or api_case_revision_id is not None) else {}))
-        if api_case.module_id != item.module_id or api_case_revision_id is not None:
-            item.api_case_revision = preserved_revision
+                api_case.module_id != item.module_id or api_case_release_id is not None) else {}))
+        if api_case.module_id != item.module_id or api_case_release_id is not None:
+            item.api_case_release = preserved_revision
         else:
-            item.api_case_revision = (
-                api_case.revisions.filter(id=executed_revision_id).first() if executed_revision_id else None
-            ) or api_case.revisions.order_by("-revision_no").first()
-        if api_case.module_id == item.module_id and item.api_case_revision is not None:
-            ModuleCoverageCaseBindingService.validate_target(api_case.id, item.api_case_revision, interface)
+            item.api_case_release = (
+                api_case.versions.filter(id=executed_revision_id).first() if executed_revision_id else None
+            )
+        if api_case.module_id == item.module_id and item.api_case_release is not None:
+            ModuleCoverageCaseBindingService.validate_target(api_case.id, item.api_case_release, interface)
         item.status = ModuleCoverageCaseStatus.COMPLETED
         item.execution_result = execution_result or ModuleCoverageExecutionResult.NOT_EXECUTED
         item.save(update_fields=[
-            "api_case", "api_case_revision", "status", "execution_result", "update_time",
+            "api_case", "api_case_release", "status", "execution_result", "update_time",
         ])
         return item
 

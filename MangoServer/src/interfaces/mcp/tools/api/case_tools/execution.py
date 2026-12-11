@@ -77,7 +77,8 @@ def register_case_execution_tools(mcp):
         更正单独记录操作者及时间；数组必须仅含本轮唯一对象，不支持删除共享文档。
         child_mapping只可将原快照中已不存在的附属表映射到当前真实表及外键字段，
         原租户、根身份、数据源及行数上限均不变；先预览验证，原快照不覆盖。
-        rejection_recovery仅补核历史明确拒绝契约，如{"rejection_response":{"success":false}}。
+        rejection_recovery仅补核历史明确拒绝契约，如{"rejection_response":{"success":false}}或
+        {"rejection_response":{"code":119307}}。历史报告按原报告执行项和步骤执行上下文核对。
         必须有原执行已结束、完整结果校验和、精确步骤请求及拒绝响应证据；仍执行完整无新增观察，
         不接受调用者自报“已拒绝/已清理”，不覆盖原规则或把业务失败改为通过。
         """
@@ -93,14 +94,12 @@ def register_case_execution_tools(mcp):
             test_env_id: int | None = None,
             case_sort: int | None = None,
             user_id: int | None = None,
-            revision_id: int | None = None,
             release_id: int | None = None,
     ) -> dict:
         """执行 API case。
 
-        默认不传 revision_id/release_id 时，执行当前编辑态，适合 MCP 创建、修改、调试和临时验证。
-        如果需要验证某个不可变历史修订或正式发布版本，再显式传 revision_id 或 release_id。
-        发布版本用于上线/正式执行链路，不是调试执行的前置条件。
+        不传 release_id 时，先冻结当前草稿再执行；传入时只执行指定版本，不回退到其他版本。
+        完整执行通过后可用返回的 release_id 提交预发布；指定 case_sort 的部分执行不作为发布证据。
         Case状态是业务结果，辅助清理失败不覆盖业务通过；请另查原工厂执行或资源台账确认清理，不能以通过推断零残留。
         """
         try:
@@ -111,18 +110,15 @@ def register_case_execution_tools(mcp):
                 test_env=env_id,
                 case_id=case_id,
                 trace_source_type=ApiCaseTraceSourceType.MCP,
-                revision_id=revision_id,
                 release_id=release_id,
             )
             run_result = runner.test_case(case_sort).model_dump()
-            effective_revision_id = run_result.get("case_revision_id")
             effective_release_id = run_result.get("case_release_id")
             with runner.trace_recorder.guard(ApiCaseTraceStepType.REPORT_WRITE.value):
                 execution_result = ExecutionResultService.save_result(
                     source_type=ExecutionResultService.SOURCE_MCP,
                     target_type=ExecutionResultService.TARGET_API_CASE,
                     target_id=case_id,
-                    revision_id=effective_revision_id,
                     release_id=effective_release_id,
                     test_env=env_id,
                     status=run_result.get("status"),
@@ -137,7 +133,6 @@ def register_case_execution_tools(mcp):
             "case_id": case_id,
             "test_env_id": env_id,
             "case_sort": case_sort,
-            "revision_id": effective_revision_id,
             "release_id": effective_release_id,
             "version_label": run_result.get("version_label"),
             "execution_result_id": execution_result.id,
@@ -175,6 +170,7 @@ def register_case_execution_tools(mcp):
                 case_id=case_id,
                 trace_source_type=ApiCaseTraceSourceType.MCP,
                 update_case_status=False,
+                step_debug=True,
             )
             run_result = runner.debug_step(
                 case_detailed_id=case_detailed_id,
@@ -335,7 +331,7 @@ def register_case_execution_tools(mcp):
         版本优先级：当前预发布→当前已发布→编辑态。无结果不是通过；list_result 返回精确修订和 Trace 依据。
         """
         list_result, execution_result = _displayed_case_result(case_id)
-        parameters = ApiQuerySelector.api_case_detailed_parameter().filter(case_detailed__case_id=case_id)
+        parameters = ApiQuerySelector.api_case_detailed_parameter().filter(case_detailed__release__api_case_id=case_id)
         if step_id is not None:
             parameters = parameters.filter(case_detailed_id=step_id)
         if scenario_id is not None:

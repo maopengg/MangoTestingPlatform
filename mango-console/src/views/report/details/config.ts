@@ -217,7 +217,7 @@ export const apiColumns: ReportColumn[] = [
     dataIndex: 'actions',
     key: 'actions',
     align: 'center',
-    width: 120,
+    width: 160,
     fixed: 'right',
   },
 ]

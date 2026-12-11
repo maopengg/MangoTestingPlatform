@@ -8,8 +8,8 @@ from mangotools.enums import StatusEnum
 from mangotools.enums import TaskEnum
 from mangotools.exceptions import MangoToolsError
 
-from src.apps.auto_api.enums.execution_trace import ApiCaseTraceStepType
-from src.apps.auto_api.models import ApiCaseDetailedParameter
+from src.apps.auto_api.enums.execution_trace import ApiCaseTraceSourceType, ApiCaseTraceStepType
+from src.apps.auto_api.exceptions import API_CASE_STEP_NOT_FOUND, AutoApiError
 from src.apps.auto_api.schemas.recovery import is_recovery_step
 from src.apps.auto_api.schemas.execution import (
     ApiCaseExecutionResult,
@@ -17,10 +17,14 @@ from src.apps.auto_api.schemas.execution import (
 from src.common.exceptions import MangoServerError
 from src.common.logging import log
 from src.apps.auto_api.services.execution.cases.step_debug import ApiCaseStepDebugContextService, ApiCaseStepDebugState
+from src.apps.test_center.services.results.execution_result import ExecutionResultService
 
 
 class ApiTestCaseDebuggingMixin:
     def _debug_step_with_state(self, state: ApiCaseStepDebugState) -> ApiCaseExecutionResult:
+        step = next((item for item in self.version_aggregate.steps if item.id == state.step.id), None)
+        if step is None:
+            raise AutoApiError(API_CASE_STEP_NOT_FOUND)
         self.debug_context_state = state
         self.execution_context_id = state.context_id
         self.api_case_result.execution_context_id = state.context_id
@@ -29,14 +33,7 @@ class ApiTestCaseDebuggingMixin:
             user_id=self.user_id,
             trace_id=self.api_case_result.trace_id,
         )
-        step = state.step
-        parameter_queryset = ApiCaseDetailedParameter.objects.filter(case_detailed_id=step.id)
-        step.status = TaskEnum.STAY_BEGIN.value
-        step.error_message = None
-        step.save(update_fields=['status', 'error_message'])
-        parameter_queryset.update(status=TaskEnum.STAY_BEGIN.value)
-        step.status = TaskEnum.PROCEED.value
-        step.save(update_fields=['status'])
+        self.trace_recorder.update_metadata(self.api_case.name, {'case_detailed_id': step.id})
 
         context_step = self.trace_recorder.start_step(
             ApiCaseTraceStepType.GLOBAL_VARIABLES,
@@ -79,22 +76,14 @@ class ApiTestCaseDebuggingMixin:
             if result:
                 self.api_case_result.status = result[0]
                 self.api_case_result.error_message = result[1] if len(result) > 1 else None
-                step.status = result[0]
-                step.error_message = self.api_case_result.error_message
             else:
                 self.api_case_result.status = StatusEnum.SUCCESS.value
                 self.api_case_result.error_message = None
-                step.status = StatusEnum.SUCCESS.value
-                step.error_message = None
-            step.save(update_fields=['status', 'error_message'])
         except (MangoToolsError, MangoServerError) as error:
             if context_step and context_step.status == TaskEnum.PROCEED.value:
                 self.trace_recorder.fail_step(context_step, error.msg)
             self.api_case_result.status = StatusEnum.FAIL.value
             self.api_case_result.error_message = error.msg
-            step.status = StatusEnum.FAIL.value
-            step.error_message = error.msg
-            step.save(update_fields=['status', 'error_message'])
         except Exception as error:
             if context_step and context_step.status == TaskEnum.PROCEED.value:
                 self.trace_recorder.fail_step(context_step, str(error))
@@ -102,9 +91,6 @@ class ApiTestCaseDebuggingMixin:
             log.api.error(message)
             self.api_case_result.status = StatusEnum.FAIL.value
             self.api_case_result.error_message = message
-            step.status = StatusEnum.FAIL.value
-            step.error_message = message
-            step.save(update_fields=['status', 'error_message'])
         finally:
             try:
                 self.test_setup.close_downloads()
@@ -113,12 +99,24 @@ class ApiTestCaseDebuggingMixin:
                 self.test_setup.close_grpc_channels()
                 self.test_setup.close_db_connections()
 
+        result = ExecutionResultService.save_result(
+            source_type=(ExecutionResultService.SOURCE_MCP if self.trace_source_type == ApiCaseTraceSourceType.MCP
+                         else ExecutionResultService.SOURCE_PAGE),
+            target_type=ExecutionResultService.TARGET_API_CASE_STEP,
+            target_id=step.id,
+            release_id=step.release_id,
+            test_env=self.test_env,
+            trigger_user_id=self.user_id,
+            trace_id=self.api_case_result.trace_id,
+            result_data=self.api_case_result.model_dump(),
+        )
         trace_summary = {
             'status': self.api_case_result.status,
             'steps_count': len(self.api_case_result.steps),
             'context_id': state.context_id,
             'snapshot_id': state.snapshot_id,
             'case_detailed_id': step.id,
+            'execution_result_id': result.id,
         }
         if self.api_case_result.status == StatusEnum.SUCCESS.value:
             self.trace_recorder.finish_trace(trace_summary)

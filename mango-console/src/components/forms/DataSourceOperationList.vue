@@ -33,7 +33,7 @@
               @search="emit('search-datasource', $event)"
               @dropdown-reach-bottom="emit('load-more-datasources')"
               @popup-visible-change="open => open && emit('open-datasources')"
-              @change="onFieldChange(item, index)" data-testid="qa-components-forms-datasourceoperationlist-select-请选择逻辑数据源"
+              @change="onDatasourceChange(item, index)" data-testid="qa-components-forms-datasourceoperationlist-select-请选择逻辑数据源"
             />
           </label>
 
@@ -86,16 +86,17 @@
           </div>
         </div>
 
-        <a-textarea
+        <DatasourceOperationEditor
+          :key="`${index}:${item.datasource_alias ?? ''}`"
+          :ref="value => setEditor(item, value)"
           :model-value="operationText(item)"
-          :aria-label="`第 ${index + 1} 条数据库操作内容`"
-          :auto-size="{ minRows: 2, maxRows: 10 }"
+          :db-type="selectedDatasourceType(item)"
+          :initial-snapshot="editorSnapshot(item)"
           :disabled="disabled"
-          :error="isValidationVisible(index) && isStatementEmpty(item)"
-          class="mango-data-source-operation-content"
-          placeholder="请输入当前数据库的查询或操作内容"
           @update:model-value="onOperationInput(item, $event, index)"
-          @blur="onOperationBlur(item, index)" data-testid="qa-components-forms-datasourceoperationlist-textarea-请输入当前数据库的查询或操作内容"
+          @draft-change="pending => onEditorDraft(item, pending)"
+          @draft-state="state => saveEditorSnapshot(item, state)"
+          @blur="onOperationBlur(item, index)"
         />
       </section>
     </div>
@@ -112,6 +113,9 @@
   import { postDataSourceExecution, type DataSourceOperationPayload } from '@/api/data-factory/data-source-execution'
   import { useLiveWorkbenchScope } from '@/hooks/uitest/use-live-workbench-scope'
   import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
+  import { parseLosslessJson, stringifyLosslessJson } from '@/utils/serialization/lossless-json'
+  import DatasourceOperationEditor from './DatasourceOperationEditor.vue'
+  import type { OperationEditorSnapshot } from './datasource-operation'
 
   const ELASTICSEARCH_TYPE = 20
   const RESULT_PREVIEW_LENGTH = 1200
@@ -119,7 +123,7 @@
   interface SelectOption {
     label: string
     value: string | number
-    dbType?: number
+    dbType?: number | string
   }
 
   interface DataSourceOperationItem {
@@ -175,6 +179,44 @@
   const validationRows = ref<Set<number>>(new Set())
   const testingRows = ref<Set<number>>(new Set())
   const operationDrafts = ref<Map<DataSourceOperationItem, string>>(new Map())
+  const pendingEditors = new Set<DataSourceOperationItem>()
+  const editorRefs = new Map<DataSourceOperationItem, { validate: () => boolean }>()
+  const sourceDrafts = new WeakMap<DataSourceOperationItem, Map<string, string>>()
+  const previousSources = new WeakMap<DataSourceOperationItem, string>()
+  const sourceStates = new WeakMap<DataSourceOperationItem, Map<string, OperationEditorSnapshot>>()
+  function editorSnapshot(item: DataSourceOperationItem) { return sourceStates.get(item)?.get(String(item.datasource_alias ?? '')) }
+  function saveEditorSnapshot(item: DataSourceOperationItem, state: OperationEditorSnapshot) {
+    const states = sourceStates.get(item) ?? new Map<string, OperationEditorSnapshot>()
+    states.set(String(item.datasource_alias ?? ''), state); sourceStates.set(item, states)
+  }
+
+  function setEditor(item: DataSourceOperationItem, value: unknown) {
+    if (value && typeof value === 'object' && 'validate' in value && typeof value.validate === 'function') {
+      editorRefs.set(item, value as { validate: () => boolean })
+    } else editorRefs.delete(item)
+  }
+  function onEditorDraft(item: DataSourceOperationItem, pending: boolean) {
+    if (pending) pendingEditors.add(item)
+    else pendingEditors.delete(item)
+    props.onOperationDraftChange?.(item, pending)
+  }
+  function onDatasourceChange(item: DataSourceOperationItem, index: number) {
+    const drafts = sourceDrafts.get(item) ?? new Map<string, string>()
+    const before = previousSources.get(item)
+    const after = String(item.datasource_alias ?? '')
+    if (before !== undefined && before !== after) {
+      drafts.set(before, operationText(item))
+      item[props.operationField] = drafts.get(after) ?? ''
+      operationDrafts.value.delete(item)
+      onEditorDraft(item, false)
+    }
+    sourceDrafts.set(item, drafts); previousSources.set(item, after)
+    onEditorDraft(item, editorSnapshot(item)?.pending ?? false)
+    if (!isStatementEmpty(item) && !pendingEditors.has(item)) {
+      try { commitOperationValue(item) } catch { return }
+    }
+    onFieldChange(item, index)
+  }
 
   const emit = defineEmits<{
     (event: 'update:item', index: number, value: DataSourceOperationItem, item: DataSourceOperationItem): void
@@ -197,7 +239,7 @@
   }
 
   function isItemValid(item: DataSourceOperationItem) {
-    return !isDatasourceEmpty(item) && !isStatementEmpty(item)
+    return !pendingEditors.has(item) && !isDatasourceEmpty(item) && !isStatementEmpty(item)
   }
 
   function isValidationVisible(index: number) {
@@ -216,10 +258,11 @@
   }
 
   function selectedDatasourceType(item: DataSourceOperationItem) {
+    if (!previousSources.has(item)) previousSources.set(item, String(item.datasource_alias ?? ''))
     const option = props.datasourceOptions.find(
       (candidate) => String(candidate.value) === String(item.datasource_alias)
     )
-    return Number(option?.dbType)
+    return option?.dbType == null ? undefined : Number(option.dbType)
   }
 
   function isElasticsearch(item: DataSourceOperationItem) {
@@ -232,13 +275,13 @@
     const operationValue = item[props.operationField]
     if (typeof operationValue === 'string') return operationValue
     if (operationValue && typeof operationValue === 'object') {
-      return JSON.stringify(operationValue, null, 2)
+      return stringifyLosslessJson(operationValue, 2)
     }
     return ''
   }
 
   function onOperationInput(item: DataSourceOperationItem, value: string, index = 0) {
-    if (isElasticsearch(item)) {
+    if (isElasticsearch(item) || selectedDatasourceType(item) === 10 || value.trimStart().startsWith('{')) {
       const drafts = new Map(operationDrafts.value)
       drafts.set(item, value)
       operationDrafts.value = drafts
@@ -251,15 +294,16 @@
 
   function operationConfig(item: DataSourceOperationItem) {
     const text = operationText(item).trim()
-    if (!isElasticsearch(item)) return text
+    if (!isElasticsearch(item) && selectedDatasourceType(item) !== 10 && !text.startsWith('{')) return text
+    if (selectedDatasourceType(item) === 10 && !text.startsWith('{')) return text
     try {
-      const parsed = JSON.parse(text)
+      const parsed = parseLosslessJson(text)
       if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') {
-        throw new Error('Elasticsearch 操作内容必须是 JSON 对象')
+        throw new Error('数据源操作内容必须是JSON对象')
       }
       return parsed as Record<string, unknown>
     } catch (error: unknown) {
-      throw new Error(error instanceof Error ? error.message : 'Elasticsearch 操作内容不是合法 JSON')
+      throw new Error(error instanceof Error ? error.message : '操作内容不是合法JSON')
     }
   }
 
@@ -385,6 +429,7 @@
   function onTestOperation(item: DataSourceOperationItem, index: number) {
     validationRows.value = new Set(validationRows.value).add(index)
     if (props.disabled || isTesting(index) || !executionScope.available()) return
+    if (editorRefs.get(item)?.validate() === false) return
     if (props.projectProductId == null || props.projectProductId === '') {
       Message.warning('当前用例缺少项目产品，无法测试数据库操作')
       return
@@ -402,6 +447,10 @@
 
   function validate() {
     validationRows.value = new Set(props.dataList.map((_, index) => index))
+    for (const item of props.dataList) {
+      if (editorRefs.get(item)?.validate() === false) return false
+      try { commitOperationValue(item) } catch { return false }
+    }
     return props.dataList.length > 0 && props.dataList.every(isItemValid)
   }
 

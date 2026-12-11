@@ -5,18 +5,22 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 
-const source = readFileSync(new URL('../src/utils/recovery/asset-load-recovery.ts', import.meta.url), 'utf8')
-const { outputText } = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS },
-})
+function transpile(path) {
+  const source = readFileSync(new URL(path, import.meta.url), 'utf8')
+  return ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
+}
+const recoverySource = transpile('../src/utils/recovery/asset-load-recovery.ts')
+const guardSource = transpile('../src/router/guard/index.ts')
 
 function harness() {
   const exports = {}, listeners = {}, prompts = [], reports = []
   class Script { constructor(src) { this.src = src } }
   class Link { constructor(href) { this.href = href } }
-  let routeError, reloads = 0, now = 0
-  runInNewContext(outputText, {
-    exports, Error, URL,
+  const routeErrors = []
+  const router = { onError: listener => routeErrors.push(listener) }
+  let reloads = 0, now = 0
+  const runtime = {
+    Error, URL,
     Date: { now: () => now },
     HTMLScriptElement: Script,
     HTMLLinkElement: Link,
@@ -29,11 +33,21 @@ function harness() {
       if (name === '@/utils/recovery/system-error-reporter') return { reportFrontendError: (...args) => reports.push(args) }
       { if (['@/utils/request/load-error', '@/utils/request/api-response'].includes(name)) return loadFeedbackModule(name); throw new Error(`Unexpected dependency: ${name}`) }
     },
+  }
+  runInNewContext(recoverySource, { ...runtime, exports })
+  exports.setupAssetLoadRecovery(router)
+  const guards = {}
+  runInNewContext(guardSource, {
+    exports: guards,
+    require(name) {
+      if (['./cached', './flexMainHeight', './permission'].includes(name)) return { default() {} }
+      throw new Error(`Unexpected router guard dependency: ${name}`)
+    },
   })
-  exports.setupAssetLoadRecovery({ onError: listener => { routeError = listener } })
+  guards.default()
   return {
     prompts, reports,
-    routeError: error => routeError(error),
+    routeError: (error, to) => routeErrors.forEach(listener => listener(error, to)),
     resourceError: (url, type = Script) => listeners.error({ target: new type(url) }),
     rejection: reason => listeners.unhandledrejection({ reason }),
     Link,
@@ -78,15 +92,16 @@ test('same-origin hashed JS and CSS resource failures offer one deduplicated pro
   assert.equal(h.reloads, 0)
 })
 
-test('business errors, API failures and unrelated resources do not prompt or reload', () => {
+test('other router errors are reported without presenting the asset recovery prompt', () => {
   const h = harness()
-  h.routeError(new Error('Cannot convert undefined or null to object'))
+  h.routeError(new Error('Cannot convert undefined or null to object'), { fullPath: '/broken-route' })
   h.rejection(new Error('Network Error'))
   h.resourceError('https://example.org/assets/index.abcdef12.js')
   h.resourceError('/uploads/image.png')
   h.resourceError('/api/system/tasks')
   h.resourceError('/assets/index.abcdef12.png')
   assert.equal(h.prompts.length, 0)
-  assert.equal(h.reports.length, 0)
+  assert.equal(h.reports.length, 1)
+  assert.equal(h.reports[0][1], 'router:/broken-route')
   assert.equal(h.reloads, 0)
 })

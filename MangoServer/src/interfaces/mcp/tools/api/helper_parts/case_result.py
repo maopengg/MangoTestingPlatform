@@ -12,7 +12,10 @@ from django.db.models import Q
 from django.forms import model_to_dict
 from django.utils import timezone
 
-from src.apps.auto_api.formatters import format_api_case
+from src.apps.auto_api.enums.case import ApiCaseReleaseStatusEnum
+from src.apps.auto_api.exceptions import AutoApiError
+from src.apps.auto_api.exceptions.definitions import API_CASE_VERSION_BINDING_INVALID
+from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
 from src.apps.auto_api.selectors.querysets import ApiQuerySelector
 from src.apps.auto_api.selectors.case_list_execution import ApiCaseListExecutionSelector
 from src.apps.auto_api.services.api_case.step import ApiCaseStepService
@@ -46,7 +49,7 @@ FILE_UPLOAD_USAGE = {
     ],
 }
 
-from ..helpers import _api_case_version_summary, _api_info_revision_summary
+from ..helpers import _api_case_version_summary, _api_info_release_summary
 
 
 def _case_owner_required() -> dict:
@@ -65,12 +68,20 @@ def _case_owner_required() -> dict:
     )
 
 
-def _case_tree(case_id: int, include_result_data: bool = True) -> dict:
+def _case_tree(case_id: int, include_result_data: bool = True, release_id: int | None = None) -> dict:
     from src.apps.auto_api.services.api_case.query import ApiCaseQueryService
 
     case = ApiCaseQueryService.get_instance(case_id)
-    case_data = format_api_case(case)
-    list_result, execution_result = _displayed_case_result(case_id, include_result_data)
+    versions = ApiCaseVersionSelector.versions().filter(api_case_id=case_id)
+    version = (versions.filter(pk=release_id) if release_id is not None else
+               versions.filter(status=ApiCaseReleaseStatusEnum.DRAFT.value)).first()
+    if version is None:
+        raise AutoApiError(API_CASE_VERSION_BINDING_INVALID)
+    configuration = ApiCaseVersionSelector.configuration(version)['configuration']
+    case_data = {**ApiCaseVersionSelector.row(case), **configuration,
+                 'expected_update_time': case.update_time.isoformat()}
+    list_result, execution_result = _displayed_case_result(
+        case_id, include_result_data, version=version if release_id is not None else None)
     case_data['status'] = list_result['status']
     case_data['list_result'] = list_result
     case_data.update(_api_case_version_summary(case_id))
@@ -81,19 +92,14 @@ def _case_tree(case_id: int, include_result_data: bool = True) -> dict:
         has_product_owner=TestCenterQuerySelector.has_project_product_owner(case.project_product_id),
     )
     steps = []
-    details = (
-        ApiQuerySelector.api_case_detailed().select_related("api_info", "pinned_api_info_revision")
-        .filter(case_id=case_id)
-        .order_by("case_sort", "id")
-    )
-    for detail in details:
-        api_info = ApiCaseStepService.resolve_step_api_runtime(detail, allow_draft=True)
+    for detail in version.steps.all():
+        api_info = ApiCaseStepService.resolve_step_api_runtime(
+            detail, allow_draft=version.status == ApiCaseReleaseStatusEnum.DRAFT.value)
         parameters = []
-        for parameter in ApiQuerySelector.api_case_detailed_parameter().filter(case_detailed_id=detail.id).order_by(
-                "id"):
+        for parameter in detail.parameters.all():
             parameter_data = model_to_dict(parameter)
             parameter_data['status'] = None
-            if include_result_data:
+            if include_result_data and list_result['release_id'] == version.id:
                 parameter_data["result_data"] = ExecutionResultService.find_api_case_parameter_result(
                     execution_result, parameter.id) or None
                 parameter_data['status'] = (parameter_data['result_data'] or {}).get('status')
@@ -102,7 +108,7 @@ def _case_tree(case_id: int, include_result_data: bool = True) -> dict:
         detail_data['status'] = None
         api_info_data = model_to_dict(api_info)
         api_info_data.update(ApiInfoRuntimeService.capture_runtime_payload(api_info))
-        detail_data.update(_api_info_revision_summary(detail.pinned_api_info_revision))
+        detail_data.update(_api_info_release_summary(detail.api_info_release))
         steps.append(
             {
                 "detail": detail_data,
@@ -110,14 +116,17 @@ def _case_tree(case_id: int, include_result_data: bool = True) -> dict:
                 "parameters": parameters,
             }
         )
-    return {"case": case_data, "steps": steps, "configuration_scope": "editing",
+    return {"case": case_data, "steps": steps, "release_id": version.id, "configuration_scope": version.status,
             "list_result": list_result, "execution_result": execution_result if include_result_data else None}
 
 
-def _displayed_case_result(case_id: int, include_result_data: bool = True):
+def _displayed_case_result(case_id: int, include_result_data: bool = True, *, version=None):
     from src.apps.auto_api.services.api_case.query import ApiCaseQueryService
     ApiCaseQueryService.get_instance(case_id)
-    result = ApiCaseListExecutionSelector.collect([case_id])[case_id]
+    scope = {} if version is None else (
+        {'version': 'unpublished'} if version.status == ApiCaseReleaseStatusEnum.DRAFT.value else
+        {'version': version.status, 'release_id': version.id})
+    result = ApiCaseListExecutionSelector.collect([case_id], **scope)[case_id]
     record = ApiCaseListExecutionSelector.result_record(case_id, result) if include_result_data else None
     payload = ExecutionResultService.load_result_data(record) if record is not None else {}
     return result, payload if isinstance(payload, dict) else {}
@@ -273,8 +282,10 @@ def _api_case_step_result_items(
         "case_detailed",
         "case_detailed__api_info",
     ).filter(
-        case_detailed__case_id=case_id,
+        case_detailed__release__api_case_id=case_id,
     ).order_by("case_detailed__case_sort", "case_detailed_id", "id")
+    queryset = (queryset.filter(case_detailed__release_id=list_result['release_id'])
+                if list_result.get('release_id') else queryset.none())
     if step_id is not None:
         queryset = queryset.filter(case_detailed_id=step_id)
     if scenario_id is not None:

@@ -46,6 +46,7 @@
   import useAppConfigStore from '@/store/modules/app-config'
   import { LayoutMode, MenuOption, SideTheme, ThemeMode } from '@/store/types'
   import { transfromMenu } from '@/store/modules/help'
+  import { useMenuRouteTarget } from '../../route-view-state'
   import MenuStatusBadge from './MenuStatusBadge.vue'
 
   export default defineComponent({
@@ -75,8 +76,9 @@
       const menuMode = computed(() => props.mode)
       const currentRoute = useRoute()
       const router = useRouter()
+      const menuTarget = useMenuRouteTarget()
       defaultPath.value.push(
-        menuMode.value === 'vertical' ? currentRoute.fullPath : currentRoute.matched[0].path
+        menuMode.value === 'vertical' ? currentRoute.path : currentRoute.matched[0].path
       )
       const tag = ref(menuMode.value === 'vertical' ? 'Scrollbar' : 'div')
       const theme = computed(() => {
@@ -101,7 +103,7 @@
       }
 
       function handleExpandPath() {
-        const paths = currentRoute.fullPath.split('/')
+        const paths = currentRoute.path.split('/')
         const resultPaths = paths
           .filter((it) => !!it)
           .reduce(
@@ -126,7 +128,7 @@
         if (isExternal(key)) {
           window.open(key)
         } else {
-          router.push(key)
+          router.push(menuTarget(key))
           if (appStore.deviceType === 'mobile') {
             appStore.toggleCollapse(true)
           }
@@ -134,7 +136,7 @@
       }
 
       watch(
-        () => currentRoute.fullPath,
+        () => currentRoute.path,
         (newVal) => {
           defaultPath.value.length = 0
           defaultPath.value.push(

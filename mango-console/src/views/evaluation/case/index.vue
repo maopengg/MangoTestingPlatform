@@ -163,6 +163,7 @@ import { reportLoadError } from '@/utils/request/load-error'
   import { computed, reactive, ref } from 'vue'
   import { useRouter } from 'vue-router'
   import { Message, Modal } from '@arco-design/web-vue'
+  import { uuid } from '@/utils/identifier'
   import type { ModalReturn } from '@arco-design/web-vue'
   import ProjectProductNavigationWorkbench from '@/components/business/navigation/ProjectProductNavigationWorkbench.vue'
   import {
@@ -343,7 +344,7 @@ import { reportLoadError } from '@/utils/request/load-error'
       version = scope.snapshot(),
       environment = user.selected_environment,
       keyScope = `${user.userId}:${user.roleId}:${id}:${environment}`
-    if (!keys.has(keyScope)) keys.set(keyScope, crypto.randomUUID())
+    if (!keys.has(keyScope)) keys.set(keyScope, uuid())
     const key = keys.get(keyScope)!
     executing.add(id)
     try {
@@ -387,7 +388,7 @@ import { reportLoadError } from '@/utils/request/load-error'
       version = scope.snapshot()
     const dialog = Modal.warning({
       title: '删除 Case',
-      content: `确定删除“${name}”？存在执行历史的 Case 受删除保护。`,
+      content: `确定删除“${name}”？已结束的评测执行记录及评分明细也将删除。`,
       hideCancel: false,
       onBeforeOk: async () => {
         if (!scope.current(version) || confirmation !== dialog || isBusy(id)) return false

@@ -23,8 +23,9 @@
   import { onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
   import ModalDialog from '@/components/overlays/ModalDialog.vue'
   import { getApiInfoExecutionParameters } from '@/api/apitest/info'
+  import type { ApiInfoExecutionVersion, ApiInfoId } from '@/api/apitest/info-types'
 
-  type Target = { id: number | string; revision_id?: number; release_id?: number }
+  type Target = { id: ApiInfoId } & ApiInfoExecutionVersion
   const modal = ref<InstanceType<typeof ModalDialog> | null>(null)
   const rows = ref<Array<{ name: string; value: string }>>([])
   let pending: ((value: Record<string, unknown> | null) => void) | null = null

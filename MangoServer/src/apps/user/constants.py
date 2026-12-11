@@ -5,7 +5,7 @@ from src.apps.user.enums.onboarding import FirstLoginGuidePageEnum
 USER_GUIDE_CONFIG_ITEMS = {
     f'first_login_guide_{page.value}': {
         'name': f'{page.label}使用引导', 'value_type': 'boolean',
-        'description': f'是否已展示{page.label}引导；清除此项后仅该功能重新展示',
+        'description': f'清除记录后，再次进入{page.label}页面时重新展示引导',
         'clearable': True,
     }
     for page in FirstLoginGuidePageEnum
@@ -24,8 +24,9 @@ RELATED_PRODUCT_SCOPE_PATHS = {
     'auto_ui.pageelement': ('page__project_product_id',),
     'auto_ui.pagestepsdetailed': ('page_step__project_product_id',),
     'auto_ui.uicasestepsdetailed': ('case__project_product_id',),
-    'auto_api.apicasedetailed': ('case__project_product_id',),
-    'auto_api.apicasedetailedparameter': ('case_detailed__case__project_product_id',),
+    'auto_api.apicasedetailed': ('release__api_case__project_product_id',),
+    'auto_api.apicaserelease': ('api_case__project_product_id',),
+    'auto_api.apicasedetailedparameter': ('case_detailed__release__api_case__project_product_id',),
     'auto_api.grpcmethoddefinition': ('service__project_product_id',),
     'auto_data_factory.datafactorydatasourcebinding': ('datasource_alias__project_product_id',),
     'auto_data_factory.datafactoryfield': ('entity__project_product_id',),

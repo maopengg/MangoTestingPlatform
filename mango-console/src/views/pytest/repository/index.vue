@@ -3,7 +3,7 @@
     <template #header>
       <TableHeader title="Pytest 仓库管理">
         <template #header-extra>
-          <a-button type="primary" size="small" @click="openEditor()">新增仓库</a-button>
+          <a-button type="primary" size="small" data-onboarding="pytest-repository-create" @click="openEditor()">新增仓库</a-button>
         </template>
       </TableHeader>
     </template>

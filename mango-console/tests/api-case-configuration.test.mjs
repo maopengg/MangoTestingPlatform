@@ -111,7 +111,6 @@ test('page changes and disposal ignore late summary responses', async () => {
   pending[0]({ data: { test_point_counting_enabled: false, items: [summary(1)] } })
   await old
   assert.deepEqual(Object.keys(state.summaries.value), ['2'])
-  assert.equal(state.testPointCountingEnabled.value, true)
   const closing = state.load([3])
   state.dispose()
   pending[2]({ data: { test_point_counting_enabled: false, items: [summary(3)] } })
@@ -136,43 +135,25 @@ test('failure and empty lists never fabricate a no-configuration result', async 
   assert.equal(state.summaries.value[1], undefined)
   assert.equal(state.loading.value, false)
   await state.load([])
-  assert.equal(requests, 2)
+  assert.equal(requests, 1)
 })
 
-test('one response supplies column visibility, zero counts and current-page configuration', async () => {
-  let enabled = true
-  const state = setup(async ids => ({ data: { test_point_counting_enabled: enabled,
+test('summary keeps zero marked scenes when reporting is disabled', async () => {
+  const state = setup(async ids => ({ data: { test_point_counting_enabled: false,
     items: ids.map(id => ({ ...summary(id), test_point_count: 1, test_point_scene_count: 0, parametrize_count: 1 })) } }))
   await state.load([1])
-  assert.equal(state.testPointCountingEnabled.value, true)
-  assert.equal(state.summaries.value[1].test_point_count, 1)
-  enabled = false
+  assert.equal(state.summaries.value[1].test_point_scene_count, 0)
   await state.load([])
-  assert.equal(state.testPointCountingEnabled.value, false)
   assert.deepEqual(state.summaries.value, {})
 })
 
-test('case count column has a source explanation and does not show a fabricated zero on failure', () => {
+test('test point column always displays the actual marked scene count', () => {
   const page = readFileSync('src/views/apitest/case/index.vue', 'utf8')
   const { descriptor } = parse(page)
-  assert.match(descriptor.template.content, /用例个数统计来源说明/)
-  assert.match(page, /column.key !== 'test_point_count' \|\| testPointCountingEnabled.value/)
-  assert.match(page, /test_point_count == null/)
-  assert.match(page, /test_point_scene_count/)
-})
-
-test('case count tooltip mentions parameterization only when more than one group exists', () => {
-  const page = parse(readFileSync('src/views/apitest/case/index.vue', 'utf8')).descriptor
-  const ast = ts.createSourceFile('case.ts', page.scriptSetup.content, ts.ScriptTarget.Latest, true)
-  const method = ast.statements.find(node => ts.isFunctionDeclaration(node) && node.name.text === 'testPointCountDescription')
-  const code = ts.transpileModule(method.getText(ast), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
-  const describe = new Function(`${code};return testPointCountDescription`)()
-  for (const groups of [undefined, null, 0, 1]) {
-    assert.equal(describe({ test_point_scene_count: 2, parametrize_count: groups }), '2 个测试点场景')
-  }
-  assert.equal(describe({ test_point_scene_count: 2, parametrize_count: 3 }), '2 个测试点场景 × 3 组参数化')
-  assert.equal(describe({ test_point_scene_count: 0, parametrize_count: 1 }), '未标记测试点，按 1 个 Case 兜底')
-  assert.equal(describe({ test_point_scene_count: 0, parametrize_count: 3 }), '未标记测试点，按 1 个 Case 兜底 × 3 组参数化')
+  assert.match(descriptor.template.content, /测试点标记说明/)
+  assert.doesNotMatch(page, /testPointCountingEnabled/)
+  assert.match(page, /test_point_scene_count == null/)
+  assert.match(page, /\{\{ configurationSummaries\[record.id\]\.test_point_scene_count \}\}/)
 })
 
 test('review drawer uses supplied configuration without fetching the editing case', async () => {

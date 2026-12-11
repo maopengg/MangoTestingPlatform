@@ -4,7 +4,7 @@
       <SearchIcon />
     </span>
     <a-popover
-      :width="440"
+      :popup-visible="notificationVisible"
       placement="bottom"
       trigger="click"
       @popup-visible-change="onNotificationVisibleChange"
@@ -13,14 +13,16 @@
         v-if="appStore.actionBar.isShowMessage"
         type="button"
         class="mango-action-item"
-        aria-label="打开风险待办与消息中心"
+        :title="notificationSummary"
+        :aria-label="`打开消息中心，${notificationSummary}`"
+        :aria-expanded="notificationVisible"
       >
         <a-badge :count="notificationMessage.totalBadgeValue" :max-count="99">
           <NotificationsIcon />
         </a-badge>
       </button>
       <template #content>
-        <NotificationCenter />
+        <NotificationCenter v-if="notificationVisible" />
       </template>
     </a-popover>
     <a-button
@@ -48,7 +50,7 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, onBeforeUnmount, onMounted, ref } from 'vue'
+  import { computed, defineComponent, onBeforeUnmount, onMounted, ref } from 'vue'
   import { Message, Notification } from '@arco-design/web-vue'
   import {
     IconSettings as SettingIcon,
@@ -82,7 +84,11 @@
       const showSearchContent = ref(false)
       const searchContent = ref('')
       const settingRef = ref()
+      const notificationVisible = ref(false)
       const notificationMessage = useNotificationMessage()
+      const notificationSummary = computed(() =>
+        `未读消息 ${notificationMessage.messageUnreadCount} · 风险待办 ${notificationMessage.todoPendingCount}`
+      )
       const appStore = useAppConfigStore()
       const { loading: refreshLoading, refresh: onRefrehRoute } = useRouteRefresh()
       const emitter = useEmit()
@@ -108,7 +114,7 @@
       function showTodoReminder(pendingCount: number, initial = false) {
         Notification.warning({
           title: initial ? '您有未处理的风险待办' : '风险待办仍未处理',
-          content: `还有 ${pendingCount} 项未处理，点击右上角铃铛查看。`,
+          content: `还有 ${pendingCount} 项未处理，点击右上角铃铛后切换到「风险待办」。`,
           class: 'mango-risk-todo-notification',
           closable: true,
           duration: 8000,
@@ -156,6 +162,7 @@
       }
 
       function onNotificationVisibleChange(visible: boolean) {
+        notificationVisible.value = visible
         if (visible) {
           saveTodoReminderTime(Date.now())
           refreshTodoCount()
@@ -198,6 +205,8 @@
         showSearchContent,
         searchContent,
         notificationMessage,
+        notificationSummary,
+        notificationVisible,
         appStore,
         onShowSearch,
         onScreenFull,

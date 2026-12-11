@@ -1,7 +1,7 @@
 <template>
   <TableBody class="mango-template-preview-page mango-detail-workbench-page">
     <template #header>
-      <div class="mango-detail-toolbar">
+      <div class="mango-detail-toolbar" data-onboarding="data-template-config">
         <div class="mango-detail-heading">
           <div class="mango-detail-title">{{ previewTitle }}</div>
           <div class="mango-detail-subtitle"> {{ canDebugText }} </div>

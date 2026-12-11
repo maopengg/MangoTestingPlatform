@@ -16,6 +16,8 @@ export interface FeedbackEvent {
   status: string
   task_id: string | null
   task_type: string
+  task_name?: string
+  task_type_label?: string
   business_id: string | null
   business_type: string
   duration_seconds: number | null

@@ -80,6 +80,7 @@
 </template>
 <script setup lang="ts">
   import { computed, ref } from 'vue'
+  import { uuid } from '@/utils/identifier'
   import ParameterForm from './ParameterForm.vue'
   import { formatVersion } from './presentation'
   import { defaultGrader } from '../case/config'
@@ -141,7 +142,7 @@
     if (props.disabled || props.loading) return
     emit('update:modelValue', [
       ...props.modelValue,
-      { ...defaultGrader(), metric_key: `metric_${crypto.randomUUID().replace(/-/g, '')}` },
+      { ...defaultGrader(), metric_key: `metric_${uuid().replace(/-/g, '')}` },
     ])
     expanded.value = props.modelValue.length
   }

@@ -14,7 +14,11 @@ export function harness(name, bindings, overrides={}) {
   let exposed
   const api=new Proxy(overrides.api||{}, {get:(o,k)=>o[k]|| (k==='getApiInfoOptions'?async()=>[]:async()=>({data:[],msg:'ok',code:200}))})
   const modules={
-    vue:{...vue,onBeforeUnmount:fn=>cleanup.push(fn),onDeactivated:fn=>cleanup.push(fn),onScopeDispose:fn=>cleanup.push(fn),onMounted:()=>{},onActivated:()=>{}},
+    vue:{...vue,
+      inject:(key,fallback)=>key.description==='api-case-draft-write'
+        ? send=>send({release_id:7,expected_update_time:'2026-12-05T10:00:00.000001'})
+        : fallback,
+      onBeforeUnmount:fn=>cleanup.push(fn),onDeactivated:fn=>cleanup.push(fn),onScopeDispose:fn=>cleanup.push(fn),onMounted:()=>{},onActivated:()=>{}},
     '@arco-design/web-vue':{Message:{success(){},error(){},warning(){},info(){}},Modal:overrides.Modal||{confirm(){}}},
     '@/utils/form':{isValidInteger:v=>Number.isInteger(Number(v))&&Number(v)>=0},
     '@/store/modules/get-enum':{useEnum:()=>({})},
@@ -56,7 +60,9 @@ export function harness(name, bindings, overrides={}) {
 export function method(name,dependencies,filename=path.join(base,'index.vue')) {
   const feedback = {}
   new Function('exports', 'require', compile(readFileSync('src/utils/request/load-error.ts', 'utf8')))(feedback, () => ({ Message: { error() {}, ...dependencies.Message } }))
-  dependencies = { ...feedback, ...dependencies }
+  dependencies = { ...feedback,
+    writeDraft:send=>send({release_id:7,expected_update_time:'2026-12-05T10:00:00.000001'}),
+    ...dependencies }
   const source=parse(readFileSync(filename,'utf8')).descriptor.scriptSetup.content
   const tree=ts.createSourceFile('index.ts',source,ts.ScriptTarget.Latest,true)
   const node=tree.statements.find(n=>(ts.isFunctionDeclaration(n)&&n.name?.text===name)||

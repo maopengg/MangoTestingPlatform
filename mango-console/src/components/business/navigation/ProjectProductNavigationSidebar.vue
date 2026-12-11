@@ -157,6 +157,7 @@ import { reportLoadError } from '@/utils/request/load-error'
   let disposed = false
   let loadVersion = 0
   let needsLoad = true
+  let hasLoaded = false
   let pendingLoad: { version: number; promise: Promise<void> } | null = null
   const available = () => mounted && active && !disposed && (typeof document === 'undefined' || !document.hidden)
 
@@ -279,8 +280,10 @@ import { reportLoadError } from '@/utils/request/load-error'
       const matchesProjectProduct =
         !hasValue(props.modelValue) || String(projectProduct) === String(props.modelValue)
       if (modulePath.length && projectProduct !== null && matchesProjectProduct) {
+        if (selectedTreeKey.value !== moduleKey && !keyword.value.trim()) {
+          expandedKeys.value = modulePath.slice(0, -1)
+        }
         selectedTreeKey.value = moduleKey
-        expandedKeys.value = modulePath.slice(0, -1)
         projectStore.setProjectProductNavigationSelection(projectProduct)
         projectStore.setModuleNavigationSelection(props.moduleValue, moduleKey, [props.moduleValue])
         return false
@@ -421,15 +424,6 @@ import { reportLoadError } from '@/utils/request/load-error'
     { flush: 'sync' }
   )
 
-  function syncSelectionOnActivated() {
-    if (!initialized.value) return
-    keyword.value = ''
-    expandedKeys.value = []
-    selectedTreeKey.value = ALL_PROJECT_PRODUCTS_KEY
-    const restored = restoreCachedSelection()
-    if (!restored) selectAllProjectProducts()
-  }
-
   function invalidateLoad(clear = false) {
     ++loadVersion
     pendingLoad = null
@@ -437,6 +431,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     loading.value = false
     initialized.value = false
     if (clear) {
+      hasLoaded = false
       keyword.value = ''
       expandedKeys.value = []
       selectedTreeKey.value = ALL_PROJECT_PRODUCTS_KEY
@@ -464,9 +459,13 @@ import { reportLoadError } from '@/utils/request/load-error'
           if (projectStore.optionErrors.modules) throw new Error('模块加载失败')
           moduleOptionsByProduct.value = groupModuleTreeByProjectProduct(tree)
         }
-        expandedKeys.value = []
         initialized.value = true
         needsLoad = false
+        if (hasLoaded) {
+          validateCurrentSelection()
+          return
+        }
+        hasLoaded = true
         const restored = restoreCachedSelection()
         const fellBackToAll = restored ? false : validateCurrentSelection()
         if (!restored && !fellBackToAll && props.emitInitialFilter) emitFilter(null, null)
@@ -495,7 +494,6 @@ import { reportLoadError } from '@/utils/request/load-error'
 
   function resume() {
     if (needsLoad) void loadNavigation()
-    else syncSelectionOnActivated()
   }
   function onVisibilityChange() {
     if (document.hidden) invalidateLoad()

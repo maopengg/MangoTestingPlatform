@@ -9,7 +9,7 @@ from src.apps.auto_api.models.callback import ApiCaseCallbackRun
 from src.apps.auto_api.models.resource_cleanup import ApiCaseExecutionResource
 from src.apps.auto_api.models.protocol import ApiInfoMcpConfig, GrpcServiceDefinition, \
     GrpcMethodDefinition, ApiInfoGrpcConfig
-from src.apps.auto_api.models.version import ApiInfoRevision, ApiInfoRelease, ApiCaseRevision, ApiCaseRelease
+from src.apps.auto_api.models.version import ApiInfoRelease, ApiCaseRelease
 
 __all__ = [
     'ApiCaseExecutionResource',
@@ -20,9 +20,7 @@ __all__ = [
     'ApiCase',
     'ApiCaseDetailed',
     'ApiCaseDetailedParameter',
-    'ApiInfoRevision',
     'ApiInfoRelease',
-    'ApiCaseRevision',
     'ApiCaseRelease',
     'ApiInfoMcpConfig',
     'GrpcServiceDefinition',

@@ -6,11 +6,11 @@ import json as jsonlib
 from typing import Any
 
 from src.apps.auto_api.enums import MethodEnum
+from src.apps.auto_api.enums.info import ApiInfoVersionStatusEnum as InfoVersionStatus
 from src.apps.auto_api.models import (
     ApiCaseRelease,
     ApiInfo,
     ApiInfoRelease,
-    ApiInfoRevision,
 )
 from src.apps.auto_api.schemas.case_schema import (
     build_body_from_legacy,
@@ -19,7 +19,8 @@ from src.apps.auto_api.schemas.case_schema import (
 )
 from src.apps.auto_api.schemas.validation import ApiCaseValidationService
 from src.apps.auto_api.selectors.querysets import ApiQuerySelector
-from src.apps.auto_api.services.api_case.version import ApiCaseRevisionService
+from src.apps.auto_api.services.api_case.version import ApiCaseVersionService
+from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
 from src.apps.auto_api.services.api_info.runtime import ApiInfoRuntimeService
 from src.apps.system.enums import CacheDataKey2Enum
 from src.apps.system.services.configuration.cache_data_value import CacheDataValue
@@ -115,61 +116,30 @@ def _duplicate_api_info_response(duplicate: ApiInfo) -> dict:
 
 
 def _current_api_info_release(api_info_id: int) -> ApiInfoRelease | None:
-    return ApiQuerySelector.api_info_release().filter(
-        api_info_id=api_info_id,
-        is_current=True,
-        status=ApiInfoRelease.STATUS_PUBLISHED,
-    ).select_related("api_info", "revision").order_by("-version_no").first()
+    return ApiQuerySelector.current_published_info_releases().filter(api_info_id=api_info_id).first()
 
 
 def _current_api_case_release(case_id: int) -> ApiCaseRelease | None:
-    return ApiQuerySelector.api_case_release().filter(
+    return ApiQuerySelector.current_published_case_releases().filter(
         api_case_id=case_id,
-        is_current=True,
-        status=ApiCaseRelease.STATUS_PUBLISHED,
-    ).select_related("api_case", "revision").order_by("-version_no").first()
+    ).order_by("-version_no").first()
 
 
 def _api_info_version_summary(api_info_id: int) -> dict:
-    release = _current_api_info_release(api_info_id)
-    latest_revision = ApiQuerySelector.api_info_revision().filter(api_info_id=api_info_id).order_by(
-        "-revision_no").first()
-    return {
-        "current_revision_id": latest_revision.id if latest_revision else None,
-        "current_revision_no": latest_revision.revision_no if latest_revision else None,
-        "published_release_id": release.id if release else None,
-        "published_revision_id": release.revision_id if release else None,
-        "published_version_label": release.version_label if release else None,
-        "publication_status": "published" if release else "unpublished",
-    }
+    from src.apps.auto_api.services.api_info.version import ApiInfoVersionService
+    return ApiInfoVersionService.get_publication_state(api_info_id).to_dict()
 
 
 def _api_case_version_summary(case_id: int) -> dict:
     # MCP、REST 和页面必须共用同一发布状态口径。仅查询正式 Release 会把已经
     # 提交的预发布误报为 unpublished，也会丢失负责人审批所需的候选修订 ID。
-    return ApiCaseRevisionService.get_publication_state(case_id).to_dict()
+    return ApiCaseVersionSelector.publication_states([case_id])[case_id]
 
 
-def _api_info_revision_summary(revision: ApiInfoRevision | None) -> dict:
-    if revision is None:
-        return {
-            "api_info_revision_id": None,
-            "api_info_revision_no": None,
-            "api_info_revision_summary": None,
-            "api_info_release_id": None,
-            "api_info_version_label": None,
-        }
-    release = ApiQuerySelector.api_info_release().filter(
-        revision_id=revision.id,
-        status=ApiInfoRelease.STATUS_PUBLISHED,
-    ).order_by("-is_current", "-version_no").first()
-    return {
-        "api_info_revision_id": revision.id,
-        "api_info_revision_no": revision.revision_no,
-        "api_info_revision_summary": revision.summary,
-        "api_info_release_id": release.id if release else None,
-        "api_info_version_label": release.version_label if release else None,
-    }
+def _api_info_release_summary(version: ApiInfoRelease | None) -> dict:
+    return {'api_info_release_id': version.id if version else None,
+            'api_info_version_no': version.version_no if version else None,
+            'api_info_version_label': f'V{version.version_no}' if version and version.version_no else None}
 
 
 def _published_api_info_modify_impact(api_info_id: int) -> dict:
@@ -189,15 +159,14 @@ def _published_api_info_modify_impact(api_info_id: int) -> dict:
         "current_release": None if not release else {
             "release_id": release.id,
             "version_no": release.version_no,
-            "version_label": release.version_label,
-            "revision_id": release.revision_id,
+            "version_label": f'V{release.version_no}',
             "published_at": release.published_at.strftime("%Y-%m-%d %H:%M:%S") if release.published_at else None,
         },
         "risk": "该接口已有已发布版本。直接修改只会改变接口当前编辑态，不会直接改动已发布版本；但会影响后续调试、生成新修订和再次发布。",
         "recommended_flow": [
-            "如需基于已发布版本修改，先调用 checkout_api_info_revision_to_editing 迁出到编辑态。",
+            "如需基于已发布版本修改，先调用 checkout_api_info_release_to_editing 迁出到编辑态。",
             "只在当前编辑态中修改并验证；已发布版本、历史修订均为只读。",
-            "配置确认后可调用 create_api_info_revision_from_current 生成修订，再按需调用 publish_api_info_revision 发布正式版本；调试成功不是生成修订的前置条件。",
+            "配置确认后可调用 create_api_info_release_from_current 生成修订，再按需调用 publish_api_info_release 发布正式版本；调试成功不是生成修订的前置条件。",
         ],
     }
 
@@ -221,15 +190,14 @@ def _published_api_case_modify_impact(case_id: int) -> dict:
         "current_release": None if not release else {
             "release_id": release.id,
             "version_no": release.version_no,
-            "version_label": release.version_label,
-            "revision_id": release.revision_id,
+            "version_label": f"V{release.version_no}",
             "published_at": release.published_at.strftime("%Y-%m-%d %H:%M:%S") if release.published_at else None,
         },
         "risk": "该 API Case 已有已发布版本。直接修改只会改变用例当前编辑态，不会直接改动已发布版本；但会影响后续调试、生成新修订和再次发布。",
         "recommended_flow": [
             "如需基于已发布版本修改，先调用 checkout_api_case_revision_to_editing 迁出到编辑态。",
             "只在当前编辑态中修改步骤和场景参数；已发布版本、历史修订均为只读。",
-            "断言配置确认后可调用 create_api_case_revision_from_current 生成修订，再调用 update_api_case_publication_status(target_status='prepublished', revision_id=修订ID) 提交预发布；只有项目产品负责人可以通过同一工具传 target_status='published' 生成正式版本。",
+            "完整执行草稿通过后，使用 run_api_case 返回的 release_id 提交预发布；只有项目产品负责人可以通过审核。",
         ],
     }
 
@@ -266,19 +234,19 @@ def _require_published_api_case_modify_confirmation(
 
 def _api_info_delete_impact(api_info_id: int) -> dict:
     api_info = ApiInfoRuntimeService.resolve_runtime(api_info_id, allow_draft=True)
-    dependency_impact = ApiCaseRevisionService.inspect_api_info_delete_dependencies(api_info_id)
-    bound_steps = dependency_impact["editing_steps"]
+    dependency_impact = ApiCaseVersionService.inspect_api_info_delete_dependencies(api_info_id)
+    bound_steps = dependency_impact["references"]
     bound_cases = {}
     for step in bound_steps:
-        bound_cases.setdefault(step.case_id, {
-            "case_id": step.case_id,
-            "case_name": step.case.name if step.case else None,
+        case_id = step['release__api_case_id']
+        bound_cases.setdefault(case_id, {
+            "case_id": case_id,
             "step_ids": [],
         })
-        bound_cases[step.case_id]["step_ids"].append(step.id)
+        bound_cases[case_id]["step_ids"].append(step['id'])
     can_delete = dependency_impact["can_delete"]
     release_count = ApiQuerySelector.api_info_release().filter(api_info_id=api_info_id).count()
-    revision_count = ApiQuerySelector.api_info_revision().filter(api_info_id=api_info_id).count()
+    snapshot_count = ApiQuerySelector.module_coverage_interface_snapshot().filter(api_info_id=api_info_id).count()
     return {
         "api_info": {
             "id": api_info.id,
@@ -296,85 +264,41 @@ def _api_info_delete_impact(api_info_id: int) -> dict:
         "will_delete": {
             "api_info": 1 if can_delete else 0,
             "api_info_releases": release_count if can_delete else 0,
-            "api_info_revisions": revision_count if can_delete else 0,
+            "coverage_interface_snapshots": snapshot_count if can_delete else 0,
         },
         "references": {
             "bound_api_case_step_count": len(bound_steps),
             "bound_api_case_ids": list(bound_cases.keys()),
             "bound_api_cases": list(bound_cases.values()),
-            "self_contained_history_references": dependency_impact["self_contained_history_references"],
-            "legacy_history_references": dependency_impact["legacy_history_references"],
+            "case_version_steps": bound_steps,
         },
         "blockers": dependency_impact["blockers"],
         "risk": (
-            "确认后删除 ApiInfo 及其接口修订和发布记录。自包含的 Case 历史快照不受影响；"
-            "当前编辑态步骤或旧版非自包含快照仍会阻止删除。"
+            "确认后删除 ApiInfo、接口版本及关联覆盖快照。任何草稿或冻结版本步骤仍在引用时都会阻止删除。"
         ),
     }
 
 
-def _api_info_revision_delete_impact(api_info_id: int, revision_id: int) -> dict:
-    revision = ApiQuerySelector.api_info_revision().select_related("api_info", "parent_revision").get(
-        id=revision_id,
-        api_info_id=api_info_id,
-    )
-    release_ids = list(
-        ApiQuerySelector.api_info_release().filter(revision_id=revision_id)
-        .order_by("id")
-        .values_list("id", flat=True)
-    )
-    child_revisions = list(
-        ApiQuerySelector.api_info_revision().filter(parent_revision_id=revision_id)
-        .order_by("revision_no")
-        .values("id", "revision_no")
-    )
-    pinned_steps = list(
-        ApiQuerySelector.api_case_detailed().select_related("case")
-        .filter(pinned_api_info_revision_id=revision_id)
-        .order_by("case_id", "case_sort", "id")
-    )
-    history_references = ApiCaseRevisionService.find_api_info_history_references(
-        api_info_id,
-        api_info_revision_id=revision_id,
-    )
+def _api_info_release_delete_impact(api_info_id: int, release_id: int) -> dict:
+    version = ApiQuerySelector.api_info_release().get(pk=release_id, api_info_id=api_info_id)
+    steps = list(ApiQuerySelector.api_case_detailed().filter(api_info_release_id=release_id).values(
+        'id', 'release_id', 'release__api_case_id'))
     blockers = []
-    if release_ids:
-        blockers.append("该接口修订已发布为版本，不能删除。")
-    if pinned_steps:
-        blockers.append("该接口修订已被 API Case 步骤固定引用，不能删除。")
-    if history_references["legacy"]:
-        blockers.append("该接口修订仍被未内嵌完整接口配置的旧版 Case 快照引用，不能删除。")
-    if child_revisions:
-        blockers.append("该接口修订存在后续子修订，不能删除；请从最新的叶子修订开始倒序删除。")
-    can_delete = not blockers
-    return {
-        "revision": {
-            "api_info_id": revision.api_info_id,
-            "api_info_name": revision.api_info.name,
-            "revision_id": revision.id,
-            "revision_no": revision.revision_no,
-            "summary": revision.summary,
-            "parent_revision_id": revision.parent_revision_id,
-        },
-        "can_delete": can_delete,
-        "will_delete": {"api_info_revision": 1 if can_delete else 0},
-        "references": {
-            "release_ids": release_ids,
-            "child_revisions": child_revisions,
-            "pinned_api_case_steps": [
-                {
-                    "step_id": step.id,
-                    "case_id": step.case_id,
-                    "case_name": step.case.name if step.case else None,
-                }
-                for step in pinned_steps
-            ],
-            "self_contained_history_references": history_references["self_contained"],
-            "legacy_history_references": history_references["legacy"],
-        },
-        "blockers": blockers,
-        "risk": "确认后仅删除该未发布接口修订，不删除接口定义、当前编辑态、其他修订或发布版本。",
-    }
+    status = version.status
+    if status not in (InfoVersionStatus.FROZEN.value, InfoVersionStatus.DEPRECATED.value):
+        blockers.append('仅可删除接口历史版本或冻结配置。')
+    if steps:
+        blockers.append('该接口版本已被 Case 步骤引用，不能删除。')
+    from src.apps.test_center.selectors.execution_result import ExecutionResultAccessSelector
+    execution_evidence = ExecutionResultAccessSelector.has_api_info_version_evidence(api_info_id, release_id)
+    if execution_evidence:
+        blockers.append('该接口版本已有执行记录，不能删除。')
+    if version.version_no is not None and version.derived_versions.exists():
+        blockers.append('该接口版本存在后续子版本，不能删除。')
+    return {'release': {'api_info_id': api_info_id, 'release_id': release_id, 'version_no': version.version_no,
+                        'status': status},
+            'can_delete': not blockers, 'will_delete': {'api_info_release': 0 if blockers else 1},
+            'references': {'pinned_api_case_steps': steps, 'execution_evidence': execution_evidence}, 'blockers': blockers}
 
 
 def _api_info_save_failed_response(error: MangoServerError) -> dict:

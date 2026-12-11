@@ -229,20 +229,20 @@ class EvaluationVersionService:
     def target_version_checksum(target):
         config = target.executor_config or {}
         if target.target_type == "api_case":
-            from src.apps.auto_api.models import ApiCaseRelease, ApiCaseRevision
-            revision_id = config.get("revision_id")
-            if not revision_id and config.get("release_id"):
-                revision_id = ApiCaseRelease.objects.filter(id=config["release_id"]).values_list("revision_id", flat=True).first()
-            return ApiCaseRevision.objects.filter(id=revision_id, api_case_id=target.target_ref_id).values_list("checksum", flat=True).first() or ""
+            from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
+            version = ApiCaseVersionSelector.versions().filter(
+                pk=config.get('release_id'), api_case_id=target.target_ref_id,
+            ).first()
+            return content_hash(ApiCaseVersionSelector.comparison(version)) if version else ""
         if target.target_type == "api_info":
-            from src.apps.auto_api.models import ApiInfoRelease, ApiInfoRevision
+            from src.apps.auto_api.models import ApiInfoRelease, ApiInfoRelease
             revision_id = config.get("revision_id")
             if not revision_id and config.get("release_id"):
                 revision_id = ApiInfoRelease.objects.filter(id=config["release_id"]).values_list("revision_id", flat=True).first()
-            return ApiInfoRevision.objects.filter(id=revision_id, api_info_id=target.target_ref_id).values_list("checksum", flat=True).first() or ""
+            return ApiInfoRelease.objects.filter(id=revision_id, api_info_id=target.target_ref_id).values_list("checksum", flat=True).first() or ""
         if target.target_type == "mcp_tool":
-            from src.apps.auto_api.models import ApiInfoRevision
-            return ApiInfoRevision.objects.filter(id=config.get("revision_id"),
+            from src.apps.auto_api.models import ApiInfoRelease
+            return ApiInfoRelease.objects.filter(id=config.get("revision_id"),
                 api_info_id=config.get("api_info_id")).values_list("checksum", flat=True).first() or ""
         return content_hash(config)
 

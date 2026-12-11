@@ -5,13 +5,16 @@ from types import SimpleNamespace
 from django.db import transaction
 from pydantic import ValidationError
 from src.apps.evaluation.constants import TARGET_EXECUTION_PERMISSIONS
-from src.apps.evaluation.enums import EvaluationStatusEnum, EvaluationVersionStatusEnum
-from src.apps.evaluation.exceptions import EVALUATION_OBJECT_NOT_FOUND, EVALUATION_TARGET_ACCESS_DENIED, EvaluationError
+from src.apps.evaluation.enums import EvaluationCaseExecutionStatusEnum, EvaluationStatusEnum, EvaluationVersionStatusEnum
+from src.apps.evaluation.exceptions import (
+    EVALUATION_CASE_DELETE_EXECUTION_ACTIVE, EVALUATION_OBJECT_NOT_FOUND, EVALUATION_TARGET_ACCESS_DENIED, EvaluationError,
+)
 from src.apps.evaluation.formatters.payload import plaintext_secret_paths
 from src.apps.evaluation.formatters.case_description import case_description, scenario_description
 from src.apps.evaluation.models import EvaluationCase
 from src.apps.evaluation.schemas import EvaluationCaseConfig
 from src.apps.evaluation.selectors.scope import ensure_product_scope
+from src.apps.evaluation.selectors.querysets import EvaluationQuerySelector
 from src.apps.evaluation.services.targets.adapters import EvaluationTargetAdapterRegistry
 from src.apps.evaluation.services.grading.grading import resolve_graders, validate_bindings
 from src.apps.evaluation.services.assets.validation import invalid_config, validate_relation
@@ -19,6 +22,18 @@ from src.apps.user.services.authorization.permission import PermissionMenuServic
 
 
 class EvaluationCaseService:
+    @staticmethod
+    @transaction.atomic
+    def delete(case_id, user):
+        case = EvaluationQuerySelector.cases(user).select_related(None).filter(pk=case_id).select_for_update().first()
+        if case is None:
+            raise EvaluationError(EVALUATION_OBJECT_NOT_FOUND)
+        runs = list(case.executions.select_for_update().order_by('pk').values_list('pk', 'status'))
+        if any(status not in EvaluationCaseExecutionStatusEnum.terminal_values() for _, status in runs):
+            raise EvaluationError(EVALUATION_CASE_DELETE_EXECUTION_ACTIVE)
+        case.executions.filter(pk__in=[pk for pk, _ in runs]).delete()
+        case.delete()
+
     @staticmethod
     def normalize(values, instance=None):
         values = dict(validate_relation(dict(values), instance))

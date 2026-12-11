@@ -30,6 +30,7 @@
 <script setup lang="ts">
   import { ref, toRaw, watch } from 'vue'
   import { Message } from '@arco-design/web-vue'
+  import { uuid } from '@/utils/identifier'
   import { EVALUATION_AI_PROVIDER_OPTIONS as providers } from '../config'
   import { createEvaluationAiProfile, copyEvaluationAiProfiles, evaluationAiProfilePayload } from '../evaluation-profiles'
   import type { EvaluationAiProfile } from '@/api/system/operations/cache-data'
@@ -44,7 +45,7 @@
   }, { immediate: true })
   function add() {
     if (props.loading || modelError.value || draft.value.length >= 50) return
-    draft.value.push(createEvaluationAiProfile(crypto.randomUUID()))
+    draft.value.push(createEvaluationAiProfile(uuid()))
   }
   function remove(index: number) {
     if (props.loading || modelError.value || !Number.isInteger(index) || index < 0 || index >= draft.value.length) return

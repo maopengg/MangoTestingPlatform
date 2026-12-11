@@ -3,6 +3,7 @@ export type ExtractionRow = { key: string; value: string }
 export interface ApiInfoRecord {
   id: ApiInfoId
   name: string
+  update_user?: { name?: string | null } | null
   method: number | null
   url: string
   project_product: ApiInfoId | { id: ApiInfoId } | null
@@ -46,7 +47,7 @@ export interface ApiResponseData {
   cache_all?: Record<string, unknown>
 }
 export interface ApiVersionSelection {
-  kind: 'current' | 'revision'
+  kind: 'current' | 'release'
   id: number
   label: string
   payload: Partial<ApiInfoRecord>

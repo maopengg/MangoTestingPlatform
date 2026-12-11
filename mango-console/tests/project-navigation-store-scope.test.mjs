@@ -187,13 +187,22 @@ test('new navigation and select instances reuse the successful shared catalog af
   const f = factory(), a = f.root(), first = sidebar(a, { showModules: false })
   let second, select
   try {
-    first.mount(); await flush(); first.pause()
+    first.mount(); await flush()
+    first.keyword.value = 'Product'
+    await flush()
+    const filterEvents = first.events.length
+    first.pause()
     second = sidebar(a, { showModules: false }); select = productSelect(a)
     second.mount(); select.mount(); await flush()
     first.resume(); await flush()
+    assert.equal(first.keyword.value, 'Product')
+    assert.equal(first.events.length, filterEvents)
     assert.equal(f.requests.filter(kind => kind === 'products').length, 1)
     assert.equal(second.initialized.value, true)
     assert.equal(select.productOptions.value[0].children[0].label, 'Product')
+    first.props.resetKey++
+    await flush()
+    assert.equal(first.keyword.value, '')
   } finally { first.close(); second?.close(); select?.close(); a.close() }
 })
 

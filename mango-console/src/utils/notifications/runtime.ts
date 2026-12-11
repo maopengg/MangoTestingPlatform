@@ -14,17 +14,19 @@ export function feedbackContext(): string {
 let current = ''
 const transient = createTransientFeedback<FeedbackEvent>(event => { useRealtimeFeedback().recent = event })
 const processor = createFeedbackProcessor({
-  event: event => {
+  event: (event, keepInInbox) => {
     useRealtimeFeedback().receive(event)
     if (activeFeedbackTasks(useRealtimeFeedback().tasks).length) {
       transient.clear()
-    } else if (event.notification_enabled !== false && ['task.result', 'executor.state', 'notice', 'legacy.result'].includes(event.kind)) {
-      transient.show(event, feedbackLevelPresentation[event.level].duration)
+    } else if (event.notification_enabled !== false && ['task.result', 'executor.state', 'notice'].includes(event.kind)) {
+      if (keepInInbox && event.level === 'error') transient.clear()
+      else transient.show(event, feedbackLevelPresentation[event.level].duration)
     }
     window.dispatchEvent(new CustomEvent('mango:feedback-event', { detail: event }))
   },
   message: event => useNotificationMessage().addMessage(new Date().toLocaleString(), event.summary,
     event.level === 'error' ? 300 : 200, { eventId: event.event_id, level: event.level,
+      subscriptionKey: event.subscription_key,
       kind: event.kind === 'task.result' ? 'task_result' : 'message', taskId: event.task_id ?? undefined,
       taskType: event.task_type, businessType: event.business_type, businessId: event.business_id ?? undefined,
       resultName: event.title, statusText: feedbackStatusText(event.status), errorMessage: event.level === 'error' ? event.summary : '',
@@ -39,11 +41,13 @@ export function synchronizeFeedbackIdentity() {
   if (current !== next) {
     current = next
     processor.reset(next, String(useUserStore().userId || ''))
-    useRealtimeFeedback().$reset()
+    const realtime = useRealtimeFeedback()
+    realtime.$reset()
     transient.clear()
     // 浏览器历史不能从上一个用户/角色泄露到当前身份。
     const messages = useNotificationMessage()
     const subject = next ? `${useUserStore().userId}:${useUserStore().roleId}` : ''
+    realtime.subject = subject
     if (messages.subject !== subject) { messages.clearMessages(); messages.setTodoPendingCount(0) }
     messages.subject = subject
     clearFeedbackNotifications()

@@ -16,7 +16,7 @@ from src.apps.user.api.views.user import UserViews
 
 class FirstLoginGuideTests(SimpleTestCase):
     def setUp(self):
-        self.current = SimpleNamespace(id=4, config=[], save=MagicMock())
+        self.current = SimpleNamespace(id=4, config=UserConfigService.initial_registration_config(), save=MagicMock())
         self.stale = SimpleNamespace(id=4, config=[])
         manager = patch('src.apps.user.services.preferences.user_config.User.objects').start()
         manager.select_for_update.return_value.get.return_value = self.current
@@ -62,17 +62,17 @@ class FirstLoginGuideTests(SimpleTestCase):
         self.update(False)
         self.assertIs(self.value(), False)
         self.assertEqual(self.update()[1], ['first_login_guide_home'])
-        self.update(page='ui_case')
+        self.update(page='api_coverage')
         self.update(False)
         self.assertIs(self.value(), False)
-        self.assertIs(UserConfigService.value(self.current, 'first_login_guide_ui_case'), True)
+        self.assertIs(UserConfigService.value(self.current, 'first_login_guide_api_coverage'), True)
 
-    def test_clear_removes_row_and_old_completion_payload_cannot_restore_it(self):
+    def test_clear_rearms_one_page_and_legacy_payload_cannot_claim_it(self):
         self.update()
         UserConfigService.clear(self.current, key='first_login_guide_home')
         with self.assertRaises(UserError):
             self.update({'status': 'completed', 'presentation_id': 'old'})
-        self.assertIsNone(UserConfigService.read(self.current, 'first_login_guide_home'))
+        self.assertIs(self.value(), False)
         self.assertEqual(self.update()[1], ['first_login_guide_home'])
 
     def test_invalid_values_never_save(self):
@@ -82,14 +82,14 @@ class FirstLoginGuideTests(SimpleTestCase):
         self.current.save.assert_not_called()
 
     def test_function_records_and_other_user_config_are_preserved(self):
-        self.current.config = [UserConfigService._entry('interface', {'sideWidth': 220})]
+        self.current.config.append(UserConfigService._entry('interface', {'sideWidth': 220}))
         self.update()
-        self.update(page='ui_case')
-        UserConfigService.clear(self.current, key='first_login_guide_ui_case')
+        self.update(page='api_coverage')
+        UserConfigService.clear(self.current, key='first_login_guide_api_coverage')
         self.assertIs(self.value(), True)
-        self.assertIsNone(UserConfigService.read(self.current, 'first_login_guide_ui_case'))
+        self.assertIs(UserConfigService.value(self.current, 'first_login_guide_api_coverage'), False)
         self.assertEqual(UserConfigService.value(self.current, 'interface'), {'sideWidth': 220})
-        self.assertEqual(self.update(page='ui_case')[1], ['first_login_guide_ui_case'])
+        self.assertEqual(self.update(page='api_coverage')[1], ['first_login_guide_api_coverage'])
         with self.assertRaises(UserError):
             self.update(page='unknown')
 
@@ -111,18 +111,20 @@ class FirstLoginGuideTests(SimpleTestCase):
         items = UserConfigService.read(self.current)
         self.assertTrue(all(item['value'] is True for item in items))
         self.assertFalse(any(item['key'] == 'first_login_guide_mcp' for item in items))
-        UserConfigService.clear(self.current, key='first_login_guide_ui_case')
+        UserConfigService.clear(self.current, key='first_login_guide_ui_elements')
         self.assertIs(self.value(), True)
-        self.assertIsNone(UserConfigService.read(self.current, 'first_login_guide_ui_case'))
+        self.assertIs(UserConfigService.value(self.current, 'first_login_guide_ui_elements'), False)
         self.current.config = [UserConfigService._entry('first_login_guide', {'pages': {'home': {'status': 'completed'}}})]
         self.assertEqual([item['key'] for item in UserConfigService.read(self.current)], ['first_login_guide_home'])
 
     def test_initialization_seeds_true_and_preserves_existing_configuration(self):
+        self.current.config = []
         self.assertTrue(UserConfigService.suppress_first_login_guide(self.current))
         self.assertTrue(all(item['value'] is True for item in self.current.config))
         self.assertFalse(UserConfigService.suppress_first_login_guide(self.current))
 
     def test_initialization_command_defaults_to_preview(self):
+        self.current.config = []
         target = 'src.apps.user.management.commands.initialize_first_login_guide'
         output = StringIO()
         with patch(f'{target}.existing_guide_users', return_value=[self.current]), \
@@ -132,6 +134,7 @@ class FirstLoginGuideTests(SimpleTestCase):
             self.assertIn('待处理 1', output.getvalue())
 
     def test_initialization_command_apply_is_explicit_and_repeatable(self):
+        self.current.config = []
         target = 'src.apps.user.management.commands.initialize_first_login_guide'
         with patch(f'{target}.existing_guide_users', return_value=[self.current]):
             for _ in range(2):
@@ -145,3 +148,13 @@ class FirstLoginGuideTests(SimpleTestCase):
                 with self.subTest(before=before), self.assertRaises(CommandError):
                     call_command('initialize_first_login_guide', before=before)
             users.assert_not_called()
+
+    def test_registration_initializes_exactly_eighteen_pending_pages(self):
+        self.assertEqual(len(self.current.config), 18)
+        self.assertTrue(all(item['value'] is False for item in self.current.config))
+
+    def test_existing_account_cannot_automatically_claim_a_missing_page(self):
+        self.current.config = [UserConfigService._entry('first_login_guide_home', True)]
+        self.assertEqual(self.update(page='api_coverage')[1], [])
+        self.assertIsNone(UserConfigService.read(self.current, 'first_login_guide_api_coverage'))
+        self.current.save.assert_not_called()

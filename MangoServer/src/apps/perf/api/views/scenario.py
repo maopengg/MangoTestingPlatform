@@ -13,7 +13,6 @@ from src.apps.perf.api.serializers.scenario import (
 from src.apps.perf.api.views.common import ensure_perf_data_scope
 from src.apps.perf.exceptions import (
     PERF_SCENARIO_CONFIG_PERF_INVALID,
-    PERF_SCENARIO_DELETE_PERF_NOT_ALLOWED,
     PERF_PERF_INVALID,
     PerfError,
 )
@@ -51,15 +50,6 @@ class PerfScenarioCRUD(ModelCRUD):
     serializer = PerfScenarioWriteSerializer
     page_permission_key = "perf.scenario"
 
-    @error_response("system")
-    def delete(self, request):
-        """删除性能测试场景"""
-        scenario_id = request.query_params.get("id")
-        if scenario_id and PerfScenario.objects.filter(id=scenario_id, runs__isnull=False).exists():
-            raise PerfError(PERF_SCENARIO_DELETE_PERF_NOT_ALLOWED)
-        return super().delete(request)
-
-
 class PerfScenarioViews(ViewSet):
 
     @error_response("system")
@@ -72,7 +62,7 @@ class PerfScenarioViews(ViewSet):
     def retrieve(self, request: Request, pk=None):
         """获取性能测试场景详情"""
         scenario = PerfScenario.objects.select_related("project_product", "module", "owner", "source_api_case",
-                                                       "source_case_release", "source_case_revision").filter(
+                                                       "source_case_release").filter(
             id=pk).first()
         if not scenario:
             raise PerfError(PERF_SCENARIO_CONFIG_PERF_INVALID, value=("场景不存在",))
@@ -82,7 +72,6 @@ class PerfScenarioViews(ViewSet):
             "module_full_path": scenario.module.get_full_path(),
             "source_api_case_id": scenario.source_api_case_id,
             "source_case_release_id": scenario.source_case_release_id,
-            "source_case_revision_id": scenario.source_case_revision_id,
             "load_config": PerfLoadStageService.serialize(scenario),
             "source_case": PerfSourceCaseService.serialize_release(
                 scenario.source_case_release) if scenario.source_case_release_id else None,
@@ -123,7 +112,6 @@ class PerfScenarioViews(ViewSet):
             base.update({
                 "source_api_case": release.api_case_id,
                 "source_case_release": release.id,
-                "source_case_revision": release.revision_id,
                 "execution_mode": "sequential",
             })
             load_payload = dict(request.data["load_config"])
@@ -164,7 +152,7 @@ class PerfScenarioViews(ViewSet):
     @error_response("system")
     def script_preview(self, request: Request, pk=None):
         """预览性能测试编译脚本"""
-        scenario = PerfScenario.objects.select_related("source_case_release", "source_case_revision").filter(
+        scenario = PerfScenario.objects.select_related("source_case_release").filter(
             id=pk).first()
         if not scenario:
             raise PerfError(PERF_SCENARIO_CONFIG_PERF_INVALID, value=("场景不存在",))

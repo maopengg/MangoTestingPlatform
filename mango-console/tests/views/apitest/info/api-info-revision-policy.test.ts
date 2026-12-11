@@ -1,4 +1,4 @@
-import { getApiInfoRevisionLabel, getApiInfoRequestSnapshot } from '../../../../src/views/apitest/info/utils/api-info-revision'
+import { getApiInfoVersionLabel, getApiInfoRequestSnapshot } from '../../../../src/views/apitest/info/utils/api-info-version'
 
 function assertEqual(actual: unknown, expected: unknown, message: string) {
   const actualJson = JSON.stringify(actual)
@@ -8,11 +8,14 @@ function assertEqual(actual: unknown, expected: unknown, message: string) {
   }
 }
 
-assertEqual(getApiInfoRevisionLabel({ revision_no: 3, release: null }), '草稿 r3', 'draft label')
+const version = {
+  id: 3, api_info: 1, version_no: null, version_label: '未发布版本', status: 'frozen' as const,
+  parent_version: null, create_time: '', published_by: null, published_by_name: null, published_at: null,
+}
+assertEqual(getApiInfoVersionLabel(version), '未发布版本', 'frozen version label')
 assertEqual(
-  getApiInfoRevisionLabel({
-    revision_no: 2,
-    release: { version_label: 'V1', is_current: true },
+  getApiInfoVersionLabel({
+    ...version, version_no: 1, version_label: 'V1', status: 'published',
   }),
   'V1（当前已发布）',
   'release label'

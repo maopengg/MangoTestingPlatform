@@ -72,7 +72,10 @@
             <div class="mango-pytest-report__result-body mango-pytest-report__http-grid">
               <section>
                 <h4>请求详情</h4>
-                <JsonDisplay v-if="evidence.available" :data="evidence.request || {}" />
+                <template v-if="evidence.available">
+                  <HttpHeadersDisplay v-if="evidence.request.headers != null" class="mango-pytest-report__headers" title="请求头" :data="evidence.request.headers" />
+                  <JsonDisplay :data="httpDetailsWithoutHeaders(evidence.request)" />
+                </template>
                 <div v-else class="mango-pytest-report__missing-evidence">
                   <strong>该历史记录未保存请求内容</strong>
                   <span>当时只保存了临时附件名，附件已被执行器清理。</span>
@@ -80,7 +83,10 @@
               </section>
               <section>
                 <h4>响应详情</h4>
-                <JsonDisplay v-if="evidence.available" :data="evidence.response || {}" />
+                <template v-if="evidence.available">
+                  <HttpHeadersDisplay v-if="evidence.response.headers != null" class="mango-pytest-report__headers" title="响应头" :data="evidence.response.headers" />
+                  <JsonDisplay :data="httpDetailsWithoutHeaders(evidence.response)" />
+                </template>
                 <div v-else class="mango-pytest-report__missing-evidence">
                   <strong>该历史记录未保存响应内容</strong>
                   <span>重启执行器并重新执行后，这里会直接展示状态码、耗时和响应体。</span>
@@ -310,6 +316,7 @@
 
 <script lang="ts" setup>
   import { computed, ref, watch } from 'vue'
+  import HttpHeadersDisplay from '@/components/display/HttpHeadersDisplay.vue'
   import PytestDataLineage from './PytestDataLineage.vue'
   import { readPytestReport, reportObject, reportStatus, reportText } from './pytest-report'
   import { readLineage } from './pytest-lineage'
@@ -449,6 +456,11 @@
     ]
   })
   const hasApiEvidence = computed(() => httpEvidence.value.length > 0)
+  function httpDetailsWithoutHeaders(evidence: Record<string, unknown>) {
+    const details = { ...evidence }
+    delete details.headers
+    return details
+  }
   const uiOperations = computed<UiOperationEvidence[]>(() => {
     const operations: UiOperationEvidence[] = []
     walkEvidenceSteps((step, phase) => {
@@ -1147,6 +1159,10 @@
     font-size: 13px;
     font-weight: 600;
     line-height: 20px;
+  }
+
+  .mango-pytest-report__headers {
+    margin-bottom: 12px;
   }
 
   .mango-pytest-report__missing-evidence {

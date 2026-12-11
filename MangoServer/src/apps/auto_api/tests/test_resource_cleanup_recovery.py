@@ -11,6 +11,7 @@ from src.apps.auto_api.schemas.resource_cleanup import ApiResourceCleanupRule, A
 from src.apps.auto_api.services.resource_cleanup.resource_cleanup import ApiResourceCleanupService as Service, ApiResourceExecutionManager as Manager
 from src.apps.auto_api.services.resource_cleanup.resource_cleanup_io import ApiResourceCleanupIO as IO
 from src.apps.auto_api.tests.test_resource_cleanup import rule_data, proof_data, document
+from src.apps.test_center.selectors.execution_result import ExecutionResultAccessSelector
 from src.apps.test_center.services.results.execution_result import ExecutionResultService as Results
 
 SQL_CONTEXT = IO.sql
@@ -33,15 +34,78 @@ class HistoricalRejectionTests(SimpleTestCase):
         self.result = SimpleNamespace(id=55, result_checksum=Results.calc_result_checksum(self.payload))
         self.stack = ExitStack()
         self.addCleanup(self.stack.close)
-        self.stack.enter_context(patch('src.apps.test_center.selectors.execution_result.ExecutionResultAccessSelector.api_resource_evidence_result', return_value=self.result))
+        self.direct = self.stack.enter_context(patch.object(
+            ExecutionResultAccessSelector, 'api_resource_evidence_result', return_value=self.result,
+        ))
+        self.archived = self.stack.enter_context(patch.object(
+            ExecutionResultAccessSelector, 'archived_api_resource_evidence', return_value=[],
+        ))
         self.stack.enter_context(patch.object(Results, 'load_result_data', side_effect=lambda _: self.payload))
         self.persist = self.stack.enter_context(patch.object(Service, 'persist'))
         self.stack.enter_context(patch.object(Service, 'check'))
         self.stack.enter_context(patch.object(Service, 'context', return_value={}))
 
-    def recover(self, persist=False):
+    def recover(self, persist=False, response=None):
         return Service.recover_rejection(self.record, self.rule, self.proof,
-            {'rejection_response': {'success': False}}, 4, persist=persist)
+            {'rejection_response': response if response is not None else {'success': False}}, 4, persist=persist)
+
+    def use_report_archive(self, payload):
+        archived = SimpleNamespace(id=60, result_checksum=Results.calc_result_checksum(payload))
+        self.direct.return_value = None
+        self.archived.return_value = [archived]
+        self.stack.enter_context(patch.object(Results, 'load_result_data',
+                                             side_effect=lambda row: payload if row else None))
+        return archived
+
+    def report_steps(self):
+        step = deepcopy(self.payload['steps'][0])
+        step['execution_context'] = {'trace_id': 'AUTO_trace', 'case_id': 1, 'test_env': 0, 'user_id': 4,
+                                     'case_detailed_id': 10}
+        return [step]
+
+    def test_archived_report_uses_frozen_step_and_records_rejection_code(self):
+        steps = self.report_steps()
+        steps[0]['response']['json'] = {'code': 119307, 'data': None}
+        archive = self.use_report_archive(steps)
+        other = SimpleNamespace(id=61)
+        old_attempt = deepcopy(steps)
+        old_attempt[0]['execution_context']['trace_id'] = 'AUTO_other_attempt'
+        self.archived.return_value.insert(0, other)
+        with patch.object(Results, 'load_result_data', side_effect=lambda row: (
+            steps if row is archive else old_attempt if row is other else None
+        )):
+            evidence = self.recover(response={'code': 119307}, persist=True)
+        self.assertEqual(evidence.execution_result_id, archive.id)
+        self.assertEqual(evidence.rejection_response, {'code': 119307})
+        self.archived.assert_called_once_with(self.record.trace)
+
+    def test_archive_must_match_context_checksum_and_unique_step(self):
+        steps = self.report_steps()
+        archive = self.use_report_archive(steps)
+        for field, other in (('trace_id', 'AUTO_second'), ('case_id', 2), ('user_id', 5),
+                             ('test_env', 1), ('case_detailed_id', 20)):
+            context = steps[0]['execution_context']
+            with self.subTest(field=field), patch.dict(context, {field: other}), self.assertRaises(AutoApiError):
+                self.recover()
+        archive.result_checksum = 'invalid'
+        with self.assertRaisesRegex(AutoApiError, '完整性校验未通过'):
+            self.recover()
+        steps.append(deepcopy(steps[0]))
+        archive.result_checksum = Results.calc_result_checksum(steps)
+        with self.assertRaisesRegex(AutoApiError, '存在多次请求'):
+            self.recover()
+        self.persist.assert_not_called()
+
+    def test_rejection_code_must_be_exact_and_can_never_accept_success_or_created_id(self):
+        steps = self.report_steps()
+        archive = self.use_report_archive(steps)
+        for body in ({'code': '119307'}, {'code': 119308}, {'code': 119307, 'success': True},
+                     {'code': 119307, 'data': {'projectId': 8001}}):
+            steps[0]['response']['json'] = body
+            archive.result_checksum = Results.calc_result_checksum(steps)
+            with self.subTest(body=body), self.assertRaises(AutoApiError):
+                self.recover(response={'code': 119307})
+        self.persist.assert_not_called()
 
     def test_preview_does_not_modify_and_apply_preserves_original_rule(self):
         original = self.rule.model_dump()
@@ -77,6 +141,39 @@ class HistoricalRejectionTests(SimpleTestCase):
                    return_value={'api.case:read'}), self.assertRaises(AutoApiError):
             ApiResourceCleanupRetryService.retry(user=SimpleNamespace(id=99), case_id=1, resource_id=19,
                 rejection_recovery={'rejection_response': {'success': False}})
+
+    def test_rejection_preview_checks_frozen_sql_without_persisting(self):
+        from src.apps.auto_api.selectors.resource_cleanup import ApiResourceCleanupSelector
+        from src.apps.auto_api.services.resource_cleanup.resource_cleanup import ApiResourceCleanupRetryService
+
+        self.record.rule = self.rule.model_dump()
+        self.record.proof = self.proof.model_dump()
+        self.record.case = SimpleNamespace(project_product_id=3)
+        target = Mock()
+        records = Mock()
+        records.filter.return_value.first.return_value = self.record
+        with (
+            patch('src.apps.user.services.authorization.permission.PermissionMenuService.permission_keys_for_user',
+                  return_value={'api.case:change'}),
+            patch.object(ApiResourceCleanupSelector, 'records', return_value=records),
+            patch.object(ApiResourceCleanupSelector, 'summary', return_value={}),
+            patch.object(ApiResourceCleanupRetryService, 'require_execution_ended'),
+            patch.object(IO, 'binding', return_value=(target, self.proof.sql_target)) as binding,
+            patch.object(IO, 'sql', return_value=nullcontext(Mock())) as sql,
+            patch.object(IO, 'find', return_value=None) as find,
+        ):
+            def preview():
+                return ApiResourceCleanupRetryService.retry(user=SimpleNamespace(id=4), case_id=1, resource_id=19,
+                    preview=True, rejection_recovery={'rejection_response': {'success': False}})
+
+            self.assertEqual(preview()['execution_result_id'], self.result.id)
+            binding.assert_called_once_with(self.rule.sql_datasource_alias_id, 3, 0, sql=True,
+                                            frozen=self.proof.sql_target)
+            sql.assert_called_once_with(target, {})
+            find.return_value = {'id': 'unexpected'}
+            with self.assertRaisesRegex(AutoApiError, '仍存在新增SQL记录'):
+                preview()
+        self.persist.assert_not_called()
 
     def test_modified_or_wrong_execution_results_are_rejected(self):
         for key, value in (('trace_id', 'other'), ('id', 2), ('test_env', 1), ('user_id', 9)):
@@ -115,9 +212,12 @@ class HistoricalRejectionTests(SimpleTestCase):
             self.recover()
 
     def test_contract_rejects_true_string_and_numeric_false(self):
-        for value in (True, 'false', 0):
+        for value in (True, 'false', 0, 119307):
             with self.subTest(value=value), self.assertRaises(ValidationError):
                 ApiResourceRejectionRecovery.model_validate({'rejection_response': {'success': value}})
+        for value in ('119307', 119308, 200):
+            with self.subTest(code=value), self.assertRaises(ValidationError):
+                ApiResourceRejectionRecovery.model_validate({'rejection_response': {'code': value}})
 
 
 class VersionEvidenceTests(SimpleTestCase):

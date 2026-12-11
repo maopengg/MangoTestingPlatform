@@ -56,14 +56,8 @@
       data-testid="qa-views-apitest-case-details-tab-pane-请求-响应头"
     >
       <div v-if="isActive('21')" class="mango-response-headers">
-        <section class="mango-response-headers__section"
-          ><div class="mango-response-headers__title">请求头</div
-          ><JsonDisplay :data="response.request_headers" :default-expanded="false"
-        /></section>
-        <section class="mango-response-headers__section"
-          ><div class="mango-response-headers__title">响应头</div
-          ><JsonDisplay :data="response.headers" :default-expanded="false"
-        /></section>
+        <HttpHeadersDisplay title="请求头" :data="response.request_headers ?? request.headers" />
+        <HttpHeadersDisplay title="响应头" :data="response.headers" />
       </div>
     </a-tab-pane>
     <a-tab-pane
@@ -145,6 +139,7 @@
 
 <script setup lang="ts">
   import { computed } from 'vue'
+  import HttpHeadersDisplay from '@/components/display/HttpHeadersDisplay.vue'
   import type { ApiCaseScenario } from '../types'
   import type { ApiRequestResult, ApiResponseResult } from '@/types/apitest/case-parameter'
 
@@ -493,20 +488,12 @@
     gap: 10px;
     padding: 8px;
   }
-  .mango-response-headers__section,
   .mango-request-data__section {
     min-width: 0;
     padding: 8px 10px 10px;
     border: 1px solid var(--m-border);
     border-radius: var(--m-radius-md);
     background: var(--m-surface-soft);
-  }
-  .mango-response-headers__title {
-    margin-bottom: 4px;
-    color: var(--m-text-2);
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 20px;
   }
   .mango-request-data__head {
     display: flex;

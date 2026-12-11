@@ -1,4 +1,4 @@
 interface:
   display_name: "定时任务失败用例排查与修复"
-  short_description: "仅处理定时任务生成的 API 报告失败 Case"
-  default_prompt: "使用 $mango-scheduled-api-report-maintainer 排查指定项目产品的定时 API 报告；授权后连续修复、验证并提交预发布，输出英文逗号分隔的可复制 Case ID，交用户页面手动发布，确认并核验版本后精确重试。待发布不阻断其他修复；未修复项列明产品代码、平台或外部条件的证据及责任动作。"
+  short_description: "默认只读分类定时 API 报告失败，授权后连续修复并集中汇报"
+  default_prompt: "使用 $mango-scheduled-api-report-maintainer 只读排查指定范围内的定时 API 报告，把全部失败 Case 按根因分类发给我。"

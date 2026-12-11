@@ -128,7 +128,7 @@
                 v-for="item of tableColumns"
                 :key="item.key"
                 :align="item.align"
-                :data-index="item.key"
+                :data-index="item.dataIndex ?? item.key"
                 :ellipsis="item.ellipsis"
                 :fixed="item.fixed"
                 :title="item.title"
@@ -140,9 +140,9 @@
                 </template>
                 <template v-else-if="item.key === 'test_point_count'" #title>
                   <a-space :size="4">
-                    <span>用例个数</span>
-                    <a-tooltip :trigger="['hover', 'focus']" content="按当前发布状态对应配置统计：未发布取编辑态，预发布取预发布修订，已发布取已发布版本。用例个数 = 测试点场景数（至少按 1 个 Case 兜底）× 参数化组数（无参数化按 1 组）；辅助场景、null 或未标记场景不单独增加数量，不代表执行次数。">
-                      <IconQuestionCircle tabindex="0" aria-label="用例个数统计来源说明" />
+                    <span>测试点</span>
+                    <a-tooltip :trigger="['hover', 'focus']" content="显示该行发布状态对应版本中已标记的场景数。">
+                      <IconQuestionCircle tabindex="0" aria-label="测试点标记说明" />
                     </a-tooltip>
                   </a-space>
                 </template>
@@ -216,10 +216,8 @@
                 </template>
                 <template v-else-if="item.key === 'test_point_count'" #cell="{ record }">
                   <a-spin v-if="configurationLoading && !configurationSummaries[record.id]" />
-                  <a-button v-else-if="configurationSummaries[record.id]?.test_point_count == null" type="text" size="mini" @click="reloadConfigurationSummaries">重试</a-button>
-                  <a-tooltip v-else :content="testPointCountDescription(configurationSummaries[record.id])">
-                    <span>{{ configurationSummaries[record.id].test_point_count }}</span>
-                  </a-tooltip>
+                  <a-button v-else-if="configurationSummaries[record.id]?.test_point_scene_count == null" type="text" size="mini" @click="reloadConfigurationSummaries">重试</a-button>
+                  <span v-else>{{ configurationSummaries[record.id].test_point_scene_count }}</span>
                 </template>
                 <template v-else-if="item.key === 'execution_configuration'" #cell="{ record }">
                   <a-spin v-if="configurationLoading && !configurationSummaries[record.id]" />
@@ -257,8 +255,8 @@
                       getApiCasePublicationMeta(
                         record.publication_status,
                         record.published_version_label,
-                        record.has_unpublished_changes,
-                        record.prepublished_revision_no
+                        record.prepublished_release_id,
+                        enumStore.api_case_release_status
                       ).color
                     "
                     size="small"
@@ -267,8 +265,8 @@
                       getApiCasePublicationMeta(
                         record.publication_status,
                         record.published_version_label,
-                        record.has_unpublished_changes,
-                        record.prepublished_revision_no
+                        record.prepublished_release_id,
+                        enumStore.api_case_release_status
                       ).label
                     }}
                   </a-tag>
@@ -278,7 +276,7 @@
                     :actions="[
                       {
                         label: '执行',
-                        tooltip: listExecutionLabel(record),
+                        tooltip: `执行会默认选择表格中的发布状态进行执行。\n${listExecutionLabel(record)}`,
                         loading: caseRunning,
                         disabled: batchPublicationAction !== null || caseRunning,
                         onClick: () => caseRun(record),
@@ -370,7 +368,6 @@
 
 <script lang="ts" setup>
   import type { ApiCaseRecord } from '@/api/apitest/case-types'
-  import type { ApiCaseConfigurationSummary } from '@/types/apitest/case'
   import { usePagePolling } from '@/hooks/request/use-page-polling'
   import CasePublicationReviewModal from '@/components/business/publication/CasePublicationReviewModal.vue'
   import ApiCaseConfigurationDrawer from './components/ApiCaseConfigurationDrawer.vue'
@@ -396,6 +393,7 @@
     watch,
   } from 'vue'
   import { getFormItems } from '@/utils/forms/values'
+  import dayjs from 'dayjs'
   import { useRoute, useRouter } from 'vue-router'
   import ExecutionSceneTagGrid from '@/components/display/ExecutionSceneTagGrid.vue'
   import ExecutionResultHistoryDrawer from '@/components/business/execution/ExecutionResultHistoryDrawer.vue'
@@ -406,7 +404,7 @@
   import TestExecutionModal from '@/components/overlays/TestExecutionModal.vue'
   import ApiCaseExecutionTraceDrawer from './details/components/ApiCaseExecutionTraceDrawer.vue'
   import type { ReportTraceQuery } from '@/api/system/reports/test-suite-detail-types'
-  import { tableColumns as allTableColumns, createConditionItems, publicationTabs } from './config'
+  import { tableColumns, createConditionItems, publicationTabs } from './config'
   import { IconQuestionCircle } from '@arco-design/web-vue/es/icon'
   import type { CaseListRow, UserOption } from './types'
   import ApiCaseMetadataEditor from './components/ApiCaseMetadataEditor.vue'
@@ -432,11 +430,11 @@
     toApiCaseBatchRunItems,
   } from '@/views/apitest/case/utils/api-case-version'
   import {
-    createApiCaseRevision,
     revertApiCasePrepublication,
     submitApiCasePrepublication,
     unpublishApiCaseRelease,
   } from '@/api/apitest/case-version'
+  import { getApiCaseVersionResults } from '@/api/apitest/case'
   import { NavigationCreateSource } from '@/components/business/navigation/navigation-create-defaults'
 
   const navigationCreateRef = ref<NavigationCreateSource | null>(null)
@@ -449,19 +447,7 @@
     loading: configurationLoading,
     load: loadConfigurationSummaries,
     reset: resetConfigurationSummaries,
-    testPointCountingEnabled,
   } = useCaseConfigurationSummary()
-  const tableColumns = computed(() => allTableColumns.filter(
-    (column) => column.key !== 'test_point_count' || testPointCountingEnabled.value
-  ))
-  function testPointCountDescription(summary: ApiCaseConfigurationSummary) {
-    const scenes = (summary.test_point_scene_count ?? 0) > 0
-      ? `${summary.test_point_scene_count} 个测试点场景`
-      : '未标记测试点，按 1 个 Case 兜底'
-    return (summary.parametrize_count ?? 0) > 1
-      ? `${scenes} × ${summary.parametrize_count} 组参数化`
-      : scenes
-  }
   function reloadConfigurationSummaries() {
     void loadConfigurationSummaries(table.dataList.map((row) => Number(row.id)))
   }
@@ -592,7 +578,7 @@
     if (showLoading) {
       table.tableLoading.value = true
     }
-    let value = getFormItems(conditionItems)
+    const { create_date_range: createDateRange, ...value } = getFormItems(conditionItems)
     for (const key of Object.keys(value))
       if (
         value[key] === null ||
@@ -601,6 +587,13 @@
         (Array.isArray(value[key]) && !value[key].length)
       )
         delete value[key]
+    if (Array.isArray(createDateRange)) {
+      const [start, end] = createDateRange
+      if (typeof start === 'string' && typeof end === 'string' && start && end) {
+        value.create_time__gte = `${start} 00:00:00`
+        value.create_time__lt = `${dayjs(end).add(1, 'day').format('YYYY-MM-DD')} 00:00:00`
+      }
+    }
     if (value.project_product != null) value.project_product = getOptionId(value.project_product)
     if (value.module != null) value.module = getOptionId(value.module)
     if (activePublicationStatus.value !== 'all') {
@@ -707,7 +700,7 @@
     }
     Modal.confirm({
       title: '提示',
-      content: '是否要删除此用例？',
+      content: '确认删除所选用例？已结束且无需处理的执行链路也将删除。',
       cancelText: '取消',
       okText: '删除',
       onBeforeOk: () => {
@@ -760,7 +753,7 @@
         Message.info('请刷新列表后执行')
         return
       }
-      const res = await getApiCaseRun(param.id, userStore.selected_environment, null, undefined, undefined, token)
+      const res = await getApiCaseRun(param.id, userStore.selected_environment, null, undefined, token)
       if (runNoticeTimer !== null) {
         clearTimeout(runNoticeTimer)
         runNoticeTimer = null
@@ -786,7 +779,7 @@
 
   function listExecutionLabel(record: CaseListRow) {
     if (record.publication_status === 'published') return `执行已发布 ${record.published_version_label || ''}`
-    if (record.publication_status === 'prepublished') return `执行预发布 r${record.prepublished_revision_no}`
+    if (record.publication_status === 'prepublished') return `执行预发布 #${record.prepublished_release_id}`
     return '执行当前编辑态'
   }
 
@@ -801,18 +794,18 @@
   }
 
   function hasPublishedCaseVersion(record: CaseListRow) {
-    return Boolean(record?.published_release_id && record?.published_revision_id)
+    return Boolean(record?.published_release_id)
   }
 
   function canSubmitCasePrepublication(record: ApiCaseVersionListRow) {
-    if (record.prepublished_revision_id || !record.has_product_owner) return false
+    if (record.prepublished_release_id || !record.has_product_owner) return false
     return !hasPublishedCaseVersion(record) || record.has_unpublished_changes
   }
 
   function canApproveCasePrepublication(record: ApiCaseVersionListRow) {
     return Boolean(
       record.publication_status === 'prepublished' &&
-        record.prepublished_revision_id &&
+        record.prepublished_release_id &&
         record.is_product_owner
     )
   }
@@ -824,7 +817,7 @@
         reasons.add(action === 'publish' ? '包含已发布用例，无需重复发布' : '包含已发布用例，请使用取消发布')
       } else if (row.publication_status === 'unpublished') {
         reasons.add(action === 'publish' ? '包含未发布用例，请先提交预发布' : '包含未发布用例，无需重复退回')
-      } else if (row.publication_status !== 'prepublished' || !row.prepublished_revision_id) {
+      } else if (row.publication_status !== 'prepublished' || !row.prepublished_release_id) {
         reasons.add('预发布版本信息异常，请刷新后重试')
       } else if (!row.is_product_owner) {
         reasons.add('包含非本人负责产品的用例，请联系产品负责人处理')
@@ -876,7 +869,8 @@
         try {
           for (const row of selectedRows) {
             try {
-              await revertApiCasePrepublication(Number(row.id))
+              if (!row.expected_update_time) throw Error('Missing Case update time')
+              await revertApiCasePrepublication(Number(row.id), row.expected_update_time)
               succeededIds.add(String(row.id))
             } catch {
               failedNames.push(`#${row.id} ${row.name}`)
@@ -907,28 +901,24 @@
     for (const row of rows) {
       if (!['unpublished', 'prepublished', 'published'].includes(row.publication_status))
         reasons.add('用例发布状态异常，请刷新后重试')
-      else if (row.prepublished_revision_id || row.publication_status === 'prepublished')
+      else if (row.prepublished_release_id || row.publication_status === 'prepublished')
         reasons.add('包含已有预发布候选的用例，请先处理旧候选')
       else if (!canSubmitCasePrepublication(row))
         reasons.add(!row.has_product_owner ? '部分产品未配置负责人，请先配置' : '包含已发布且无新修改的用例，无需重复提交')
-      if (row.status !== 1) reasons.add('包含未执行通过的用例，请执行通过后再提交')
     }
     return [...reasons].join('；')
   }
 
-  async function generateAndSubmitPrepublication(caseId: number, current: () => boolean) {
-    const response = await createApiCaseRevision({
-      case_id: caseId,
-      summary: '从用例列表提交预发布时生成修订',
-    })
+  async function submitValidatedDraft(row: ApiCaseVersionListRow, current: () => boolean) {
+    const response = await getApiCaseVersionResults(row.id)
     if (!current()) return false
-    const revision = response?.data ?? response
-    const revisionId = Number(revision?.id)
-    if (!Number.isSafeInteger(revisionId) || revisionId <= 0) {
-      Message.error('生成用例修订失败，请刷新后重试')
-      throw Error('Invalid case revision')
+    const result = (response.data || []).filter(item => item.publication_status === 'unpublished' && item.started_at)
+      .sort((a, b) => (b.started_at || '').localeCompare(a.started_at || ''))[0]
+    if (!result?.release_id || result.status !== 1 || !row.expected_update_time) {
+      Message.warning('请先在用例详情完整执行草稿，验证通过后再提交')
+      throw Error('No verified draft execution')
     }
-    await submitApiCasePrepublication(caseId, revisionId)
+    await submitApiCasePrepublication(row.id, result.release_id, row.expected_update_time)
     return true
   }
 
@@ -949,15 +939,15 @@
     const scopeKey = scope()
     const current = () => open && pageActive.value && version === pageVersion && scopeKey === scope()
     const fingerprint = (row: ApiCaseVersionListRow) => JSON.stringify([
-      row.id, row.status, row.publication_status, row.prepublished_revision_id, row.update_time,
+      row.id, row.status, row.publication_status, row.prepublished_release_id, row.expected_update_time,
     ])
-    const frozen = selected.map(row => ({ id: Number(row.id), fingerprint: fingerprint(row) }))
+    const frozen = selected.map(row => ({ ...row, id: Number(row.id), fingerprint: fingerprint(row) }))
     if (frozen.some(row => !Number.isSafeInteger(row.id) || row.id <= 0)) {
       Message.warning('用例标识异常，请刷新后重新选择'); return
     }
     Modal.confirm({
       title: '批量预发布',
-      content: `确认将所选 ${frozen.length} 个用例的当前编辑态生成修订并提交审核吗？提交后旧正式版本转为历史版本，用例暂停参与定时执行。`,
+      content: `提交所选 ${frozen.length} 个用例已完整验证的草稿版本。原正式版本在审批通过前不变。`,
       okText: '提交预发布',
       onCancel() { open = false },
       onClose() { open = false },
@@ -977,7 +967,7 @@
           for (const row of frozen) {
             if (!current()) break
             try {
-              if (!await generateAndSubmitPrepublication(row.id, current)) break
+              if (!await submitValidatedDraft(row, current)) break
               succeeded.add(String(row.id))
             } catch { failed++ }
           }
@@ -997,16 +987,16 @@
     if (publicationActionCaseId.value !== null || batchPublicationAction.value !== null) return
     Modal.confirm({
       title: '提交预发布',
-      content: `确认根据用例「${record.name}」的当前编辑态生成修订并提交审核吗？提交后旧正式版本转为历史版本，用例暂停参与定时执行。`,
+      content: `确认提交用例「${record.name}」已完整验证的草稿版本吗？审批通过前，原正式版本保持不变。`,
       okText: '提交预发布',
       async onBeforeOk() {
         if (version !== pageVersion || !pageActive.value) return false
         publicationActionCaseId.value = Number(record.id)
         try {
-          if (!await generateAndSubmitPrepublication(Number(record.id),
+          if (!await submitValidatedDraft(record,
             () => version === pageVersion && pageActive.value)) return true
           if (version !== pageVersion || !pageActive.value) return true
-          Message.success('已生成修订并提交预发布')
+          Message.success('已提交预发布')
           doRefresh(null, false, true)
           return true
         } catch {
@@ -1048,7 +1038,8 @@
         if (version !== pageVersion || !pageActive.value) return false
         publicationActionCaseId.value = Number(record.id)
         try {
-          await revertApiCasePrepublication(Number(record.id))
+          if (!record.expected_update_time) return false
+          await revertApiCasePrepublication(Number(record.id), record.expected_update_time)
           if (version !== pageVersion || !pageActive.value) return true
           Message.success('已退回未发布')
           doRefresh(null, false, true)
@@ -1079,7 +1070,8 @@
         if (version !== pageVersion || !pageActive.value) return false
         publicationActionCaseId.value = Number(record.id)
         try {
-          await unpublishApiCaseRelease(Number(record.id), Number(record.published_release_id))
+          if (!record.expected_update_time) return false
+          await unpublishApiCaseRelease(Number(record.id), Number(record.published_release_id), record.expected_update_time)
           if (version !== pageVersion || !pageActive.value) return true
           Message.success('已取消发布')
           doRefresh(null, false, true)
@@ -1169,7 +1161,7 @@
     if (executionVersion === 'prepublished') {
       const selectedIds = new Set(caseIds.map(String))
       const missingRows = pendingBatchRows.value.filter(
-        (row) => selectedIds.has(String(row.id)) && !row.prepublished_revision_id
+        (row) => selectedIds.has(String(row.id)) && !row.prepublished_release_id
       )
       if (missingRows.length) {
         Message.warning(
@@ -1292,7 +1284,8 @@
   onMounted(() => {
     const product = route.query.project_product
     setItemValue(conditionItems, 'project_product', typeof product === 'string' ? product : null)
-    const status = route.query.publication_status
+    const requestedStatus = route.query.publication_status ?? route.query.version_status
+    const status = requestedStatus === 'draft' ? 'unpublished' : requestedStatus
     activePublicationStatus.value =
       typeof status === 'string' && publicationTabs.some((tab) => tab.key === status)
         ? status

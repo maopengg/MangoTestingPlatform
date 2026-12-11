@@ -586,7 +586,7 @@
   })
   onDeactivated(() => {
     active = false
-    invalidate(true)
+    invalidate(false)
   })
   onActivated(() => {
     if (active) return

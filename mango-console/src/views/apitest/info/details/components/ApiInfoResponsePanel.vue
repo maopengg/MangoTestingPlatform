@@ -31,15 +31,7 @@
         data-testid="qa-views-apitest-info-details-tab-pane-响应"
       >
         <div class="response-section">
-          <div
-            v-if="result?.headers && Object.keys(result.headers).length > 0"
-            class="response-item"
-          >
-            <span class="response-label">响应头</span>
-            <div class="response-value">
-              <JsonDisplay :data="result.headers" :default-expanded="false" />
-            </div>
-          </div>
+          <HttpHeadersDisplay v-if="hasValue(result?.headers)" class="response-headers" title="响应头" :data="result?.headers" />
           <div class="response-item">
             <span class="response-label">响应体</span>
             <div class="response-value">
@@ -58,15 +50,7 @@
             <span class="response-label">URL</span>
             <span class="response-value">{{ result.url }}</span>
           </div>
-          <div
-            v-if="result?.request_headers && Object.keys(result.request_headers).length > 0"
-            class="response-item"
-          >
-            <span class="response-label">请求头</span>
-            <div class="response-value">
-              <JsonDisplay :data="result.request_headers" />
-            </div>
-          </div>
+          <HttpHeadersDisplay v-if="hasValue(result?.request_headers)" class="response-headers" title="请求头" :data="result?.request_headers" />
           <div
             v-if="result?.request_params && Object.keys(result.request_params).length > 0"
             class="response-item"
@@ -145,6 +129,7 @@
 </template>
 <script setup lang="ts">
   import { computed } from 'vue'
+  import HttpHeadersDisplay from '@/components/display/HttpHeadersDisplay.vue'
   import type { ApiResponseData } from '../types'
   const props = defineProps<{ result: ApiResponseData | null; loading: boolean }>()
   const responseTimeText = computed(() => {
@@ -302,6 +287,10 @@
 
   .response-item:last-child {
     margin-bottom: 0;
+  }
+
+  .response-headers {
+    margin-bottom: 12px;
   }
 
   .response-label {

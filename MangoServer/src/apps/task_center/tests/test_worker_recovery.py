@@ -298,6 +298,7 @@ class ProcessIdentityTests(SimpleTestCase):
         cleanup = Mock()
         cleanup.is_alive.return_value = True
         runner.cleanup_threads = [cleanup]
+        runner.trace_cleanup_thread = None
         runner.dispatch_consumer_thread = None
         with patch('src.apps.data_factory.services.pool.datasource_pool.DatasourcePoolRegistry.close_all') as sql, \
                 patch('src.apps.data_factory.services.pool.protocol_pool.ProtocolPoolRegistry.close_all') as protocol:

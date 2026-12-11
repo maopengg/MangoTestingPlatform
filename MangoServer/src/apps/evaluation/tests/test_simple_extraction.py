@@ -35,13 +35,13 @@ class SimpleExtractionTests(SimpleTestCase):
         runtime.test_setup.test_data = ObtainTestData()
         runtime.api_info_run.return_value = {"code": 200, "json": {"data": {"answer": "北京"}}}
         with patch.object(ApiInfoTargetAdapter, 'validate_target'), patch('src.apps.evaluation.services.targets.adapters.TestApiInfo', return_value=runtime):
-            result = ApiInfoTargetAdapter.execute(target=SimpleNamespace(target_ref_id=7, executor_config={"revision_id": 2}),
+            result = ApiInfoTargetAdapter.execute(target=SimpleNamespace(target_ref_id=7, executor_config={"release_id": 2}),
                 dataset_item=self.item({"messages": [{"content": "问题"}], "top_k": 5}),
                 mapping=SimpleNamespace(input_variable="case_input",
                     output_mapping={"paths": ["$.json.data.answer"]}),
                 execution=SimpleNamespace(test_env=1), user_id=1)
         self.assertEqual(result["output"], "北京")
-        runtime.api_info_run.assert_called_once_with(7, revision_id=2, release_id=None,
+        runtime.api_info_run.assert_called_once_with(7, release_id=2,
             runtime_parameters={'case_input': {'messages': [{'content': '问题'}], 'top_k': 5}})
 
     def test_response_extraction_handles_arrays_null_false_and_zero(self):

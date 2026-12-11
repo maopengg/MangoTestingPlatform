@@ -1,15 +1,13 @@
 from rest_framework.request import Request
 from rest_framework.viewsets import ViewSet
-
-from src.apps.auto_api.api.serializers.api_info_version import ApiInfoReleaseSerializer, ApiInfoRevisionListSerializer, \
-    ApiInfoRevisionDetailSerializer
-from src.apps.auto_api.models import ApiInfo, ApiInfoRelease, ApiInfoRevision
-from src.apps.auto_api.services.api_info.version import ApiInfoRevisionService
+from src.apps.auto_api.api.serializers.api_info_version import ApiInfoVersionSerializer, ApiInfoVersionDetailSerializer
+from src.apps.auto_api.models import ApiInfo, ApiInfoRelease
+from src.apps.auto_api.selectors.info_version import ApiInfoVersionSelector
+from src.apps.auto_api.services.api_info.version import ApiInfoVersionService
 from src.apps.user.services.authorization.permission import PermissionMenuService, ProjectProductScopeService
 from src.common.decorators.error_response import error_response
 from src.common.responses.response_data import ResponseData
 from src.common.responses.response_msg import RESPONSE_MSG_0001, RESPONSE_MSG_0002, RESPONSE_MSG_0158, RESPONSE_MSG_0210
-
 
 class ApiInfoVersionScopeMixin:
 
@@ -36,7 +34,7 @@ class ApiInfoVersionScopeMixin:
         return cls.has_project_product_scope(request, product_id)
 
     @classmethod
-    def has_revision_scope(cls, request: Request, revision: ApiInfoRevision) -> bool:
+    def has_revision_scope(cls, request: Request, revision: ApiInfoRelease) -> bool:
         """检查当前用户对接口修订的访问范围"""
         return cls.has_info_scope(request, revision.api_info_id)
 
@@ -49,136 +47,78 @@ class ApiInfoVersionScopeMixin:
         return getattr(getattr(user, 'user_obj', None), 'id', None)
 
 
-class ApiInfoRevisionViews(ApiInfoVersionScopeMixin, ViewSet):
+
+class ApiInfoVersionViews(ApiInfoVersionScopeMixin, ViewSet):
+    model = ApiInfoRelease
+    serializer_class = ApiInfoVersionSerializer
 
     @error_response('api')
-    def list(self, request: Request):
-        """获取API 接口修订列表"""
+    def list(self, request):
         api_info_id = request.query_params.get('api_info_id')
         if not api_info_id:
             return ResponseData.fail(RESPONSE_MSG_0158)
         if not self.has_info_scope(request, api_info_id):
             return ResponseData.fail(RESPONSE_MSG_0210)
-        queryset = ApiInfoRevision.objects.filter(api_info_id=api_info_id).select_related(
-            'operator',
-        ).prefetch_related('releases', 'releases__published_by').order_by('-revision_no')
-        queryset = queryset.filter(id__in=[
-            revision.id
-            for revision in queryset
-            if self.has_revision_scope(request, revision)
-        ])
-        return ResponseData.success(
-            RESPONSE_MSG_0001,
-            ApiInfoRevisionListSerializer(instance=queryset, many=True).data,
-            queryset.count(),
-        )
+        versions = ApiInfoVersionSelector.versions().filter(api_info_id=api_info_id).order_by('-id')
+        return ResponseData.success(RESPONSE_MSG_0001, self.serializer_class(versions, many=True).data, versions.count())
 
     @error_response('api')
-    def version_detail(self, request: Request):
-        """获取API 接口修订的版本快照详情"""
-        revision = ApiInfoRevision.objects.filter(id=request.query_params.get('id')).select_related(
-            'operator',
-        ).prefetch_related('releases', 'releases__published_by').first()
-        if revision is None:
+    def version_detail(self, request):
+        version = ApiInfoVersionSelector.versions().filter(pk=request.query_params.get('id')).first()
+        if version is None:
             return ResponseData.fail(RESPONSE_MSG_0158)
-        if not self.has_revision_scope(request, revision):
+        if not self.has_info_scope(request, version.api_info_id):
             return ResponseData.fail(RESPONSE_MSG_0210)
-        return ResponseData.success(
-            RESPONSE_MSG_0001,
-            ApiInfoRevisionDetailSerializer(instance=revision).data,
-        )
+        return ResponseData.success(RESPONSE_MSG_0001, ApiInfoVersionDetailSerializer(version).data)
 
-    @error_response('api')
-    def create_revision(self, request: Request):
-        """根据当前编辑内容创建API 接口修订"""
-        api_info_id = request.data.get('api_info_id')
+    def allowed(self, request, *, data=None):
+        api_info_id = (request.data if data is None else data).get('api_info_id')
         if not api_info_id:
             return ResponseData.fail(RESPONSE_MSG_0158)
         if not self.has_info_scope(request, api_info_id):
             return ResponseData.fail(RESPONSE_MSG_0210)
-        revision = ApiInfoRevisionService.record_current(
-            int(api_info_id),
-            operator_id=self.operator_id(request),
-            summary=request.data.get('summary'),
-        )
-        revision = ApiInfoRevision.objects.select_related('operator').prefetch_related(
-            'releases',
-            'releases__published_by',
-        ).get(id=revision.id)
-        return ResponseData.success(RESPONSE_MSG_0002, ApiInfoRevisionListSerializer(instance=revision).data)
+        return None
 
     @error_response('api')
-    def checkout_revision(self, request: Request):
-        """将指定API 接口修订恢复到编辑态"""
-        api_info_id = request.data.get('api_info_id')
-        revision_id = request.data.get('revision_id')
-        if not api_info_id or not revision_id:
-            return ResponseData.fail(RESPONSE_MSG_0158)
-        if not self.has_info_scope(request, api_info_id):
-            return ResponseData.fail(RESPONSE_MSG_0210)
-        ApiInfoRevisionService.checkout_to_editing(
-            int(api_info_id),
-            int(revision_id),
-            operator_id=self.operator_id(request),
-        )
-        return ResponseData.success(RESPONSE_MSG_0002, {'api_info_id': int(api_info_id)})
+    def freeze(self, request):
+        denied = self.allowed(request)
+        if denied is not None:
+            return denied
+        version = ApiInfoVersionService.record_current(int(request.data['api_info_id']), operator_id=self.operator_id(request))
+        return ResponseData.success(RESPONSE_MSG_0002, self.serializer_class(version).data)
 
     @error_response('api')
-    def delete_revision(self, request: Request):
-        """删除指定API 接口修订"""
-        api_info_id = request.data.get('api_info_id') or request.query_params.get('api_info_id')
-        revision_id = request.data.get('revision_id') or request.query_params.get(
-            'revision_id') or request.query_params.get('id')
-        if not api_info_id or not revision_id:
+    def checkout(self, request):
+        denied = self.allowed(request)
+        if denied is not None:
+            return denied
+        release_id = request.data.get('release_id')
+        if not release_id:
             return ResponseData.fail(RESPONSE_MSG_0158)
-        revision = ApiInfoRevision.objects.filter(id=revision_id, api_info_id=api_info_id).first()
-        if revision is None:
+        ApiInfoVersionService.checkout_to_editing(int(request.data['api_info_id']), int(release_id),
+                                                operator_id=self.operator_id(request))
+        return ResponseData.success(RESPONSE_MSG_0002, {'api_info_id': int(request.data['api_info_id'])})
+
+    @error_response('api')
+    def publish(self, request):
+        denied = self.allowed(request)
+        if denied is not None:
+            return denied
+        release_id = request.data.get('release_id')
+        if not release_id:
             return ResponseData.fail(RESPONSE_MSG_0158)
-        if not self.has_revision_scope(request, revision):
-            return ResponseData.fail(RESPONSE_MSG_0210)
-        result = ApiInfoRevisionService.delete_unpublished_revision(int(api_info_id), int(revision_id))
+        version = ApiInfoVersionService.publish(int(request.data['api_info_id']), int(release_id),
+                                                publisher_id=self.operator_id(request))
+        return ResponseData.success(RESPONSE_MSG_0002, self.serializer_class(version).data)
+
+    @error_response('api')
+    def delete_version(self, request):
+        data = request.data or request.query_params
+        denied = self.allowed(request, data=data)
+        if denied is not None:
+            return denied
+        release_id = data.get('release_id')
+        if not release_id:
+            return ResponseData.fail(RESPONSE_MSG_0158)
+        result = ApiInfoVersionService.delete_version(int(data['api_info_id']), int(release_id))
         return ResponseData.success(RESPONSE_MSG_0002, result)
-
-
-class ApiInfoReleaseViews(ApiInfoVersionScopeMixin, ViewSet):
-
-    @error_response('api')
-    def list(self, request: Request):
-        """获取API 接口发布版本列表"""
-        api_info_id = request.query_params.get('api_info_id')
-        if not api_info_id:
-            return ResponseData.fail(RESPONSE_MSG_0158)
-        if not self.has_info_scope(request, api_info_id):
-            return ResponseData.fail(RESPONSE_MSG_0210)
-        queryset = ApiInfoRelease.objects.filter(api_info_id=api_info_id).select_related(
-            'revision',
-            'published_by',
-        ).order_by('-version_no')
-        return ResponseData.success(
-            RESPONSE_MSG_0001,
-            ApiInfoReleaseSerializer(instance=queryset, many=True).data,
-            queryset.count(),
-        )
-
-    @error_response('api')
-    def publish(self, request: Request):
-        """发布API 接口发布版本"""
-        api_info_id = request.data.get('api_info_id')
-        revision_id = request.data.get('revision_id')
-        if not api_info_id or not revision_id:
-            return ResponseData.fail(RESPONSE_MSG_0158)
-        if not self.has_info_scope(request, api_info_id):
-            return ResponseData.fail(RESPONSE_MSG_0210)
-        revision = ApiInfoRevision.objects.filter(id=revision_id, api_info_id=api_info_id).first()
-        if revision is None:
-            return ResponseData.fail(RESPONSE_MSG_0158)
-        if not self.has_revision_scope(request, revision):
-            return ResponseData.fail(RESPONSE_MSG_0210)
-        release = ApiInfoRevisionService.publish(
-            int(api_info_id),
-            int(revision_id),
-            publisher_id=self.operator_id(request),
-            release_note=request.data.get('release_note'),
-        )
-        release = ApiInfoRelease.objects.select_related('revision', 'published_by').get(id=release.id)
-        return ResponseData.success(RESPONSE_MSG_0002, ApiInfoReleaseSerializer(instance=release).data)

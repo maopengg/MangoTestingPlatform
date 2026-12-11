@@ -3,7 +3,7 @@
     <template #header>
       <TableHeader :title="`性能场景 / ${id || '-'} / ${form.name || '-'}`">
         <template #header-extra>
-          <a-space>
+          <a-space data-onboarding="perf-scenario-config">
             <a-button  status="success" size="small" :loading="executing" @click="openExecuteDialog"
               >执行场景</a-button
             >
@@ -58,7 +58,7 @@
                   <div v-else class="mango-perf-case-meta">
                     <a-tag size="small" color="green">已发布 {{ sourceCase.version_label }}</a-tag>
                     <span>{{ sourceCase.module_full_path }}</span
-                    ><span>修订 #{{ sourceCase.revision_no }}</span>
+                    ><span>版本 #{{ sourceCase.release_id }}</span>
                   </div>
                   <div class="mango-perf-step-list">
                     <article

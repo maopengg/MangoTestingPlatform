@@ -36,6 +36,7 @@
               ref="versionPanelRef"
               :case-id="apiCaseId"
               :current-payload="apiCaseCompareCurrentPayload"
+              :expected-update-time="caseRecord.update_time"
               @select="selectExecutionVersion"
               @detail="showVersionDetail"
               @current="showCurrentConfiguration"
@@ -298,6 +299,9 @@
                     :case-id="apiCaseId as string"
                     :project-product-id="apiProjectProductId as string"
                     :source-type="1"
+                    :write-draft="writeDraft"
+                    :readonly="caseEditLocked"
+                    :configs="selectedCaseVersionDetail?.factory_configs.filter(item => item.source_type === 1)"
                     @count-change="setCaseDataFactoryCount"
                   />
                 </a-tab-pane>
@@ -409,6 +413,7 @@
           </ApiCaseOrchestrationPanel>
           <ApiCaseScenarioWorkspace
             :edit-locked="caseEditLocked"
+            :test-point-count="selectedStepTestPointCount"
             :latest-execution-label="latestScenarioExecutionLabel"
             :result-outdated="selectedRuntimeResultOutdated"
             :summary="selectedStepSummary"
@@ -779,8 +784,7 @@
   import { useApiCasePanelLoader } from './composables/useApiCasePanelLoader'
   import { useApiCaseSelection } from './composables/useApiCaseSelection'
   import VariableReferencePanel from '@/components/business/variables/VariableReferencePanel.vue'
-  import type { ApiCaseRevisionDetail } from '@/types/apitest/case-version'
-  import { parseApiCaseRevisionPayload } from '@/types/apitest/case-revision-payload'
+  import type { ApiCaseVersionDetail } from '@/types/apitest/case-version'
   import type { ApiCaseExecutionVersion } from '@/views/apitest/case/utils/api-case-revision'
   import { cloneLosslessJson } from '@/utils/serialization/lossless-json'
   import { getDataFactoryCaseConfig, getDataFactoryDatasourceAlias } from '@/api/data-factory'
@@ -873,7 +877,7 @@
   const versionPanelRef = ref<InstanceType<typeof ApiCaseVersionPanel> | null>(null)
   const selectedExecutionVersion = ref<ApiCaseExecutionVersion | null>(null)
   const selectedExecutionResultSummary = ref<ExecutionResultSummary | null>(null)
-  const selectedCaseVersionDetail = ref<ApiCaseRevisionDetail | null>(null)
+  const selectedCaseVersionDetail = ref<ApiCaseVersionDetail | null>(null)
   const snapshotParametersByStep = new Map<string, ApiCaseScenario[]>()
   const liveCaseRecord = ref<CaseWorkspaceRecord | null>(null)
   const liveCaseRows = ref<ApiCaseStep[]>([])
@@ -935,7 +939,7 @@
     authConfigOptions: [],
   })
 
-  const { saveCase, saveParameter } = useApiCaseAutoSave(
+  const { saveCase, saveParameter, writeDraft } = useApiCaseAutoSave(
     () => caseRecord.value,
     () => scenarios.value
   )
@@ -1073,6 +1077,12 @@
   )
   const dataFactoryConfigCache = reactive(new Map<string, number>())
   const parameterCacheByStep = new Map<string, ApiCaseScenario[]>()
+  const selectedStepTestPointCount = computed(() => {
+    const step = selectedStep.value
+    if (!step?.api_info || panelLoading.collapseLoading) return null
+    if (!caseVersionPayloadActive.value && !parameterCacheByStep.has(String(step.id))) return null
+    return scenarios.value.filter(scenario => scenario.is_test_point === true).length
+  })
   let latestExecutionResultData: ExecutionResultData | null = null
 
   const {
@@ -1191,11 +1201,11 @@
     clearDisplayedRuntimeResults()
   }
 
-  function showVersionDetail(detail: ApiCaseRevisionDetail) {
-    if (selectedExecutionVersion.value?.revisionId !== detail.id) return
+  function showVersionDetail(detail: ApiCaseVersionDetail) {
+    if (selectedExecutionVersion.value?.releaseId !== detail.id) return
     caseVersionEditUnlocked.value = false
     selectedCaseVersionDetail.value = detail
-    applyCaseVersionPayload({ ...detail.payload }, detail.api_revision_dependencies)
+    applyCaseVersion(detail)
     void refreshSelectedRuntimeResult()
   }
 
@@ -1259,7 +1269,7 @@
       'logical_id',
       'case_sort',
       'posterior_sql',
-      'api_info_revision_id',
+      'api_info_release_id',
       'execution_config',
     ]
     const step = fields.reduce<Record<string, unknown>>((result, field) => {
@@ -1302,11 +1312,7 @@
     return step.api_info ?? step.api_info_id ?? ''
   }
 
-  function applyCaseVersionPayload(
-    payload: Record<string, unknown>,
-    dependencies: ApiCaseRevisionDetail['api_revision_dependencies'] = []
-  ) {
-    if (!payload || typeof payload !== 'object') return
+  function applyCaseVersion(detail: ApiCaseVersionDetail) {
     requests.invalidate()
     invalidateParameterLoad()
     invalidateExecutionResultLoad()
@@ -1314,71 +1320,32 @@
     stepTableLoading.value = false
     if (!caseVersionPayloadActive.value) {
       liveCaseRecord.value = cloneVersionValue(caseRecord.value)
-      liveCaseRows.value = cloneVersionValue(Array.isArray(caseSteps.value) ? caseSteps.value : [])
+      liveCaseRows.value = cloneVersionValue(caseSteps.value)
     }
     caseVersionPayloadActive.value = true
-    const currentRows = liveCaseRows.value
-    const revisionPayload = parseApiCaseRevisionPayload(payload)
-    const casePayload = revisionPayload.api_case
-    const steps = revisionPayload.api_case_detailed
     dataFactoryConfigCache.clear()
     setCaseDataFactoryCount(0)
-    revisionPayload.dependencies.data_factory_configs.forEach((config) => {
+    for (const config of detail.factory_configs) {
       if (Number(config.source_type) === 1) {
         setCaseDataFactoryCount(caseDataFactoryCount.value + 1)
-        return
+      } else if (Number(config.source_type) === 3 && config.source_id) {
+        const sourceId = String(config.source_id)
+        dataFactoryConfigCache.set(sourceId, (dataFactoryConfigCache.get(sourceId) || 0) + 1)
       }
-      if (Number(config.source_type) !== 3) return
-      const sourceId = String(config.source_id || '')
-      if (!sourceId) return
-      dataFactoryConfigCache.set(sourceId, (dataFactoryConfigCache.get(sourceId) || 0) + 1)
-    })
-    const dependencyByLogicalId = new Map(dependencies.map((item) => [item.step_logical_id, item]))
+    }
     snapshotParametersByStep.clear()
-    const rows = steps.map((step: ApiCaseStep, index: number) => {
-      const apiInfoId = getSnapshotApiInfoId(step)
-      const sourceId = String(step.id || '').replace(/^step-/, '')
-      const current: Partial<ApiCaseStep> =
-        currentRows.find((row: ApiCaseStep) => String(row.id) === sourceId) ||
-        currentRows.find((row: ApiCaseStep) => String(getApiInfoId(row)) === String(apiInfoId)) ||
-        {}
-      const apiInfoSnapshot = step.api_info_snapshot || {}
-      const apiRuntimePayload = apiInfoSnapshot.payload?.api_info || {}
-      const dependency = dependencyByLogicalId.get(step.logical_id)
-      const row = {
-        ...current,
-        ...cloneVersionValue(step),
-        execution_config: cloneVersionValue(step.execution_config || {}),
-        id: step.id || current.id || `version-step-${index + 1}`,
-        api_info: {
-          ...(current.api_info || {}),
-          ...cloneVersionValue(apiRuntimePayload),
-          id: apiInfoId,
-          name:
-            apiInfoSnapshot.name ||
-            current.api_info?.name ||
-            dependency?.api_info_name ||
-            `接口 ${apiInfoId}`,
-        },
-        api_info_snapshot_source_missing: Boolean(dependency && dependency.status !== 'available'),
-        pinned_api_info_revision: step.api_info_revision_id,
+    caseSteps.value = detail.steps.map(step => {
+      const row: ApiCaseStep = {
+        ...step,
+        api_info: { ...step.api_info_configuration, id: step.api_info, name: step.api_info_name },
+        api_info_release: step.api_info_release_id,
       }
-      snapshotParametersByStep.set(
-        String(row.id),
-        cloneVersionValue(step.api_case_detailed_parameter || [])
-      )
+      snapshotParametersByStep.set(String(row.id), cloneVersionValue(step.parameters))
       return normalizeCaseDetailRow(row)
     })
-    setCaseRecord(
-      normalizeCaseRecord({
-        ...caseRecord.value,
-        ...cloneVersionValue(casePayload),
-        callback_checks: Array.isArray(casePayload.callback_checks) ? cloneVersionValue(casePayload.callback_checks) : [],
-      })
-    )
+    setCaseRecord(normalizeCaseRecord({ ...caseRecord.value, ...cloneVersionValue(detail.configuration) }))
     optionLists.caseHeadersList = caseRecord.value.front_headers
-    caseSteps.value = rows
-    if (rows.length) select(rows[0])
+    if (caseSteps.value.length) select(caseSteps.value[0])
     else {
       selectedStep.value = null
       scenarios.value = []
@@ -1827,7 +1794,7 @@
     const stepId = selectedStep.value?.id
     const isCurrent = requests.capture()
     schemaLoadingId.value = id
-    putSetSchema(id)
+    writeDraft(draft => putSetSchema(id, draft))
       .then((res: { code: number; msg: string; data: unknown }) => {
         Message.success(res.msg)
         if (stepId && isCurrent() && String(selectedStep.value?.id) === String(stepId))
@@ -1982,7 +1949,7 @@
       cancelText: '取消',
       okText: '删除',
       onBeforeOk: () => {
-        return deleteApiCaseDetailedParameter(item.id)
+        return writeDraft(draft => deleteApiCaseDetailedParameter(item.id, draft))
           .then((res: { code: number; msg: string; data: unknown }) => {
             Message.success(res.msg)
             if (stepId && isCurrent()) onScenarioSaved(stepId)
@@ -2322,7 +2289,10 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
     const isCurrent = requests.begin('record')
     const res = await getApiCase({ id: caseId, page: 1, pageSize: 1 })
     if (!isCurrent() || String(caseId) !== String(apiCaseId.value)) return
-    setCaseRecord(normalizeCaseRecord((res.data || [])[0] || { id: caseId }))
+    const record = res.data?.[0]
+    setCaseRecord(normalizeCaseRecord(record
+      ? { ...record, update_time: record.expected_update_time }
+      : { id: caseId }))
   }
   async function doRefresh(options: { loadParameters?: boolean } = {}) {
     if (!apiCaseId.value || !pageActive || caseVersionPayloadActive.value) return
@@ -2475,16 +2445,16 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
   async function getLatestCaseExecutionResult() {
     if (!apiCaseId.value) return null
     const query: ExecutionResultQuery = {
+      current_configuration_only: 1,
       target_type: 'api_case',
       target_id: apiCaseId.value,
       page: 1,
       pageSize: 1,
     }
-    // 全局环境只决定执行目标；结果查看按修订隔离，展示该修订跨环境的最近一次执行。
-    if (selectedExecutionVersion.value?.revisionId) {
-      query.revision_id = selectedExecutionVersion.value.revisionId
+    if (selectedExecutionVersion.value?.releaseId) {
+      query.release_id = selectedExecutionVersion.value.releaseId
     } else {
-      query.revision_id_isnull = 1
+      query.api_case_editing = 1
     }
     const listRes = await getExecutionResultList(query)
     const latest = Array.isArray(listRes.data) ? listRes.data[0] : null
@@ -3001,16 +2971,8 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
       })
     })
 
-    if (caseVersionPayloadActive.value && selectedCaseVersionDetail.value?.payload) {
-      const snapshot = parseApiCaseRevisionPayload(selectedCaseVersionDetail.value.payload)
-      addConfigSearchDocument(
-        documents,
-        `${caseLocation} / 默认请求头`,
-        '已解析请求头',
-        snapshot.runtime.resolved_front_headers,
-        { caseApiType: '1', caseApiSonType: '13' }
-      )
-      snapshot.dependencies.data_factory_configs.forEach((factoryConfig) => {
+    if (caseVersionPayloadActive.value && selectedCaseVersionDetail.value) {
+      selectedCaseVersionDetail.value.factory_configs.forEach((factoryConfig) => {
         const sourceType = Number(factoryConfig.source_type)
         const sourceId = String(factoryConfig.source_id || '')
         const step = steps.find((item) =>
@@ -3299,12 +3261,16 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
     executionVersion: ApiCaseExecutionVersion | null = selectedExecutionVersion.value
   ) => {
     if (!apiCaseId.value) return
+    if (executionVersion?.executable === false) {
+      Message.warning('该版本已取消发布，只能查看历史结果')
+      return
+    }
     if (!executionVersion && !caseRecord.value?.published_release_id) {
       await versionPanelRef.value?.selectPreferredRevision()
       Message.warning(
         caseRecord.value?.publication_status === 'prepublished'
-          ? '当前预发布修订尚未通过，已定位到版本盒子；可等待产品负责人发布，或执行当前配置验证'
-          : '当前用例尚未发布，已定位到版本盒子；请先创建修订并提交预发布，或执行当前配置验证'
+          ? '当前预发布版本尚未通过审批，可执行所选版本或等待发布'
+          : '当前用例尚未发布，可切换到草稿执行验证'
       )
       return
     }
@@ -3323,7 +3289,6 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
         apiCaseId.value,
         userStore.selected_environment,
         param,
-        executionVersion?.revisionId,
         executionVersion?.releaseId
       )
       if (!isCurrent()) return
@@ -3454,7 +3419,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
     caseSteps.value = next
     sortingSteps.value = true
     try {
-      const response = await putApiPutCaseSort(payload)
+      const response = await writeDraft(draft => putApiPutCaseSort(payload, apiCaseId.value, draft))
       if (isCurrent()) Message.success(response.msg)
     } catch {
       if (isCurrent()) caseSteps.value = previous
@@ -3465,15 +3430,14 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
 
   function onDelete(record: ApiCaseStep) {
     if (!ensureCaseEditable()) return
-    const caseId = apiCaseId.value,
-      isCurrent = requests.capture()
+    const isCurrent = requests.capture()
     Modal.confirm({
       title: '提示',
       content: '是否要删除此接口？',
       cancelText: '取消',
       okText: '删除',
       onBeforeOk: () => {
-        return deleteApiCaseDetailed(record.id, caseId)
+        return writeDraft(draft => deleteApiCaseDetailed(record.id, draft))
           .then((res: { code: number; msg: string; data: unknown }) => {
             Message.success(res.msg)
           })
@@ -3494,7 +3458,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
       cancelText: '取消',
       okText: '同步',
       onBeforeOk: () => {
-        return putApiPutRefreshApiInfo(id)
+        return writeDraft(draft => putApiPutRefreshApiInfo(id, draft))
           .then((res: { code: number; msg: string; data: unknown }) => {
             Message.success(res.msg)
             doRefresh()

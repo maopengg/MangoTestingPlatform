@@ -201,7 +201,7 @@ import { reportLoadError } from '@/utils/request/load-error'
       version = scope.snapshot()
     const dialog = Modal.confirm({
       title: '删除绑定',
-      content: '确认删除该环境绑定？',
+      content: '确认删除该环境绑定？已清理或无需清理的关联执行明细也会删除。',
       okText: '删除',
       cancelText: '取消',
       okButtonProps: { status: 'danger' },

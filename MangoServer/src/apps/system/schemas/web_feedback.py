@@ -21,6 +21,8 @@ class WebFeedbackEvent(StrictSchema):
     status: str = Field(default='', max_length=32)
     task_id: str | None = Field(default=None, max_length=64)
     task_type: str = Field(default='', max_length=64)
+    task_name: str = Field(default='', max_length=128)
+    task_type_label: str = Field(default='', max_length=64)
     business_id: str | None = Field(default=None, max_length=64)
     business_type: str = Field(default='', max_length=64)
     duration_seconds: int | None = Field(default=None, ge=0)

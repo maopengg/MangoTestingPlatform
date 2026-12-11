@@ -72,16 +72,7 @@
                 />
               </div>
             </div>
-            <div>
-              <div class="mango-mock-result-label">请求头</div>
-              <div class="mango-mock-json-panel">
-                <JsonDisplay
-                  :data="result.request_headers || {}"
-                  :show-drawer-button="false"
-                  :default-expanded="false"
-                />
-              </div>
-            </div>
+            <HttpHeadersDisplay title="请求头" :data="result.request_headers" />
             <div class="mango-mock-result-grid__full">
               <div class="mango-mock-result-label">请求体</div>
               <div class="mango-mock-json-panel">
@@ -97,16 +88,7 @@
         <a-tab-pane key="response" title="响应信息">
           <div class="mango-mock-result-tab-description">Mock 服务实际返回的响应内容</div>
           <div class="mango-mock-result-grid mango-mock-result-grid--fill">
-            <div>
-              <div class="mango-mock-result-label">响应头</div>
-              <div class="mango-mock-json-panel mango-mock-json-panel--headers">
-                <JsonDisplay
-                  :data="result.response_headers || {}"
-                  :show-drawer-button="false"
-                  :default-expanded="false"
-                />
-              </div>
-            </div>
+            <HttpHeadersDisplay title="响应头" :data="result.response_headers" />
             <div class="mango-mock-result-grid__item--fill">
               <div class="mango-mock-result-label">响应体</div>
               <div class="mango-mock-json-panel mango-mock-json-panel--fill">
@@ -130,6 +112,7 @@
   import type { MockInvokeResult } from '@/api/apitest/mock'
   import BaseSidePanel from '@/components/overlays/BaseSidePanel.vue'
   import JsonDisplay from '@/components/display/JsonDisplay.vue'
+  import HttpHeadersDisplay from '@/components/display/HttpHeadersDisplay.vue'
   import { debugMethodOptions, methodOptions as allMethods } from '../config'
   import type { MockDebugTarget } from '../types'
   const visible = ref(false),
@@ -289,9 +272,6 @@
     border: 1px solid var(--m-border);
     border-radius: var(--m-radius-md);
     background: var(--m-surface);
-  }
-  .mango-mock-json-panel--headers {
-    max-height: 160px;
   }
   .mango-mock-json-panel--fill {
     flex: 1;

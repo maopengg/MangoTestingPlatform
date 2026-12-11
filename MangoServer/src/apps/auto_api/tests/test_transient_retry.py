@@ -70,21 +70,22 @@ class TransientRetryTests(SimpleTestCase):
 
 class TransientRetryExecutionTests(SimpleTestCase):
     def execute(self, responses, *, selected=None, assertions=None, retry=1, method=MethodEnum.GET.value,
-                cleanup_error=None, stopped=False, default_checks=frozenset(ApiDefaultAssertionCheck)):
+                cleanup_error=None, stopped=False, default_checks=frozenset(ApiDefaultAssertionCheck),
+                retry_interval=0, allow_failure=False):
         path = 'src.apps.auto_api.services.execution.cases.test_case_parts.parameter'
         api = SimpleNamespace(id=7, project_product_id=9, name='查询', method=method,
                               protocol_type=ApiProtocolTypeEnum.HTTP.value, body_type=ApiBodyTypeEnum.NONE.value,
                               url='https://example.com/search', posterior_func=None)
-        parameter = SimpleNamespace(id=2, name='查询场景', error_retry=retry, retry_interval=0,
-                                    params=None, body_config=None, sse_config=None, allow_failure=False,
+        parameter = SimpleNamespace(id=2, name='查询场景', error_retry=retry, retry_interval=retry_interval,
+                                    params=None, body_config=None, sse_config=None, allow_failure=allow_failure,
                                     front_sql=[], front_func=None, posterior_sql=[], posterior_func=None,
                                     posterior_file={}, posterior_response=[], posterior_response_text=[],
                                     ass_jsonpath=[], ass_general=[], ass_json_all={}, ass_text_all=None, ass_schema=None)
         step = SimpleNamespace(id=1, api_info_id=7, api_info=api, execution_config={})
         runtime = ApiTestCaseParameterMixin()
         self.runtime = runtime
-        runtime.revision_aggregate = Mock()
-        runtime.revision_aggregate.data_factory_configs_for.return_value = []
+        runtime.version_aggregate = Mock()
+        runtime.version_aggregate.data_factory_configs_for.return_value = []
         runtime.is_step_debug = False
         runtime.current_step_execution_context = None
         runtime.test_env = 0
@@ -131,6 +132,28 @@ class TransientRetryExecutionTests(SimpleTestCase):
         self.assertEqual(runtime.api_case_result.steps[-1].automatic_retry_condition, 'http_503')
         self.assertEqual(runtime.test_setup.api_request.call_count, 2)
         sleep.assert_called_once_with(2)
+
+    def test_explicit_retry_waits_configured_interval_then_succeeds(self):
+        runtime, result, sleep = self.execute(
+            [self.response(500), self.response(200)], retry=2, retry_interval=1, selected=[])
+        self.assertIsNone(result)
+        self.assertEqual([s.status for s in runtime.api_case_result.steps], [0, 1])
+        self.assertEqual(runtime.test_setup.api_request.call_count, 2)
+        sleep.assert_called_once_with(1)
+        waits = [call for call in runtime.trace_recorder.start_step.call_args_list
+                 if call.args[0] == 'retry_wait']
+        self.assertEqual(len(waits), 1)
+        self.assertEqual(waits[0].args[2]['next_retry'], 2)
+
+    def test_allowed_failure_becomes_warning_after_retry_exhaustion(self):
+        from mangotools.enums import TaskEnum
+        runtime, result, sleep = self.execute(
+            [self.response(500), self.response(500)], retry=2, retry_interval=1,
+            allow_failure=True, selected=[])
+        self.assertEqual(result[0], TaskEnum.WARNING.value)
+        self.assertEqual(runtime.api_case_result.steps[-1].status, TaskEnum.WARNING.value)
+        self.assertEqual(runtime.test_setup.api_request.call_count, 2)
+        sleep.assert_called_once_with(1)
 
     def test_disabled_defaults_allow_response_to_reach_posterior_and_assertions(self):
         runtime, result, sleep = self.execute([self.response(400)], default_checks=frozenset())

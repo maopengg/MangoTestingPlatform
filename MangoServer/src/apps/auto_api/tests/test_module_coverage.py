@@ -19,9 +19,9 @@ from src.apps.auto_api.api.serializers.module_coverage_scan import ModuleCoverag
 from src.apps.auto_api.api.views.module_coverage_common import filter_module_scope
 from src.apps.auto_api.exceptions import AutoApiError, MODULE_COVERAGE_SKILL_VERSION_TOO_LONG
 from src.apps.auto_api.formatters import MODULE_COVERAGE_DATETIME_FORMAT
-from src.apps.auto_api.models import ApiCase, ApiCaseDetailed, ApiInfo, ApiInfoHttpConfig, ApiInfoRevision
+from src.apps.auto_api.models import ApiCase, ApiCaseDetailed, ApiInfo, ApiInfoHttpConfig, ApiInfoRelease
 from src.apps.auto_api.services.api_info.runtime import ApiInfoRuntimeService
-from src.apps.auto_api.services.api_info.version import ApiInfoRevisionService
+from src.apps.auto_api.services.api_info.version import ApiInfoVersionService
 from src.apps.auto_api.models import (
     ModuleCoverageCase,
     ModuleCoverageCaseSnapshot,
@@ -251,11 +251,11 @@ class ModuleCoverageSchemaTests(SimpleTestCase):
             "source_key": "stable-case-key",
             "payload": payload,
             "api_case_id": 1837,
-            "api_case_revision_id": 4576,
+            "api_case_release_id": 4576,
         })
 
         self.assertEqual(item.api_case_id, 1837)
-        self.assertEqual(item.api_case_revision_id, 4576)
+        self.assertEqual(item.api_case_release_id, 4576)
 
         for field, value in (
                 ("scenario_layer", 3),
@@ -451,7 +451,7 @@ class ModuleCoverageMcpTests(SimpleTestCase):
     def test_permissions_and_write_operations_are_classified(self):
         self.assertEqual(
             component_policy("list_module_coverage_cases").permission_key,
-            "api.module_coverage",
+            "api.module_coverage:read",
         )
         self.assertEqual(
             component_policy("batch_upsert_module_coverage_cases").permission_key,
@@ -467,7 +467,7 @@ class ModuleCoverageMcpTests(SimpleTestCase):
         )
         self.assertEqual(
             component_policy("preview_module_coverage_interface_binding").permission_key,
-            "api.module_coverage",
+            "api.module_coverage:read",
         )
         self.assertEqual(
             component_policy("update_module_coverage_interface_binding").permission_key,
@@ -483,7 +483,8 @@ class ModuleCoverageMcpTests(SimpleTestCase):
     def test_batch_archive_scope_is_resolved_from_coverage_case_ids(self):
         queryset = MagicMock()
         queryset.values_list.return_value.first.return_value = 9
-        with patch.object(ModuleCoverageCase.objects, "filter", return_value=queryset):
+        with patch('src.apps.user.selectors.authorization.AuthorizationScopeSelector.queryset',
+                   return_value=SimpleNamespace(filter=lambda **kwargs: queryset)):
             project_ids = resolve_project_product_ids(
                 "batch_archive_module_coverage_cases",
                 {"coverage_case_ids": [11, 12]},
@@ -492,6 +493,8 @@ class ModuleCoverageMcpTests(SimpleTestCase):
         self.assertEqual(project_ids, {9})
 
     async def test_authorized_client_discovers_tools_on_root_and_api_endpoints(self):
+        from src.apps.user.services.authorization.endpoint_catalog import mcp_endpoint_id
+        from src.apps.user.enums.permission import EndpointPermissionEffectEnum as Effect
         access = AccessToken(
             token="mango_module_coverage_key",
             client_id="module-coverage-user",
@@ -503,7 +506,8 @@ class ModuleCoverageMcpTests(SimpleTestCase):
                 "api.module_coverage:remove",
                 "api.module_coverage:read",
             ],
-            claims={"user_id": 7, "is_super_admin": False},
+            claims={"user_id": 7, "is_super_admin": False, 'endpoint_permissions': {
+                mcp_endpoint_id(name): Effect.ALLOW for name in MODULE_COVERAGE_TOOLS}},
         )
         with patch.object(
                 MangoAuthorizationMiddleware,
@@ -526,7 +530,7 @@ class ModuleCoverageMcpTests(SimpleTestCase):
                         if tool.name == "batch_upsert_module_coverage_cases"
                     )
                     self.assertIn("api_case_id", json.dumps(case_upload.inputSchema))
-                    self.assertIn("api_case_revision_id", json.dumps(case_upload.inputSchema))
+                    self.assertIn("api_case_release_id", json.dumps(case_upload.inputSchema))
                     schema_text = json.dumps(case_upload.inputSchema, ensure_ascii=False)
                     self.assertIn('"remark"', schema_text)
                     self.assertIn("重新启用条件", schema_text)
@@ -550,8 +554,8 @@ class ModuleCoverageLifecycleTests(TestCase):
         revision = api_info.revisions.first()
         if revision is None:
             payload = ApiInfoRuntimeService.capture_revision_payload(api_info)
-            revision = ApiInfoRevision.objects.create(api_info=api_info, revision_no=1, payload=payload,
-                                                       checksum=ApiInfoRevisionService.checksum(payload))
+            revision = ApiInfoRelease.objects.create(api_info=api_info, revision_no=1, payload=payload,
+                                                       checksum=ApiInfoVersionService.checksum(payload))
         return revision
 
     @staticmethod

@@ -9,9 +9,9 @@ export const extraRoutes = [
   {
     path: '/evaluation', name: 'evaluationCaseDetails', component: Layout, meta: { title: '效果测试' },
     children: [{ path: 'case/details', component: () => import('@/views/evaluation/case/details/index.vue'),
-      meta: { title: 'Case 详情', permissionKey: 'evaluation.case', breadcrumb: [{ title: '测试用例', path: '/evaluation/case/index' }] } },
+      meta: { title: 'Case 详情', permissionKey: 'evaluation.case', breadcrumbParentPath: '/evaluation/case/index' } },
       { path: 'dataset/details', component: () => import('@/views/evaluation/dataset/details/index.vue'),
-        meta: { title: '版本与数据条目', permissionKey: 'evaluation.dataset', breadcrumb: [{ title: '评测数据集', path: '/evaluation/dataset/index' }] } },
+        meta: { title: '版本与数据条目', permissionKey: 'evaluation.dataset', breadcrumbParentPath: '/evaluation/dataset/index' } },
     ],
   },
   {
@@ -28,7 +28,7 @@ export const extraRoutes = [
       {
         path: 'scenario/details',
         component: () => import('@/views/perf/scenario/details/index.vue'),
-        meta: { title: '场景配置', permissionKey: 'perf.scenario', breadcrumb: [{ title: '性能场景', path: '/perf/scenario/index' }] },
+        meta: { title: '场景配置', permissionKey: 'perf.scenario', breadcrumbParentPath: '/perf/scenario/index' },
       },
       {
         path: 'run/index',
@@ -38,7 +38,7 @@ export const extraRoutes = [
       {
         path: 'run/details',
         component: () => import('@/views/perf/run/details/index.vue'),
-        meta: { title: '运行结果', permissionKey: 'perf.run', breadcrumb: [{ title: '运行历史', path: '/perf/run/index' }] },
+        meta: { title: '运行结果', permissionKey: 'perf.run', breadcrumbParentPath: '/perf/run/index' },
       },
       {
         path: 'capacity/index',
@@ -69,7 +69,7 @@ export const extraRoutes = [
         meta: {
           title: '迭代详情',
           permissionKey: 'functional.iteration',
-          breadcrumb: [{ title: '迭代管理', path: '/functional-test/iteration/index' }],
+          breadcrumbParentPath: '/functional-test/iteration/index',
         },
       },
       {
@@ -118,7 +118,7 @@ export const extraRoutes = [
         meta: {
           title: '测试计划详情',
           permissionKey: 'functional.plan',
-          breadcrumb: [{ title: '测试计划', path: '/functional-test/plan/index' }],
+          breadcrumbParentPath: '/functional-test/plan/index',
         },
       },
       {
@@ -127,7 +127,7 @@ export const extraRoutes = [
         meta: {
           title: '用例生成工作台',
           permissionKey: 'functional.suite',
-          breadcrumb: [{ title: '需求管理', path: '/functional-test/suite/index' }],
+          breadcrumbParentPath: '/functional-test/suite/index',
         },
       },
       {
@@ -136,7 +136,7 @@ export const extraRoutes = [
         meta: {
           title: '需求详情',
           permissionKey: 'functional.suite',
-          breadcrumb: [{ title: '需求管理', path: '/functional-test/suite/index' }],
+          breadcrumbParentPath: '/functional-test/suite/index',
         },
       },
       {
@@ -145,7 +145,7 @@ export const extraRoutes = [
         meta: {
           title: '功能用例详情',
           permissionKey: 'functional.case',
-          breadcrumb: [{ title: '测试用例', path: '/functional-test/case/index' }],
+          breadcrumbParentPath: '/functional-test/case/index',
         },
       },
     ],
@@ -172,7 +172,7 @@ export const extraRoutes = [
         meta: {
           title: '页面步骤工作台',
           permissionKey: 'ui.page_steps',
-          breadcrumb: [{ title: '页面步骤', path: '/uitest/page-steps/index' }],
+          breadcrumbParentPath: '/uitest/page-steps/index',
         },
       },
       {
@@ -181,7 +181,7 @@ export const extraRoutes = [
         meta: {
           title: '页面元素配置',
           permissionKey: 'ui.page',
-          breadcrumb: [{ title: '页面元素', path: '/uitest/page/index' }],
+          breadcrumbParentPath: '/uitest/page/index',
         },
       },
       {
@@ -190,7 +190,7 @@ export const extraRoutes = [
         meta: {
           title: '界面用例配置',
           permissionKey: 'ui.case',
-          breadcrumb: [{ title: '测试用例', path: '/uitest/case/index' }],
+          breadcrumbParentPath: '/uitest/case/index',
         },
       },
       {
@@ -199,6 +199,7 @@ export const extraRoutes = [
         meta: {
           title: 'UI实时工作台',
           permissionKey: 'ui.page',
+          breadcrumbParentPath: '/uitest/page/index',
           hidden: true,
           noShowTabbar: true,
         },
@@ -227,7 +228,7 @@ export const extraRoutes = [
         meta: {
           title: '服务调用工作台',
           permissionKey: 'api.info',
-          breadcrumb: [{ title: '服务调用', path: '/apitest/info/index' }],
+          breadcrumbParentPath: '/apitest/info/index',
         },
       },
       {
@@ -236,7 +237,7 @@ export const extraRoutes = [
         meta: {
           title: 'Mock 接口配置',
           permissionKey: 'api.mock',
-          breadcrumb: [{ title: 'Mock服务', path: '/apitest/mock/index' }],
+          breadcrumbParentPath: '/apitest/mock/index',
         },
       },
       {
@@ -245,7 +246,7 @@ export const extraRoutes = [
         meta: {
           title: '接口用例配置',
           permissionKey: 'api.case',
-          breadcrumb: [{ title: '测试用例', path: '/apitest/case/index' }],
+          breadcrumbParentPath: '/apitest/case/index',
         },
       },
     ],
@@ -273,7 +274,7 @@ export const extraRoutes = [
         meta: {
           title: '场景模板配置',
           permissionKey: 'data_factory.template',
-          breadcrumb: [{ title: '场景模板', path: '/data-factory/template/index' }],
+          breadcrumbParentPath: '/data-factory/template/index',
         },
       },
     ],
@@ -294,7 +295,7 @@ export const extraRoutes = [
           title: '测试报告详情',
           hideFooter: true,
           permissionKey: 'report',
-          breadcrumb: [{ title: '执行报告', path: '/report/index' }],
+          breadcrumbParentPath: '/report/index',
         },
       },
     ],
@@ -313,7 +314,7 @@ export const extraRoutes = [
         meta: {
           title: '添加用例',
           permissionKey: 'timing.tasks',
-          breadcrumb: [{ title: '定时任务', path: '/timing/tasks/index' }],
+          breadcrumbParentPath: '/timing/tasks/index',
         },
       },
       {
@@ -322,7 +323,6 @@ export const extraRoutes = [
         meta: {
           title: '触发记录',
           permissionKey: 'timing.fire_record',
-          breadcrumb: [{ title: '任务调度', path: '/timing/tasks/index' }],
         },
       },
       {
@@ -349,7 +349,7 @@ export const extraRoutes = [
         meta: {
           title: '产品模块配置',
           permissionKey: 'config.product',
-          breadcrumb: [{ title: '产品配置', path: '/config/product/index' }],
+          breadcrumbParentPath: '/config/product/index',
         },
       },
       {
@@ -358,7 +358,7 @@ export const extraRoutes = [
         meta: {
           title: '产品逻辑数据库',
           permissionKey: 'config.product',
-          breadcrumb: [{ title: '产品配置', path: '/config/product/index' }],
+          breadcrumbParentPath: '/config/product/index',
         },
       },
       {
@@ -367,7 +367,7 @@ export const extraRoutes = [
         meta: {
           title: '通知组配置',
           permissionKey: 'config.project',
-          breadcrumb: [{ title: '项目配置', path: '/config/project/index' }],
+          breadcrumbParentPath: '/config/project/index',
         },
       },
       {
@@ -403,7 +403,6 @@ export const extraRoutes = [
         meta: {
           title: '系统定时任务',
           permissionKey: 'timing.system_jobs',
-          breadcrumb: [{ title: '系统运维', path: '/system/runtime-center/index' }],
         },
       },
       {
@@ -440,7 +439,6 @@ export const extraRoutes = [
         meta: {
           title: '系统异常记录',
           permissionKey: 'system.error_record',
-          breadcrumb: [{ title: '系统运维', path: '/system/runtime-center/index' }],
         },
       },
     ],

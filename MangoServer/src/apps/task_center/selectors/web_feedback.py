@@ -6,6 +6,7 @@ from src.apps.auto_api.selectors.querysets import ApiQuerySelector
 from src.apps.auto_pytest.selectors.querysets import PytestQuerySelector
 from src.apps.data_factory.selectors.querysets import DataFactoryQuerySelector
 from src.apps.task_center.selectors.querysets import TaskCenterQuerySelector
+from src.apps.test_center.selectors.querysets import TestCenterQuerySelector
 
 
 class WebFeedbackTaskSelector:
@@ -20,8 +21,29 @@ class WebFeedbackTaskSelector:
                                            root_name=KeyTransform('name', 'payload'),
                                            page_name=KeyTransform('page_name', KeyTransform('func_args', 'payload')),
                                            scenario_name=KeyTransform('name', KeyTransform('scenario',
-                                               KeyTransform('func_args', 'payload'))))[:101])
-        return WebFeedbackTaskSelector.with_names(rows)
+                                               KeyTransform('func_args', 'payload'))),
+                                           suite_id=KeyTransform('test_suite_id', KeyTransform('func_args', 'payload')))[:101])
+        return WebFeedbackTaskSelector.with_task_names(WebFeedbackTaskSelector.with_names(rows), user_id)
+
+    @staticmethod
+    def with_task_names(rows, user_id):
+        suite_ids = {}
+        for row in rows:
+            suite_id = row.get('suite_id')
+            if isinstance(suite_id, str) and len(suite_id) <= 19 and suite_id.isascii() and suite_id.isdecimal():
+                suite_id = int(suite_id)
+            if type(suite_id) is int and 0 < suite_id <= 2**63 - 1:
+                suite_ids[row['id']] = suite_id
+        if not suite_ids:
+            return rows
+        suites = TestCenterQuerySelector.test_suite().filter(
+            user_id=user_id, id__in=set(suite_ids.values()),
+        ).values_list('id', 'execution_name', 'tasks__name')
+        names = {suite_id: (execution_name or '').strip() or (task_name or '').strip()
+                 for suite_id, execution_name, task_name in suites}
+        for row in rows:
+            row['task_name'] = names.get(suite_ids.get(row['id']), '')
+        return rows
 
     @staticmethod
     def name_source(row):

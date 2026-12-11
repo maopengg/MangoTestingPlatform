@@ -200,7 +200,7 @@ def _tool_operation(name: str) -> str:
     if name.startswith(("create_", "add_", "upload_", "import_", "batch_generate_", "batch_upload_", "batch_upsert_")):
         return "create"
     if name.startswith(("update_", "set_", "sort_", "copy_", "sync_", "push_", "save_", "replace_", "bind_", "publish_",
-                        "unpublish_")):
+                        "unpublish_", "checkout_")):
         return "update"
     if name.startswith(("run_", "execute_", "trigger_", "refresh_", "retry_")):
         return "execute"

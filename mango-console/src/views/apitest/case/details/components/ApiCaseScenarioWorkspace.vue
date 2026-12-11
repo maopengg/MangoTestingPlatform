@@ -4,6 +4,9 @@
       <div>
         <div class="api-case-panel-title">
           <span>场景扩展</span>
+          <a-tag v-if="testPointCount !== null" class="mango-scenario-test-point-count" color="arcoblue" size="small">
+            {{ testPointCount }} 个测试点
+          </a-tag>
           <a-tag
             v-if="latestExecutionLabel"
             class="api-case-latest-time-tag"
@@ -40,6 +43,7 @@
   defineProps<{
     editLocked: boolean
     latestExecutionLabel: string
+    testPointCount: number | null
     resultOutdated: boolean
     summary: string
     expanded: boolean
@@ -97,6 +101,10 @@
     font-weight: 500;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .mango-scenario-test-point-count {
+    flex: none;
   }
 
   .api-case-panel-subtitle {

@@ -25,7 +25,7 @@ class ApiInfoConfigServiceTests(SimpleTestCase):
 
     def test_path_variables_accept_platform_expressions_without_rewriting_names(self):
         for url in (
-            '/categories', '/categories/${{CATEGORY_ID}}',
+            '/dede', '/url/${{id}}', '/categories/${{CATEGORY_ID}}',
             '/categories/${{categoryId}}/items/${{item.id}}',
             '/files/prefix-${{文件名}}.json', '/items/${{random_number(1, 10)}}',
             '/items/${{lookup(${{tenant_id}})}}',
@@ -37,7 +37,7 @@ class ApiInfoConfigServiceTests(SimpleTestCase):
 
     def test_path_variables_reject_source_routes_and_incomplete_placeholders(self):
         for url in (
-            '/categories/{CATEGORY_ID}', '/categories/${CATEGORY_ID}',
+            '/url/{id}', '/categories/{CATEGORY_ID}', '/categories/${CATEGORY_ID}',
             '/categories/{{CATEGORY_ID}}', '/items/${{}}', '/items/${{  }}',
             '/items/${{id}', '/items/${{id}}}', '/items/${{id',
             '/items/id}', '/items/${{id}}/{other}', '/items/${{lookup("}")}',
@@ -46,7 +46,7 @@ class ApiInfoConfigServiceTests(SimpleTestCase):
                 with self.subTest(url=url, protocol=protocol):
                     error = ApiInfoConfigService.validate_url_path(url, protocol)
                     self.assertIn('变量格式不正确', error)
-                    self.assertIn('/categories/${{CATEGORY_ID}}', error)
+                    self.assertIn('将 /url/{id} 改为 /url/${{id}}', error)
                     self.assertIn('区分大小写', error)
 
     def test_http_create_and_edit_reject_bad_path_before_persisting(self):
@@ -83,7 +83,7 @@ class ApiInfoConfigServiceTests(SimpleTestCase):
                     ApiInfoMutationService, {'url': '/categories/{CATEGORY_ID}'}, source='recording',
                 )
             self.assertEqual(raised.exception.code, 31234)
-            self.assertIn('/categories/${{CATEGORY_ID}}', raised.exception.msg)
+            self.assertIn('/url/${{id}}', raised.exception.msg)
         save.assert_not_called()
 
     def setUp(self):
@@ -178,14 +178,13 @@ class ApiInfoConfigServiceTests(SimpleTestCase):
         save.assert_not_called()
 
     def test_api_info_default_posterior_fields_are_valid(self):
-        api_info = ApiInfo(
-            project_product_id=1,
-            module_id=2,
-            name='默认后置配置',
+        from src.apps.auto_api.models import ApiInfoRelease
+        api_info = ApiInfoRelease(
+            api_info_id=1,
             url='/default-posterior-config',
         )
 
-        api_info.clean_fields(exclude=['project_product', 'module'])
+        api_info.clean_fields(exclude=['api_info'])
 
         self.assertEqual(api_info.posterior_json_path, [])
         self.assertEqual(api_info.posterior_re, [])
@@ -248,7 +247,7 @@ class ApiInfoMcpToolTests(SimpleTestCase):
         )
         self.assertFalse(result['success'])
         self.assertEqual(result['error_code'], 'INVALID_API_INFO_URL')
-        self.assertIn('/categories/${{CATEGORY_ID}}', result['message'])
+        self.assertIn('/url/${{id}}', result['message'])
 
     def test_update_api_info_saves_expression_headers_through_existing_service(self):
         module = 'src.interfaces.mcp.tools.api.api_info'

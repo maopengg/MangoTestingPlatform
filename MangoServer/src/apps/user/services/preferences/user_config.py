@@ -85,7 +85,9 @@ class UserConfigService:
                                             description=item.get('description', ''), clearable=item.get('clearable', True),
                                             updated_at=item.get('updated_at')))
             items.extend(cls._entry(key, value) for key, value in source.items() if key != 'personal_cache')
-        items = [item for item in items if item['key'] != 'first_login_guide_mcp']
+        items = [item for item in items if item['key'] not in {
+            'first_login_guide_mcp', 'first_login_guide_ui_page', 'first_login_guide_ui_case',
+        }]
         legacy = next((item for item in items if item['key'] == 'first_login_guide'), None)
         if legacy is not None:
             items = [item for item in items if item['key'] != 'first_login_guide']
@@ -145,6 +147,10 @@ class UserConfigService:
         return value
 
     @classmethod
+    def initial_registration_config(cls) -> list[dict]:
+        return [cls._entry(key, False) for key in USER_GUIDE_CONFIG_ITEMS]
+
+    @classmethod
     def suppress_first_login_guide(cls, user: User) -> bool:
         with transaction.atomic():
             current = User.objects.select_for_update().get(pk=user.id)
@@ -177,7 +183,7 @@ class UserConfigService:
             for item in patches:
                 if item.key in USER_GUIDE_CONFIG_ITEMS:
                     guide = cls._guide_value(item.value)
-                    if item.key not in items or guide != items[item.key]['value']:
+                    if item.key in items and guide != items[item.key]['value']:
                         normalized[item.key] = guide
                         if guide and claimed_keys is not None:
                             claimed_keys.append(item.key)
@@ -200,10 +206,13 @@ class UserConfigService:
         with transaction.atomic():
             current = User.objects.select_for_update().get(pk=user.id)
             items = cls._items(current)
-            remaining = [item for item in items if item['key'] != key]
-            if len(remaining) == len(items):
+            if not any(item['key'] == key for item in items):
                 return 0
-            current.config = remaining
+            if key in USER_GUIDE_CONFIG_ITEMS:
+                current.config = [cls._entry(key, False, updated_at=cls._now_text()) if item['key'] == key else item
+                                  for item in items]
+            else:
+                current.config = [item for item in items if item['key'] != key]
             current.update_user_id = user.id
             current.save(update_fields=['config', 'update_user', 'update_time'])
         user.config = deepcopy(current.config)

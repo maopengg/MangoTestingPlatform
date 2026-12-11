@@ -22,7 +22,8 @@ from src.apps.user.models import User
      2.python manage.py migrate
 """
 
-from src.apps.auto_api.models.core import ApiCase, ApiCaseDetailedParameter
+from src.apps.auto_api.models.core import ApiCaseDetailedParameter
+from src.apps.auto_api.models.version import ApiCaseRelease
 
 
 class ApiHeaders(models.Model):
@@ -49,14 +50,14 @@ class ApiHeaders(models.Model):
     def delete(self, *args, **kwargs):
         if self.status == StatusEnum.SUCCESS.value:
             raise AutoApiError(API_HEADER_REQUEST_DELETE_INVALID)
-        case_reference_exists = ApiCase.objects.filter(
-            project_product_id=self.project_product_id,
+        case_reference_exists = ApiCaseRelease.objects.filter(
+            api_case__project_product_id=self.project_product_id,
             front_headers__contains=[self.id],
         ).exists()
         parameter_reference_exists = (
                 not case_reference_exists
                 and ApiCaseDetailedParameter.objects.filter(
-            case_detailed__case__project_product_id=self.project_product_id,
+            case_detailed__release__api_case__project_product_id=self.project_product_id,
             headers__contains=[self.id],
         ).exists()
         )

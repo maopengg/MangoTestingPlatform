@@ -9,7 +9,7 @@ from src.apps.auto_api.exceptions import AutoApiError, TestSuiteStopped
 from src.apps.auto_api.schemas.recovery import ApiStepExecutionConfig, is_recovery_step
 from src.apps.auto_api.services.execution.cases.test_case import TestCase
 from src.apps.auto_api.models import ApiCaseDetailed
-from src.apps.auto_api.services.api_case.snapshot import ApiExecutableSnapshotService
+from src.apps.auto_api.services.api_case.version import ApiCaseVersionService
 from src.apps.auto_api.services.api_case.step import ApiCaseStepService
 from src.apps.auto_api.api.serializers.api_case_detailed import ApiCaseDetailedSerializers
 from src.apps.user.services.authorization.permission import PermissionMenuService
@@ -115,7 +115,7 @@ class ApiCaseRecoveryTests(SimpleTestCase):
                         posterior_file={}, posterior_response=[], posterior_response_text=[],
                         ass_jsonpath=[], ass_general=[], ass_json_all={}, ass_text_all=None, ass_schema=None,
                     ) for step in (main, skipped, recovery)}
-                    runtime.revision_aggregate = Mock() if frozen else None
+                    runtime.version_aggregate = Mock() if frozen else None
                     runtime.is_step_debug = False
                     runtime.test_env, runtime.user_id = 0, 1
                     runtime.api_case = SimpleNamespace(callback_checks=[], front_public=[], front_auth_config=[])
@@ -221,16 +221,22 @@ class ApiCaseRecoveryTests(SimpleTestCase):
         self.assertEqual(len(runtime.api_case_result.recovery_errors), 1)
 
     def test_switch_updates_only_execution_config(self):
-        step = SimpleNamespace(id=2, case_id=1, save=Mock())
-        with patch('src.apps.auto_api.services.api_case.step.ApiCaseDetailed.objects') as objects, \
+        step = SimpleNamespace(id=2, api_info_id=8, api_info_release_id=9,
+                               release_id=3, release=SimpleNamespace(api_case_id=1), save=Mock())
+        version = SimpleNamespace(steps=Mock())
+        version.steps.get.return_value = step
+        with patch.object(ApiCaseStepService, 'get_step', return_value=step), \
+                patch.object(ApiCaseStepService, 'validate_project'), \
+                patch.object(ApiCaseStepService, 'resolve_api_runtime', return_value=(None, 9)), \
                 patch('src.apps.auto_api.services.api_case.step.ApiCaseAggregateMutationService.mutate') as mutate:
-            objects.filter.return_value.first.return_value = step
-            mutate.side_effect = lambda _, **kwargs: kwargs['operation'](None)
+            mutate.side_effect = lambda _, **kwargs: kwargs['operation'](version)
             for config, expected in (({'is_recovery': True}, {'is_recovery': True}), ({}, {})):
-                result = ApiCaseStepService.configure_recovery(2, config, operator_id=4)
+                result = ApiCaseStepService.configure_recovery(2, config, operator_id=4,
+                    expected_update_time='2026-01-01T00:00:00+00:00')
                 self.assertEqual(step.execution_config, expected)
                 self.assertEqual(result['execution_config'], expected)
-                step.save.assert_called_with(update_fields=['execution_config', 'update_user', 'update_time'])
+                self.assertEqual((step.api_info_id, step.api_info_release_id), (8, 9))
+                step.save.assert_called_with(update_fields=['api_info', 'api_info_release', 'execution_config'])
 
     def test_serializer_validates_json_contract(self):
         serializer = ApiCaseDetailedSerializers()
@@ -248,13 +254,16 @@ class ApiCaseRecoveryTests(SimpleTestCase):
         self.assertEqual(summary['recovery_status'], 0)
         self.assertEqual(summary['recovery_errors'], ['恢复失败'])
 
-    def test_snapshot_preserves_recovery_and_legacy_defaults(self):
-        step = ApiCaseDetailed(id=1, case_id=1, api_info_id=1, execution_config={'is_recovery': True})
-        payload = ApiExecutableSnapshotService.serialize_model(step, ApiExecutableSnapshotService.STEP_RUNTIME_FIELDS)
-        restored = ApiExecutableSnapshotService.hydrate_model(ApiCaseDetailed, payload)
+    def test_relational_copy_preserves_recovery_without_runtime_status(self):
+        step = ApiCaseDetailed(id=1, release_id=1, api_info_id=1, execution_config={'is_recovery': True})
+        values = ApiCaseVersionService.row_values(step, {'id', 'create_time', 'release'})
+        restored = ApiCaseDetailed(release_id=2, **values)
+        self.assertEqual(restored.release_id, 2)
         self.assertEqual(restored.execution_config, {'is_recovery': True})
-        legacy = ApiExecutableSnapshotService.hydrate_model(ApiCaseDetailed, {'id': 1})
-        self.assertEqual(legacy.execution_config, {})
+        self.assertNotIn('status', values)
+        step.execution_config['is_recovery'] = False
+        self.assertTrue(restored.execution_config['is_recovery'])
+        self.assertEqual(ApiCaseDetailed().execution_config, {})
 
     def test_mcp_recovery_requires_edit_and_project_scope(self):
         policy = component_policy('update_api_case_step_recovery')

@@ -1,5 +1,6 @@
 import type { ApiCaseStep, CallbackCheckDraft, CallbackRuleDraft } from '../types'
 import type { ApiGeneralAssertionParameter } from '@/types/apitest/case-parameter'
+import { uuid } from '@/utils/identifier'
 export function callbackRulesForStep(rules: CallbackRuleDraft[], stepId: number | string | undefined) {
   if (!stepId) return []
   return rules.filter((rule) => rule.trigger_step_key === `step-${stepId}`)
@@ -127,7 +128,7 @@ export function createCallbackRuleDraft(
   key: string,
   step: string,
   name: string,
-  newKey: () => string = () => globalThis.crypto.randomUUID()
+  newKey: () => string = uuid
 ): CallbackRuleDraft {
   return {
     key,

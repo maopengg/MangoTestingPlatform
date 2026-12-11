@@ -135,6 +135,7 @@
                 v-for="item of tableColumns"
                 :key="item.key"
                 :align="item.align"
+                :cell-class="item.cellClass"
                 :data-index="item.key"
                 :ellipsis="item.ellipsis"
                 :fixed="item.fixed"
@@ -194,7 +195,7 @@
                       getApiInfoPublicationMeta(
                         record.publication_status,
                         record.published_version_label,
-                        record.has_unpublished_changes
+                        enumStore.api_info_release_status
                       ).color
                     "
                     size="small"
@@ -203,7 +204,7 @@
                       getApiInfoPublicationMeta(
                         record.publication_status,
                         record.published_version_label,
-                        record.has_unpublished_changes
+                        enumStore.api_info_release_status
                       ).label
                     }}
                   </a-tag>
@@ -222,6 +223,7 @@
                     :actions="[
                       {
                         label: '执行',
+                        tooltip: '执行会默认选择表格中的发布状态进行执行。',
                         loading:
                           runningApiId !== null && String(runningApiId) === String(record.id),
                         disabled: caseRunning && String(runningApiId) !== String(record.id),
@@ -296,7 +298,7 @@
     postApiInfoBatchRun,
   } from '@/api/apitest/info'
   import { getSystemSocketNewBrowser } from '@/api/system/execution/socket-api'
-  import { getApiInfoPublicationMeta } from '@/views/apitest/info/utils/api-info-revision'
+  import { getApiInfoPublicationMeta } from '@/views/apitest/info/utils/api-info-version'
   import {
     formatProjectProductPath,
     formatModulePath,
@@ -555,7 +557,7 @@
       version = pageVersion
     showConfirmation({
       title: '提示',
-      content: '是否要删除此接口？',
+      content: '确认删除所选接口？请先解除用例步骤的引用。关联接口覆盖快照也将删除。',
       cancelText: '取消',
       okText: '删除',
       okButtonProps: { status: 'danger' },
@@ -587,13 +589,16 @@
     const version = pageVersion,
       id = record.id,
       environment = userStore.selected_environment
+    const versionParams = hasPublishedApiInfoVersion(record)
+      ? { release_id: record.published_release_id }
+      : undefined
     let issued = false
     execution.value = { kind: 'single', id }
     try {
-      const parameters = await runtimeParametersRef.value?.prepare([{ id }])
+      const parameters = await runtimeParametersRef.value?.prepare([{ id, ...versionParams }])
       if (parameters == null || !isCurrent(version)) return
       issued = true
-      const response = await getApiCaseInfoRun(id, environment, undefined, parameters)
+      const response = await getApiCaseInfoRun(id, environment, versionParams, parameters)
       if (!isCurrent(version)) return
       if (response.data?.status === 0)
         Message.error(response.data.error_message || '接口调用失败，请查看执行结果')
@@ -607,9 +612,8 @@
   }
   function hasPublishedApiInfoVersion(record: ApiInfoListRow): record is ApiInfoListRow & {
     published_release_id: ApiEntityId
-    published_revision_id: ApiEntityId
   } {
-    return Boolean(record.published_release_id && record.published_revision_id)
+    return Boolean(record.published_release_id)
   }
   async function onConcurrency() {
     if (userStore.selected_environment == null) {
@@ -701,5 +705,9 @@
   }
   .mango-api-info-tabs :deep(.arco-tabs-nav-extra) {
     margin-right: var(--m-page-gap);
+  }
+
+  :deep(.mango-api-info-compact-cell .arco-table-cell) {
+    padding-inline: 8px;
   }
 </style>

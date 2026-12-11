@@ -282,19 +282,20 @@ import { reportLoadError } from '@/utils/request/load-error'
   }>({ visible: false, sourceId: null, sourceName: '', databaseName: '' })
   let bindingRequest = 0,
     databaseRequest = 0
-  const scope = useSourceScope(resetContext, loadTab)
-  function resetContext() {
+  const scope = useSourceScope(resetContext, loadTab, () => resetContext(false))
+  function resetContext(clear = true) {
     ++bindingRequest
     ++databaseRequest
-    bindings.value = []
-    databases.value = []
+    if (clear) {
+      bindings.value = []
+      databases.value = []
+      bindingPagination.page = 1
+      databasePagination.page = 1
+    }
     errors.bindings = ''
     errors.databases = ''
     bindingLoading.value = false
     databaseLoading.value = false
-    bindingPagination.page = 1
-    databasePagination.page = 1
-    databaseKeyword.value = ''
     bindingPage.visible = false
     databaseQuery.visible = false
   }
@@ -399,7 +400,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     }
   )
   watch(
-    () => selected.value,
+    () => selected.value?.id,
     () => {
       resetContext()
       activeTab.value = 'bindings'

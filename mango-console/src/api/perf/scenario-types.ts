@@ -44,8 +44,6 @@ export interface SourceCaseStep {
 
 export interface PerfSourceCaseRelease {
   value: number
-  revision_id: number
-  revision_checksum: string
   module_id: number
   case_flow: string
   step_count: number
@@ -57,7 +55,7 @@ export interface PerfSourceCaseRelease {
   compatible: boolean
   incompatible_reasons: string[]
   version_label: string
-  revision_no: number
+  version_no: number
   module_full_path: string
   steps: SourceCaseStep[]
 }
@@ -107,7 +105,6 @@ export interface PerfScenarioSaved {
   update_time: string
   source_api_case: number | null
   source_case_release: number | null
-  source_case_revision: number | null
 }
 
 export interface PerfScenarioRecord extends Omit<PerfScenarioSaved, 'project_product' | 'module'> {
@@ -121,7 +118,6 @@ export interface PerfScenarioDetail extends PerfScenarioSaved {
   module_full_path: string
   source_api_case_id: number | null
   source_case_release_id: number | null
-  source_case_revision_id: number | null
   load_config: LoadConfiguration
   source_case: PerfSourceCaseRelease | null
   performance_goal: PerformanceGoalPayload

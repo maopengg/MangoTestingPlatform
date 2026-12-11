@@ -7,6 +7,7 @@ from mangotools.enums import TaskEnum
 from src.apps.system.services.configuration.system_config import SYSTEM_CONFIG_REGISTRY
 from src.apps.task_center.services.execution.add_tasks import AddTasks
 from src.apps.test_center.enums import TestCaseTypeEnum
+from src.apps.test_center.exceptions import TEST_REPORT_RETRY_PARAMETER_GROUP_UNAVAILABLE, TestCenterError
 from src.apps.test_center.models import TestSuite
 from src.apps.test_center.services.reporting.api_counting import ApiReportCountingService as Counting
 from src.apps.test_center.services.reporting.test_suite.create import TestSuiteCreateService
@@ -47,15 +48,21 @@ class ApiReportCountingTests(SimpleTestCase):
             add = AddTasks.__new__(AddTasks)
             add.test_suite_id, add.test_env, add.tasks_id, add.api_count_by_scenario = 1, 0, None, mode
             case = SimpleNamespace(id=9, name='example', project_product_id=7,
-                                   parametrize=[{'name': 'one'}, {'name': 'two'}])
+                                   parametrize=[])
+            version = Mock(parametrize=[{'name': 'one'}, {'name': 'two'}])
+            step = Mock()
+            step.parameters.all.return_value = [object()] * 4
+            version.steps.all.return_value = [step]
             with self.subTest(mode=mode), \
                     patch('src.apps.task_center.services.execution.add_tasks.ApiCase.objects.get', return_value=case), \
-                    patch.object(TestCounter, 'case_api', return_value=4), \
-                    patch('src.apps.auto_api.selectors.test_points.ApiTestPointSelector.ids', return_value=[11, 12, 13, 14]), \
+                    patch('src.apps.task_center.services.execution.add_tasks.ApiCaseVersionService.resolve_release'), \
+                    patch('src.apps.task_center.services.execution.add_tasks.ApiCaseVersionSelector.versions') as versions, \
+                    patch('src.apps.task_center.services.execution.add_tasks.ApiCaseVersionSelector.point_ids', return_value=[11, 12, 13, 14]), \
                     patch('src.apps.auto_api.services.api_case.dispatch_eligibility.ApiDispatchEligibilityService.lock_case'), \
                     patch('src.apps.test_center.services.reporting.test_suite.unstarted_detail.UnstartedDetailService.invalid', return_value=False), \
                     patch('src.apps.test_center.services.reporting.test_suite.create.TestSuiteDetails.objects.create') as create:
-                add.add_test_suite_details.__wrapped__(add, 9, TestCaseTypeEnum.API)
+                versions.return_value.get.return_value = version
+                add.add_test_suite_details.__wrapped__(add, 9, TestCaseTypeEnum.API, api_case_release_id=3)
                 self.assertEqual(create.call_count, 2)
                 self.assertEqual(sum(call.kwargs['case_sum'] for call in create.call_args_list), expected)
                 self.assertTrue(all(call.kwargs['summary_data']['meta']['api_count_by_scenario'] is mode
@@ -68,8 +75,7 @@ class ApiReportCountingTests(SimpleTestCase):
                 TestSuiteCreateService.create_detail(
                     suite_id=1, case_type=kind.value, project_product_id=1, test_env=0, case_id=1,
                     case_name='example', parametrize=[], status=TaskEnum.STAY_BEGIN.value, retry=0,
-                    case_sum=7, api_case_revision_id=None, api_case_release_id=None,
-                    config_checksum=None, api_count_by_scenario=False,
+                    case_sum=7, api_case_release_id=None, config_checksum=None, api_count_by_scenario=False,
                 )
                 self.assertEqual(create.call_args.kwargs['case_sum'], 7)
                 self.assertIsNone(create.call_args.kwargs['summary_data'])
@@ -157,11 +163,43 @@ class ApiReportCountingTests(SimpleTestCase):
                       side_effect=AssertionError('重试不能重新读取全局统计配置')):
             details.select_for_update.return_value.get.return_value = detail
             details.filter.return_value.values_list.return_value.get.return_value = 1
-            suites.select_for_update.return_value.get.return_value = SimpleNamespace(id=1)
+            suites.select_for_update.return_value.get.return_value = SimpleNamespace(id=1, status=TaskEnum.FAIL.value)
             TestSuiteRetryService.retry_detail.__wrapped__(TestSuiteRetryService, detail.id)
         self.assertEqual(detail.case_sum, 1)
         self.assertIs(detail.summary_data['meta']['api_count_by_scenario'], False)
         self.assertEqual(detail.status, TaskEnum.STAY_BEGIN.value)
+
+    def test_retry_uses_current_scenarios_and_matching_parameter_group(self):
+        detail = self.detail(True)
+        detail.case_id, detail.case_name = 9, '旧名称 - group A'
+        detail.api_case_release_id = None
+        detail.summary_data['meta']['api_test_point_ids'] = [15]
+        detail.summary_data['meta']['recovery_history'] = [{'attempt': 1}]
+        parameters = [SimpleNamespace(id=21, is_test_point=True), SimpleNamespace(id=22, is_test_point=False)]
+        step = SimpleNamespace(parameters=Mock(all=Mock(return_value=parameters)))
+        group_values = [{'key': 'count', 'value': 2}]
+        version = SimpleNamespace(
+            pk=7, api_case=SimpleNamespace(name='新名称'),
+            parametrize=[{'name': 'group A', 'parametrize': group_values}],
+            steps=Mock(all=Mock(return_value=[step])),
+        )
+        with patch('src.apps.test_center.services.reporting.test_suite.retry.ApiCaseVersionService.single',
+                   return_value=SimpleNamespace(pk=7)) as selection, \
+                patch('src.apps.test_center.services.reporting.test_suite.retry.ApiCaseVersionSelector.versions') as versions:
+            versions.return_value.get.return_value = version
+            TestSuiteRetryService.refresh_current_api_release(detail)
+            selection.assert_called_once_with(9, 'published', required=False)
+            detail.case_name = '旧名称 - removed group'
+            with self.assertRaises(TestCenterError) as error:
+                TestSuiteRetryService.refresh_current_api_release(detail)
+
+        self.assertEqual(error.exception.code, TEST_REPORT_RETRY_PARAMETER_GROUP_UNAVAILABLE.code)
+        self.assertEqual(detail.api_case_release_id, 7)
+        self.assertEqual(detail.parametrize, group_values)
+        self.assertEqual(detail.case_sum, 1)
+        self.assertEqual(Counting.metadata(detail)['api_scene_count'], 2)
+        self.assertEqual(Counting.metadata(detail)['api_test_point_ids'], [21])
+        self.assertEqual(Counting.metadata(detail)['recovery_history'], [{'attempt': 1}])
 
     def test_interrupted_cleanup_preserves_snapshot_for_later_report_summary(self):
         detail = self.detail(False, TaskEnum.PROCEED.value)

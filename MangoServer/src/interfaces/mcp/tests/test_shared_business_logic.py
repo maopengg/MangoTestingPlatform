@@ -11,8 +11,8 @@ from src.apps.auto_api.enums.execution_trace import ApiCaseTraceSourceType
 from src.apps.auto_api.exceptions import AutoApiError
 from src.apps.auto_api.services.api_case.batch_execution import ApiCaseBatchExecutionService
 from src.apps.auto_api.services.api_case.schema import ApiCaseScenarioSchemaService
-from src.apps.auto_api.services.api_case.snapshot import ApiCasePublicationState
-from src.apps.auto_api.services.api_case.version import ApiCaseRevisionService
+from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
+from src.apps.auto_api.services.api_case.version import ApiCaseVersionService
 from src.apps.auto_ui.enums import DriveTypeEnum
 from src.apps.auto_ui.services.execution.batch_execution import UiCaseBatchExecutionService
 from src.apps.auto_ui.services.cases.case_step_cache import UiCaseStepCacheService
@@ -91,28 +91,20 @@ class SharedMutationServiceUnitTests(SimpleTestCase):
 
 
     def test_api_case_version_summary_preserves_prepublication_state(self):
-        state = ApiCasePublicationState(
-            publication_status="prepublished",
-            current_revision_id=12,
-            current_revision_no=2,
-            published_release_id=8,
-            published_revision_id=10,
-            published_version_label="V1",
-            prepublished_revision_id=12,
-            prepublished_revision_no=2,
-            has_unpublished_changes=True,
-        )
+        state = {'publication_status': 'prepublished', 'published_release_id': 8,
+                 'published_version_label': 'V1', 'prepublished_release_id': 12,
+                 'has_unpublished_changes': True}
         with patch.object(
-                ApiCaseRevisionService,
-                "get_publication_state",
-                return_value=state,
+                ApiCaseVersionSelector,
+                "publication_states",
+                return_value={1: state},
         ) as get_state:
             summary = _api_case_version_summary(1)
 
-        get_state.assert_called_once_with(1)
-        self.assertEqual(summary, state.to_dict())
+        get_state.assert_called_once_with([1])
+        self.assertEqual(summary, state)
         self.assertEqual(summary["publication_status"], "prepublished")
-        self.assertEqual(summary["prepublished_revision_id"], 12)
+        self.assertEqual(summary["prepublished_release_id"], 12)
 
     def test_task_case_ids_are_normalized_once(self):
         self.assertEqual(
@@ -190,7 +182,6 @@ class SharedMutationServiceUnitTests(SimpleTestCase):
             "status": 1,
             "error_message": None,
             "trace_id": "trace-1",
-            "case_revision_id": 12,
             "case_release_id": 11,
             "version_label": "V2",
         }
@@ -222,161 +213,71 @@ class SharedMutationServiceUnitTests(SimpleTestCase):
             test_env=0,
             case_id=1,
             trace_source_type=ApiCaseTraceSourceType.MCP,
-            revision_id=None,
             release_id=11,
         )
-        self.assertEqual(save_result.call_args.kwargs["revision_id"], 12)
+        self.assertNotIn('revision_id', save_result.call_args.kwargs)
         self.assertEqual(save_result.call_args.kwargs["release_id"], 11)
-        self.assertEqual(result["data"]["revision_id"], 12)
+        self.assertNotIn('revision_id', result['data'])
         self.assertEqual(result["data"]["release_id"], 11)
         self.assertEqual(result["data"]["version_label"], "V2")
 
-    def test_update_api_case_publication_status_submits_prepublication(self):
-        class ToolCapture:
-            def __init__(self):
-                self.tools = {}
+    def test_publication_transitions_share_token_lock_and_release_identity(self):
+        from contextlib import nullcontext
+        from src.interfaces.mcp.tools.api.case_tools.revision import register_case_revision_tools
+        tools = {}
+        def tool():
+            def register(function):
+                tools[function.__name__] = function
+                return function
+            return register
+        register_case_revision_tools(SimpleNamespace(tool=tool))
+        module = 'src.interfaces.mcp.tools.api.case_tools.revision'
+        for target, method in (('prepublished', 'submit_prepublication'),
+                               ('published', 'approve_prepublication'),
+                               ('unpublished', 'revert_prepublication')):
+            version = SimpleNamespace(id=12, api_case_id=1)
+            identity = {'case_id': 1, 'release_id': 12, 'status': target}
+            case = SimpleNamespace(id=1)
+            with self.subTest(target=target), patch(module + '.transaction.atomic', return_value=nullcontext()), \
+                    patch(module + '.current_user', return_value=SimpleNamespace(id=4)), \
+                    patch.object(ApiCaseVersionService, 'lock_case', return_value=case) as lock, \
+                    patch.object(ApiCaseVersionService, 'check_expected') as check, \
+                    patch.object(ApiCaseVersionService, method, return_value=version) as transition, \
+                    patch(module + '._version_identity', return_value=identity):
+                result = tools['update_api_case_publication_status'](
+                    1, target, expected_update_time='token', release_id=12)
+            lock.assert_called_once_with(1)
+            check.assert_called_once_with(case, 'token')
+            if target == 'prepublished':
+                transition.assert_called_once_with(1, 12, operator_id=4, expected_update_time='token')
+            else:
+                transition.assert_called_once_with(1, operator_id=4)
+            self.assertEqual(result['data'], identity)
 
-            def tool(self):
-                def register(func):
-                    self.tools[func.__name__] = func
-                    return func
 
-                return register
 
-        capture = ToolCapture()
-        register_case_tools(capture)
-        release = SimpleNamespace(
-            id=10,
-            api_case_id=1,
-            revision_id=12,
-            version_label="V2",
-            is_current=False,
-        )
-        with (
-            patch(
-                "src.interfaces.mcp.tools.api.case_tools.revision."
-                "ApiCaseRevisionService.submit_prepublication",
-                return_value=release,
-            ) as submit,
-        ):
-            result = capture.tools["update_api_case_publication_status"](
-                1,
-                "prepublished",
-                revision_id=12,
-            )
 
-        submit.assert_called_once_with(1, 12)
-        self.assertEqual(result["data"], {
-            "case_id": 1,
-            "revision_id": 12,
-            "release_id": 10,
-            "status": "prepublished",
-            "version_label": "V2",
-            "is_current": False,
-        })
 
-    def test_update_api_case_publication_status_approves_prepublication(self):
-        class ToolCapture:
-            def __init__(self):
-                self.tools = {}
-
-            def tool(self):
-                def register(func):
-                    self.tools[func.__name__] = func
-                    return func
-
-                return register
-
-        capture = ToolCapture()
-        register_case_tools(capture)
-        release = SimpleNamespace(
-            id=11,
-            api_case_id=1,
-            revision_id=12,
-            version_label="V2",
-            status="published",
-            is_current=True,
-        )
-        with (
-            patch(
-                "src.interfaces.mcp.tools.api.case_tools.revision.current_user",
-                return_value=SimpleNamespace(id=4),
-            ),
-            patch(
-                "src.interfaces.mcp.tools.api.case_tools.revision."
-                "ApiCaseRevisionService.approve_prepublication",
-                return_value=release,
-            ) as approve,
-        ):
-            result = capture.tools["update_api_case_publication_status"](1, "published")
-
-        approve.assert_called_once_with(1, operator_id=4)
-        self.assertEqual(result["data"], {
-            "case_id": 1,
-            "revision_id": 12,
-            "release_id": 11,
-            "version_label": "V2",
-            "status": "published",
-            "is_current": True,
-        })
-
-    def test_update_api_case_publication_status_reverts_prepublication(self):
-        class ToolCapture:
-            def __init__(self):
-                self.tools = {}
-
-            def tool(self):
-                def register(func):
-                    self.tools[func.__name__] = func
-                    return func
-
-                return register
-
-        capture = ToolCapture()
-        register_case_tools(capture)
-        revision = SimpleNamespace(id=12, api_case_id=1)
-        with (
-            patch(
-                "src.interfaces.mcp.tools.api.case_tools.revision.current_user",
-                return_value=SimpleNamespace(id=4),
-            ),
-            patch(
-                "src.interfaces.mcp.tools.api.case_tools.revision."
-                "ApiCaseRevisionService.revert_prepublication",
-                return_value=revision,
-            ) as revert,
-        ):
-            result = capture.tools["update_api_case_publication_status"](1, "unpublished")
-
-        revert.assert_called_once_with(1, operator_id=4)
-        self.assertEqual(result["data"], {
-            "case_id": 1,
-            "revision_id": 12,
-            "release_id": None,
-            "status": "unpublished",
-            "version_label": None,
-            "is_current": False,
-        })
-
-    def test_update_api_case_publication_status_requires_revision_for_submission(self):
-        class ToolCapture:
-            def __init__(self):
-                self.tools = {}
-
-            def tool(self):
-                def register(func):
-                    self.tools[func.__name__] = func
-                    return func
-
-                return register
-
-        capture = ToolCapture()
-        register_case_tools(capture)
-
-        result = capture.tools["update_api_case_publication_status"](1, "prepublished")
-
-        self.assertFalse(result["success"])
-        self.assertEqual(result["error_code"], "API_CASE_REVISION_REQUIRED")
+    def test_submission_requires_release_id_without_creating_candidate(self):
+        from contextlib import nullcontext
+        from src.interfaces.mcp.tools.api.case_tools.revision import register_case_revision_tools
+        tools = {}
+        def tool():
+            def register(function):
+                tools[function.__name__] = function
+                return function
+            return register
+        register_case_revision_tools(SimpleNamespace(tool=tool))
+        module = 'src.interfaces.mcp.tools.api.case_tools.revision'
+        with patch(module + '.transaction.atomic', return_value=nullcontext()), \
+                patch(module + '.current_user', return_value=SimpleNamespace(id=4)), \
+                patch.object(ApiCaseVersionService, 'lock_case'), \
+                patch.object(ApiCaseVersionService, 'check_expected'), \
+                patch.object(ApiCaseVersionService, 'submit_prepublication') as submit:
+            result = tools['update_api_case_publication_status'](1, 'prepublished', expected_update_time='token')
+        self.assertFalse(result['success'])
+        self.assertEqual(result['error_code'], 'API_CASE_RELEASE_REQUIRED')
+        submit.assert_not_called()
 
     def test_api_case_publication_registers_one_transition_tool(self):
         class ToolCapture:
@@ -420,66 +321,27 @@ class SharedMutationServiceUnitTests(SimpleTestCase):
                     publication_tools = [name for name in tool_names if "publication" in name]
                     self.assertEqual(publication_tools, ["update_api_case_publication_status"])
 
-    def test_unpublish_api_case_revision_uses_current_release(self):
-        class ToolCapture:
-            def __init__(self):
-                self.tools = {}
-
-            def tool(self):
-                def register(func):
-                    self.tools[func.__name__] = func
-                    return func
-
-                return register
-
-        capture = ToolCapture()
-        register_case_tools(capture)
-        current_release = SimpleNamespace(
-            id=11,
-            api_case_id=1,
-            revision_id=12,
-            version_label="V2",
-            status="published",
-            is_current=True,
-        )
-        unpublished_release = SimpleNamespace(
-            id=11,
-            api_case_id=1,
-            revision_id=12,
-            version_label="V2",
-            status="deprecated",
-            is_current=False,
-        )
-        with (
-            patch(
-                "src.interfaces.mcp.tools.api.case_tools.revision.current_user",
-                return_value=SimpleNamespace(id=4),
-            ),
-            patch(
-                "src.interfaces.mcp.tools.api.case_tools.revision."
-                "ApiCaseRevisionService.verify_product_owner",
-            ) as verify_owner,
-            patch(
-                "src.interfaces.mcp.tools.api.case_tools.revision.ApiQuerySelector.api_case_release"
-            ) as release_filter,
-            patch(
-                "src.interfaces.mcp.tools.api.case_tools.revision.ApiCaseRevisionService.unpublish",
-                return_value=unpublished_release,
-            ) as unpublish,
-        ):
-            release_filter.return_value.filter.return_value.first.return_value = current_release
-            result = capture.tools["unpublish_api_case_revision"](1, release_id=11, revision_id=12)
-
-        verify_owner.assert_called_once_with(1, 4)
-        unpublish.assert_called_once_with(1, 11)
-        self.assertEqual(result["data"], {
-            "case_id": 1,
-            "revision_id": 12,
-            "release_id": 11,
-            "version_label": "V2",
-            "status": "deprecated",
-            "is_current": False,
-        })
+    def test_unpublish_passes_exact_release_and_token_to_shared_service(self):
+        from contextlib import nullcontext
+        from src.interfaces.mcp.tools.api.case_tools.revision import register_case_revision_tools
+        tools = {}
+        def tool():
+            def register(function):
+                tools[function.__name__] = function
+                return function
+            return register
+        register_case_revision_tools(SimpleNamespace(tool=tool))
+        module = 'src.interfaces.mcp.tools.api.case_tools.revision'
+        with patch(module + '.transaction.atomic', return_value=nullcontext()), \
+                patch(module + '.current_user', return_value=SimpleNamespace(id=4)), \
+                patch.object(ApiCaseVersionService, 'lock_case'), \
+                patch.object(ApiCaseVersionService, 'check_expected') as check, \
+                patch.object(ApiCaseVersionService, 'unpublish') as unpublish, \
+                patch(module + '._version_identity', return_value={'release_id': 11, 'status': 'retired'}):
+            result = tools['unpublish_api_case_revision'](1, release_id=11, expected_update_time='token')
+        unpublish.assert_called_once_with(1, 11, operator_id=4)
+        self.assertEqual(check.call_args.args[1], 'token')
+        self.assertEqual(result['data']['release_id'], 11)
 
     def test_api_case_batch_http_uses_shared_execution_service(self):
         source = self._function_source(
@@ -491,19 +353,19 @@ class SharedMutationServiceUnitTests(SimpleTestCase):
 
     def test_api_case_batch_accepts_editing_prepublished_or_published(self):
         self.assertEqual(
-            ApiCaseRevisionService.normalize_batch_execution_version("prepublished"),
+            ApiCaseVersionService.normalize_batch_execution_version("prepublished"),
             "prepublished",
         )
         self.assertEqual(
-            ApiCaseRevisionService.normalize_batch_execution_version("editing"),
+            ApiCaseVersionService.normalize_batch_execution_version("editing"),
             "editing",
         )
         self.assertEqual(
-            ApiCaseRevisionService.normalize_batch_execution_version("published"),
+            ApiCaseVersionService.normalize_batch_execution_version("published"),
             "published",
         )
         with self.assertRaises(AutoApiError):
-            ApiCaseRevisionService.normalize_batch_execution_version("release")
+            ApiCaseVersionService.normalize_batch_execution_version("release")
 
     def test_api_case_batch_normalizes_case_ids_once(self):
         self.assertEqual(
@@ -515,12 +377,9 @@ class SharedMutationServiceUnitTests(SimpleTestCase):
 
     def test_api_case_batch_shared_service_creates_report_from_selected_mode(self):
         selection = SimpleNamespace(
-            case_release_id=11,
-            case_revision_id=12,
-            case_revision_no=2,
-            version_label="V2",
+            release_id=11,
+            version_no=2,
             execution_source="published",
-            checksum="checksum",
         )
         case = SimpleNamespace(
             id=1,
@@ -540,7 +399,7 @@ class SharedMutationServiceUnitTests(SimpleTestCase):
                 return_value=2,
             ),
             patch(
-                "src.apps.auto_api.services.api_case.batch_execution.ApiCaseRevisionService.resolve_batch_executions",
+                "src.apps.auto_api.services.api_case.batch_execution.ApiCaseVersionService.resolve_batch_executions",
                 return_value={1: selection},
             ) as resolve,
             patch(
@@ -984,7 +843,7 @@ class SharedMutationServiceUnitTests(SimpleTestCase):
     def test_api_case_schema_shared_service_updates_schema(self):
         parameter = SimpleNamespace(
             id=2,
-            case_detailed=SimpleNamespace(case_id=3),
+            case_detailed=SimpleNamespace(release_id=5, release=SimpleNamespace(api_case_id=3)),
         )
         locked_parameter = SimpleNamespace(
             ass_schema=None,
@@ -1014,14 +873,14 @@ class SharedMutationServiceUnitTests(SimpleTestCase):
         ):
             result = ApiCaseScenarioSchemaService.generate(
                 2,
+                expected_update_time="token",
                 operator_id=4,
                 source="mcp",
             )
 
         self.assertEqual(result["scenario_id"], 2)
         self.assertEqual(locked_parameter.ass_schema["type"], "object")
-        self.assertEqual(locked_parameter.update_user_id, 4)
-        locked_parameter.save.assert_called_once()
+        locked_parameter.save.assert_called_once_with(update_fields=['ass_schema', 'update_time'])
 
     def test_user_environment_shared_service_validates_and_saves(self):
         user = SimpleNamespace(

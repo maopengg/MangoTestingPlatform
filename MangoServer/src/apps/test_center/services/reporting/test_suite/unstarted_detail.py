@@ -10,6 +10,16 @@ from src.apps.test_center.selectors.unstarted_detail import UnstartedDetailSelec
 
 class UnstartedDetailService:
     @staticmethod
+    def detach_finished_case_versions(case_id):
+        details = TestSuiteDetails.objects.filter(api_case_release__api_case_id=case_id)
+        ids = list(details.select_for_update().order_by('pk').values_list('pk', flat=True))
+        details = details.filter(pk__in=ids)
+        if details.filter(status__in=(TaskEnum.STAY_BEGIN.value, TaskEnum.PROCEED.value)).exists():
+            return False
+        details.update(api_case_release=None)
+        return True
+
+    @staticmethod
     def invalid(case_id, *, requires_publication):
         return (not ApiDispatchEligibilitySelector.case_exists(case_id)
                 or requires_publication and not ApiDispatchEligibilitySelector.has_publication(case_id))
@@ -45,7 +55,9 @@ class UnstartedDetailService:
                 return False
         elif detail.status != TaskEnum.STAY_BEGIN.value:
             return False
-        if (not cls.invalid(detail.case_id, requires_publication=cls.requires_publication(detail, suite))
+        retired_binding = (detail.api_case_release_id is not None and
+            ApiDispatchEligibilitySelector.release_status(detail.api_case_release_id) == ApiCaseReleaseStatusEnum.RETIRED.value)
+        if (not (retired_binding or cls.invalid(detail.case_id, requires_publication=cls.requires_publication(detail, suite)))
                 or UnstartedDetailSelector.has_execution_evidence(detail)):
             return False
         detail.delete()

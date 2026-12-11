@@ -211,6 +211,8 @@ class SqlExecutionAuditService:
                 elif stage == DatasourceAuditStageEnum.ES_SEARCH.value:
                     operation = {'operation': 'search', 'index': args[0] if args else kwargs.get('index'),
                                  'query': args[1] if len(args) > 1 else kwargs.get('query')}
+                elif stage == DatasourceAuditStageEnum.ES_REQUEST.value:
+                    operation = args[0] if args else kwargs.get('value', stage)
                 return SqlExecutionAuditService.call(
                     database, operation, lambda: method(cls, database, *args, **kwargs), stage=stage,
                 )

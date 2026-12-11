@@ -7,10 +7,12 @@ class ApiRevisionUnsupportedDependencyEnum(BaseEnum):
 
 
 class ApiCaseReleaseStatusEnum(BaseEnum):
+    DRAFT = 'draft', '编辑态'
+    FROZEN = 'frozen', '冻结配置'
     PREPUBLISHED = 'prepublished', '预发布'
     PUBLISHED = 'published', '已发布'
-    DEPRECATED = 'deprecated', '已取消发布'
-    RETIRED = 'retired', '已归档'
+    DEPRECATED = 'deprecated', '历史正式版'
+    RETIRED = 'retired', '已取消发布'
 
 
 class ApiCaseListResultStateEnum(BaseEnum):

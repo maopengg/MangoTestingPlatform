@@ -166,10 +166,12 @@ class DataSourceExecutionService:
             sql = cls.normalize_text_operation(operation_config, 'SQL语句')
             return not cls.is_sql_query(sql)
         if db_type == DataSourceTypeEnum.REDIS.value:
-            command = cls.normalize_text_operation(operation_config, 'Redis命令')
-            command_name = DataFactoryDatasourceQuery.redis_command_name(command)
+            command_name = DataFactoryDatasourceQuery.redis_command_name(operation_config)
             return command_name not in DataFactoryDatasourceQuery.REDIS_READ_COMMANDS
         if db_type == DataSourceTypeEnum.ELASTICSEARCH.value:
+            if isinstance(operation_config, dict) and 'method' in operation_config:
+                from src.apps.data_factory.services.datasource.elasticsearch_operation import ElasticsearchOperationService
+                return ElasticsearchOperationService.is_write(operation_config)
             cls.normalize_elasticsearch_config(operation_config)
             return False
         type_name = DataSourceTypeEnum.obj().get(db_type, db_type)
@@ -184,6 +186,15 @@ class DataSourceExecutionService:
             is_write: bool,
             parameters: dict | None = None,
     ) -> dict:
+        if isinstance(operation_config, dict):
+            from pydantic import ValidationError
+            from src.apps.data_factory.schemas.datasource_operation import SqlOperation
+            from src.apps.data_factory.exceptions import DATA_SOURCE_REQUEST_CONFIG_INVALID
+            try:
+                config = SqlOperation.model_validate(operation_config, strict=True)
+            except ValidationError as caught:
+                raise DataFactoryError(DATA_SOURCE_REQUEST_CONFIG_INVALID, value=('sql / parameters',)) from caught
+            operation_config, parameters = config.sql, config.parameters
         sql = cls.normalize_text_operation(operation_config, 'SQL语句')
         from src.apps.data_factory.services.governance.datasource_cost import DatasourceCostService
         DatasourceCostService.sql(sql)
@@ -242,6 +253,9 @@ class DataSourceExecutionService:
 
     @classmethod
     def execute_elasticsearch(cls, database, operation_config) -> dict:
+        if isinstance(operation_config, dict) and 'method' in operation_config:
+            from src.apps.data_factory.services.datasource.elasticsearch_operation import ElasticsearchOperationService
+            return ElasticsearchOperationService.execute(database, operation_config)
         config = cls.normalize_elasticsearch_config(operation_config)
         result = DataFactoryDatasourceQuery.query_elasticsearch(
             database,
@@ -257,6 +271,8 @@ class DataSourceExecutionService:
 
     @classmethod
     def normalize_text_operation(cls, value, name: str) -> str:
+        if isinstance(value, dict) and set(value).issubset({'sql', 'parameters'}) and 'sql' in value:
+            value = value['sql']
         if not isinstance(value, str) or not value.strip():
             raise DataFactoryError(DATA_SOURCE_OPERATION_INVALID, value=(name,))
         value = value.strip()
@@ -328,6 +344,8 @@ class DataSourceExecutionService:
                 redis_result = dict(zip(redis_result[::2], redis_result[1::2]))
             return cls.redis_result_record(key, redis_result)
         if db_type == DataSourceTypeEnum.ELASTICSEARCH.value:
+            if execution_result.get('request_format') is True:
+                return {key: execution_result.get('result')}
             rows = execution_result.get('rows') or []
             if not rows:
                 return None

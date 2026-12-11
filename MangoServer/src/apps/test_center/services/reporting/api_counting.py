@@ -10,6 +10,18 @@ class ApiReportCountingService:
     """单报告沿用创建时快照；首页汇总可按当前口径投影，不改写历史报告。"""
 
     @staticmethod
+    def execution_metadata(*, by_scenario, scene_count, point_ids):
+        point_ids = list(dict.fromkeys(point_ids))
+        return {
+            'api_count_by_scenario': by_scenario,
+            'api_scene_count': scene_count,
+            'api_counting_version': ApiCountingVersionEnum.TEST_POINTS.value,
+            'api_test_point_ids': point_ids,
+            'api_test_point_count': max(len(point_ids), 1),
+            'api_test_point_fallback': not point_ids,
+        }
+
+    @staticmethod
     def metadata(detail):
         summary = detail.get('summary_data') if isinstance(detail, dict) else getattr(detail, 'summary_data', None)
         meta = summary.get('meta') if isinstance(summary, dict) else None

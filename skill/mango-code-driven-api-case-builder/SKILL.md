@@ -275,7 +275,7 @@ ApiInfo 是接口定义与归属模块的唯一来源。覆盖接口 payload 只
 }
 ```
 
-语义未变且已有 ApiCase 时，保持载荷，设 `current_status=completed` 和已核实最近 `execution_result`，在与 `source_key`、`payload` 同级添加 `api_case_id`、`api_case_revision_id`。绑定 ID 不进 payload，不为重扫上传成功而降级已绑定 Case。
+语义未变且已有 ApiCase 时，保持载荷，设 `current_status=completed` 和已核实最近 `execution_result`，在与 `source_key`、`payload` 同级添加 `api_case_id`、`api_case_release_id`。版本 ID 从该 Case 实际可绑定的版本回读，不使用旧 `api_case_revision_id`。绑定 ID 不进 payload，不为重扫上传成功而降级已绑定 Case。
 
 ### 从测试角度描述 Case
 
@@ -325,7 +325,7 @@ ApiInfo 是接口定义与归属模块的唯一来源。覆盖接口 payload 只
 5. 对比权威与代码，按边界先排禁止的配置写及其前后置；保留接口/证据，台账场景为 `deferred/not_applicable`、无新绑定并写理由，不为完成率造可执行 Case。合格行为推独立可控可观察场景，稳定键去重；`test_scenario` 普通语言测什么，`core_assertion` 可证伪结果，执行名称、标签和分支断言变更检查。
 6. 先职责再可行性，遵循边界。工厂可表达前置仍 HTTP，缺实体/模板是工厂实施工作，不证明集成。
 7. 确定当前接口的场景数量后，创建单接口扫描：`scope_type=interface`、当前 `target_interface_id`、`expected_interface_count=1`。增量使用该范围最近生效的基线。
-8. 中断恢复先读已接收接口/Case 键；先接口再引用本扫描快照的 Case，每批最多100。已有绑定保留在项级 `api_case_id`、`api_case_revision_id`；仅新实施在终结后用绑定工具。Info 精确唯一复用，模块覆盖上传不创建 Info。
+8. 中断恢复先读已接收接口/Case 键；先接口再引用本扫描快照的 Case，每批最多100。已有绑定保留在项级 `api_case_id`、`api_case_release_id`；仅新实施在终结后用绑定工具。Info 精确唯一复用，模块覆盖上传不创建 Info。
 9. 终态前验证数量、身份、路径、拓扑、普通语言必填场景、标签、占位。`valid=true` 且零 Gap 才 `update_module_coverage_scan(status=completed)`；`valid_with_gaps=true` 才 `status=completed_with_gaps`，仅关闭审计不生效。占位、仅编号、泛述或仅实现描述两种终态都不允许。
 10. 回读扫描、当前接口、历史、结构差异、接口 Case、详情/历史/差异、高亮、绑定和范围指标。新增量/全量修不符；仅全量可移除缺失项，移除不删绑定 Info/Case。
 11. 需真实自动化时，仅将已证且不含禁写的场景/逐标签依据交 API Case Skill，带六项允许、四项禁选标签限制、配置禁写和 Case 预发布上限，并明确 API Info 验证后有权限可直接发布。下游重审完整树并遵守本流程标签限制，负责获准修改、执行、诊断、清理、预发布；Case 无论正式权限均停预发布，无支持/权限保留验证草稿，记实际状态继续独立 Case，不重复确认。

@@ -7,7 +7,7 @@ from genson import SchemaBuilder
 from pydantic import StrictBool
 
 from src.apps.auto_api.selectors.querysets import ApiQuerySelector
-from src.apps.auto_api.services.api_case.mutation import ApiCaseAggregateMutationService
+from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
 from src.apps.auto_api.services.api_case.mutation_io import ApiCaseParameterMutationService
 from src.apps.auto_api.services.api_case.schema import ApiCaseScenarioSchemaService
 from src.apps.auto_api.services.api_case.parameter_validation import ApiCaseParameterValidationService
@@ -42,6 +42,7 @@ def register_scenario_tools(mcp):
             step_id: int,
             name: str,
             is_test_point: StrictBool,
+            expected_update_time: str,
             error_retry: int | None = None,
             retry_interval: int | None = None,
             allow_failure: bool = False,
@@ -99,7 +100,8 @@ def register_scenario_tools(mcp):
         if sql_error:
             return fail(sql_error, "DATASOURCE_ALIAS_REQUIRED")
         step = ApiQuerySelector.api_case_detailed().get(id=step_id)
-        confirm_error = _require_published_api_case_modify_confirmation(step.case_id, preview_token, confirm_text)
+        confirm_error = _require_published_api_case_modify_confirmation(
+            step.release.api_case_id, preview_token, confirm_text)
         if confirm_error:
             return confirm_error
         payload = {
@@ -128,23 +130,19 @@ def register_scenario_tools(mcp):
             "posterior_func": posterior_func,
         }
         payload = _normalize_scenario_payload(payload)
-        data_obj = ApiCaseAggregateMutationService.mutate(
-            step.case_id,
-            action="create_parameter",
-            operation=lambda _: ApiCaseParameterMutationService.create(
-                mcp_with_update_user(payload),
-                record_config=False,
-                source="mcp",
-            ),
+        data_obj = ApiCaseParameterMutationService.create(
+            mcp_with_update_user(payload), expected_update_time=expected_update_time,
             operator_id=mcp_current_user_id(),
             source="mcp",
         )
-        return ok({"scenario_id": data_obj["id"], **data_obj}, "场景参数创建成功")
+        return ok({**ApiCaseVersionSelector.identity(step.release_id),
+                   "scenario_id": data_obj["id"], **data_obj}, "场景参数创建成功")
 
     @mcp.tool()
     def update_api_case_scenario(
             scenario_id: int,
             fields: dict,
+            expected_update_time: str,
             preview_token: str | None = None,
             confirm_text: str | None = None,
     ) -> dict:
@@ -153,7 +151,7 @@ def register_scenario_tools(mcp):
         随机测试数据通过 list_test_data_methods 查询、evaluate_test_data_expression 试算；多处复用时在 Case front_custom 生成一次，场景引用同一缓存变量。
 
         字段格式见 get_api_case_schema.api_case_scenario_fields。fields.headers 非空时会覆盖 API case 的 front_headers。
-        fields.is_test_point：独立业务验证 true，准备/辅助查询/清理 false；修改该字段必须传布尔值，不接受 null；省略保留原值。历史 null 兼容只用于读取，不用于新的 MCP 写入。
+        fields.is_test_point 必须显式传布尔值：独立业务验证 true，准备/辅助查询/清理 false；不接受 null。
         默认开启的请求头无需重复勾选；headers=[] 时使用 Case front_headers，两者都为空时编辑态自动使用产品默认开启项；任何显式选择均不合并上层请求头。
         修改仅作用于编辑态，固定 Case 修订仍使用冻结的请求头快照，其中变量在运行时替换。
         fields.protocol_expectation 可保存协议断言 JSON：inherit_system=true 跟随系统，false 时 checks 仅使用所选检查项，不叠加默认项；详见 schema。普通名称/重试修改不要传此字段，以保留已有协议配置。
@@ -178,28 +176,22 @@ def register_scenario_tools(mcp):
             return fail(sql_error, "DATASOURCE_ALIAS_REQUIRED")
         payload = {"id": scenario_id, **fields}
         payload = _normalize_scenario_payload(payload)
-        ApiCaseParameterValidationService.require_test_point_selection(fields, required=False)
+        ApiCaseParameterValidationService.require_test_point_selection(fields)
         scenario = ApiQuerySelector.api_case_detailed_parameter().select_related("case_detailed").get(id=scenario_id)
         confirm_error = _require_published_api_case_modify_confirmation(
-            scenario.case_detailed.case_id,
+            scenario.case_detailed.release.api_case_id,
             preview_token,
             confirm_text,
         )
         if confirm_error:
             return confirm_error
-        data_obj = ApiCaseAggregateMutationService.mutate(
-            scenario.case_detailed.case_id,
-            action="update_parameter",
-            operation=lambda _: ApiCaseParameterMutationService.update(
-                scenario_id,
-                mcp_with_update_user(payload),
-                record_config=False,
-                source="mcp",
-            ),
+        data_obj = ApiCaseParameterMutationService.update(
+            scenario_id, mcp_with_update_user(payload), expected_update_time=expected_update_time,
             operator_id=mcp_current_user_id(),
             source="mcp",
         )
-        return ok({"scenario_id": data_obj["id"], **data_obj}, "场景参数更新成功")
+        return ok({**ApiCaseVersionSelector.identity(scenario.case_detailed.release_id),
+                   "scenario_id": data_obj["id"], **data_obj}, "场景参数更新成功")
 
     @mcp.tool()
     def generate_api_case_scenario_assertions(
@@ -287,13 +279,14 @@ def register_scenario_tools(mcp):
     @mcp.tool()
     def auto_generate_api_case_scenario_schema(
             scenario_id: int,
+            expected_update_time: str,
             preview_token: str | None = None,
             confirm_text: str | None = None,
     ) -> dict:
         """根据场景最近一次响应 JSON 生成 schema 断言并保存。已发布 Case 必须先预览确认。"""
         parameter = ApiQuerySelector.api_case_detailed_parameter().select_related("case_detailed").get(id=scenario_id)
         confirm_error = _require_published_api_case_modify_confirmation(
-            parameter.case_detailed.case_id,
+            parameter.case_detailed.release.api_case_id,
             preview_token,
             confirm_text,
         )
@@ -301,7 +294,9 @@ def register_scenario_tools(mcp):
             return confirm_error
         result = ApiCaseScenarioSchemaService.generate(
             scenario_id,
+            expected_update_time=expected_update_time,
             operator_id=mcp_current_user_id(),
             source="mcp",
         )
-        return ok(result, "schema 断言生成成功")
+        return ok({**result, **ApiCaseVersionSelector.identity(parameter.case_detailed.release_id)},
+                  "schema 断言生成成功")

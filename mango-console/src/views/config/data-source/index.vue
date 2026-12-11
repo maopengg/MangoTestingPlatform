@@ -40,11 +40,11 @@ import { reportLoadError } from '@/utils/request/load-error'
     enumRequest = 0
   let confirmation: ReturnType<typeof Modal.confirm> | null = null
   const deletingIds = new Set<number>()
-  const scope = useSourceScope(reset, resume)
-  function reset() {
+  const scope = useSourceScope(reset, resume, () => reset(false))
+  function reset(clear = true) {
     ++listRequest
     ++enumRequest
-    sources.value = []
+    if (clear) sources.value = []
     loading.value = false
     optionsLoading.value = false
     loadFailed.value = false
@@ -133,7 +133,7 @@ import { reportLoadError } from '@/utils/request/load-error'
       title: '删除数据库配置',
       content: `确认删除数据库配置「${sourceDisplayLabel(
         record
-      )}」？已被逻辑数据库绑定时不允许删除。`,
+      )}」？请先解除所有环境绑定。已清理或无需清理的关联执行明细会同时删除。`,
       cancelText: '取消',
       okText: '删除',
       okButtonProps: { status: 'danger' },

@@ -36,17 +36,10 @@ class ExecutionStatusProjectionTests(SimpleTestCase):
         return SimpleNamespace(**values)
 
     @patch.object(ExecutionStatusProjectionService, "_has_newer_task", return_value=False)
-    @patch(
-        "src.apps.auto_api.services.execution.cases.run_status."
-        "ApiCaseRunStatusService.project_status"
-    )
-    def test_api_case_projects_result_status(self, project_status, _has_newer_task):
-        project_status.return_value = 2
-
+    def test_api_case_does_not_project_result_into_configuration(self, _has_newer_task):
         updated = ExecutionStatusProjectionService.project(self.task())
 
-        self.assertEqual(updated, 2)
-        project_status.assert_called_once_with(20, TaskEnum.WARNING.value)
+        self.assertEqual(updated, 0)
 
     @patch.object(ExecutionStatusProjectionService, "_has_newer_task", return_value=True)
     def test_older_task_never_overwrites_newer_execution(self, _has_newer_task):
@@ -83,11 +76,7 @@ class ExecutionStatusProjectionTests(SimpleTestCase):
 
         project.assert_called_once_with(task, force_failure=True)
 
-    @patch(
-        "src.apps.auto_api.services.execution.cases.run_status."
-        "ApiCaseRunStatusService.project_status"
-    )
-    def test_api_completion_projects_immediately(self, project_status):
+    def test_api_completion_does_not_write_configuration_status(self):
         task = self.task(
             task_type="api_execution",
             result_data={"status": TaskEnum.SUCCESS.value},
@@ -99,7 +88,6 @@ class ExecutionStatusProjectionTests(SimpleTestCase):
             success=True,
         )
 
-        project_status.assert_called_once_with(20, TaskEnum.SUCCESS.value)
 
     @patch.object(ExecutionStatusProjectionService, "project", return_value=1)
     @patch.object(ExecutionStatusProjectionService, "_latest_tasks")

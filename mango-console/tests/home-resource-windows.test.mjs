@@ -67,11 +67,11 @@ test('MCP 身份改变后不把迟到复制失败回退成旧凭据写入，停�
   q.activate(); assert.equal(reads.length, 2); q.dispose(); reads[1].resolve(keyResponse('example-unmounted')); await flush(); assert.equal(q.apiKey.value, '')
 })
 
-test('Skill 初始可见时加载，关闭/重开重置检索与选中；旧 nextTick 不结束新窗口加载', async () => {
+test('Skill 初始可见时加载，关闭后保留检索；旧 nextTick 不结束新窗口加载', async () => {
   const p = resourcePanel('SkillCenterDrawer', { props: { visible: true } }); assert.equal(p.loading.value, true); await flush()
   assert.equal(p.skills.value.length, 1); assert.equal(p.detail.value.key, 'example'); assert.equal(p.detailLoading.value, false)
   p.keyword.value = 'EXAMPLE'; assert.equal(p.filteredSkills.value.length, 1)
-  p.props.visible = false; assert.equal(p.selectedKey.value, null); assert.equal(p.keyword.value, '')
+  p.props.visible = false; assert.equal(p.selectedKey.value, null); assert.equal(p.keyword.value, 'EXAMPLE')
   p.props.visible = true; p.props.visible = false; p.props.visible = true; await flush()
   assert.equal(p.detail.value.key, 'example'); assert.equal(p.loading.value, false); assert.equal(p.detailLoading.value, false); p.dispose()
 })

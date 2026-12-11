@@ -4,10 +4,10 @@ from django.test import TestCase
 from src.apps.auto_api.api.serializers.module_coverage_case import ModuleCoverageCaseSerializer
 from src.apps.auto_api.api.serializers.module_coverage_interface import ModuleCoverageInterfaceSnapshotSerializer
 from src.apps.auto_api.exceptions import AutoApiError
-from src.apps.auto_api.models import ApiInfo, ApiInfoHttpConfig, ApiInfoRevision, ApiInfoRelease, ModuleCoverageCase, ModuleCoverageInterfaceSnapshot
+from src.apps.auto_api.models import ApiInfo, ApiInfoHttpConfig, ApiInfoRelease, ModuleCoverageCase, ModuleCoverageInterfaceSnapshot
 from src.apps.auto_api.selectors.querysets import ApiQuerySelector
 from src.apps.auto_api.services.api_info.runtime import ApiInfoRuntimeService
-from src.apps.auto_api.services.api_info.version import ApiInfoRevisionService
+from src.apps.auto_api.services.api_info.version import ApiInfoVersionService
 from src.apps.auto_api.services.coverage.module_coverage import ModuleCoverageService as Service
 from src.apps.auto_api.tests.test_module_coverage import valid_interface_payload, valid_payload
 from src.apps.test_center.models import Project, ProjectProduct, ProductModule
@@ -28,8 +28,8 @@ class CoverageApiInfoLifecycleTests(TestCase):
                                      name=name, url='/records', protocol_type='http')
         ApiInfoHttpConfig.objects.create(api_info=api, url='/records', method=1, body_type='json')
         payload = ApiInfoRuntimeService.capture_revision_payload(api)
-        revision = ApiInfoRevision.objects.create(api_info=api, revision_no=1, payload=payload,
-                                                   checksum=ApiInfoRevisionService.checksum(payload))
+        revision = ApiInfoRelease.objects.create(api_info=api, revision_no=1, payload=payload,
+                                                   checksum=ApiInfoVersionService.checksum(payload))
         return api, revision
 
     def scan(self, key, inventory=False, cases=0):
@@ -75,14 +75,14 @@ class CoverageApiInfoLifecycleTests(TestCase):
 
     def test_unpublished_asset_without_any_revision_supports_full_scan(self):
         self.revision.delete()
-        self.assertFalse(ApiInfoRevision.objects.exists())
+        self.assertFalse(ApiInfoRelease.objects.exists())
         scan = self.scan('identity-only', cases=1)
         Service.upload_interfaces(scan.id, [self.item()])
         Service.upload_cases(scan.id, [{'source_key': 'identity-scenario', 'payload': valid_payload()}])
         self.assertTrue(Service.validation(scan)['valid'])
         Service.complete_scan(scan.id)
         self.assertEqual(ModuleCoverageInterfaceSnapshot.objects.get().api_info_id, self.api.id)
-        self.assertFalse(ApiInfoRevision.objects.exists())
+        self.assertFalse(ApiInfoRelease.objects.exists())
         self.assertFalse(ApiInfoRelease.objects.exists())
 
     def test_identity_definition_and_search_follow_api_info_editing_changes(self):
@@ -101,14 +101,14 @@ class CoverageApiInfoLifecycleTests(TestCase):
         other_api, other_revision = self.asset('另一个接口')
         scan = self.scan('mismatch', inventory=True)
         item = self.item(True)
-        item['payload']['api_info_revision_id'] = other_revision.id
+        item['payload']['api_info_release_id'] = other_revision.id
         with self.assertRaises(AutoApiError):
             Service.upload_interfaces(scan.id, [item])
         self.assertFalse(scan.interface_snapshots.exists())
         other_product = ProjectProduct.objects.create(project=self.product.project, name='另一产品')
         other_api.project_product = other_product
         other_api.save(update_fields=['project_product'])
-        item['payload'].pop('api_info_revision_id')
+        item['payload'].pop('api_info_release_id')
         item['payload'].update(api_info_id=other_api.id)
         with self.assertRaises(AutoApiError):
             Service.upload_interfaces(scan.id, [item])

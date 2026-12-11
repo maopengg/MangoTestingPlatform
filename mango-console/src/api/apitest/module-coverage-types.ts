@@ -115,7 +115,7 @@ export interface CoverageCaseSnapshot extends CoverageSnapshotBase {
   coverage_case: number
   interface_snapshot: number | null
   api_case: number | null
-  api_case_revision: number | null
+  api_case_release: number | null
   payload: JsonObject
   message: string | null
 }
@@ -173,7 +173,7 @@ export interface CoverageCaseRecord extends CoverageCaseResult {
   source_key_hash: string
   interface_source_key: string
   interface_source_key_hash: string
-  api_case_revision: number | null
+  api_case_release: number | null
   first_seen_scan: number
   last_seen_scan: number
   last_reviewed_scan: number | null

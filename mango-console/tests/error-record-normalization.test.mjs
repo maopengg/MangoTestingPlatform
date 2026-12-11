@@ -88,6 +88,54 @@ test('copy failure recovers and log fallback waits for real clipboard result',as
   await h.openLog('service="example"');assert.equal(h.messages.at(-1)[0],'error');assert.equal(h.copying.value,false)
   await h.openLog('service="example"');assert.deepEqual(h.messages.at(-1),['success','日志查询条件已复制'])
 })
+test('HTTP without the Clipboard API copies the traceback through the shared fallback', async t => {
+  const h = setup({ noClipboard: true })
+  t.after(h.close)
+  h.mount()
+  await flush()
+
+  const previousHTMLElement = Object.getOwnPropertyDescriptor(globalThis, 'HTMLElement')
+  class ClipboardElement {
+    focus() { focused = this }
+  }
+  Object.defineProperty(globalThis, 'HTMLElement', { configurable: true, value: ClipboardElement })
+  t.after(() => {
+    if (previousHTMLElement) Object.defineProperty(globalThis, 'HTMLElement', previousHTMLElement)
+    else delete globalThis.HTMLElement
+  })
+
+  const button = new ClipboardElement()
+  button.isConnected = true
+  let focused = button
+  let selected
+  let appended
+  const field = {
+    value: '',
+    setAttribute() {},
+    select() { selected = this },
+    remove() { appended = undefined },
+  }
+  window.location.origin = 'http://example.com'
+  Object.assign(document, {
+    activeElement: button,
+    createElement: () => field,
+    body: { appendChild(element) { appended = element; focused = element } },
+    execCommand(command) {
+      assert.equal(command, 'copy')
+      assert.equal(appended, selected)
+      h.copies.push(selected.value)
+      return true
+    },
+  })
+
+  h.openDetail(h.rows.value[0])
+  await h.copyText(h.detail.record.traceback, '异常堆栈')
+  assert.deepEqual(h.copies, ['Line 1\nLine 2'])
+  assert.deepEqual(h.messages.at(-1), ['success', '异常堆栈已复制'])
+  assert.equal(appended, undefined)
+  assert.equal(field.value, '')
+  assert.equal(focused, button)
+})
 test('missing clipboard reports failure; closing panel clears the selected snapshot',async t=>{
   const h=setup({noClipboard:true});t.after(h.close);h.mount();await flush();h.openDetail(h.rows.value[0]);await h.copyErrorDetail();assert.equal(h.messages.at(-1)[0],'error')
   h.detail.visible=false;await flush();assert.equal(h.detail.record,null)

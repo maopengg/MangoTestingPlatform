@@ -5,6 +5,28 @@ from src.apps.user.services.authorization.permission import PermissionMenuServic
 
 class ExecutionResultAccessSelector:
     @staticmethod
+    def has_api_info_version_evidence(api_info_id, release_id):
+        return ExecutionResultAccessSelector.has_version_evidence('api_info', api_info_id, release_id)
+
+    @staticmethod
+    def has_api_case_version_evidence(case_id, release_id):
+        from src.apps.test_center.enums import TestCaseTypeEnum
+        from src.apps.test_center.models import TestSuiteDetails
+
+        return ExecutionResultAccessSelector.has_version_evidence('api_case', case_id, release_id) or (
+            TestSuiteDetails.objects.filter(type=TestCaseTypeEnum.API.value, case_id=case_id,
+                summary_data__legacy_api_version__release_id__in=(release_id, str(release_id))).exists()
+        )
+
+    @staticmethod
+    def has_version_evidence(target_type, target_id, release_id):
+        from src.apps.test_center.models import ExecutionResult
+        return ExecutionResult.objects.filter(target_type=target_type, target_id=target_id).filter(
+            Q(release_id=release_id) |
+            Q(source_snapshot__legacy_api_version__release_id__in=(release_id, str(release_id)))
+        ).exists()
+
+    @staticmethod
     def search_targets(product_ids=None):
         from src.apps.auto_api.selectors.querysets import ApiQuerySelector
         from src.apps.auto_ui.selectors.querysets import UiQuerySelector
@@ -72,6 +94,20 @@ class ExecutionResultAccessSelector:
         return ExecutionResult.objects.filter(trace_id=trace.trace_id, target_type='api_case',
             target_id=trace.case_id, test_env=trace.test_env, trigger_user_id=trace.user_id,
         ).order_by('-id').first()
+
+    @classmethod
+    def archived_api_resource_evidence(cls, trace):
+        results = cls.api_trace_results()
+        if not trace.test_suite_id or not trace.test_suite_detail_id:
+            return results.none()
+        return results.filter(
+            target_id=trace.case_id, test_env=trace.test_env, test_suite_id=trace.test_suite_id,
+            test_suite_detail_id=trace.test_suite_detail_id, result_cleaned=False,
+        ).filter(
+            Q(trace_id__isnull=True) | Q(trace_id='') | Q(trace_id=trace.trace_id),
+        ).filter(
+            Q(trigger_user_id__isnull=True) | Q(trigger_user_id=trace.user_id),
+        ).order_by('-id')
 
     @staticmethod
     def exact_api_trace_result(trace):

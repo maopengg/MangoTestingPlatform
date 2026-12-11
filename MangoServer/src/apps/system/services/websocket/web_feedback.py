@@ -24,12 +24,15 @@ class WebFeedbackService:
         revision = int(row['update_time'].timestamp() * 1000)
         task_id = str(row['id'])
         name = row.get('display_name')
+        task_label = WebFeedbackPolicy.task_label(row['task_type'])
         title = (WebFeedbackService.safe_text(name.strip(), 120) if isinstance(name, str) and name.strip()
-                 else WebFeedbackPolicy.task_label(row['task_type']))
+                 else task_label)
         return WebFeedbackEvent(event_id=f'active:{task_id}:{revision}', recipient_id=str(recipient_id),
                                 kind=Kind.TASK_PROGRESS, level=WebFeedbackPolicy.level_for(Kind.TASK_PROGRESS), resource_key=f'task:{task_id}',
                                 revision=revision, title=title, summary='活动任务状态同步',
                                 status=row['status'], task_id=task_id, task_type=row['task_type'],
+                                task_name=WebFeedbackService.safe_text(row.get('task_name'), 128),
+                                task_type_label=task_label,
                                 business_type=row['business_type'],
                                 business_id=str(row['business_id']) if row['business_id'] is not None else None)
 
@@ -48,10 +51,16 @@ class WebFeedbackService:
         try:
             event = cls.build(payload, recipient_id, actuator_origin=actuator_origin,
                               connection_state=connection_state)
-            if not actuator_origin and connection_state is None:
-                key = (NotificationTopicEnum.TASK_RESULT.value if event.kind == Kind.TASK_RESULT else subscription_key)
-                if key in NotificationCatalog.configurable_keys():
-                    event.subscription_key = key
+            if connection_state is not None:
+                event.subscription_key = NotificationTopicEnum.REQUIRED.value
+            elif actuator_origin:
+                event.subscription_key = NotificationTopicEnum.EXECUTOR_DEFAULT.value
+            elif event.kind == Kind.TASK_RESULT:
+                event.subscription_key = NotificationTopicEnum.TASK_RESULT.value
+            elif subscription_key in NotificationCatalog.configurable_keys():
+                event.subscription_key = subscription_key
+            else:
+                event.subscription_key = NotificationTopicEnum.REQUIRED.value
             result['feedback'] = event.model_dump(mode='json')
             result['level'] = event.level.value
         except Exception:

@@ -21,7 +21,7 @@
               {{ formatCaseResultTime(item.started_at) }}
             </span>
           </div>
-          <span v-if="!items.length" class="mango-case-version-results__hint">暂无可查看的版本</span>
+          <span v-if="!items.length" class="mango-case-version-results__hint">暂无执行结果</span>
         </template>
       </div>
     </template>
@@ -62,7 +62,7 @@
     try {
       const response = await getApiCaseVersionResults(caseId)
       if (current !== requestId || !visible.value) return
-      items.value = response.data || []
+      items.value = (response.data ?? []).filter(item => item.status != null && item.status !== 2)
     } catch (error) {
       if (current !== requestId || !visible.value) return
       failed.value = true
@@ -83,7 +83,6 @@
     return enumStore.task_status[item.status]?.label || '—'
   }
   function environmentLabel(item: ApiCaseVersionResult) {
-    if (item.status == null) return '—'
     if (item.test_env == null) return '环境未记录'
     return enumStore.environment_type.find(option => String(option.value) === String(item.test_env))?.label
       || `环境 #${item.test_env}`
@@ -102,6 +101,9 @@
     max-width: min(720px, calc(100vw - 32px));
     max-height: min(480px, calc(100vh - 64px));
     overflow-y: auto;
+  }
+  .mango-case-version-results :deep(.arco-spin-tip) {
+    font-size: var(--m-font-caption);
   }
   .mango-case-version-results__row {
     display: grid;

@@ -171,12 +171,7 @@ def _case_summary(detail: TasksDetails) -> dict:
         "case_people_id": getattr(case, "case_people_id", None),
         "case_people_name": case_people.name if case_people else None,
         "version_policy": (
-            ApiCaseTaskBindingService.VERSION_STATUS_PUBLISHED
-            if detail.type == TestCaseTypeEnum.API.value
-            else None
-        ),
-        "api_case_revision_id": (
-            detail.api_case_revision_id
+            detail.version_policy
             if detail.type == TestCaseTypeEnum.API.value
             else None
         ),

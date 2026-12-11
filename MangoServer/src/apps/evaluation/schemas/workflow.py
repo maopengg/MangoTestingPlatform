@@ -57,7 +57,7 @@ class EvaluationWorkflowBinding(StrictSchema):
     resource: str = Field(min_length=1, max_length=64)
     project_product_id: int = Field(gt=0)
     ref_id: int = Field(gt=0)
-    revision_id: int | None = Field(default=None, gt=0)
+    release_id: int | None = Field(default=None, gt=0)
     content_hash: str = ""
     target_ref_id: int | None = Field(default=None, gt=0)
 

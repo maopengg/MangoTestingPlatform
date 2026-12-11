@@ -1,112 +1,54 @@
-from types import SimpleNamespace
-from unittest.mock import MagicMock, call, patch
-
 from django.test import SimpleTestCase
 
-from src.apps.auto_api.models import ApiCaseRevision
-from src.apps.auto_api.selectors.querysets import ApiQuerySelector
-from src.apps.auto_api.services.api_case.version import ApiCaseRevisionService
-from src.apps.auto_api.services.api_info.version import ApiInfoRevisionService
+from src.apps.auto_api.models import ApiCaseDetailed, ApiCaseRelease, ApiInfo, ApiInfoRelease
+from src.apps.auto_api.services.api_case.version import ApiCaseVersionService as Service
+from src.apps.auto_api.tests import test_case_publication_lifecycle as fixtures
 
 
 class ApiInfoHistoryReferenceTests(SimpleTestCase):
-    @staticmethod
-    def configure_scan(manager, revisions):
-        manager.order_by.return_value.values_list.return_value.first.return_value = (
-            max((item.id for item in revisions), default=None)
-        )
-        queryset = manager.only.return_value.order_by.return_value
-        queryset.page_limits = []
+    restore_connection = fixtures.ApiCasePublicationLifecycleTests.restore_connection
+    setUp = fixtures.ApiCasePublicationLifecycleTests.setUp
 
-        def filtered(**conditions):
-            page = MagicMock()
+    def bind(self, info, version, revision=None):
+        return ApiCaseDetailed.objects.create(release=version, api_info=info,
+                                              api_info_release=revision, case_sort=1)
 
-            def sliced(limit):
-                queryset.page_limits.append(limit)
-                return [
-                    item for item in sorted(revisions, key=lambda item: item.id)
-                    if conditions['id__gt'] < item.id <= conditions['id__lte']
-                ][limit]
+    def test_history_lookup_excludes_draft_and_never_scans_json(self):
+        info = ApiInfo.objects.create(project_product=self.product, module=self.case.module, name='接口')
+        self.bind(info, self.draft)
+        self.assertEqual(Service.find_api_info_history_references(info.id), [])
+        self.bind(info, self.release)
+        refs = Service.find_api_info_history_references(info.id)
+        self.assertEqual([row['release_id'] for row in refs], [self.release.id])
+        self.assertTrue(all('payload' not in row for row in refs))
 
-            page.__getitem__.side_effect = sliced
-            return page
+    def test_history_lookup_filters_exact_interface_revision(self):
+        info = ApiInfo.objects.create(project_product=self.product, module=self.case.module, name='接口')
+        revisions = [ApiInfoRelease.objects.create(api_info=info, version_no=n, url='/example', status='deprecated')
+                     for n in (1, 2)]
+        for revision in revisions:
+            self.bind(info, self.release, revision)
+        refs = Service.find_api_info_history_references(info.id, api_info_release_id=revisions[1].id)
+        self.assertEqual(len(refs), 1)
+        self.assertEqual(refs[0]['api_info_release_id'], revisions[1].id)
 
-        queryset.filter.side_effect = filtered
-        return queryset
+    def test_interface_reference_past_previous_scan_batch_limit_is_not_missed(self):
+        info = ApiInfo.objects.create(project_product=self.product, module=self.case.module, name='接口')
+        ApiCaseDetailed.objects.bulk_create([ApiCaseDetailed(release=self.release, api_info=info, case_sort=n)
+                                            for n in range(205)])
+        self.assertEqual(len(Service.find_api_info_history_references(info.id)), 205)
 
-    @staticmethod
-    def revision(identifier, revision_no, payload):
-        return SimpleNamespace(id=identifier, api_case_id=identifier + 100, revision_no=revision_no, payload=payload)
+    def test_interface_deletion_is_blocked_by_draft_or_historical_bindings(self):
+        info = ApiInfo.objects.create(project_product=self.product, module=self.case.module, name='接口')
+        self.assertTrue(Service.inspect_api_info_delete_dependencies(info.id)['can_delete'])
+        step = self.bind(info, self.draft)
+        self.assertFalse(Service.inspect_api_info_delete_dependencies(info.id)['can_delete'])
+        step.delete()
+        self.bind(info, self.release)
+        self.assertFalse(Service.inspect_api_info_delete_dependencies(info.id)['can_delete'])
 
-    def test_primary_key_batches_are_bounded_and_handle_id_gaps(self):
-        revisions = [self.revision(identifier, 10 - identifier, {}) for identifier in (2, 5, 9)]
-        with patch.object(ApiCaseRevision, 'objects') as manager:
-            queryset = self.configure_scan(manager, revisions)
-            result = list(ApiQuerySelector.iter_api_case_revision_payloads(batch_size=2))
-
-        self.assertEqual([item.id for item in result], [2, 5, 9])
-        manager.order_by.assert_called_once_with('-id')
-        manager.only.assert_called_once_with('id', 'api_case_id', 'revision_no', 'payload')
-        manager.only.return_value.order_by.assert_called_once_with('id')
-        self.assertEqual(queryset.filter.call_args_list, [
-            call(id__gt=0, id__lte=9), call(id__gt=5, id__lte=9),
-        ])
-        self.assertEqual(queryset.page_limits, [slice(None, 2), slice(None, 2)])
-
-    def test_scan_has_a_fixed_upper_bound_when_new_revisions_are_created(self):
-        revisions = [self.revision(2, 1, {})]
-        with patch.object(ApiCaseRevision, 'objects') as manager:
-            queryset = self.configure_scan(manager, revisions)
-            revisions.append(self.revision(5, 2, {}))
-
-            result = list(ApiQuerySelector.iter_api_case_revision_payloads())
-
-        self.assertEqual([item.id for item in result], [2])
-        queryset.filter.assert_called_once_with(id__gt=0, id__lte=2)
-
-    def test_empty_table_does_not_read_payloads(self):
-        with patch.object(ApiCaseRevision, 'objects') as manager:
-            self.configure_scan(manager, [])
-            self.assertEqual(list(ApiQuerySelector.iter_api_case_revision_payloads()), [])
-            manager.only.assert_not_called()
-
-    def test_legacy_blocker_in_later_batch_is_not_missed(self):
-        revisions = [self.revision(index, 1, {}) for index in range(1, 201)]
-        revisions.append(self.revision(205, 3, {
-            'steps': [{'logical_id': 'legacy-step', 'api_info': 7, 'api_info_revision_id': 10}],
-        }))
-        with patch.object(ApiCaseRevision, 'objects') as manager:
-            queryset = self.configure_scan(manager, revisions)
-            result = ApiCaseRevisionService.find_api_info_history_references(7)
-
-        self.assertEqual([item['case_revision_id'] for item in result['legacy']], [205])
-        self.assertEqual(result['self_contained'], [])
-        self.assertEqual(queryset.filter.call_args_list, [
-            call(id__gt=0, id__lte=205), call(id__gt=200, id__lte=205),
-        ])
-
-    def test_snapshot_classification_revision_filter_and_result_order_are_preserved(self):
-        revisions = [
-            self.revision(2, 1, {'api_case_detailed': [{
-                'logical_id': 'snapshot-step', 'api_info_id': 7, 'api_info_revision_id': 10,
-                'api_info_snapshot': {'id': 7, 'revision_id': 10, 'payload': {}},
-            }]}),
-            self.revision(4, 3, {'steps': [{
-                'logical_id': 'legacy-step', 'api_info_id': 7, 'api_info_revision_id': 10,
-            }]}),
-            self.revision(8, 2, {'api_case_detailed': [{
-                'logical_id': 'no-snapshot-step', 'api_info_id': 7, 'api_info_revision_id': 11,
-            }]}),
-            self.revision(9, 7, {'api_case_detailed': [{
-                'logical_id': 'unrelated-step', 'api_info_id': 99, 'api_info_revision_id': 10,
-            }]}),
-        ]
-        with patch.object(ApiCaseRevision, 'objects') as manager, \
-                patch.object(ApiInfoRevisionService, 'verify_snapshot_payload'):
-            self.configure_scan(manager, revisions)
-            result = ApiCaseRevisionService.find_api_info_history_references(7)
-            filtered = ApiCaseRevisionService.find_api_info_history_references(7, api_info_revision_id=10)
-
-        self.assertEqual([item['case_revision_id'] for item in result['self_contained']], [2])
-        self.assertEqual([item['case_revision_id'] for item in result['legacy']], [4, 8])
-        self.assertEqual([item['case_revision_id'] for item in filtered['legacy']], [4])
+    def test_other_interface_bindings_do_not_block_this_interface(self):
+        infos = [ApiInfo.objects.create(project_product=self.product, module=self.case.module, name=str(i))
+                 for i in range(2)]
+        self.bind(infos[1], self.release)
+        self.assertEqual(Service.find_api_info_history_references(infos[0].id), [])

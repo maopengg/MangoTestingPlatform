@@ -29,7 +29,7 @@
             <a-tag size="small" color="orange">编辑态</a-tag>
           </div>
           <small>当前工作区，可直接编辑</small>
-          <small>确认当前配置后可生成修订，断言为可选配置</small>
+          <small>冻结后可验证该版本；不影响当前正式版本</small>
         </button>
 
         <a-popover
@@ -89,27 +89,20 @@
         @click="createRevisionFromCurrent"
         data-testid="qa-views-apitest-case-details-components-apicaseversionpanel-button-生成修订"
       >
-        生成修订
+        冻结草稿
       </a-button>
       <a-button
-        v-if="
-          selectedRevision &&
-          selectedRevision.is_active_candidate &&
-          !selectedRevision.release?.is_current &&
-          !selectedRevision.is_prepublished &&
-          !prepublishedRevision
-        "
+        v-if="selectedRevision?.status === 'frozen' && !prepublishedRevision"
         long
         size="small"
         type="primary"
         :loading="publishing"
-        :disabled="!selectedRevision.has_product_owner"
         @click="submitPrepublication"
       >
         提交预发布
       </a-button>
       <a-button
-        v-if="selectedRevision?.is_prepublished && selectedRevision.is_product_owner"
+        v-if="selectedRevision?.status === 'prepublished'"
         long
         size="small"
         type="primary"
@@ -119,7 +112,7 @@
         通过并发布 {{ nextReleaseLabel }}
       </a-button>
       <a-button
-        v-if="selectedRevision?.is_prepublished"
+        v-if="selectedRevision?.status === 'prepublished'"
         long
         size="small"
         :loading="revertingPrepublication"
@@ -127,13 +120,8 @@
       >
         退回未发布
       </a-button>
-      <span
-        v-if="selectedRevision?.is_prepublished && !selectedRevision.is_product_owner"
-        class="prepublication-waiting"
-        >待产品负责人审批发布，也可退回修改</span
-      >
       <a-button
-        v-if="selectedRevision"
+        v-if="selectedRevision && !prepublishedRevision"
         long
         size="small"
         :loading="checkingOut"
@@ -143,7 +131,7 @@
         迁出到编辑态
       </a-button>
       <a-button
-        v-if="selectedRevision?.release?.is_current && selectedRevision.is_product_owner"
+        v-if="selectedRevision?.status === 'published'"
         long
         size="small"
         status="danger"
@@ -153,7 +141,7 @@
         取消发布
       </a-button>
       <a-button
-        v-if="selectedRevision && !selectedRevision.release && !selectedRevision.is_prepublished"
+        v-if="canDeleteSelectedRevision"
         long
         size="small"
         status="danger"
@@ -161,7 +149,7 @@
         @click="deleteSelectedRevision"
         data-testid="qa-views-apitest-case-details-components-apicaseversionpanel-button-删除修订"
       >
-        删除修订
+        {{ selectedRevision?.version_no === null ? '删除冻结版本' : '删除历史版本' }}
       </a-button>
     </div>
   </div>
@@ -196,21 +184,20 @@
   import ApiVersionCompareDrawer from '@/components/business/apitest/ApiVersionCompareDrawer.vue'
   import ExecutionResultHistoryDrawer from '@/components/business/execution/ExecutionResultHistoryDrawer.vue'
   import {
-    checkoutApiCaseRevision,
-    createApiCaseRevision,
-    deleteApiCaseRevision,
-    getApiCaseRevisionCheckoutImpact,
-    getApiCaseRevisionDetail,
-    getApiCaseRevisionList,
+    checkoutApiCaseVersion,
+    freezeApiCaseDraft,
+    deleteApiCaseVersion,
+    getApiCaseVersionDetail,
+    getApiCaseVersions,
     revertApiCasePrepublication,
     submitApiCasePrepublication,
     unpublishApiCaseRelease,
   } from '@/api/apitest/case-version'
   import type {
-    ApiCaseRevisionCheckoutImpact,
-    ApiCaseRevisionDetail,
-    ApiCaseRevisionListItem,
+    ApiCaseVersionDetail,
+    ApiCaseRelease,
   } from '@/types/apitest/case-version'
+  import { isApiBusinessError } from '@/api/errors'
   import type { ApiVersionCompareTarget } from '@/types/apitest/version-compare'
   import {
     getApiCaseRevisionLabel,
@@ -218,22 +205,22 @@
     toApiCaseExecutionVersion,
     type ApiCaseExecutionVersion,
   } from '@/views/apitest/case/utils/api-case-revision'
-  import { parseApiCaseRevisionPayload } from '@/types/apitest/case-revision-payload'
 
   const props = defineProps<{
     caseId: number | string
     currentPayload?: Record<string, unknown> | null
+    expectedUpdateTime?: string | null
   }>()
   const emit = defineEmits<{
     (event: 'select', version: ApiCaseExecutionVersion): void
-    (event: 'detail', detail: ApiCaseRevisionDetail): void
+    (event: 'detail', detail: ApiCaseVersionDetail): void
     (event: 'current'): void
     (event: 'execute', version: ApiCaseExecutionVersion): void
     (event: 'published'): void
     (event: 'show-trace', query: { result_id: number | string }): void
   }>()
 
-  const revisions = ref<ApiCaseRevisionListItem[]>([])
+  const revisions = ref<ApiCaseRelease[]>([])
   const selectedKey = ref('current')
   const loading = ref(false)
   const creating = ref(false)
@@ -263,6 +250,7 @@
   let selectionToken = 0
   let listToken = 0
   let contextVersion = 0
+  let deleteConfirmation: ReturnType<typeof Modal.confirm> | null = null
   let popoverTimer: ReturnType<typeof setTimeout> | null = null
   let popoverCloseTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -271,12 +259,16 @@
     const revisionId = Number(selectedKey.value.replace('revision-', ''))
     return revisions.value.find((item) => item.id === revisionId) || null
   })
+  const canDeleteSelectedRevision = computed(() => {
+    const status = selectedRevision.value?.status
+    return status === 'frozen' || status === 'deprecated' || status === 'retired'
+  })
   const prepublishedRevision = computed(
-    () => revisions.value.find((item) => item.is_prepublished) || null
+    () => revisions.value.find((item) => item.status === 'prepublished') || null
   )
   const nextReleaseLabel = computed(() => {
     const latestVersionNo = revisions.value.reduce(
-      (maximum, item) => Math.max(maximum, item.release?.version_no || 0),
+      (maximum, item) => Math.max(maximum, item.version_no || 0),
       0
     )
     return `V${latestVersionNo + 1}`
@@ -297,21 +289,20 @@
     target_type: 'api_case',
     target_id: props.caseId,
     ...(selectedRevision.value
-      ? { revision_id: selectedRevision.value.id }
-      : { revision_id_isnull: 1 }),
+      ? { release_id: selectedRevision.value.id }
+      : { api_case_editing: 1 }),
   }))
 
   function unwrap<T>(response: Record<string, unknown> | unknown): T {
     return ((response as Record<string, unknown>)?.data ?? response) as T
   }
 
-  function revisionStatus(item: ApiCaseRevisionListItem) {
-    if (item.is_prepublished) return { text: '预发布', color: 'orange' }
-    if (item.release?.is_current) return { text: '当前发布', color: 'green' }
-    if (item.release?.status === 'deprecated') return { text: '已取消发布', color: 'gray' }
-    if (item.release) return { text: '历史版本', color: 'gray' }
-    if (item.is_active_candidate) return { text: '未发布候选', color: 'orange' }
-    return { text: '已替代修订', color: 'gray' }
+  function revisionStatus(item: ApiCaseRelease) {
+    if (item.status === 'prepublished') return { text: '预发布', color: 'orange' }
+    if (item.status === 'published') return { text: '已发布', color: 'green' }
+    if (item.status === 'retired') return { text: '已取消发布', color: 'gray' }
+    if (item.status === 'deprecated') return { text: '历史正式版', color: 'gray' }
+    return { text: '已冻结', color: 'gray' }
   }
 
   async function refresh() {
@@ -320,10 +311,11 @@
       caseId = props.caseId
     loading.value = true
     try {
-      const items = unwrap<ApiCaseRevisionListItem[]>(await getApiCaseRevisionList(caseId)) || []
+      const items = unwrap<ApiCaseRelease[]>(await getApiCaseVersions(caseId)) || []
       if (token !== listToken || caseId !== props.caseId) return
-      revisions.value = items
-      if (!selectedKey.value || selectedKey.value === 'current') selectCurrent()
+      revisions.value = items.filter(item => item.status !== 'draft')
+      if (!selectedRevision.value) selectCurrent()
+      return true
     } finally {
       if (token === listToken) loading.value = false
     }
@@ -337,14 +329,14 @@
     emit('current')
   }
 
-  async function selectRevision(item: ApiCaseRevisionListItem) {
+  async function selectRevision(item: ApiCaseRelease) {
     const token = selectionToken + 1
     selectionToken = token
     selectedKey.value = `revision-${item.id}`
     emit('select', toApiCaseExecutionVersion(item))
     selectingVersion.value = true
     try {
-      const detail = unwrap<ApiCaseRevisionDetail>(await getApiCaseRevisionDetail(item.id))
+      const detail = unwrap<ApiCaseVersionDetail>(await getApiCaseVersionDetail(item.id))
       if (token !== selectionToken || selectedKey.value !== `revision-${item.id}`) return
       emit('detail', detail)
     } finally {
@@ -358,16 +350,18 @@
     if (creating.value) return
     const caseId = props.caseId,
       version = contextVersion
+    const expected = props.expectedUpdateTime
+    if (!expected || creating.value) return
     creating.value = true
     try {
-      const revision = unwrap<ApiCaseRevisionListItem>(
-        await createApiCaseRevision({
+      const revision = unwrap<ApiCaseRelease>(
+        await freezeApiCaseDraft({
           case_id: Number(caseId),
-          summary: '从当前配置生成修订',
+          expected_update_time: expected,
         })
       )
       if (version !== contextVersion || caseId !== props.caseId) return
-      Message.success('已生成修订')
+      Message.success('已冻结草稿，可执行该版本进行验证')
       await refresh()
       const target = revisions.value.find((item) => item.id === revision.id)
       if (target) await selectRevision(target)
@@ -383,13 +377,13 @@
     const revision = selectedRevision.value
     Modal.confirm({
       title: '提交预发布',
-      content: `确认将修订 r${revision.revision_no} 提交审核吗？提交后旧正式版本转为历史版本，用例暂停参与定时执行。`,
+      content: '提交的冻结版本必须完整执行通过，且与当前草稿配置一致。审核通过前，原正式版本不变。',
       okText: '提交预发布',
       async onBeforeOk() {
         if (version !== contextVersion || caseId !== props.caseId) return false
         publishing.value = true
         try {
-          await submitApiCasePrepublication(Number(caseId), revision.id)
+          await submitApiCasePrepublication(Number(caseId), revision.id, revision.expected_update_time)
           if (version !== contextVersion || caseId !== props.caseId) return true
           Message.success('已提交预发布')
           await refresh()
@@ -404,7 +398,7 @@
 
   function approvePrepublication() {
     const revision = selectedRevision.value
-    if (!revision?.is_prepublished || !revision.is_product_owner || publishing.value) return
+    if (revision?.status !== 'prepublished' || publishing.value) return
     void publicationReviewRef.value?.open('api', [Number(props.caseId)])
   }
 
@@ -412,17 +406,17 @@
     const caseId = props.caseId,
       version = contextVersion
     const revision = selectedRevision.value
-    if (!revision?.is_prepublished || !revision.is_product_owner || revertingPrepublication.value)
+    if (revision?.status !== 'prepublished' || revertingPrepublication.value)
       return
     Modal.confirm({
       title: '退回未发布',
-      content: `确认将修订 r${revision.revision_no} 退回为未发布修订吗？`,
+      content: '退回后保留该版本的执行记录，草稿重新可编辑。',
       okText: '确认退回',
       async onBeforeOk() {
         if (version !== contextVersion || caseId !== props.caseId) return false
         revertingPrepublication.value = true
         try {
-          await revertApiCasePrepublication(Number(caseId))
+          await revertApiCasePrepublication(Number(caseId), revision.expected_update_time)
           if (version !== contextVersion || caseId !== props.caseId) return true
           Message.success('已退回未发布')
           await refresh()
@@ -439,8 +433,8 @@
     const caseId = props.caseId,
       version = contextVersion
     const revision = selectedRevision.value
-    const release = revision?.release
-    if (!revision || !release?.is_current || unpublishing.value) return
+    const release = revision
+    if (release?.status !== 'published' || unpublishing.value) return
     Modal.confirm({
       title: '取消发布用例版本',
       content: `确认取消当前发布版本 ${release.version_label} 吗？取消后，定时任务将不再按已发布版本选中该 Case。`,
@@ -450,7 +444,7 @@
         if (version !== contextVersion || caseId !== props.caseId) return false
         unpublishing.value = true
         try {
-          await unpublishApiCaseRelease(Number(caseId), release.id)
+          await unpublishApiCaseRelease(Number(caseId), release.id, release.expected_update_time)
           if (version !== contextVersion || caseId !== props.caseId) return true
           Message.success('已取消发布')
           await refresh()
@@ -465,44 +459,22 @@
     })
   }
 
-  async function checkoutSelectedRevision() {
-    const caseId = props.caseId,
-      version = contextVersion
-    if (!selectedRevision.value || checkingOut.value) return
-    const revision = selectedRevision.value
-    checkingOut.value = true
-    let impact: ApiCaseRevisionCheckoutImpact
-    try {
-      impact = unwrap<ApiCaseRevisionCheckoutImpact>(
-        await getApiCaseRevisionCheckoutImpact(Number(caseId), revision.id)
-      )
-    } finally {
-      checkingOut.value = false
-    }
-    if (version !== contextVersion || caseId !== props.caseId) return
-    const blocked = impact.items.filter((item) => item.status === 'blocked')
-    if (blocked.length) {
-      Message.error(
-        `无法迁出：${blocked
-          .map((item) => item.api_info_name || `步骤 ${item.step_index}`)
-          .join('、')} 缺少可恢复的完整接口快照`
-      )
-      return
-    }
-    const restorable = impact.items.filter((item) => item.status === 'restorable')
+  function checkoutSelectedRevision() {
+    const caseId = props.caseId
+    const version = contextVersion
+    const release = selectedRevision.value
+    if (!release || checkingOut.value || prepublishedRevision.value) return
     Modal.confirm({
-      title: '迁出到编辑态',
-      content: restorable.length
-        ? `发现 ${restorable.length} 个原接口或修订已删除。继续后将从历史快照创建新接口和新修订（使用新 ID），再迁出到编辑态；原历史版本保持不变。`
-        : '迁出后将覆盖当前配置，原版本会永久保留，是否继续？',
-      okText: restorable.length ? '恢复依赖并迁出' : '确认迁出',
+      title: '恢复为草稿',
+      content: '将覆盖当前草稿，原版本与历史执行记录保留。',
+      okText: '确认恢复',
       async onBeforeOk() {
         if (version !== contextVersion || caseId !== props.caseId) return false
         checkingOut.value = true
         try {
-          await checkoutApiCaseRevision(Number(caseId), revision.id, restorable.length > 0)
+          await checkoutApiCaseVersion(Number(caseId), release.id, release.expected_update_time)
           if (version !== contextVersion || caseId !== props.caseId) return true
-          Message.success('已迁出到编辑态')
+          Message.success('已恢复为草稿')
           selectedKey.value = 'current'
           await refresh()
           emit('published')
@@ -514,33 +486,63 @@
     })
   }
 
-  function deleteSelectedRevision() {
+  async function deleteSelectedRevision() {
     const caseId = props.caseId,
       version = contextVersion
-    if (!selectedRevision.value || selectedRevision.value.release || deleting.value) return
+    const revisionId = selectedRevision.value?.id
+    if (!revisionId || !canDeleteSelectedRevision.value || deleting.value || deleteConfirmation) return
+    deleting.value = true
+    try {
+      if (!(await refresh())) return
+    } catch {
+      return
+    } finally {
+      deleting.value = false
+    }
+    if (version !== contextVersion || caseId !== props.caseId) return
+    if (!revisions.value.some((item) => item.id === revisionId)) {
+      Message.warning('该版本已不在当前列表，请重新选择')
+      return
+    }
     const revision = selectedRevision.value
-    Modal.confirm({
-      title: '删除未发布修订',
-      content: `确认删除修订 r${revision.revision_no} 吗？删除后不可恢复。`,
+    if (revision?.id !== revisionId) return
+    if (!canDeleteSelectedRevision.value) {
+      Message.warning('版本状态已更新，当前状态不可删除')
+      return
+    }
+    const deleteTarget = revision.version_no === null ? '冻结版本' : '历史版本'
+    const modal = Modal.confirm({
+      title: `删除${deleteTarget}`,
+      content: `确认删除 ${getApiCaseRevisionLabel(revision)}（#${revision.id}）吗？删除后不可恢复。`,
       okText: '确认删除',
       okButtonProps: { status: 'danger' },
       async onBeforeOk() {
-        if (version !== contextVersion || caseId !== props.caseId) return false
+        if (version !== contextVersion || caseId !== props.caseId || deleting.value) return false
         deleting.value = true
         try {
-          await deleteApiCaseRevision(caseId, revision.id)
+          await deleteApiCaseVersion(Number(caseId), revision.id, revision.expected_update_time)
           if (version !== contextVersion || caseId !== props.caseId) return true
-          Message.success('修订已删除')
+          Message.success('版本已删除')
           selectCurrent()
-          await refresh()
+          await refresh().catch(() => {})
           return true
-        } catch {
+        } catch (error) {
+          if (isApiBusinessError(error) && error.code === 43201) {
+            if (version === contextVersion && caseId === props.caseId) {
+              await refresh().catch(() => {})
+            }
+            return true
+          }
           return false
         } finally {
           deleting.value = false
         }
       },
+      onClose() {
+        if (deleteConfirmation === modal) deleteConfirmation = null
+      },
     })
+    deleteConfirmation = modal
   }
 
   function openCompareDrawer() {
@@ -554,76 +556,44 @@
   async function loadApiCaseCompareTarget(target: ApiVersionCompareTarget) {
     if (target.payload) return target.payload
     const revisionId = Number(target.key.replace('revision-', ''))
-    const detail = unwrap<ApiCaseRevisionDetail>(await getApiCaseRevisionDetail(revisionId))
-    return normalizeApiCaseComparePayload(detail.payload)
-  }
-
-  function normalizeApiCaseComparePayload(payload: unknown) {
-    const revisionPayload = parseApiCaseRevisionPayload(payload)
+    const detail = unwrap<ApiCaseVersionDetail>(await getApiCaseVersionDetail(revisionId))
     return {
-      api_case: pickCaseCompareFields(revisionPayload.api_case, [
-        'id',
-        'name',
-        'front_custom',
-        'front_sql',
-        'front_headers',
-        'front_public',
-        'front_auth_config',
-        'posterior_sql',
-        'parametrize',
-      ]),
-      api_case_detailed: revisionPayload.api_case_detailed.map((step) => ({
-        ...pickCaseCompareFields(step, [
-          'id',
-          'logical_id',
-          'case_sort',
-          'execution_config',
-          'posterior_sql',
-          'api_info_id',
-          'api_info_revision_id',
-        ]),
-        api_case_detailed_parameter: step.api_case_detailed_parameter,
+      api_case: detail.configuration,
+      api_case_detailed: detail.steps.map((step) => ({
+        case_sort: step.case_sort,
+        api_info_id: step.api_info,
+        api_info_release_id: step.api_info_release_id,
+        execution_config: step.execution_config,
+        api_case_detailed_parameter: step.parameters.map(({ id, case_detailed, update_time, ...config }) => config),
       })),
     }
   }
 
-  function pickCaseCompareFields(payload: Record<string, unknown>, fields: string[]) {
-    return fields.reduce<Record<string, unknown>>((result, field) => {
-      if (field === 'execution_config' && !Object.keys(payload.execution_config || {}).length)
-        return result
-      result[field] = payload?.[field]
-      return result
-    }, {})
+  function getRevisionUserMeta(item: ApiCaseRelease) {
+    return item.published_by_name ? `发布人：${item.published_by_name}` : '未正式发布'
   }
 
-  function getRevisionUserMeta(item: ApiCaseRevisionListItem) {
-    return `创建/编辑：${item.operator_name || '-'}`
+  function getRevisionUpdateTimeMeta(item: ApiCaseRelease) {
+    return `创建时间：${item.create_time || '-'}`
   }
 
-  function getRevisionUpdateTimeMeta(item: ApiCaseRevisionListItem) {
-    return `更新时间：${item.create_time || '-'}`
-  }
-
-  function getRevisionPopoverKey(item: ApiCaseRevisionListItem) {
+  function getRevisionPopoverKey(item: ApiCaseRelease) {
     return `revision-${item.id}`
   }
 
-  function getRevisionPopoverItems(item: ApiCaseRevisionListItem) {
+  function getRevisionPopoverItems(item: ApiCaseRelease) {
     return [
-      { label: '类型', value: item.release ? '发布版本' : '修订版本' },
       { label: '状态', value: revisionStatus(item).text },
-      { label: '修订ID', value: item.id },
-      { label: '修订号', value: item.revision_no },
-      { label: '创建/编辑', value: item.operator_name || '-' },
-      { label: '更新时间', value: item.create_time || '-' },
-      { label: '来源', value: item.summary || '-' },
-      { label: '哈希', value: item.checksum || '-' },
+      { label: '版本 ID', value: item.id },
+      { label: '正式版本号', value: item.version_no ?? '-' },
+      { label: '发布人', value: item.published_by_name || '-' },
+      { label: '创建时间', value: item.create_time || '-' },
     ]
   }
 
   async function selectPreferredRevision() {
     await refresh()
-    const current = revisions.value.find((item) => item.release?.is_current)
+    const current = revisions.value.find((item) => item.status === 'published')
     if (prepublishedRevision.value) await selectRevision(prepublishedRevision.value)
     else if (current) await selectRevision(current)
     else selectCurrent()
@@ -671,6 +641,8 @@
 
   function invalidateContext() {
     contextVersion++
+    deleteConfirmation?.close()
+    deleteConfirmation = null
     listToken++
     selectionToken++
     loading.value = false

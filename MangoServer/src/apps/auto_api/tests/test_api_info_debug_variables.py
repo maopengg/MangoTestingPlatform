@@ -37,6 +37,8 @@ class ApiInfoDebugVariableTests(SimpleTestCase):
     )
     def test_api_info_debug_replaces_cached_value_and_preserves_missing_value(self, _mock_timeout):
         setup = APIBaseTestSetup()
+        setup.test_object = SimpleNamespace(id=1, project_product_id=1, environment=0, name='fixture',
+                                            value='https://example.com', target_config={})
         setup.test_data.set_cache('known_id', 'V100')
         response = ApiExecutionResponse(code=200, time=0.1, headers={}, json={}, text='{}')
 

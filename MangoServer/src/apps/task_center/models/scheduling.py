@@ -226,13 +226,6 @@ class TasksDetails(models.Model):
     task = models.ForeignKey(to='Tasks', to_field="id", on_delete=models.PROTECT)
     ui_case = models.ForeignKey(to='auto_ui.UiCase', to_field="id", on_delete=models.SET_NULL, null=True)
     api_case = models.ForeignKey(to='auto_api.ApiCase', to_field="id", on_delete=models.SET_NULL, null=True)
-    api_case_revision = models.ForeignKey(
-        to='auto_api.ApiCaseRevision',
-        to_field="id",
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-    )
     api_case_release = models.ForeignKey(
         to='auto_api.ApiCaseRelease',
         to_field="id",

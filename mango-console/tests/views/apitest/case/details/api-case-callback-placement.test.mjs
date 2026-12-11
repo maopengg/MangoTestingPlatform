@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { parse } from '@vue/compiler-sfc'
+import { loadModule } from '../../../../helpers/auth-config-harness.mjs'
 
 const base = new URL('../../../../../src/views/apitest/case/details/', import.meta.url)
 const read = path => readFileSync(new URL(path, base), 'utf8')
@@ -11,12 +12,11 @@ const script = parse(panel).descriptor.scriptSetup.content
 const ast = ts.createSourceFile('callback.ts', script, ts.ScriptTarget.Latest, true)
 const pageAst = ts.createSourceFile('details.ts', parse(read('index.vue')).descriptor.scriptSetup.content,
   ts.ScriptTarget.Latest, true)
-const configModule = { exports: {} }
-new Function('exports', ts.transpileModule(read('components/callback-config.ts'), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText)(configModule.exports)
+const callbackConfig = loadModule(new URL('components/callback-config.ts', base), {
+  '@/utils/identifier': loadModule('src/utils/identifier.ts'),
+})
 const { callbackRulesForStep, callbackConfigurationBlock, callbackRuleName,
-  hasCustomCallbackSettings, callbackCheckSummary, checkColumns, callbackRequiredConfigError } = configModule.exports
+  hasCustomCallbackSettings, callbackCheckSummary, checkColumns, callbackRequiredConfigError } = callbackConfig
 
 function loadFunction(name, dependencies, tree = ast) {
   const declaration = tree.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === name)
@@ -24,14 +24,16 @@ function loadFunction(name, dependencies, tree = ast) {
   const code = ts.transpileModule(declaration.getText(tree), {
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
   }).outputText
-  const injected = { callbackRequiredConfigError, editorSession: 0, createCallbackRuleDraft: configModule.exports.createCallbackRuleDraft, ...(dependencies.pageData ? { caseRecord: { value: dependencies.pageData.record } } : {}), ...dependencies }
+  const injected = { callbackRequiredConfigError, editorSession: 0, createCallbackRuleDraft: callbackConfig.createCallbackRuleDraft, ...(dependencies.pageData ? { caseRecord: { value: dependencies.pageData.record } } : {}), ...dependencies }
   return new Function(...Object.keys(injected), `${code}; return ${name}`)(...Object.values(injected))
 }
 
 test('callback entry belongs to scenario assertion tabs, without a duplicate Case tab', () => {
-  assert.match(read('components/ApiCaseAssertionPanel.vue'), /key="36" title="回调"/)
-  assert.match(read('components/ApiCaseAssertionPanel.vue'), /name="callback"/)
-  assert.match(read('components/ApiCaseAssertionPanel.vue'), /v-if="activeKey !== '36'"/)
+  const assertionPanel = read('components/ApiCaseAssertionPanel.vue')
+  assert.match(assertionPanel, /key="36" title="回调"/)
+  assert.match(assertionPanel, /name="callback"/)
+  assert.match(assertionPanel, /<MangoTableActions :actions="toolbarActions"/)
+  assert.match(assertionPanel, /'一键验证', hidden: \['36', '37'\]\.includes\(props\.activeKey\)/)
   assert.doesNotMatch(read('components/ApiCaseOrchestrationPanel.vue'), /回调验证|name="callbacks"/)
   assert.match(read('index.vue'), /:trigger-step="selectedStep"/)
   assert.doesNotMatch(panel, /v-model="form.trigger_step_key"/)

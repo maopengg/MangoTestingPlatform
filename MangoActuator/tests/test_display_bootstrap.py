@@ -33,6 +33,7 @@ class DisplayBootstrapTests(unittest.TestCase):
         self.addCleanup(self.stack.close)
         self.stack.enter_context(mock.patch.dict(os.environ, {}, clear=True))
         self.stack.enter_context(mock.patch.object(self.module.sys, 'platform', 'linux'))
+        self.pid = self.stack.enter_context(mock.patch.object(self.module.os, 'getpid', return_value=42))
         self.which = self.stack.enter_context(mock.patch.object(
             self.module.shutil, 'which', side_effect=lambda name: f'/usr/bin/{name}',
         ))
@@ -57,6 +58,24 @@ class DisplayBootstrapTests(unittest.TestCase):
         os.environ['ACTUATOR_XVFB_SCREEN'] = '1920x1080x24'
         self.module.bootstrap_xvfb_if_needed()
         self.assertEqual(self.execute.call_args.args[1][3], '-screen 0 1920x1080x24')
+
+    def test_container_pid_one_uses_tini_and_preserves_arguments(self):
+        self.pid.return_value = 1
+        with mock.patch.object(self.module.sys, 'argv', ['headless_main.py', '--profile', 'standard']):
+            self.module.bootstrap_xvfb_if_needed()
+        executable, command, env = self.execute.call_args.args
+        self.assertEqual(executable, '/usr/bin/tini')
+        self.assertEqual(command[:4], ['/usr/bin/tini', '-g', '--', '/usr/bin/xvfb-run'])
+        self.assertEqual(command[-2:], ['--profile', 'standard'])
+        self.assertEqual(env['ACTUATOR_XVFB_BOOTSTRAPPED'], '1')
+
+    def test_container_keeps_starting_without_live_display_if_tini_is_missing(self):
+        self.pid.return_value = 1
+        self.which.side_effect = lambda name: None if name == 'tini' else f'/usr/bin/{name}'
+        self.module.bootstrap_xvfb_if_needed()
+        self.execute.assert_not_called()
+        self.assertEqual(os.environ['ACTUATOR_LIVE_STREAM_SUPPORTED'], '0')
+        self.assertIn('tini', self.output.call_args.args[0])
 
     def test_explicit_disable_is_respected_and_reported(self):
         os.environ['ACTUATOR_DISABLE_XVFB_BOOTSTRAP'] = '1'

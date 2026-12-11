@@ -89,7 +89,7 @@ def register_module_coverage_tools(mcp):
     ) -> dict:
         """分批上传 Case。先上传接口；payload 仅引用 interface_source_key，不传名称、method 或 url。
 
-        已绑定场景在 item 顶层传 api_case_id 和 api_case_revision_id。
+        已绑定场景在 item 顶层传 api_case_id 和 api_case_release_id。
 
         同产品跨模块复用使用已有 Case ID 和精确修订 ID，按接口身份核验修订中的目标步骤、
         正式Owner/Consumer及本消费场景自己的场景/断言/覆盖路径证据，无需额外填写步骤ID。
@@ -207,7 +207,7 @@ def register_module_coverage_tools(mcp):
             current_snapshot__isnull=False,
         ).select_related(
             "project_product", "project_product__project", "module", "api_case",
-            "api_case_revision", "last_seen_scan", "current_snapshot",
+            "api_case_release", "last_seen_scan", "current_snapshot",
             "last_reviewed_scan",
         )
         queryset = ProductModuleService.with_full_paths(queryset, "module")
@@ -274,7 +274,7 @@ def register_module_coverage_tools(mcp):
             project_product_id=project_product_id,
         ).select_related(
             "project_product", "project_product__project", "module", "scan",
-            "api_info", "api_info__module", "api_info__http_config", "module_interface",
+            "api_info", "api_info__module", "api_info", "module_interface",
         )
         if module_id is not None:
             queryset = queryset.filter(module_id=module_id)
@@ -369,7 +369,7 @@ def register_module_coverage_tools(mcp):
             repository_key=current.repository_key,
             branch=current.branch,
             source_key_hash=current.source_key_hash,
-        ).select_related("scan", "module", "api_info", "api_info__http_config").order_by("-id")
+        ).select_related("scan", "module", "api_info", "api_info").order_by("-id")
         rows, count, page, page_size = paginate_queryset(queryset, page, page_size)
         return ok({
             "items": format_module_coverage_interface_snapshot(rows, many=True),
@@ -436,7 +436,7 @@ def register_module_coverage_tools(mcp):
             )
         queryset = queryset.select_related(
             "project_product", "project_product__project", "module", "api_case",
-            "api_case_revision", "last_seen_scan", "current_snapshot", "module_interface",
+            "api_case_release", "last_seen_scan", "current_snapshot", "module_interface",
         )
         if not include_removed:
             queryset = queryset.filter(removed_at__isnull=True)
@@ -454,7 +454,7 @@ def register_module_coverage_tools(mcp):
         """查询 Case 台账、测试场景、核心断言、代码证据、接口引用、覆盖路径和 ApiCase 绑定。"""
         queryset = ApiQuerySelector.module_coverage_case().filter(current_snapshot__isnull=False).select_related(
             "project_product", "project_product__project", "module", "api_case",
-            "api_case_revision", "last_seen_scan", "current_snapshot",
+            "api_case_release", "last_seen_scan", "current_snapshot",
         )
         item = ProductModuleService.with_full_paths(queryset, "module").get(id=coverage_case_id)
         data = format_module_coverage_case(item)
@@ -470,7 +470,7 @@ def register_module_coverage_tools(mcp):
         """分页查询一个模块覆盖 Case 的历次扫描快照。"""
         queryset = ApiQuerySelector.module_coverage_case_snapshot().filter(
             coverage_case_id=coverage_case_id,
-        ).select_related("scan", "api_case", "api_case_revision").order_by("-id")
+        ).select_related("scan", "api_case", "api_case_release").order_by("-id")
         rows, count, page, page_size = paginate_queryset(queryset, page, page_size)
         return ok({
             "items": format_module_coverage_case_snapshot(rows, many=True),
@@ -492,7 +492,7 @@ def register_module_coverage_tools(mcp):
         """查询 Case 最近两次快照，返回原始快照和字段级结构化差异。"""
         rows = list(ApiQuerySelector.module_coverage_case_snapshot().filter(
             coverage_case_id=coverage_case_id,
-        ).select_related("scan", "api_case", "api_case_revision").order_by("-id")[:2])
+        ).select_related("scan", "api_case", "api_case_release").order_by("-id")[:2])
         current_data = format_module_coverage_case_snapshot(rows[0]) if rows else None
         previous_data = format_module_coverage_case_snapshot(rows[1]) if len(rows) > 1 else None
         return ok({
@@ -503,17 +503,17 @@ def register_module_coverage_tools(mcp):
 
     @mcp.tool()
     def update_module_coverage_case_binding(coverage_case_id: int, api_case_id: int,
-                                          api_case_revision_id: int | None = None) -> dict:
+                                          api_case_release_id: int | None = None) -> dict:
         """绑定同产品既有ApiCase，不移动Case或更改其他模块绑定。
 
         同模块也必须实际调用覆盖目标ApiInfo：指定修订检查冻结步骤，未指定时检查编辑态及最终选取修订。
-        跨模块新增/更换复用必填 api_case_revision_id；平台按接口身份核验精确修订中的目标步骤。
+        跨模块新增/更换复用必填 api_case_release_id；平台按接口身份核验精确修订中的目标步骤。
         同一接口允许多次调用并共同覆盖，逐个校验冻结接口身份，无需指定步骤或场景参数。
         须有正式Owner/Consumer关系和本消费模块独立上传且有效的场景/断言/覆盖路径，不继承Owner完成状态。
         原历史绑定可不传新字段以保留冻结修订；无精确修订时不能自动选择最新版本。
         """
         item = ModuleCoverageService.bind_api_case(coverage_case_id, api_case_id=api_case_id,
-            api_case_revision_id=api_case_revision_id)
+            api_case_release_id=api_case_release_id)
         return ok(format_module_coverage_case(item), "ApiCase 绑定已更新")
 
     @mcp.tool()

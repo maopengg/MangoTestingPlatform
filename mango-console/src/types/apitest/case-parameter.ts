@@ -43,6 +43,8 @@ export interface ApiRequestFileItem {
 }
 
 export interface ApiCaseParameterPayload {
+  expected_update_time?: string
+  release_id?: number | null
   is_test_point?: boolean | null
   id?: number
   protocol_expectation?: ApiProtocolExpectation

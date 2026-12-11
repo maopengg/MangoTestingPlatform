@@ -1,13 +1,16 @@
-"""Resolve an immutable interface's normalized HTTP contract."""
+"""查询固定接口版本的执行配置。"""
+import hashlib
+import json
+from src.apps.auto_api.enums.info import ApiInfoVersionStatusEnum
+from src.apps.auto_api.formatters import api_info_configuration
+from src.apps.auto_api.selectors.info_version import ApiInfoVersionSelector
 
-from src.apps.auto_api.selectors.querysets import ApiQuerySelector
-from src.apps.auto_api.services.api_info.runtime import ApiInfoRuntimeService
 
-
-def fixed_interface_contract(api_info_id, revision_id=None, release_id=None):
-    if revision_id is None:
-        revision_id = ApiQuerySelector.api_info_release().filter(id=release_id, api_info_id=api_info_id).values_list("revision_id", flat=True).first()
-    revision = ApiQuerySelector.api_info_revision().filter(id=revision_id, api_info_id=api_info_id).first()
-    if revision is None:
+def fixed_interface_contract(api_info_id, release_id):
+    version = ApiInfoVersionSelector.versions().filter(pk=release_id, api_info_id=api_info_id).exclude(
+        status=ApiInfoVersionStatusEnum.DRAFT.value).first()
+    if version is None:
         return None
-    return {"checksum": revision.checksum, "config": ApiInfoRuntimeService.normalize_payload(revision.payload)}
+    config = api_info_configuration(version)
+    canonical = json.dumps(config, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+    return {'checksum': hashlib.sha256(canonical.encode()).hexdigest(), 'config': config}

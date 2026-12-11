@@ -244,7 +244,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     const window = deleteGeneration, context = createContextVersion.value, selection = queryVersion, id = record.id
     const isCurrent = () => window === deleteGeneration && isCreateContextCurrent(context) && queryVersion === selection
     deleteDialog = Modal.confirm({
-      title: '删除性能场景', content: `确认删除“${record.name}”吗？`,
+      title: '删除性能场景', content: `确认删除“${record.name}”？已结束的运行记录和基线也将删除。`,
       okText: '删除', cancelText: '取消', okButtonProps: { status: 'danger' },
       onBeforeOk: async () => {
         if (!isCurrent() || deletingIds.has(id) || changingIds.has(id)) return false

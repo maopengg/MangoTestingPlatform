@@ -1,6 +1,7 @@
 """Published HTTP/SSE/MCP targets within the Case's product boundary."""
 
 from django.db.models import F, OuterRef, Subquery
+from django.db.models.functions import Coalesce
 from src.apps.auto_api.enums.protocol import ApiProtocolTypeEnum
 from src.apps.auto_api.selectors.querysets import ApiQuerySelector
 from src.apps.evaluation.exceptions import EVALUATION_TARGET_ACCESS_DENIED, EvaluationError
@@ -12,10 +13,12 @@ def published_interfaces(product_id):
     release = ApiQuerySelector.current_published_info_releases().filter(
         api_info_id=OuterRef("pk"),
     ).order_by("-id")
-    return ApiQuerySelector.api_info().filter(
-        project_product_id=product_id,
+    return ApiQuerySelector.api_info().filter(project_product_id=product_id).annotate(
+        protocol_type=Coalesce(Subquery(release.values("protocol_type")[:1]), F("protocol_type")),
+        published_release_id=Subquery(release.values("id")[:1]),
+    ).filter(
         protocol_type__in=[ApiProtocolTypeEnum.HTTP.value, ApiProtocolTypeEnum.SSE.value, ApiProtocolTypeEnum.MCP.value],
-    ).annotate(published_release_id=Subquery(release.values("id")[:1]))
+    )
 
 
 def interface_choices(case_id, user, *, module_id=None, selected_id=None, search="", page=1, page_size=50):

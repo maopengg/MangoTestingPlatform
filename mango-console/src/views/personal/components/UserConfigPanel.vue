@@ -122,7 +122,9 @@
         if (!current()) return
         const response = await getUserConfig()
         if (!current()) return
-        items.value = readUserConfigItems(response).filter(item => item.key !== 'notification_subscriptions')
+        items.value = readUserConfigItems(response).filter(item =>
+          item.key !== 'notification_subscriptions' && (!isGuideConfigKey(item.key) || item.value === true)
+        )
         needsRead = false
       } catch (loadFailure0) {
         if (current())
@@ -147,9 +149,12 @@
       dialog = dialogVersion
     const current = () => available() && context === contextVersion && dialog === dialogVersion
     const key = item.key
+    const guideConfig = isGuideConfigKey(key)
     confirmation = Modal.confirm({
       title: `清除“${item.name}”`,
-      content: '清除将删除整条配置，相关功能恢复默认设置或需要重新选择；清除引导后，再次进入对应功能时会重新展示。',
+      content: guideConfig
+        ? '再次进入对应页面时，将重新展示该页引导。'
+        : '清除将删除整条配置，相关功能恢复默认设置或需要重新选择。',
       okText: '清除',
       cancelText: '取消',
       okButtonProps: { status: 'danger' },
@@ -164,7 +169,7 @@
           const count = clearedConfigCount(await clearUserConfig({ key }))
           if (!current()) return false
           items.value = items.value.filter((entry) => entry.key !== key)
-          if (isGuideConfigKey(key)) onboardingStore.reset()
+          if (guideConfig) onboardingStore.reset()
           // 清除环境会使本页上下文失效；随后按新环境重新读取，不沿用旧请求。
           if (count > 0 && key === 'selected_environment') userStore.selected_environment = null
           if (count > 0 && key === 'interface') await preferencesStore.reload()

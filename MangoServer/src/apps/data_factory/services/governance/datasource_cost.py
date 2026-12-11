@@ -64,19 +64,16 @@ class DatasourceCostService:
         command = parts[0].upper()
         if command in {'AUTH', 'SELECT', 'MULTI', 'EXEC', 'WATCH', 'UNWATCH', 'DISCARD', 'SUBSCRIBE',
                        'PSUBSCRIBE', 'MONITOR', 'BLPOP', 'BRPOP', 'BZPOPMIN', 'BZPOPMAX', 'CLIENT',
-                       'KEYS'}:
+                       'KEYS', 'HELLO', 'RESET', 'QUIT', 'ASKING', 'READONLY', 'READWRITE',
+                       'SSUBSCRIBE', 'UNSUBSCRIBE', 'PUNSUBSCRIBE', 'SUNSUBSCRIBE',
+                       'BLMOVE', 'BLMPOP', 'BZMPOP', 'BRPOPLPUSH', 'WAIT', 'WAITAOF'}:
             reason = ('全库扫描会阻塞共享数据源，请使用受控SCAN遍历' if command == 'KEYS' else
                       '会改变连接会话' if command in {'AUTH', 'SELECT', 'MULTI', 'EXEC', 'WATCH', 'UNWATCH', 'DISCARD', 'CLIENT'} else
                       '会阻塞连接或进入持续订阅状态')
             cls.reject(f'当前Redis命令 {command} 不支持通过共享连接执行：{reason}。请修改用例操作', not_sent=True)
-        from src.apps.data_factory.services.datasource.data_source_query import DataFactoryDatasourceQuery
-        writes = {'SET', 'SETEX', 'PSETEX', 'SETNX', 'MSET', 'DEL', 'UNLINK', 'EXPIRE', 'PEXPIRE',
-                  'EXPIREAT', 'PEXPIREAT', 'PERSIST', 'INCR', 'INCRBY', 'INCRBYFLOAT', 'DECR', 'DECRBY',
-                  'HSET', 'HSETNX', 'HDEL', 'HINCRBY', 'HINCRBYFLOAT', 'SADD', 'SREM',
-                  'LPUSH', 'RPUSH', 'LPOP', 'RPOP', 'LSET', 'ZADD', 'ZREM', 'ZINCRBY'}
-        if command not in DataFactoryDatasourceQuery.REDIS_READ_COMMANDS | writes:
-            safe_command = command if command.isascii() and command.isalpha() and len(command) <= 32 else '未识别命令'
-            cls.reject(f'平台暂不支持Redis命令 {safe_command}，本次未执行。请联系平台管理员确认是否需要支持该命令', not_sent=True)
+        if command in {'XREAD', 'XREADGROUP'} and any(str(part).upper() == 'BLOCK' for part in parts[1:]):
+            cls.reject('Redis流读取不能在共享连接上使用BLOCK，请使用非阻塞读取', not_sent=True)
+        # 普通命令交给Redis解释，不维护业务命令白名单；未知命令在准入层按写操作鉴权。
         # SCAN 的 COUNT 是提示值，LRANGE -1 是合法语义；不通过改写范围改变断言。
         # 实际响应仍由 RESP 解析器按配置的元素数和字节数完整校验，超限绝不返回部分结果。
 

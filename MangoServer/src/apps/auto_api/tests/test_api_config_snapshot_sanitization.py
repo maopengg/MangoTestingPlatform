@@ -3,8 +3,8 @@ from unittest.mock import patch
 
 from django.test import SimpleTestCase
 
-from src.apps.auto_api.api.serializers.api_case_version import ApiCaseRevisionDetailSerializer
-from src.apps.auto_api.api.serializers.api_info_version import ApiInfoRevisionDetailSerializer
+from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
+from src.apps.auto_api.api.serializers.api_info_version import ApiInfoVersionDetailSerializer
 from src.apps.auto_api.api.views.api_info import ApiInfoCRUD
 from src.apps.auto_api.exceptions import AutoApiError
 from src.apps.auto_api.services.api_info.runtime import ApiInfoRuntimeService
@@ -38,7 +38,7 @@ class ApiConfigSnapshotSanitizationTests(SimpleTestCase):
             },
         )
 
-    def test_api_info_revision_detail_returns_exact_request_config(self):
+    def test_api_info_release_detail_returns_exact_request_config(self):
         payload = {
             'api_info': {
                 'body_config': {
@@ -51,27 +51,23 @@ class ApiConfigSnapshotSanitizationTests(SimpleTestCase):
             },
         }
 
-        result = ApiInfoRevisionDetailSerializer.get_payload(
-            SimpleNamespace(payload=payload),
-        )
+        from src.apps.auto_api.models import ApiInfoRelease, ApiInfoHttpConfig
+        version = ApiInfoRelease(api_info_id=1, url='/example')
+        version._state.fields_cache['http_config'] = ApiInfoHttpConfig(method=0,
+            body_config=payload['api_info']['body_config'])
+        result = ApiInfoVersionDetailSerializer.get_configuration(version)
+        self.assertEqual(result['body_config'], payload['api_info']['body_config'])
 
-        self.assertEqual(result['api_info']['body_config'], payload['api_info']['body_config'])
-
-    def test_api_case_revision_detail_returns_exact_request_config(self):
-        payload = {
-            'api_case': {
-                'request_config': {
-                    'app_id': 'actual-app-id',
-                    'app_secret': 'actual-app-secret',
-                },
-            },
-        }
-
-        result = ApiCaseRevisionDetailSerializer.get_payload(
-            SimpleNamespace(payload=payload),
-        )
-
-        self.assertEqual(result['api_case']['request_config'], payload['api_case']['request_config'])
+    def test_case_version_configuration_returns_exact_config_not_a_json_snapshot(self):
+        from src.apps.auto_api.models import ApiCaseRelease
+        version = ApiCaseRelease(id=1, api_case_id=2, front_custom=[{
+            'key': 'credential', 'value': '${{credential}}'}])
+        with patch.object(ApiCaseRelease, 'steps') as steps, patch.object(ApiCaseRelease, 'factory_configs') as factories:
+            steps.all.return_value = []
+            factories.all.return_value = []
+            result = ApiCaseVersionSelector.configuration(version)
+        self.assertEqual(result['configuration']['front_custom'], version.front_custom)
+        self.assertNotIn('payload', result)
 
     def test_assertion_diagnostic_returns_exact_api_data(self):
         self.assertEqual(
@@ -142,7 +138,7 @@ class ApiConfigSnapshotSanitizationTests(SimpleTestCase):
             test_data=test_data,
             init_test_object=lambda *args: None,
             init_public=lambda *args: None,
-            api_request=lambda *args: response,
+            api_request=lambda *args, **kwargs: response,
         )
         config = SimpleNamespace(
             api_info_id=6,

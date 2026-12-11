@@ -1,87 +1,117 @@
 import { deleted, get, post } from '@/api/http'
-import type {
-  ApiCaseRevisionCheckoutImpact,
-  ApiCaseRevisionDetail,
-  ApiCaseRelease,
-  ApiCaseRevisionListItem,
-  CreateApiCaseRevisionPayload,
-} from '@/types/apitest/case-version'
+import type { ApiCaseConfigurationItem } from '@/types/apitest/case'
+import type { ApiCaseRelease, ApiCaseVersionCommand, ApiCaseVersionDetail } from '@/types/apitest/case-version'
 
-export function getApiCaseRevisionList(caseId: number | string) {
-  return get<ApiCaseRevisionListItem[]>({
-    url: '/api/case/revision',
-    data: () => ({ case_id: caseId }),
+export interface PublicationReviewSummary {
+  id: number
+  name: string
+  owner: string
+  product: string
+  module: string
+  status: number | null
+  publication_status: 'unpublished' | 'prepublished' | 'published'
+  scenario_tags: string[]
+  sql_count: number
+  factory_count: number
+  revision_id?: number | null
+  release_id?: number | null
+  expected_update_time?: string
+  configuration_details?: ApiCaseConfigurationItem[]
+  eligibility_reasons: string[]
+}
+
+interface ApiCasePublicationReview extends PublicationReviewSummary {
+  publication_status: 'prepublished'
+  release_id: number
+  expected_update_time: string
+  configuration_details: ApiCaseConfigurationItem[]
+}
+
+export function getApiCasePublicationReviewBatch(caseIds: number[]) {
+  return get<ApiCasePublicationReview[]>({
+    url: '/api/case/prepublication/review/batch',
+    data: () => ({ case_ids: caseIds.join(',') }),
+    silentError: true,
   })
 }
 
-export function getApiCaseRevisionDetail(revisionId: number) {
-  return get<ApiCaseRevisionDetail>({
-    url: '/api/case/revision/detail',
+export function getApiCaseVersions(caseId: number | string) {
+  return get<ApiCaseRelease[]>({
+    url: '/api/case/version',
+    data: () => ({ case_id: caseId, page: 1, pageSize: 100 }),
+  })
+}
+
+export function getApiCaseVersionDetail(releaseId: number) {
+  return get<ApiCaseVersionDetail>({
+    url: '/api/case/version/detail',
     losslessJson: true,
-    data: () => ({ id: revisionId }),
+    data: () => ({ id: releaseId }),
   })
 }
 
-export function createApiCaseRevision(data: CreateApiCaseRevisionPayload) {
-  return post<ApiCaseRevisionListItem>({
-    url: '/api/case/revision',
-    data: () => data,
-  })
+export function freezeApiCaseDraft(data: ApiCaseVersionCommand) {
+  return post<ApiCaseRelease>({ url: '/api/case/version/freeze', data: () => data })
 }
 
-export function submitApiCasePrepublication(caseId: number, revisionId: number) {
-  return post<{ case_id: number; prepublished_revision_id: number }>({
+export function submitApiCasePrepublication(caseId: number, releaseId: number, expectedUpdateTime: string) {
+  return post<ApiCaseRelease>({
     url: '/api/case/prepublication',
-    data: () => ({ case_id: caseId, revision_id: revisionId }),
+    data: () => ({ case_id: caseId, release_id: releaseId, expected_update_time: expectedUpdateTime }),
   })
 }
 
-export function approveApiCasePrepublication(caseId: number) {
+export function approveApiCasePrepublication(caseId: number, expectedUpdateTime: string) {
   return post<ApiCaseRelease>({
     url: '/api/case/prepublication/approve',
-    data: () => ({ case_id: caseId }),
+    data: () => ({ case_id: caseId, expected_update_time: expectedUpdateTime }),
   })
 }
 
-export function revertApiCasePrepublication(caseId: number) {
-  return deleted<{ case_id: number; prepublished_revision_id: null }>({
+export interface ApiCaseBatchApprovalItem {
+  case_id: number
+  release_id: number
+  expected_update_time: string
+}
+
+export interface ApiCaseBatchApprovalResult {
+  case_id: number
+  release_id: number
+  version_no: number
+}
+
+export function approveApiCasePrepublicationBatch(cases: ApiCaseBatchApprovalItem[]) {
+  return post<ApiCaseBatchApprovalResult[]>({
+    url: '/api/case/prepublication/approve/batch',
+    data: () => ({ cases }),
+    silentError: true,
+  })
+}
+
+export function revertApiCasePrepublication(caseId: number, expectedUpdateTime: string) {
+  return deleted<ApiCaseRelease>({
     url: '/api/case/prepublication',
-    data: () => ({ case_id: caseId }),
+    data: () => ({ case_id: caseId, expected_update_time: expectedUpdateTime }),
   })
 }
 
-export function unpublishApiCaseRelease(caseId: number, releaseId: number) {
+export function unpublishApiCaseRelease(caseId: number, releaseId: number, expectedUpdateTime: string) {
   return post<ApiCaseRelease>({
     url: '/api/case/release/unpublish',
-    data: () => ({ case_id: caseId, release_id: releaseId }),
+    data: () => ({ case_id: caseId, release_id: releaseId, expected_update_time: expectedUpdateTime }),
   })
 }
 
-export function getApiCaseRevisionCheckoutImpact(caseId: number, revisionId: number) {
-  return get<ApiCaseRevisionCheckoutImpact>({
-    url: '/api/case/revision/checkout/impact',
-    data: () => ({ case_id: caseId, revision_id: revisionId }),
+export function checkoutApiCaseVersion(caseId: number, releaseId: number, expectedUpdateTime: string) {
+  return post<ApiCaseRelease>({
+    url: '/api/case/version/checkout',
+    data: () => ({ case_id: caseId, release_id: releaseId, expected_update_time: expectedUpdateTime }),
   })
 }
 
-export function checkoutApiCaseRevision(
-  caseId: number,
-  revisionId: number,
-  restoreMissingDependencies: boolean
-) {
-  return post<{ case_id: number }>({
-    url: '/api/case/revision/checkout',
-    data: () => ({
-      case_id: caseId,
-      revision_id: revisionId,
-      restore_missing_dependencies: restoreMissingDependencies,
-    }),
-  })
-}
-
-export function deleteApiCaseRevision(caseId: number | string, revisionId: number) {
-  return deleted<{ revision_id: number; revision_no: number; detached_report_detail_count: number }>({
-    url: '/api/case/revision',
-    data: () => ({ case_id: Number(caseId), revision_id: revisionId }),
+export function deleteApiCaseVersion(caseId: number, releaseId: number, expectedUpdateTime: string) {
+  return deleted<{ case_id: number; release_id: number }>({
+    url: '/api/case/version',
+    data: () => ({ case_id: caseId, release_id: releaseId, expected_update_time: expectedUpdateTime }),
   })
 }

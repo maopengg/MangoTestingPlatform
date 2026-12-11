@@ -8,7 +8,6 @@ from math import ceil
 
 from src.apps.system.enums import (
     ExecutorTaskStatusEnum,
-    ServerApiCommandEnum,
     ServerPytestCommandEnum,
     ServerUiCommandEnum,
 )
@@ -21,7 +20,6 @@ class ExecutionStatusProjectionService:
     RECONCILE_GRACE_SECONDS = 120
     RECONCILE_BATCH_SIZE = 200
     SUPPORTED_BUSINESS_TYPES = {
-        ServerApiCommandEnum.API_CASE.value,
         ServerUiCommandEnum.CASE_BATCH.value,
         ServerUiCommandEnum.PAGE_STEPS.value,
         ServerPytestCommandEnum.TEST_CASE.value,
@@ -62,10 +60,6 @@ class ExecutionStatusProjectionService:
         if cls._has_newer_task(task):
             return 0
         status = TaskEnum.FAIL.value if force_failure else cls._terminal_business_status(task)
-        if task.business_type == ServerApiCommandEnum.API_CASE.value:
-            from src.apps.auto_api.services.execution.cases.run_status import ApiCaseRunStatusService
-
-            return ApiCaseRunStatusService.project_status(task.business_id, status)
         if task.business_type == ServerUiCommandEnum.CASE_BATCH.value:
             from src.apps.auto_ui.services.execution.execution_status import UiExecutionStatusService
 
@@ -103,15 +97,10 @@ class ExecutionStatusProjectionService:
     def _candidate_sources(
             cls,
     ) -> list[tuple[str, Callable[[int], list[tuple[int, datetime]]]]]:
-        from src.apps.auto_api.services.execution.cases.run_status import ApiCaseRunStatusService
         from src.apps.auto_pytest.services.execution.execution_status import PytestExecutionStatusService
         from src.apps.auto_ui.services.execution.execution_status import UiExecutionStatusService
 
         return [
-            (
-                ServerApiCommandEnum.API_CASE.value,
-                ApiCaseRunStatusService.proceeding_case_candidates,
-            ),
             (
                 ServerUiCommandEnum.CASE_BATCH.value,
                 UiExecutionStatusService.proceeding_case_candidates,

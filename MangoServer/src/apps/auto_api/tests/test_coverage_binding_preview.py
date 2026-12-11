@@ -39,7 +39,7 @@ class CoverageBindingPreviewTests(SimpleTestCase):
                 SimpleNamespace(id=10, module_id=3), BindingStatus.BOUND, '')):
             result = Service.preview_interface_binding_correction(1, 10)
         self.assertEqual(result['target_binding']['api_info_id'], 10)
-        self.assertNotIn('api_info_revision_id', result['target_binding'])
+        self.assertNotIn('api_info_release_id', result['target_binding'])
         self.assertTrue(result['changed'])
         self.assertTrue(result['will_create_incremental_snapshot'])
         self.assertFalse(result['history_snapshot_mutated'])

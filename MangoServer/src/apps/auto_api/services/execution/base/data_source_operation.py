@@ -69,7 +69,7 @@ def execute_data_source_query(
     return execute_data_source_operation(
         test_setup,
         test_env,
-        {**item, 'value': sql},
+        {**item, 'value': operation_config},
         source_context=source_context,
     )
 

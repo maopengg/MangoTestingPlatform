@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 import httpx
 from django.test import SimpleTestCase, override_settings
 
-from src.apps.auto_api.schemas.execution import ApiExecutionRequest
+from src.apps.auto_api.schemas.execution import ApiExecutionRequest, ApiExecutionResponse
 from src.apps.auto_api.services.protocols.downloads import ApiDownloadScope
 from src.apps.auto_api.services.protocols.http_sse import HttpSseProtocolClient
 from src.apps.auto_api.services.execution.base.case_parameter import CaseParameter
@@ -22,6 +22,15 @@ class DownloadIsolationTests(SimpleTestCase):
         setting = override_settings(DOWNLOAD_DIR=directory.name)
         setting.enable()
         self.addCleanup(setting.disable)
+
+    def test_download_filename_uses_disposition_or_mime_without_path_traversal(self):
+        self.assertEqual(ApiDownloadScope.response_filename('https://example.com/download', {
+            'Content-Disposition': "attachment; filename*=UTF-8''template%20test.xlsx"}), 'template test.xlsx')
+        self.assertEqual(ApiDownloadScope.response_filename('https://example.com/download', {
+            'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), 'download.xlsx')
+        self.assertEqual(ApiDownloadScope.response_filename('https://example.com/download', {
+            'Content-Disposition': 'attachment; filename="../../template.xlsx"'}), 'template.xlsx')
+        self.assertEqual(ApiDownloadScope.response_filename('https://example.com/file.pdf?key=value', {}), 'file.pdf')
 
     def test_same_basename_http_responses_are_isolated_and_one_cleanup_cannot_remove_another(self):
         scopes = [ApiDownloadScope(), ApiDownloadScope()]
@@ -50,6 +59,7 @@ class DownloadIsolationTests(SimpleTestCase):
         scope = ApiDownloadScope()
         self.addCleanup(scope.close)
         setup = N(downloads=lambda: scope, test_data=Mock())
+        setup.test_data.replace.side_effect = lambda value: value
         runtime = N(test_setup=setup)
         response = Mock()
         response.iter_content.return_value = [b'PDF_A', b'_END']
@@ -60,6 +70,71 @@ class DownloadIsolationTests(SimpleTestCase):
         response.close.assert_called_once()
         scope.close()
         self.assertFalse(Path(path).exists())
+
+    def test_download_forwards_request_identity_only_to_same_origin_without_redirects(self):
+        for target, forwards in [('https://example.com/file.pdf', True),
+                                 ('https://example.net/file.pdf', False),
+                                 ('http://example.com/file.pdf', False),
+                                 ('https://example.com:444/file.pdf', False)]:
+            with self.subTest(target=target):
+                scope = ApiDownloadScope()
+                self.addCleanup(scope.close)
+                data = Mock()
+                data.replace.side_effect = lambda value: value
+                runtime = N(test_setup=N(downloads=lambda: scope, test_data=data))
+                response = Mock(status_code=200)
+                response.iter_content.return_value = [b'PDF']
+                source = ApiExecutionResponse(code=200, time=0, headers={}, url='https://example.com:443/source',
+                    request_headers={'Authorization': 'test-only', 'Cookie': 'session=test-only',
+                                     'Content-Length': '10', 'Host': 'example.com'})
+                with patch('src.apps.auto_api.services.execution.base.case_parameter.requests.get', return_value=response) as get:
+                    CaseParameter._CaseParameter__posterior_file(runtime, [{'key': 'file', 'value': target}], source)
+                options = get.call_args.kwargs
+                if forwards:
+                    self.assertEqual(options['headers'], {'Authorization': 'test-only', 'Cookie': 'session=test-only'})
+                    self.assertFalse(options['allow_redirects'])
+                else:
+                    self.assertNotIn('headers', options)
+                response.close.assert_called_once()
+    def test_url_download_expands_url_and_cache_key_without_mutating_configuration(self):
+        scope = ApiDownloadScope()
+        self.addCleanup(scope.close)
+        setup = N(downloads=lambda: scope, test_data=Mock())
+        replacements = {
+            '${{base_url}}/files/result.pdf?run=${{run_id}}': 'https://example.com/files/result.pdf?run=run-1',
+            '${{file_key}}': 'downloaded_file',
+        }
+        setup.test_data.replace.side_effect = replacements.__getitem__
+        configuration = [{'key': '${{file_key}}', 'value': '${{base_url}}/files/result.pdf?run=${{run_id}}'}]
+        response = Mock()
+        response.iter_content.return_value = [b'PDF']
+        with patch('src.apps.auto_api.services.execution.base.case_parameter.requests.get', return_value=response) as get:
+            CaseParameter._CaseParameter__posterior_file(N(test_setup=setup), configuration)
+        get.assert_called_once_with('https://example.com/files/result.pdf?run=run-1', stream=True,
+                                    timeout=30, proxies={'http': None, 'https': None})
+        key, path = setup.test_data.set_cache.call_args.args
+        self.assertEqual(key, 'downloaded_file')
+        self.assertEqual(Path(path).read_bytes(), b'PDF')
+        self.assertEqual(configuration[0]['value'], '${{base_url}}/files/result.pdf?run=${{run_id}}')
+        response.close.assert_called_once()
+
+    def test_authenticated_download_redirect_is_closed_without_caching_content(self):
+        from src.apps.auto_api.exceptions import AutoApiError
+        scope = ApiDownloadScope()
+        self.addCleanup(scope.close)
+        data = Mock()
+        data.replace.side_effect = lambda value: value
+        response = Mock(status_code=302)
+        source = ApiExecutionResponse(code=200, time=0, headers={}, url='https://example.com/source',
+                                      request_headers={'Authorization': 'test-only'})
+        with patch('src.apps.auto_api.services.execution.base.case_parameter.requests.get', return_value=response):
+            with self.assertRaises(AutoApiError):
+                CaseParameter._CaseParameter__posterior_file(
+                    N(test_setup=N(downloads=lambda: scope, test_data=data)),
+                    [{'key': 'file', 'value': 'https://example.com/download'}], source)
+        response.close.assert_called_once()
+        data.set_cache.assert_not_called()
+        self.assertEqual(scope.artifacts, [])
 
     def test_stream_failure_removes_partial_file_and_releases_owner(self):
         scope = ApiDownloadScope()

@@ -177,7 +177,7 @@ def resolve_project_product_ids(component_name: str, arguments: dict[str, Any]) 
             value = UiQuerySelector.ui_case().filter(id=source_id).values_list("project_product_id", flat=True).first()
         elif source_type == 3:
             value = ApiQuerySelector.api_case_detailed_parameter().filter(id=source_id).values_list(
-                "case_detailed__case__project_product_id", flat=True).first()
+                "case_detailed__release__api_case__project_product_id", flat=True).first()
         else:
             value = None
         if value is not None:
@@ -275,10 +275,10 @@ def _resolve_nested_scope_ids(arguments: dict[str, Any]) -> set[int]:
         "api_case": (ApiCase, "project_product_id"),
         "ui_case_id": (UiCase, "project_product_id"),
         "ui_case": (UiCase, "project_product_id"),
-        "api_case_detailed_id": (ApiCaseDetailed, "case__project_product_id"),
-        "api_case_detailed": (ApiCaseDetailed, "case__project_product_id"),
-        "api_case_detailed_parameter_id": (ApiCaseDetailedParameter, "case_detailed__case__project_product_id"),
-        "api_case_detailed_parameter": (ApiCaseDetailedParameter, "case_detailed__case__project_product_id"),
+        "api_case_detailed_id": (ApiCaseDetailed, "release__api_case__project_product_id"),
+        "api_case_detailed": (ApiCaseDetailed, "release__api_case__project_product_id"),
+        "api_case_detailed_parameter_id": (ApiCaseDetailedParameter, "case_detailed__release__api_case__project_product_id"),
+        "api_case_detailed_parameter": (ApiCaseDetailedParameter, "case_detailed__release__api_case__project_product_id"),
         "config_id": (DataFactoryCaseConfig, "template__project_product_id"),
     }
     result = set()
@@ -307,7 +307,7 @@ def _case_source_project_id(source_type, source_id) -> int | None:
         return UiQuerySelector.ui_case().filter(id=source_id).values_list("project_product_id", flat=True).first()
     if source_type == 3:
         return ApiQuerySelector.api_case_detailed_parameter().filter(id=source_id).values_list(
-            "case_detailed__case__project_product_id", flat=True).first()
+            "case_detailed__release__api_case__project_product_id", flat=True).first()
     return None
 
 
@@ -374,8 +374,8 @@ def _object_resolvers(component_name: str):
         common.insert(0, ("auth_config_id", field(ApiAuthConfig)))
     if "api" in component_name:
         common.extend([
-            ("case_id", field(ApiCase)), ("step_id", field(ApiCaseDetailed, "case__project_product_id")),
-            ("scenario_id", field(ApiCaseDetailedParameter, "case_detailed__case__project_product_id")),
+            ("case_id", field(ApiCase)), ("step_id", field(ApiCaseDetailed, "release__api_case__project_product_id")),
+            ("scenario_id", field(ApiCaseDetailedParameter, "case_detailed__release__api_case__project_product_id")),
         ])
     elif "ui" in component_name:
         common.extend(

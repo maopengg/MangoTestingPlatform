@@ -6,7 +6,7 @@ from src.apps.auto_api.models import (
     ApiHeaders,
 )
 from src.apps.auto_api.selectors.querysets import ApiQuerySelector
-from src.apps.auto_api.services.api_case.mutation import ApiCaseAggregateMutationService
+from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
 from src.apps.auto_api.services.api_case.step import ApiCaseStepService
 from src.interfaces.mcp.audit import (
     mcp_current_user_id,
@@ -44,43 +44,24 @@ def _create_case_step(
         api_info_id: int,
         case_sort: int | None = None,
         *,
+        release_id: int,
+        expected_update_time: str,
         is_test_point: bool,
-        record_config: bool = True,
         operator_id: int | None = None,
-        pinned_api_info_revision_id: int | None = None,
+        api_info_release_id: int | None = None,
         execution_config: dict | None = None,
 ) -> dict:
-    if case_sort is None:
-        case_sort = ApiQuerySelector.api_case_detailed().filter(case_id=case_id).count()
-
-    def create_step(_):
-        result = ApiCaseStepService.create_step_with_default_parameter(
-            case_id=case_id,
-            api_info_id=api_info_id,
-            case_sort=case_sort,
-            operator_id=operator_id or mcp_current_user_id(),
-            pinned_api_info_revision_id=pinned_api_info_revision_id,
-            execution_config=execution_config,
-            is_test_point=is_test_point,
-        )
-        return {
-            "step_id": result.step.id,
-            "case_id": case_id,
-            "api_info_id": api_info_id,
-            "api_info_revision_id": result.api_info_revision_id,
-            "case_sort": case_sort,
-            "default_parameter_id": result.parameter.id,
-        }
-
-    if not record_config:
-        return create_step(None)
-    return ApiCaseAggregateMutationService.mutate(
-        case_id,
-        action="create_step",
-        operation=create_step,
-        operator_id=operator_id or mcp_current_user_id(),
-        source="mcp",
+    result = ApiCaseStepService.create_step_with_default_parameter(
+        case_id=case_id, release_id=release_id, expected_update_time=expected_update_time,
+        api_info_id=api_info_id, case_sort=case_sort, operator_id=operator_id or mcp_current_user_id(),
+        api_info_release_id=api_info_release_id, execution_config=execution_config, is_test_point=is_test_point,
     )
+    return {
+        **ApiCaseVersionSelector.identity(result.step.release_id),
+        'step_id': result.step.id, 'api_info_id': result.step.api_info_id,
+        'api_info_release_id': result.api_info_release_id, 'case_sort': result.step.case_sort,
+        'default_parameter_id': result.parameter.id,
+    }
 
 
 def _selected_env(user_id: int | None, test_env_id: int | None) -> int:

@@ -14,6 +14,7 @@ export interface ExecutionHistoryItem {
 export type HistoryId = number | string
 
 export interface HistoryRecord {
+  migration_legacy?: boolean
   id: HistoryId
   label: string
   status: number | null
@@ -86,6 +87,7 @@ function record(value: unknown): HistoryRecord {
   if (!row || id === null) throw new Error('Invalid history record')
   return {
     id, label: historyText(row.label), status: historyStatus(row.status),
+    ...(row.migration_legacy === true ? { migration_legacy: true } : {}),
     status_name: historyText(row.status_name), status_text: historyText(row.status_text),
     update_time: historyText(row.update_time), create_time: historyText(row.create_time),
     trigger_time: historyText(row.trigger_time), trigger_user_name: historyText(row.trigger_user_name),
@@ -101,6 +103,7 @@ function record(value: unknown): HistoryRecord {
 }
 
 export function historyVersionText(item: HistoryRecord): string {
+  if (item.migration_legacy) return '版本未记录'
   if (item.target_type !== 'api_case') return ''
   if (item.revision_id === undefined) return '版本未记录'
   if (item.revision_id === null) return '编辑态'

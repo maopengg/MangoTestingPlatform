@@ -171,16 +171,20 @@ class AuthContextTests(SimpleTestCase):
             tools['update_api_auth_config'](1, name='Renamed')
             self.assertNotIn('public_variable_ids', update.call_args.args[1])
 
-    def test_options_endpoint_accepts_only_create_or_edit_permissions(self):
+    def test_options_endpoint_requires_explicit_endpoint_permission(self):
         from src.apps.user.middleware.permission import MenuActionPermission
         from src.apps.user.services.authorization.permission import PermissionMenuService
+        from src.apps.user.services.authorization.endpoint_permission import EndpointPermissionService
+        from src.apps.user.services.authorization.endpoint_catalog import http_endpoint_id
+        from src.apps.user.enums.permission import EndpointPermissionEffectEnum as Effect
 
         view = ApiAuthConfigViews()
         view.action = 'public_variables'
         request = SimpleNamespace(method='GET', path='/api/api/auth/config/public-variables', data={},
                                   query_params={}, user=SimpleNamespace(user_obj=SimpleNamespace(id=9)))
         with patch.object(PermissionMenuService, 'is_effective_super_admin', return_value=False):
-            for key, expected in [('api.auth_config:add', True), ('api.auth_config:change', True),
-                                  ('api.auth_config:read', False), ('api.auth_config', False)]:
-                with patch.object(PermissionMenuService, 'permission_keys_for_user', return_value={key}):
+            endpoint = http_endpoint_id(f'{type(view).__module__}.{type(view).__name__}', view.action, 'GET')
+            for permissions, expected in [({endpoint: Effect.ALLOW}, True),
+                                          ({endpoint: Effect.DENY}, False), ({}, False)]:
+                with patch.object(EndpointPermissionService, 'for_user', return_value=permissions):
                     self.assertEqual(MenuActionPermission().has_permission(request, view), expected)

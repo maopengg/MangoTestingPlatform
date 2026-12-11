@@ -40,7 +40,7 @@ class CaseResourceDeletionTests(SimpleTestCase):
                 if relation.related_model._meta.db_table in tables])
         relation_patch.start()
         self.addCleanup(relation_patch.stop)
-        self.execution = self.trace(self.revision.id)
+        self.execution = self.trace(None)
 
     def callback(self, status=CallbackRunStatus.PASSED, finished=True):
         suffix = str(ApiCaseCallbackRun.objects.count())
@@ -59,18 +59,19 @@ class CaseResourceDeletionTests(SimpleTestCase):
             step_id=1, parameter_id=2, test_env=0, rule_key=str(ApiCaseExecutionResource.objects.count()),
             rule={}, proof={}, status=status)
 
-    def test_delete_case_removes_cleaned_ledger_and_preserves_trace_and_report(self):
+    def test_running_report_reference_blocks_case_deletion_without_detaching_history(self):
         self.publish()
-        detail = self.report_detail(status=0)
+        detail = self.report_detail(status=3)
         resource = self.resource()
         case_id = self.case.id
-        self.case.delete()
-        self.assertFalse(ApiCase.objects.filter(id=case_id).exists())
-        self.assertFalse(ApiCaseExecutionResource.objects.filter(id=resource.id).exists())
+        with self.assertRaises(AutoApiError):
+            self.case.delete()
+        self.assertTrue(ApiCase.objects.filter(id=case_id).exists())
+        self.assertTrue(ApiCaseExecutionResource.objects.filter(id=resource.id).exists())
         self.assertTrue(ApiCaseExecutionTrace.objects.filter(id=self.execution.id).exists())
         detail.refresh_from_db()
         self.assertEqual(detail.case_id, case_id)
-        self.assertIsNone(detail.api_case_revision_id)
+        self.assertEqual(detail.api_case_release_id, self.release.id)
 
     def test_all_unfinished_states_keep_case_and_cleaned_records(self):
         cleaned = self.resource()
@@ -89,13 +90,15 @@ class CaseResourceDeletionTests(SimpleTestCase):
 
     def test_later_delete_failure_rolls_back_ledger_and_report_detachment(self):
         detail = self.report_detail(status=0)
+        detail.api_case_release_id = None
+        detail.save(update_fields=['api_case_release'])
         resource = self.resource()
         with patch.object(models.Model, 'delete', side_effect=ProtectedError('blocked elsewhere', set())):
-            with self.assertRaises(ProtectedError):
+            with self.assertRaises(AutoApiError):
                 self.case.delete()
         self.assertTrue(ApiCaseExecutionResource.objects.filter(id=resource.id).exists())
         detail.refresh_from_db()
-        self.assertEqual(detail.api_case_revision_id, self.revision.id)
+        self.assertIsNone(detail.api_case_release_id)
 
     def test_mutation_entry_uses_same_deletion_rule(self):
         resource = self.resource()
@@ -148,7 +151,7 @@ class CaseResourceDeletionTests(SimpleTestCase):
         self.assertEqual(ApiCaseCallbackRun.objects.count(), 0)
         self.assertEqual(ApiMockRequestLog.objects.count(), 0)
         self.assertEqual(ApiMockConfig.objects.count(), 4)
-        self.assertTrue(ApiCaseExecutionTrace.objects.filter(id=self.execution.id).exists())
+        self.assertFalse(ApiCaseExecutionTrace.objects.filter(id=self.execution.id).exists())
 
     def test_waiting_and_incomplete_callback_evidence_prevent_case_deletion(self):
         cleaned = self.resource()

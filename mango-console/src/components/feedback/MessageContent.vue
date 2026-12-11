@@ -1,52 +1,36 @@
 <template>
   <div class="mango-message-content">
-    <a-tabs
-      v-model:active-key="activeFilter"
-      class="mango-message-content__tabs"
-      size="small"
-      hide-content
-    >
-      <a-tab-pane key="all">
-        <template #title>
-          <span class="mango-message-tab-title"
-            >全部 <small>{{ messageCount }}</small></span
-          >
-        </template>
-      </a-tab-pane>
-      <a-tab-pane key="success">
-        <template #title>
-          <span class="mango-message-tab-title"
-            >成功 <small>{{ successCount }}</small></span
-          >
-        </template>
-      </a-tab-pane>
-      <a-tab-pane key="failed">
-        <template #title>
-          <span class="mango-message-tab-title"
-            >失败 <small>{{ failedCount }}</small></span
-          >
-        </template>
-      </a-tab-pane>
-      <template #extra>
-        <a-space size="mini">
-          <a-button
-            type="outline"
-            size="mini"
-            :disabled="notificationMessage.messageUnreadCount === 0"
-            @click="notificationMessage.markAllMessagesRead()"
-            data-testid="qa-components-feedback-messagecontent-button-全部已读"
-            >全部已读</a-button
-          >
-          <a-button
-            type="outline"
-            size="mini"
-            @click="clearMsg"
-            data-testid="qa-components-feedback-messagecontent-button-清空消息"
-            >清空消息</a-button
-          >
-        </a-space>
-      </template>
-    </a-tabs>
+    <div class="mango-message-content__toolbar">
+      <div class="mango-message-content__filter">
+        <a-select
+          v-model="activeFilter"
+          size="small"
+          aria-label="按通知类型筛选"
+          :loading="loadingCategories"
+          :options="filterOptions"
+        />
+      </div>
+      <a-button v-if="categoriesFailed" type="text" size="mini" @click="catalogRequest++">
+        重试加载分类
+      </a-button>
+      <a-space size="mini">
+        <a-button
+          type="outline"
+          size="mini"
+          :disabled="notificationMessage.messageUnreadCount === 0"
+          @click="notificationMessage.markAllMessagesRead()"
+          data-testid="qa-components-feedback-messagecontent-button-全部已读"
+          >全部已读</a-button
+        >
+        <a-button
+          type="outline"
+          size="mini"
+          @click="clearMsg"
+          data-testid="qa-components-feedback-messagecontent-button-清空消息"
+          >清空消息</a-button
+        >
+      </a-space>
+    </div>
 
     <div class="mango-message-content-list mango-custom-scrollbar">
       <a-list :bordered="false" :scrollbar="false" class="mango-message-list" size="small">
@@ -108,7 +92,7 @@
           </a-list-item-meta>
         </a-list-item>
         <div v-if="filteredMessages.length === 0" class="mango-message-content-list__empty">
-          暂无{{ activeFilter === 'all' ? '' : activeFilter === 'success' ? '成功' : '失败' }}消息
+          {{ activeFilter === 'all' ? '暂无消息' : '暂无此类消息' }}
         </div>
       </a-list>
     </div>
@@ -116,32 +100,64 @@
 </template>
 
 <script lang="ts" setup>
-  import { computed, ref } from 'vue'
+  import { computed, ref, watch } from 'vue'
   import { useRouter } from 'vue-router'
+  import { getNotificationSubscriptions, type NotificationSubscription } from '@/api/user/notification-subscriptions'
+  import useUserStore from '@/store/modules/user'
   import { feedbackLevelPresentation, feedbackToneClass, messageLevel } from '@/utils/notifications/levels'
+  import { readNotificationSubscriptions } from '@/utils/notifications/subscriptions'
+  import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
   import {
     type NotificationMessageItem,
     useNotificationMessage,
   } from '@/store/modules/notification-message'
 
   const notificationMessage = useNotificationMessage()
+  const user = useUserStore()
   const router = useRouter()
-  const activeFilter = ref<'all' | 'success' | 'failed'>('all')
-  const messageCount = computed(() => notificationMessage.messageContentList.length)
-  const successCount = computed(
-    () => notificationMessage.messageContentList.filter((item) => item.status === 1).length
+  const activeFilter = ref('all')
+  const categories = ref<NotificationSubscription[]>([])
+  const loadingCategories = ref(false)
+  const categoriesFailed = ref(false)
+  const catalogRequest = ref(0)
+
+  watch(
+    () => [user.token, user.userId, user.roleId, user.selected_environment, catalogRequest.value],
+    async (_, __, onCleanup) => {
+      let current = true
+      onCleanup(() => { current = false })
+      const token = user.token
+      activeFilter.value = 'all'
+      categories.value = []
+      categoriesFailed.value = false
+      loadingCategories.value = Boolean(token)
+      if (!token) return
+
+      try {
+        const response = await runLoadRequest(true, () => getNotificationSubscriptions(token))
+        if (current) categories.value = readNotificationSubscriptions(response)
+      } catch (error) {
+        if (current) {
+          categoriesFailed.value = true
+          reportLoadError(error, '通知分类加载失败，请重试')
+        }
+      } finally {
+        if (current) loadingCategories.value = false
+      }
+    },
+    { immediate: true, flush: 'sync' }
   )
-  const failedCount = computed(
-    () => notificationMessage.messageContentList.filter((item) => item.status === 0).length
-  )
+
+  const filterOptions = computed(() => [
+    { value: 'all', label: '全部消息' },
+    ...categories.value.map(({ key, name }) => ({ value: key, label: name })),
+  ])
   const filteredMessages = computed(() => {
-    if (activeFilter.value === 'success') {
-      return notificationMessage.messageContentList.filter((item) => item.status === 1)
-    }
-    if (activeFilter.value === 'failed') {
-      return notificationMessage.messageContentList.filter((item) => item.status === 0)
-    }
-    return notificationMessage.messageContentList
+    return activeFilter.value === 'all'
+      ? notificationMessage.messageContentList
+      : notificationMessage.messageContentList.filter((item) =>
+        (item.subscriptionKey || (item.kind === 'task_result' ? 'task_result' : undefined)) === activeFilter.value
+      )
   })
 
   function clearMsg() {
@@ -181,33 +197,20 @@
     background: var(--m-surface);
   }
 
-  .mango-message-content__tabs {
+  .mango-message-content__toolbar {
+    display: flex;
     flex: none;
-    padding: 0 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 12px;
     border-bottom: 1px solid var(--m-border);
   }
 
-  .mango-message-content__tabs :deep(.arco-tabs-nav) {
-    min-height: 38px;
-    margin-bottom: 0;
-  }
-
-  .mango-message-content__tabs :deep(.arco-tabs-nav-extra) {
-    display: flex;
-    height: 38px;
-    align-items: center;
-  }
-
-  .mango-message-tab-title {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-
-  .mango-message-tab-title small {
-    color: var(--m-muted);
-    font-size: 11px;
-    font-weight: 400;
+  .mango-message-content__filter {
+    width: 200px;
+    max-width: 100%;
   }
 
   .mango-message-content-list {

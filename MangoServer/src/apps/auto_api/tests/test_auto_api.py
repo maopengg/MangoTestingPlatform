@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import jwt
 from django.conf import settings
+from src.common.exceptions import CommonError
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from mangotools.enums import StatusEnum
@@ -1755,6 +1756,12 @@ class CaseBaseParametrizeTests(SimpleTestCase):
 
 
 class ApiSqlExecutionEnvironmentTests(SimpleTestCase):
+    def setUp(self):
+        aliases = patch('src.apps.data_factory.models.DataFactoryDatasourceAlias.objects.filter',
+            return_value=[SimpleNamespace(id=1, project_product_id=1, status=1, db_type=0)])
+        aliases.start()
+        self.addCleanup(aliases.stop)
+
     class FakeTestData:
 
         @staticmethod
@@ -1858,7 +1865,7 @@ class ApiResponseJsonScalarTests(SimpleTestCase):
         self.assertEqual(request.body_config['body_text'], 'true')
 
     def test_posterior_jsonpath_miss_includes_operation_key_and_failed_index(self):
-        with self.assertRaises(AutoApiError) as context:
+        with self.assertRaises(CommonError) as context:
             extract_jsonpath_value(
                 {'data': {'order_texts': []}},
                 '$.data.order_texts.0.file_id',
@@ -1874,7 +1881,7 @@ class ApiResponseJsonScalarTests(SimpleTestCase):
     def test_jsonpath_assertion_rejects_scalar_response_with_business_error(self):
         case_parameter = self.make_case_parameter()
 
-        with self.assertRaises(AutoApiError) as context:
+        with self.assertRaises(CommonError) as context:
             case_parameter._CaseParameter__ass_jsonpath(ApiExecutionResponse(
                 code=200, time=0.1, headers={}, json=True, text='true'
             ), [
@@ -1965,22 +1972,22 @@ class HttpPathParamsTests(SimpleTestCase):
         from src.apps.auto_api.services.protocols.utils import resolve_http_path_params
 
         url, params = resolve_http_path_params(
-            'https://example.test/orders/{orderId}/fields/{fieldKey}',
+            'https://example.com/orders/{orderId}/fields/{fieldKey}',
             {'orderId': 123, 'fieldKey': '订单 名称', 'timeRange': 30},
         )
 
-        self.assertEqual(url, 'https://example.test/orders/123/fields/%E8%AE%A2%E5%8D%95%20%E5%90%8D%E7%A7%B0')
+        self.assertEqual(url, 'https://example.com/orders/123/fields/%E8%AE%A2%E5%8D%95%20%E5%90%8D%E7%A7%B0')
         self.assertEqual(params, {'timeRange': 30})
 
     def test_missing_path_param_is_left_for_server_validation(self):
         from src.apps.auto_api.services.protocols.utils import resolve_http_path_params
 
         url, params = resolve_http_path_params(
-            'https://example.test/orders/{orderId}',
+            'https://example.com/orders/{orderId}',
             {'timeRange': 30},
         )
 
-        self.assertEqual(url, 'https://example.test/orders/{orderId}')
+        self.assertEqual(url, 'https://example.com/orders/{orderId}')
         self.assertEqual(params, {'timeRange': 30})
 
 
@@ -2020,14 +2027,16 @@ class RequestBodyRawTests(SimpleTestCase):
     def test_api_info_serializer_defaults_raw_content_type(self):
         serializer = ApiInfoSerializers()
 
-        attrs = serializer.validate({'body_type': 'raw', 'body_config': {'body_text': 'hello'}})
+        from src.apps.auto_api.api.views.api_info import ApiInfoCRUD
+        _, attrs = ApiInfoCRUD.split_identity_and_config({'body_type': 'raw', 'body_config': {'body_text': 'hello'}})
 
         self.assertEqual(attrs['body_config']['content_type'], 'application/json')
 
     def test_api_info_serializer_drops_legacy_body_fields(self):
         serializer = ApiInfoSerializers()
 
-        attrs = serializer.validate({'data': '{"a": 1}', 'json': '{"b": 2}', 'file': [], 'is_text_data': 1})
+        from src.apps.auto_api.api.views.api_info import ApiInfoCRUD
+        _, attrs = ApiInfoCRUD.split_identity_and_config({'data': '{"a": 1}', 'json': '{"b": 2}', 'file': [], 'is_text_data': 1})
 
         self.assertNotIn('data', attrs)
         self.assertNotIn('json', attrs)
@@ -2101,10 +2110,13 @@ class ApiPosteriorRegexTests(SimpleTestCase):
         self.assertIn('接口后置自定义函数执行失败', context.exception.msg)
         self.assertIn('AssertionError: update_time is empty', context.exception.msg)
 
-    def test_api_case_parameter_serializer_defaults_raw_content_type(self):
+    @patch('src.apps.auto_api.api.serializers.api_case_detailed_parameter_mutation.ApiCaseStepService.resolve_step_api_runtime',
+           return_value=SimpleNamespace(body_type='raw'))
+    def test_api_case_parameter_serializer_defaults_raw_content_type(self, _runtime):
         serializer = ApiCaseDetailedParameterSerializers()
 
-        attrs = serializer.validate({'body_type': 'raw', 'body_config': {'body_text': 'hello'}})
+        attrs = serializer.validate({'case_detailed': SimpleNamespace(api_info=object()),
+                                     'body_config': {'body_text': 'hello'}})
 
         self.assertEqual(attrs['body_config']['content_type'], 'application/json')
 
@@ -2140,7 +2152,7 @@ class ApiAssertionVerificationServiceTests(SimpleTestCase):
         )
         self.parameter = SimpleNamespace(
             id=1001,
-            case_detailed=SimpleNamespace(api_info=api_info),
+            case_detailed=SimpleNamespace(api_info=api_info, release=SimpleNamespace(api_case_id=1)),
             name='断言验证场景',
             ass_json_all=None,
             ass_text_all=None,
@@ -2168,11 +2180,15 @@ class ApiAssertionVerificationServiceTests(SimpleTestCase):
             test_data=self.FakeTestData(),
             test_object=None,
             close_db_connections=lambda: None,
+            close_downloads=lambda: None,
         )
         with patch.object(
                 ApiCaseDetailedParameter.objects,
                 'select_related',
                 return_value=queryset,
+        ), patch(
+            'src.apps.auto_api.services.execution.base.assertion_verification.ExecutionResultService.latest_api_case_parameter_result',
+            return_value=self.parameter.result_data,
         ), patch(
             'src.apps.auto_api.services.execution.base.assertion_verification.APIBaseTestSetup',
             return_value=test_setup,
@@ -2244,7 +2260,7 @@ class ApiCaseDiagnosticMessageTests(SimpleTestCase):
     def test_response_json_extract_reports_empty_array_path(self):
         case_parameter = self.make_case_parameter()
 
-        with self.assertRaises(AutoApiError) as context:
+        with self.assertRaises(CommonError) as context:
             case_parameter._CaseParameter__posterior_response(
                 {'data': {'order_texts': []}},
                 [{'key': 'file_id', 'value': '$.data.order_texts.0.file_id'}],
@@ -2254,9 +2270,12 @@ class ApiCaseDiagnosticMessageTests(SimpleTestCase):
         self.assertIn('缓存Key：【file_id】', context.exception.msg)
         self.assertIn('空数组', context.exception.msg)
 
-    def test_posterior_sql_empty_query_result_reports_cache_key(self):
+    @patch('src.apps.auto_api.services.execution.base.case_parameter.execute_data_source_operation',
+           return_value={'rows': [], 'execution_type': 'query'})
+    def test_posterior_sql_empty_query_result_reports_cache_key(self, _execute):
         case_parameter = self.make_case_parameter(sql_result=[])
 
+        case_parameter.parameter.id = 1
         with self.assertRaises(AutoApiError) as context:
             case_parameter._CaseParameter__posterior_sql([
                 {
@@ -2267,9 +2286,9 @@ class ApiCaseDiagnosticMessageTests(SimpleTestCase):
                 }
             ])
 
-        self.assertIn('后置SQL处理失败（第1项', context.exception.msg)
+        self.assertIn('后置数据库操作失败（第1项', context.exception.msg)
         self.assertIn('缓存Key：【user_id】', context.exception.msg)
-        self.assertIn('查询结果为空', context.exception.msg)
+        self.assertIn('结果为空，无法写入缓存', context.exception.msg)
 
     def test_forced_wait_invalid_value_reports_allowed_range(self):
         with self.assertRaises(AutoApiError) as context:
@@ -2329,7 +2348,7 @@ class ApiCaseDiagnosticMessageTests(SimpleTestCase):
             text='{"data":{"items":[]}}',
         )
 
-        with self.assertRaises(AutoApiError) as context:
+        with self.assertRaises(CommonError) as context:
             case_parameter._CaseParameter__ass_jsonpath(response, [{
                 'assertion_type': 'jsonpath',
                 'actual': '$.data.items.0.id',
@@ -2358,7 +2377,7 @@ class ApiCaseDiagnosticMessageTests(SimpleTestCase):
             text='',
         )
 
-        with self.assertRaises(AutoApiError) as context:
+        with self.assertRaises(CommonError) as context:
             case_parameter._CaseParameter__ass_jsonpath(response, [{
                 'assertion_type': 'jsonpath',
                 'actual': '$.data.items[0].appkey',

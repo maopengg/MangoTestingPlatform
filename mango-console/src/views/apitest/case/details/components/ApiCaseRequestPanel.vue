@@ -64,6 +64,7 @@
           :project-product-id="projectProductId"
           :body-type-readonly="true"
           :readonly="editLocked"
+          :saving="bodySaving"
           @save="saveBody"
         />
       </div>
@@ -164,9 +165,12 @@
     }
   }
 
-  async function saveBody(value: RequestBodySaveValue) {
+  async function saveBody(value: RequestBodySaveValue, onComplete?: (saved: boolean) => void) {
     const scenario = draft.value
-    if (props.editLocked || bodySaving.value) return
+    if (props.editLocked || bodySaving.value) {
+      onComplete?.(false)
+      return
+    }
     setSaving(bodySaving, true)
     const protocolExpectation = scenario.body_config?.protocol_expectation
     const bodyConfig = protocolExpectation
@@ -174,17 +178,20 @@
       : value.body_config
     scenario.body_config = bodyConfig
     scenario.sse_config = value.sse_config
+    let saved = false
     try {
       const response = await putApiCaseDetailedParameter({
         id: scenario.id,
         body_config: bodyConfig,
         sse_config: value.sse_config,
       })
+      saved = Boolean(response)
       if (response) Message.success(response.msg)
     } catch (error: unknown) {
       Message.error((error as { msg?: string })?.msg || '请求体保存失败')
     } finally {
       setSaving(bodySaving, false)
+      onComplete?.(saved)
     }
   }
 </script>

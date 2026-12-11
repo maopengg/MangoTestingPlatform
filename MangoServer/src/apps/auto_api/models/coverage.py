@@ -152,8 +152,8 @@ class ModuleCoverageCase(models.Model):
         to="ApiCase", to_field="id", related_name="module_coverage_cases",
         null=True, blank=True, on_delete=models.SET_NULL,
     )
-    api_case_revision = models.ForeignKey(
-        to="ApiCaseRevision", to_field="id", related_name="module_coverage_cases",
+    api_case_release = models.ForeignKey(
+        to="ApiCaseRelease", to_field="id", related_name="module_coverage_cases",
         null=True, blank=True, on_delete=models.SET_NULL,
     )
     first_seen_scan = models.ForeignKey(
@@ -235,8 +235,8 @@ class ModuleCoverageCaseSnapshot(models.Model):
         to="ApiCase", to_field="id", related_name="module_coverage_snapshots",
         null=True, blank=True, on_delete=models.SET_NULL,
     )
-    api_case_revision = models.ForeignKey(
-        to="ApiCaseRevision", to_field="id", related_name="module_coverage_snapshots",
+    api_case_release = models.ForeignKey(
+        to="ApiCaseRelease", to_field="id", related_name="module_coverage_snapshots",
         null=True, blank=True, on_delete=models.SET_NULL,
     )
     sync_action = models.CharField(max_length=16, choices=ModuleCoverageSyncAction.choices)
@@ -379,11 +379,16 @@ class ModuleCoverageInterfaceSnapshot(models.Model):
     def request_definition(self):
         if not self.api_info_id:
             return {}
-        config = getattr(self.api_info, "http_config", None)
-        return {
-            "method": config.method if config else None,
-            "url": config.url if config else self.api_info.url,
-        }
+        if hasattr(self, 'definition_url'):
+            return {'method': self.definition_method, 'url': self.definition_url}
+        cached = getattr(self, '_request_definition', None)
+        if cached is None:
+            from src.apps.auto_api.selectors.info_version import ApiInfoVersionSelector
+            version = ApiInfoVersionSelector.draft(self.api_info_id)
+            http = getattr(version, 'http_config', None) if version else None
+            cached = {'method': http.method if http else None, 'url': version.url if version else ''}
+            self._request_definition = cached
+        return cached
 
     @property
     def interface_name(self):

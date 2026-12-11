@@ -138,7 +138,7 @@ class ReportExecutionStateTests(SimpleTestCase):
 
     def test_list_payload_preserves_recovery_phase(self):
         row = SimpleNamespace(list_trace_id='example-trace', list_status=3, list_phase='automatic_recovery',
-            list_version='published', list_revision_id=1, list_has_history=True, list_started_at=self.now,
+            list_version='published', list_version_id=1, list_has_history=True, list_started_at=self.now,
             list_result_env=0)
         self.assertEqual(Selector.presentation(row, 0)['phase'], 'automatic_recovery')
 

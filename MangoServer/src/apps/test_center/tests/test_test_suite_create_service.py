@@ -60,7 +60,6 @@ class TestSuiteCreateServiceTests(SimpleTestCase):
             status=2,
             retry=0,
             case_sum=3,
-            api_case_revision_id=9,
             api_case_release_id=10,
             config_checksum='checksum',
         )
@@ -77,7 +76,6 @@ class TestSuiteCreateServiceTests(SimpleTestCase):
             error_message=None,
             retry=0,
             case_sum=1,
-            api_case_revision_id=9,
             api_case_release_id=10,
             config_checksum='checksum',
             summary_data={'children': None, 'meta': {'api_count_by_scenario': False, 'api_scene_count': 3,

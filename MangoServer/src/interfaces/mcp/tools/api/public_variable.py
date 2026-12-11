@@ -177,13 +177,11 @@ def register_public_variable_tools(mcp):
         """预览删除 API 全局变量的影响，并生成二次确认 token。"""
         item = ApiQuerySelector.api_public().select_related("project_product", "datasource_alias").get(
             id=public_variable_id)
-        from src.apps.auto_api.services.api_case.snapshot import ApiExecutableSnapshotService
+        from src.apps.auto_api.selectors.configuration_references import ApiConfigurationReferenceSelector
 
-        referenced_cases = []
-        for case in ApiQuerySelector.api_case().only("id", "name", "project_product_id"):
-            case_config = ApiExecutableSnapshotService.current_case_config(case.id, case.project_product_id)
-            if public_variable_id in (case_config.get("front_public") or []):
-                referenced_cases.append({"id": case.id, "name": case.name})
+        cases = ApiQuerySelector.api_case().filter(project_product_id=item.project_product_id)
+        referenced = ApiConfigurationReferenceSelector.public_variables(cases, [public_variable_id])[public_variable_id]
+        referenced_cases = list(cases.filter(id__in=referenced).values('id', 'name'))
         impact = {
             "public_variable": {
                 "id": item.id,

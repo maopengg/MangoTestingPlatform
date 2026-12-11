@@ -85,9 +85,14 @@ test('page provides one shared saver, seeds loaded data and does not re-seed on 
   const hooks = compile(read('../src/views/apitest/case/details/composables/useApiCaseAutoSave.ts'),
     ['watch', 'provide', 'inject', 'createChangeAwareSave', 'putApiCase', 'putApiCaseDetailedParameter'],
     [watch, (k, v) => provided.set(k, v), (k, fallback) => provided.get(k) || fallback, createChangeAwareSave,
-      async p => { writes.push(p); return true }, async p => { writes.push(p); return true }],
+      async p => { writes.push(p); return { data: { update_time: '2026-01-01T00:00:00.000003Z' } } },
+      async p => { writes.push(p); return { data: { expected_update_time: '2026-01-01T00:00:00.000002Z' } } }],
     '{useApiCaseAutoSave,useApiCaseParameterSave}')
-  const state = reactive({ record: { id: 1, front_sql: [] }, scenarios: [{ id: 2, front_sql: [] }] })
+  const expected = '2026-01-01T00:00:00.000001Z'
+  const state = reactive({
+    record: { id: 1, draft_version_id: 7, update_time: expected, front_sql: [] },
+    scenarios: [{ id: 2, front_sql: [] }],
+  })
   const scope = effectScope()
   const page = scope.run(() => hooks.useApiCaseAutoSave(() => state.record, () => state.scenarios))
   const childSave = hooks.useApiCaseParameterSave()
@@ -97,6 +102,9 @@ test('page provides one shared saver, seeds loaded data and does not re-seed on 
   await childSave({ id: 2, front_sql: state.scenarios[0].front_sql })
   await page.saveParameter({ id: 2, front_sql: state.scenarios[0].front_sql })
   assert.equal(writes.length, 1)
+  assert.equal(writes[0].expected_update_time, expected)
+  assert.equal(writes[0].release_id, 7)
+  assert.equal(state.record.update_time, '2026-01-01T00:00:00.000002Z')
   scope.stop()
 })
 

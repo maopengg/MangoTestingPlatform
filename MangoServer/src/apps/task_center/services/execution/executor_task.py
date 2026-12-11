@@ -19,7 +19,7 @@ from src.apps.system.enums import (
     SocketConnectionStatusEnum,
     ExecutorTaskStatusEnum,
 )
-from src.apps.system.enums import ServerApiCommandEnum, ServerToolsCommandEnum
+from src.apps.system.enums import ServerToolsCommandEnum
 from src.apps.system.services.websocket.connection_service import SocketConnectionService
 from src.apps.task_center.enums import ExecutorTaskErrorCodeEnum
 from src.apps.task_center.exceptions import (
@@ -772,26 +772,6 @@ class ExecutorTaskService:
     ) -> None:
         """在任务形成终态前同步更新业务投影，避免任务结果与最新快照产生竞态。"""
         if not isinstance(result_data, dict):
-            return
-        if (
-                task.task_type == ExecutorTaskTypeEnum.API_EXECUTION.value
-                and task.business_type == ServerApiCommandEnum.API_CASE.value
-                and task.business_id is not None
-        ):
-            from mangotools.enums import TaskEnum
-            from src.apps.auto_api.services.execution.cases.run_status import ApiCaseRunStatusService
-
-            try:
-                status = int(result_data.get("status"))
-            except (TypeError, ValueError):
-                status = TaskEnum.SUCCESS.value if success else TaskEnum.FAIL.value
-            if status not in {
-                TaskEnum.FAIL.value,
-                TaskEnum.SUCCESS.value,
-                TaskEnum.WARNING.value,
-            }:
-                status = TaskEnum.SUCCESS.value if success else TaskEnum.FAIL.value
-            ApiCaseRunStatusService.project_status(task.business_id, status)
             return
         if task.task_type == ExecutorTaskTypeEnum.PYTEST_EXECUTION.value:
             from mangotools.contracts import PytestExecutionResult

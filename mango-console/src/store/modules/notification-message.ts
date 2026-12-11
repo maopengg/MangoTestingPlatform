@@ -18,6 +18,7 @@ export interface NotificationMessageItem {
   durationSeconds?: number | null
   eventId?: string
   level?: NotificationLevel
+  subscriptionKey?: string
 }
 
 export const useNotificationMessage = defineStore('get-notification-message', {
@@ -31,6 +32,10 @@ export const useNotificationMessage = defineStore('get-notification-message', {
   },
   getters: {
     totalBadgeValue: (state) => state.messageUnreadCount + state.todoPendingCount,
+    latestUnreadFailure: (state) => state.messageContentList.find(
+      (item): item is NotificationMessageItem & { eventId: string } =>
+        Boolean(item.eventId) && item.read === false && item.level === 'error'
+    ),
   },
   actions: {
     setTodoPendingCount(count: number) {
@@ -65,6 +70,13 @@ export const useNotificationMessage = defineStore('get-notification-message', {
       this.messageContentList.forEach((item: NotificationMessageItem) => {
         item.read = true
       })
+    },
+    markMessageRead(eventId: string) {
+      const item = this.messageContentList.find((message: NotificationMessageItem) => message.eventId === eventId)
+      if (item?.read === false) {
+        item.read = true
+        this.messageUnreadCount = Math.max(0, this.messageUnreadCount - 1)
+      }
     },
     clearMessages() {
       this.messageUnreadCount = 0

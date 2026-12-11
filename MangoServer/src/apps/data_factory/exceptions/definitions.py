@@ -3,6 +3,12 @@
 from src.common.exceptions.definitions import ErrorDefinition
 
 DATA_SOURCE_BINDING_CONFLICT = ErrorDefinition(code=34161, message='当前逻辑数据库已绑定{}，请编辑现有绑定或先解绑')
+DATA_SOURCE_BINDING_EXECUTION_ACTIVE = ErrorDefinition(
+    code=34203, message='仍有关联的数据工厂执行或清理任务在运行，请等待结束后再操作。',
+)
+DATA_SOURCE_BINDING_CLEANUP_REQUIRED = ErrorDefinition(
+    code=34204, message='仍有关联数据待清理，请先在数据工厂清理执行记录 {}，再重试。',
+)
 
 DATA_FACTORY_SCENARIO_MODULE_TEMPLATE_BINDING_INVALID = ErrorDefinition(code=34000, message='场景模板必须绑定模块')
 DATA_FACTORY_PROJECT_PRODUCT_MODULE_INVALID = ErrorDefinition(code=34001, message='模块不属于当前项目/产品')
@@ -288,6 +294,7 @@ DATA_FACTORY_TEMPLATE_DELETE_REFERENCED = ErrorDefinition(
 )
 DATA_FACTORY_TEMPLATE_NOT_FOUND = ErrorDefinition(code=34170, message='场景模板不存在或已删除，请刷新后重试')
 DATASOURCE_LIMIT_RETIREMENT_BLOCKED = ErrorDefinition(code=34200, message='旧数据源限流配置尚不能退役：{}')
+DATA_SOURCE_REQUEST_CONFIG_INVALID = ErrorDefinition(code=34202, message='数据源操作配置格式不正确，请检查字段：{}')
 DATA_FACTORY_CLEANUP_RESOURCE_WAIT_TIMEOUT = ErrorDefinition(code=34201, message='清理任务资源等待预算已耗尽：{}')
 DATA_SOURCE_ELASTICSEARCH_AUTHENTICATION_FAILED = ErrorDefinition(
     code=34171, message='Elasticsearch账号认证失败，请检查账号和密码：{}',

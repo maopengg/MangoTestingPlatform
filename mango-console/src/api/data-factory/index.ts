@@ -204,11 +204,14 @@ export function putDataFactoryCaseConfig(data: DataFactoryCaseConfigUpdate) {
 }
 
 export function putDataFactoryCaseConfigSort(data: DataFactoryCaseConfigSortPayload) {
-  return put<null>({ url: '/data-factory/case-config/sort', data: () => data })
+  return put<{ expected_update_time: string } | null>({ url: '/data-factory/case-config/sort', data: () => data })
 }
 
-export function deleteDataFactoryCaseConfig(id: number | string | string[] | number[]) {
-  return deleted<null>({ url: '/data-factory/case-config', data: () => ({ id }) })
+export function deleteDataFactoryCaseConfig(id: number | string | string[] | number[],
+                                           draft?: { expected_update_time: string; release_id?: number | null }) {
+  return deleted<{ expected_update_time: string } | null>({
+    url: '/data-factory/case-config', data: () => ({ id, ...draft }),
+  })
 }
 
 export function postDataFactoryCaseConfigPreview(data: DataFactoryCaseConfigPreviewPayload) {

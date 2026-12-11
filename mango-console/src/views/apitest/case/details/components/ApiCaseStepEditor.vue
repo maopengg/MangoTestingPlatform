@@ -33,6 +33,7 @@
           <ProductModuleSelect
             v-model="item.value"
             :project-product-id="selectedProductId"
+            :auto-clear="false"
             :placeholder="item.placeholder"
             @change="getModuleApi"
           />
@@ -48,7 +49,7 @@
             @change="loadApiInfoRevisions"
           />
         </template>
-        <template v-else-if="item.type === 'select' && item.key === 'pinned_api_info_revision'">
+        <template v-else-if="item.type === 'select' && item.key === 'api_info_release'">
           <a-select
             v-model="item.value"
             :options="revisionOptions"
@@ -74,6 +75,8 @@
   import type { ApiCaseStep } from '../types'
   import { createStepFormItems } from '../config'
   import ApiCaseStepTimingFields from './ApiCaseStepTimingFields.vue'
+  import { useApiCaseDraftWrite } from '../composables/useApiCaseAutoSave'
+  const writeDraft = useApiCaseDraftWrite()
   const props = defineProps<{
     caseId: string | number
     projectProductId: string | number
@@ -89,9 +92,9 @@
   const draft = reactive<{
     module: string | number | null
     api_info: string | number | null
-    pinned_api_info_revision: string | number | null
+    api_info_release: string | number | null
     is_recovery: boolean
-  }>({ module: null, api_info: null, pinned_api_info_revision: null, is_recovery: false })
+  }>({ module: null, api_info: null, api_info_release: null, is_recovery: false })
   const formItems = createStepFormItems()
   for (const item of formItems) {
     const key = item.key as keyof typeof draft
@@ -124,21 +127,21 @@
     Object.assign(draft, {
       module: moduleId,
       api_info: step?.api_info.id ?? null,
-      pinned_api_info_revision: step?.pinned_api_info_revision ?? null,
+      api_info_release: step?.api_info_release ?? null,
       is_recovery: Boolean(step?.execution_config?.is_recovery),
     })
     apiOptions.value = step
       ? [{ value: step.api_info.id, label: step.api_info.name || '' }]
       : []
-    revisionOptions.value = step?.pinned_api_info_revision
-      ? [{ value: step.pinned_api_info_revision, label: '当前绑定版本' }]
+    revisionOptions.value = step?.api_info_release
+      ? [{ value: step.api_info_release, label: '当前绑定版本' }]
       : []
     visible.value = true
     getModuleApi(moduleId, true)
   }
   function getModuleApi(moduleId: string | number | null | undefined, preserveSelection = false) {
     const apiInfoItem = formItems.find((item) => item.key === 'api_info')
-    const revisionItem = formItems.find((item) => item.key === 'pinned_api_info_revision')
+    const revisionItem = formItems.find((item) => item.key === 'api_info_release')
     const selectedOptions = preserveSelection ? [...apiOptions.value] : []
     if (!preserveSelection) {
       revisionOptions.value = []
@@ -159,8 +162,8 @@
       : getApiInfoOptions(productId, isCurrent).then((items) => ({
           data: items.map((item) => ({
             value: item.id,
-            label: `${item.name}（${item.published_revision_id ? `已发布 ${item.published_version_label || ''}`.trim() : '未发布'}）`,
-            published_revision_id: item.published_revision_id,
+            label: `${item.name}（${item.published_release_id ? `已发布 ${item.published_version_label || ''}`.trim() : '未发布'}）`,
+            published_release_id: item.published_release_id,
             published_version_label: item.published_version_label,
           })),
         }))
@@ -191,22 +194,22 @@
   }
 
   function loadApiInfoRevisions(apiInfoId: number | string) {
-    const revisionItem = formItems.find((item) => item.key === 'pinned_api_info_revision')
+    const revisionItem = formItems.find((item) => item.key === 'api_info_release')
     revisionOptions.value = []
     if (revisionItem) revisionItem.value = ''
     if (!apiInfoId) return
     const selectedApi = apiOptions.value.find(item => String(item.value) === String(apiInfoId))
-    if (!selectedApi?.published_revision_id) {
+    if (!selectedApi?.published_release_id) {
       Message.warning('该接口未发布，不能添加到 Case')
       return
     }
     revisionOptions.value = [
       {
-        value: selectedApi.published_revision_id,
+        value: selectedApi.published_release_id,
         label: selectedApi.published_version_label || '当前发布版本',
       },
     ]
-    if (revisionItem) revisionItem.value = selectedApi.published_revision_id
+    if (revisionItem) revisionItem.value = selectedApi.published_release_id
   }
 
   async function save(): Promise<boolean> {
@@ -223,18 +226,19 @@
     }
     saving.value = true
     try {
-      const response =
+      const response = await writeDraft(version =>
         id === null
-          ? await postApiCaseDetailed(payload, caseId)
-          : await putApiCaseDetailed(
+          ? postApiCaseDetailed({ ...payload, ...version }, caseId)
+          : putApiCaseDetailed(
               {
+                ...version,
                 id,
                 api_info: draft.api_info!,
-                pinned_api_info_revision: draft.pinned_api_info_revision!,
+                api_info_release: draft.api_info_release!,
                 execution_config: payload.execution_config,
               },
               caseId
-            )
+            ))
       if (token !== session) return false
       Message.success(response.msg)
       emit('saved')

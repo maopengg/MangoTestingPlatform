@@ -23,7 +23,6 @@ export function resolveApiCaseSearchOptions(
 ) {
   const options = resolveSearchFilterOptions(item, userList, enumStore, enumKeys, [
     'case_people',
-    'update_user',
   ]) as SearchOption[]
   if (item.key === 'status') return options.map((option) =>
     String(option.value) === '2' ? { ...option, label: '待测试' } : option)

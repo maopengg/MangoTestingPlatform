@@ -17,7 +17,7 @@ from src.apps.auto_api.models import (
 
 class ModuleCoverageCaseBindingInput(serializers.Serializer):
     api_case_id = serializers.IntegerField(min_value=1)
-    api_case_revision_id = serializers.IntegerField(min_value=1, required=False, allow_null=True)
+    api_case_release_id = serializers.IntegerField(min_value=1, required=False, allow_null=True)
 
 
 class ModuleCoverageCaseSnapshotSerializer(serializers.ModelSerializer):

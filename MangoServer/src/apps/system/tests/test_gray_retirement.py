@@ -2,8 +2,6 @@ from copy import deepcopy
 import ast
 import json
 from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import patch
 
 from django.apps import apps
 from django.db.migrations.loader import MigrationLoader
@@ -11,9 +9,8 @@ from django.test import SimpleTestCase
 from django.urls import Resolver404, resolve
 from mangotools.contracts import UiCaseExecutionContract, UiCaseResultContract
 
-from src.apps.auto_api.exceptions import AutoApiError, API_VERSION_DEPENDENCY_FREEZE_UNSUPPORTED
-from src.apps.auto_api.schemas.version import ApiCaseRevisionPayloadModel
-from src.apps.auto_api.services.api_case.version import ApiCaseRevisionService
+from src.apps.auto_api.schemas.case_version import ApiCaseVersionSelection
+from pydantic import ValidationError
 from src.apps.user.services.authorization.permission import PermissionMenuService
 
 
@@ -51,33 +48,18 @@ class GrayRetirementTests(SimpleTestCase):
         self.assertIn(('test_center', 'projectproduct'), state.models)
         self.assertIn(('auto_data_factory', 'database'), state.models)
 
-    def test_empty_historical_fields_are_readable_without_mutating_evidence(self):
-        source = {'runtime': {'gray_configs': []}, 'api_case_detailed': [{
-            'logical_id': 'step-1', 'api_info_id': 1, 'api_info_revision_id': 1,
-            'api_case_detailed_parameter': [{'id': 1, 'gray_configs': []}],
-        }]}
-        original = deepcopy(source)
-        snapshot = ApiCaseRevisionPayloadModel.from_payload(source)
-        self.assertEqual(source, original)
-        self.assertEqual(snapshot.runtime.unsupported_dependency_types, [])
-        self.assertNotIn('gray_configs', snapshot.runtime.model_dump())
-        self.assertNotIn('gray_configs', snapshot.api_case_detailed[0].api_case_detailed_parameter[0].model_dump())
+    def test_relational_case_versions_have_no_retired_gray_configuration(self):
+        from src.apps.auto_api.models import ApiCaseRelease, ApiCaseDetailedParameter
+        for model in (ApiCaseRelease, ApiCaseDetailedParameter):
+            self.assertNotIn('gray_configs', {field.name for field in model._meta.concrete_fields})
 
-    def test_nonempty_retired_dependencies_cannot_be_silently_executed(self):
-        for location in ('runtime', 'parameter'):
-            source = {'runtime': {}, 'api_case_detailed': [{
-                'logical_id': 'step-1', 'api_info_id': 1, 'api_info_revision_id': 1,
-                'api_case_detailed_parameter': [{'id': 1}],
-            }]}
-            target = source['runtime'] if location == 'runtime' else source['api_case_detailed'][0]['api_case_detailed_parameter'][0]
-            target['gray_configs'] = [{'id': 7}]
-            original = deepcopy(source)
-            with self.subTest(location=location), patch.object(ApiCaseRevisionService, 'verify_revision'):
-                with self.assertRaises(AutoApiError) as caught:
-                    ApiCaseRevisionService.verify_execution_revision(SimpleNamespace(payload=source))
-                self.assertEqual(caught.exception.code, API_VERSION_DEPENDENCY_FREEZE_UNSUPPORTED.code)
-                self.assertIn('已移除的灰度管理依赖', caught.exception.msg)
-            self.assertEqual(source, original)
+    def test_old_gray_snapshot_is_not_accepted_as_an_execution_selection(self):
+        source = {'case_id': 1, 'release_id': 2, 'execution_source': 'editing',
+                  'runtime': {'gray_configs': [{'id': 7}]}}
+        original = deepcopy(source)
+        with self.assertRaises(ValidationError):
+            ApiCaseVersionSelection.model_validate(source)
+        self.assertEqual(source, original)
 
     def test_shared_ui_protocol_no_longer_defines_gray_fields(self):
         for contract in (UiCaseExecutionContract, UiCaseResultContract):

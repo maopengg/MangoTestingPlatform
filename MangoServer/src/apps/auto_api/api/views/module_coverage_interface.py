@@ -36,7 +36,7 @@ class ModuleCoverageInterfaceViews(ViewSet):
             ModuleCoverageInterfaceSnapshot.objects.all(),
         ).select_related(
             "project_product", "project_product__project", "module", "scan",
-            "api_info", "api_info__module", "api_info__http_config", "module_interface",
+            "api_info", "api_info__module", "api_info", "module_interface",
         )
         queryset = ProductModuleService.with_full_paths(queryset, "module")
         queryset = ProductModuleService.with_full_paths(queryset, "api_info__module")
@@ -83,7 +83,7 @@ class ModuleCoverageInterfaceViews(ViewSet):
         """获取模块接口覆盖记录详情"""
         queryset = scope_queryset(request, ModuleCoverageInterfaceSnapshot.objects.all()).select_related(
             "project_product", "module", "scan", "api_info", "api_info__module",
-            "api_info__http_config", "module_interface",
+            "api_info", "module_interface",
         )
         queryset = ProductModuleService.with_full_paths(queryset, "module")
         queryset = ProductModuleService.with_full_paths(queryset, "api_info__module")
@@ -114,7 +114,7 @@ class ModuleCoverageInterfaceViews(ViewSet):
             repository_key=interface_snapshot.repository_key,
             branch=interface_snapshot.branch,
             source_key_hash=interface_snapshot.source_key_hash,
-        ).select_related("scan", "module", "api_info", "api_info__http_config").order_by("-id")
+        ).select_related("scan", "module", "api_info", "api_info").order_by("-id")
         return ResponseData.success(
             RESPONSE_MSG_0001,
             page_response(queryset, request, ModuleCoverageInterfaceSnapshotSerializer),

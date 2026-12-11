@@ -235,14 +235,18 @@ class ModuleCoveragePolicyTests(SimpleTestCase):
                 current_cases.update.assert_not_called()
 
     def test_rest_and_mcp_are_change_permission_and_guest_cannot_change(self):
+        from src.apps.user.services.authorization.endpoint_permission import EndpointPermissionService
+        from src.apps.user.services.authorization.endpoint_catalog import http_endpoint_id
+        from src.apps.user.enums.permission import EndpointPermissionEffectEnum as Effect
         path = '/api/api/module-coverage/interfaces/policy'
         match = resolve(path)
         view = match.func.cls()
         view.action = match.func.actions['post']
         user = SimpleNamespace(id=7)
-        for keys, expected in (({'api.module_coverage:change'}, True), ({'api.module_coverage:read'}, False)):
+        endpoint = http_endpoint_id(f'{type(view).__module__}.{type(view).__name__}', view.action, 'POST')
+        for permissions, expected in (({endpoint: Effect.ALLOW}, True), ({endpoint: Effect.DENY}, False), ({}, False)):
             with patch.object(PermissionMenuService, 'is_effective_super_admin', return_value=False), \
-                    patch.object(PermissionMenuService, 'permission_keys_for_user', return_value=keys):
+                    patch.object(EndpointPermissionService, 'for_user', return_value=permissions):
                 request = SimpleNamespace(method='POST', path=path, data={}, query_params=QueryDict(),
                                           user=SimpleNamespace(user_obj=user))
                 self.assertEqual(MenuActionPermission().has_permission(request, view), expected)
@@ -254,9 +258,13 @@ class ModuleCoveragePolicyTests(SimpleTestCase):
         self.assertEqual(_tool_operation('update_module_coverage_interface_policy'), 'update')
 
     async def test_authorized_mcp_discovers_exclusion_on_both_endpoints(self):
+        from src.apps.user.services.authorization.endpoint_catalog import mcp_endpoint_id
+        from src.apps.user.enums.permission import EndpointPermissionEffectEnum as Effect
         access = AccessToken(token='test_key', client_id='coverage-test', subject='7',
                              scopes=['api.module_coverage:read', 'api.module_coverage:change'],
-                             claims={'user_id': 7, 'is_super_admin': False})
+                             claims={'user_id': 7, 'is_super_admin': False, 'endpoint_permissions': {
+                                 mcp_endpoint_id(name): Effect.ALLOW for name in (
+                                     'update_module_coverage_interface_policy', 'list_module_coverage_interfaces')}})
         with patch.object(MangoAuthorizationMiddleware, '_access', new=AsyncMock(return_value=access)):
             for domain in (None, 'api'):
                 async with Client(mcp_asgi_app(domain).fastmcp_server) as client:

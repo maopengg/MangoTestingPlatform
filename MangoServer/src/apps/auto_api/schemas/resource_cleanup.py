@@ -93,13 +93,16 @@ class ApiResourceMutationAttempt(StrictSchema):
 
 
 class ApiResourceRejectionRecovery(StrictSchema):
-    rejection_response: dict[ResourcePath, bool] = Field(min_length=1, max_length=5)
+    rejection_response: dict[ResourcePath, bool | int] = Field(min_length=1, max_length=5)
 
     @field_validator('rejection_response', mode='before')
     @classmethod
-    def explicit_false(cls, value):
-        if not isinstance(value, dict) or any(type(item) is not bool or item is not False for item in value.values()):
-            raise ValueError('历史拒绝响应只接受明确的布尔false契约')
+    def explicit_rejection(cls, value):
+        if not isinstance(value, dict) or any(
+            item is not False and not (path == 'code' and type(item) is int and item == 119307)
+            for path, item in value.items()
+        ):
+            raise ValueError('历史拒绝响应只接受布尔false或明确的IP访问拒绝码119307')
         return value
 
 
@@ -109,7 +112,7 @@ class ApiResourceRejectionEvidence(StrictSchema):
     execution_result_id: int = Field(gt=0)
     result_checksum: str
     response_digest: str
-    rejection_response: dict[str, bool]
+    rejection_response: dict[str, bool | int]
 
 
 class ApiResourceRecoveryEvidence(StrictSchema):

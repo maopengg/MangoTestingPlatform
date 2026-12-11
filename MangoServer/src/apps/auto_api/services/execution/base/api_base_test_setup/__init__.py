@@ -48,7 +48,6 @@ class APIBaseTestSetup(PublicBase):
                     test_env: int,
                     request_model: ApiExecutionRequest = None,
                     api_info: ApiInfo = None,
-                    revision_id: int | None = None,
                     release_id: int | None = None,
                     apply_api_info_posterior: bool = True,
                     initialize_public_context: bool = True,
@@ -57,7 +56,6 @@ class APIBaseTestSetup(PublicBase):
                     ) -> ApiExecutionResponse:
         api_info = api_info or ApiInfoRuntimeService.resolve_runtime(
             api_info_id,
-            revision_id=revision_id,
             release_id=release_id,
         )
         log.api.debug(f'执行API接口-1->ID:{api_info_id},name:{api_info.name}')

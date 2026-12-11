@@ -27,3 +27,4 @@ EVALUATION_TARGET_ACCESS_DENIED = ErrorDefinition(code=62019, message='没有被
 EVALUATION_TARGET_CALL_FAILED = ErrorDefinition(code=62020, message='被测接口调用失败：{}')
 EVALUATION_ANSWER_MODEL_CHANGED = ErrorDefinition(code=62022, message='问答生成模型或提示词已变化，请重新创建执行')
 EVALUATION_DATASET_ACCESS_DENIED = ErrorDefinition(code=62023, message='没有评测数据集的访问权限')
+EVALUATION_CASE_DELETE_EXECUTION_ACTIVE = ErrorDefinition(code=62024, message='该评测用例仍有执行未结束，请停止或等待完成后再删除')

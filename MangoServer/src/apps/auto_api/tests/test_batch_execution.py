@@ -8,7 +8,7 @@ from src.apps.auto_api.exceptions import (
 )
 from src.apps.auto_api.models import ApiCase
 from src.apps.auto_api.services.api_case.batch_execution import ApiCaseBatchExecutionService
-from src.apps.auto_api.services.api_case.version import ApiCaseRevisionService
+from src.apps.auto_api.services.api_case.version import ApiCaseVersionService
 from src.apps.task_center.services.selection.api_concurrency import ApiConcurrencyService
 from src.apps.test_center.models import ProductModule, Project, ProjectProduct
 from src.apps.user.models import User
@@ -35,7 +35,7 @@ class ApiCaseBatchProjectValidationTests(TestCase):
             case_flow='',
         )
 
-    @patch.object(ApiCaseRevisionService, 'resolve_batch_executions', return_value={})
+    @patch.object(ApiCaseVersionService, 'resolve_batch_executions', return_value={})
     @patch.object(ApiConcurrencyService, 'resolve_report_limit', return_value=1)
     def test_cross_project_error_contains_project_names(self, _mock_limit, _mock_resolve):
         main_case = self.create_case('批量执行项目', '主服务')

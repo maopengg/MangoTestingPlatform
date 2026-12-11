@@ -13,7 +13,7 @@ function setup(overrides = {}) {
     '@/utils/request/load-error': { reportLoadError: (...args) => errors.push(args) },
   })
   const guide = createFirstLoginGuide({ identity: () => state.identity,
-    read: async () => response(state.saved ? [state.saved] : []),
+    read: async () => response([state.saved || row(false)]),
     write: async value => { writes.push(value);state.saved = row(value);return response([state.saved], [config.guideKey]) },
     ...overrides,
   })
@@ -59,6 +59,13 @@ test('existing true and legacy objects suppress automatic display; false remains
   assert.equal(h.guide.visible.value, true)
 })
 
+test('a missing preference on an existing account does not request or open an onboarding guide', async () => {
+  const h = setup({read: async () => response([])})
+  await h.guide.initialize(undefined, 'api_coverage')
+  assert.equal(h.guide.visible.value, false)
+  assert.deepEqual(h.writes, [])
+})
+
 test('only the winner of an atomic claim opens and each view checks once', async () => {
   const task = deferred(), h = setup({write: () => task.promise})
   const pending = h.guide.initialize();await h.guide.initialize()
@@ -69,7 +76,7 @@ test('only the winner of an atomic claim opens and each view checks once', async
 test('account changes and logout reject stale read and claim responses', async () => {
   const read = deferred(), h = setup({read: () => read.promise})
   const pending = h.guide.initialize();h.state.identity = 'user-2';h.guide.reset()
-  read.resolve(response([]));await pending;assert.equal(h.writes.length, 0)
+  read.resolve(response([row(false)]));await pending;assert.equal(h.writes.length, 0)
   const write = deferred(), other = setup({write: () => write.promise})
   const saving = other.guide.initialize();await Promise.resolve()
   other.state.identity = '';other.guide.reset()
@@ -88,24 +95,47 @@ test('read and save failures do not open or loop, and missing claim metadata fai
 })
 
 test('supplied initial snapshot is reused without GET', async () => {
-  const h=setup({read:()=>{throw Error('unexpected GET')}});await h.guide.initialize(response([]))
+  const h=setup({read:()=>{throw Error('unexpected GET')}});await h.guide.initialize(response([row(false)]))
   assert.equal(h.guide.visible.value,true);assert.equal(h.errors.length,0)
 })
 
 test('each feature stores only a boolean and clearing one leaves other features learned', async () => {
-  const records = new Map()
+  const moduleGuide = config.guideConfigKey('api_coverage')
+  const records = new Map([[config.guideKey, false], [moduleGuide, false]])
   const h=setup({read:async()=>response([...records].map(([key,value])=>row(value,key))),write:async(value,page)=>{
     const key=config.guideConfigKey(page),first=records.get(key)!==true
     records.set(key,value);return response([...records].map(([key,value])=>row(value,key)),first?[key]:[])
   }})
   await h.guide.initialize(undefined,'home');h.guide.finish('completed');h.guide.reset()
-  await h.guide.initialize(undefined,'ui_page');assert.equal(h.guide.visible.value,true)
+  await h.guide.initialize(undefined,'api_coverage');assert.equal(h.guide.visible.value,true)
   assert.equal(records.get(config.guideConfigKey('home')),true)
   h.guide.reset();await h.guide.initialize(undefined,'home');assert.equal(h.guide.visible.value,false)
-  records.delete(config.guideConfigKey('ui_page'));h.guide.reset();await h.guide.initialize(undefined,'ui_page')
+  records.set(moduleGuide, false);h.guide.reset();await h.guide.initialize(undefined,'api_coverage')
   assert.equal(h.guide.visible.value,true);assert.equal(records.get(config.guideConfigKey('home')),true)
-  assert.equal(config.pageGuideSteps('home').length,9)
-  assert.ok(config.pageGuideSteps('home').some(step=>step.targets.includes('mcp-workbench')))
+  assert.equal(config.pageGuideSteps('home').length,5)
+  assert.ok(config.pageGuideSteps('home').some(step=>step.targets.includes('personal-center')))
+  assert.ok(config.pageGuideSteps('api_coverage').some(step=>step.prompt))
   assert.equal(config.isGuideConfigKey('first_login_guide_mcp'),false)
   assert.equal(config.guidePage('/personal/info'),undefined)
+})
+
+test('the approved 18 pages have their own guides and sibling routes do not consume them', () => {
+  const paths = [
+    '/index/home', '/config/product/index', '/config/test-object/index',
+    '/apitest/module-coverage/index', '/apitest/info/details', '/apitest/case/index', '/apitest/case/details',
+    '/uitest/page/elements', '/uitest/page/steps/details', '/uitest/case/details',
+    '/pytest/repository/index', '/pytest/product/index', '/pytest/case/index',
+    '/report/system/details', '/timing/tasks/index', '/data-factory/template/preview',
+    '/perf/scenario/details', '/evaluation/case/details',
+  ]
+  const pages = paths.map(config.guidePage)
+  assert.equal(new Set(pages).size, 18)
+  for (const page of pages) {
+    assert.ok(page)
+    assert.ok(config.isGuideConfigKey(config.guideConfigKey(page)))
+    assert.ok(config.pageGuideSteps(page).length >= 2)
+  }
+  for (const path of ['/report/index', '/report/details', '/uitest/page/index', '/uitest/page-steps/index', '/apitest/case/details-extra']) {
+    assert.equal(config.guidePage(path), undefined)
+  }
 })

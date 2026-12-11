@@ -14,7 +14,8 @@ from src.apps.auto_api.schemas.case_schema import (
 
 class ApiCaseSerializers(ProductModuleBindingSerializerMixin, serializers.ModelSerializer):
     create_time = serializers.DateTimeField(format='%Y-%m-%d %H:%M:%S', read_only=True)
-    update_time = serializers.DateTimeField(format='%Y-%m-%d %H:%M:%S', read_only=True)
+    update_time = serializers.DateTimeField(read_only=True)
+    expected_update_time = serializers.DateTimeField(write_only=True, required=False)
 
     class Meta:
         model = ApiCase

@@ -15,7 +15,7 @@
         :options="optionsFor(item)"
         :loading="
           (item.key === 'execution_configuration' && configurationOptionsLoading) ||
-          (['case_people', 'update_user'].includes(item.key) && usersLoading)
+          (item.key === 'case_people' && usersLoading)
         "
         :placeholder="item.placeholder"
         :multiple="item.multiple || item.key === 'scenario_tags'"
@@ -25,6 +25,14 @@
         @popup-visible-change="
           item.key === 'execution_configuration' && loadConfigurationSearchOptions($event)
         "
+        @change="emit('search')"
+      />
+      <a-range-picker
+        v-else-if="item.type === 'date-range'"
+        v-model="item.value"
+        value-format="YYYY-MM-DD"
+        :placeholder="['开始日期', '结束日期']"
+        allow-clear
         @change="emit('search')"
       />
     </a-form-item>

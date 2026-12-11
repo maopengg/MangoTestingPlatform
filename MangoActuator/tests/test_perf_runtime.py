@@ -29,8 +29,7 @@ def request_payload():
         "scenario": {
             "schema_version": 1, "scenario_id": 3, "scenario_version": 1, "name": "场景",
             "project_product_id": 1, "module_id": 1, "engine": "k6",
-            "source_case_id": 11, "source_case_release_id": 21, "source_case_revision_id": 31,
-            "source_case_revision_checksum": "a" * 64, "source_case_version_label": "v1",
+            "source_case_id": 11, "source_case_release_id": 21, "source_case_version_label": "v1",
             "execution_mode": "sequential", "load_type": "concurrency",
             "user_wait_min_ms": 0, "user_wait_max_ms": 100,
             "steps": [{
@@ -50,6 +49,19 @@ def request_payload():
 
 
 class PerfRuntimeTests(unittest.TestCase):
+    def test_case_version_identity_uses_release_without_removed_revision_fields(self):
+        request = PerfExecutionRequest.model_validate(request_payload())
+        self.assertEqual(request.scenario.source_case_release_id, 21)
+        serialized = request.model_dump(mode='json')['scenario']
+        self.assertNotIn('source_case_revision_id', serialized)
+        self.assertNotIn('source_case_revision_checksum', serialized)
+
+    def test_obsolete_case_revision_fields_are_not_accepted_as_version_identity(self):
+        payload = request_payload()
+        payload['scenario']['source_case_revision_id'] = 31
+        with self.assertRaises(ValidationError):
+            PerfExecutionRequest.model_validate(payload)
+
     def test_request_response_capture_writes_per_node_csv_and_redacts_secrets(self):
         binary = resolve_k6_binary()
         if not binary:

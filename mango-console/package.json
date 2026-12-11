@@ -1,6 +1,6 @@
 {
   "name": "mango-console",
-  "version": "7.2.6",
+  "version": "7.3.0",
   "scripts": {
     "structure:audit": "node scripts/source-structure-audit.mjs",
     "dev": "vite --mode dev --host",

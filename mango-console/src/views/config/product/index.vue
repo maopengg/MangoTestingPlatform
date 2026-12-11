@@ -228,7 +228,7 @@ import { reportLoadError } from '@/utils/request/load-error'
       version = scope.snapshot()
     const dialog = Modal.confirm({
       title: '提示',
-      content: '是否要删除此产品？',
+      content: '确认删除此产品？请先手动删除关联业务资产。该产品的覆盖记录和可清理的执行历史也将删除。',
       cancelText: '取消',
       okText: '删除',
       okButtonProps: { status: 'danger' },

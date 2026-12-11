@@ -14,11 +14,11 @@ from src.apps.auto_api.api.views.api_case_detailed_parameter import ApiCaseDetai
 from src.apps.auto_api.api.views.api_case_version import (
     ApiCasePrepublicationViews,
     ApiCaseReleaseViews,
-    ApiCaseRevisionViews,
+    ApiCaseVersionViews,
 )
 from src.apps.auto_api.api.views.api_headers import ApiHeadersCRUD, ApiHeadersViews
 from src.apps.auto_api.api.views.api_info import ApiInfoCRUD, ApiInfoViews
-from src.apps.auto_api.api.views.api_info_version import ApiInfoReleaseViews, ApiInfoRevisionViews
+from src.apps.auto_api.api.views.api_info_version import ApiInfoVersionViews
 from src.apps.auto_api.api.views.api_mock import ApiMockConfigCRUD, ApiMockConfigViews
 from src.apps.auto_api.api.views.api_callback import ApiCallbackViews
 from src.apps.auto_api.api.views.api_pulic import ApiPublicCRUD, ApiPublicViews
@@ -87,11 +87,10 @@ urlpatterns = [
     path("info/import/api", ApiInfoViews.as_view({'post': 'import_api'})),
     path("upload/api", ApiInfoViews.as_view({'post': 'post_upload_api'})),
     path("info/schema", ApiInfoViews.as_view({'put': 'put_auto_schema'})),
-    path("info/revision",
-         ApiInfoRevisionViews.as_view({'get': 'list', 'post': 'create_revision', 'delete': 'delete_revision'})),
-    path("info/revision/detail", ApiInfoRevisionViews.as_view({'get': 'version_detail'})),
-    path("info/release", ApiInfoReleaseViews.as_view({'get': 'list', 'post': 'publish'})),
-    path("info/revision/checkout", ApiInfoRevisionViews.as_view({'post': 'checkout_revision'})),
+    path("info/release", ApiInfoVersionViews.as_view({'get': 'list', 'post': 'publish', 'delete': 'delete_version'})),
+    path("info/release/detail", ApiInfoVersionViews.as_view({'get': 'version_detail'})),
+    path("info/release/freeze", ApiInfoVersionViews.as_view({'post': 'freeze'})),
+    path("info/release/checkout", ApiInfoVersionViews.as_view({'post': 'checkout'})),
     #
     path("case", ApiCaseCRUD.as_view()),
     path("case/test", ApiCaseViews.as_view({'get': 'api_test_case'})),
@@ -101,16 +100,19 @@ urlpatterns = [
     path("case/results/versions", ApiCaseViews.as_view({'get': 'version_results'})),
     path("case/configuration/summary", ApiCaseViews.as_view({'get': 'configuration_summary'})),
     path("case/configuration/details", ApiCaseViews.as_view({'get': 'configuration_details'})),
-    path("case/revision",
-         ApiCaseRevisionViews.as_view({'get': 'list', 'post': 'create_revision', 'delete': 'delete_revision'})),
-    path("case/revision/detail", ApiCaseRevisionViews.as_view({'get': 'version_detail'})),
-    path("case/release", ApiCaseReleaseViews.as_view({'get': 'list'})),
+    path("case/version",
+         ApiCaseVersionViews.as_view({'get': 'list', 'post': 'create_draft', 'delete': 'delete_version'})),
+    path("case/version/detail", ApiCaseVersionViews.as_view({'get': 'version_detail'})),
+    path("case/version/freeze", ApiCaseVersionViews.as_view({'post': 'freeze'})),
+    path("case/release", ApiCaseVersionViews.as_view({'get': 'list'})),
     path("case/release/unpublish", ApiCaseReleaseViews.as_view({'post': 'unpublish'})),
     path("case/prepublication", ApiCasePrepublicationViews.as_view({'post': 'submit', 'delete': 'revert'})),
     path("case/prepublication/approve", ApiCasePrepublicationViews.as_view({'post': 'approve'})),
+    path("case/prepublication/approve/batch", ApiCasePrepublicationViews.as_view({'post': 'approve_batch'})),
     path("case/prepublication/review", ApiCasePrepublicationViews.as_view({'get': 'review'})),
-    path("case/revision/checkout", ApiCaseRevisionViews.as_view({'post': 'checkout_revision'})),
-    path("case/revision/checkout/impact", ApiCaseRevisionViews.as_view({'get': 'checkout_impact'})),
+    path("case/prepublication/review/batch", ApiCasePrepublicationViews.as_view({'get': 'review_batch'})),
+    path("case/version/checkout", ApiCaseVersionViews.as_view({'post': 'checkout'})),
+    path("case/version/test-point", ApiCaseVersionViews.as_view({'patch': 'update_test_point'})),
     # path("case/synchronous", ApiCaseViews.as_view({'get': 'api_synchronous_interface'})),
     path("case/bound/tasks", ApiCaseViews.as_view({'get': 'get_bound_tasks'})),
     path("case/related/tasks", ApiCaseViews.as_view({'get': 'get_related_tasks'})),

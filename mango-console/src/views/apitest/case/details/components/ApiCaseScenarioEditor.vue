@@ -12,12 +12,24 @@
   >
     <a-form auto-label-width class="mango-simple-form" :model="draft" layout="horizontal">
       <a-form-item class="mango-simple-form-item"
-        v-for="item of formParameterItems"
+        v-for="item of displayedFormItems"
         :key="item.key"
         :class="[item.required ? 'mango-form-item__require' : 'mango-form-item__no_require']"
         :label="item.label"
       >
-        <template v-if="item.type === 'input'">
+        <div v-if="item.key === 'error_retry' && retryInterval" class="mango-scenario-retry-fields">
+          <label class="mango-scenario-retry-fields__group">
+            <span>允许重试</span>
+            <a-input v-model="item.value" aria-label="允许重试次数" inputmode="numeric" />
+            <span>次，</span>
+          </label>
+          <label class="mango-scenario-retry-fields__group">
+            <span>每次间隔</span>
+            <a-input v-model="retryInterval.value" aria-label="每次重试间隔（秒）" inputmode="numeric" />
+            <span>秒</span>
+          </label>
+        </div>
+        <template v-else-if="item.type === 'input'">
           <a-input v-model="item.value" :placeholder="item.placeholder" />
         </template>
         <template v-else-if="item.type === 'switch'">
@@ -42,6 +54,8 @@
   import { createScenarioFormItems } from '../config'
   import { scenarioFormValues, scenarioSubmitPayload } from '../scenario-form'
   import type { ApiCaseStep, ApiCaseScenario, ScenarioEditorMode } from '../types'
+  import { useApiCaseDraftWrite } from '../composables/useApiCaseAutoSave'
+  const writeDraft = useApiCaseDraftWrite()
   const props = defineProps<{ caseId: string | number; editLocked: boolean }>()
   const emit = defineEmits<{ (event: 'saved', stepId: string | number): void }>()
   const visible = ref(false)
@@ -51,6 +65,8 @@
   const editingId = ref<number | null>(null)
   const draft = reactive(scenarioFormValues())
   const formParameterItems = createScenarioFormItems()
+  const retryInterval = formParameterItems.find(item => item.key === 'retry_interval')
+  const displayedFormItems = formParameterItems.filter(item => item !== retryInterval)
   for (const item of formParameterItems) {
     const key = item.key as keyof typeof draft
     Object.defineProperty(item, 'value', {
@@ -102,11 +118,11 @@
     )
     saving.value = true
     try {
-      const response = await (mode.value === 'copy'
-        ? postApiCaseDetailedParameterCopy({ ...payload, id: Number(editingId.value) })
+      const response = await writeDraft(version => mode.value === 'copy'
+        ? postApiCaseDetailedParameterCopy({ ...payload, ...version, id: Number(editingId.value) })
         : mode.value === 'create'
-        ? postApiCaseDetailedParameter(payload)
-        : putApiCaseDetailedParameter(payload))
+        ? postApiCaseDetailedParameter({ ...payload, ...version })
+        : putApiCaseDetailedParameter({ ...payload, ...version }))
       if (token !== session) return false
       Message.success(response.msg)
       emit('saved', step.id)
@@ -125,6 +141,24 @@
 </script>
 
 <style scoped>
+  .mango-scenario-retry-fields {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 4px;
+    row-gap: 8px;
+  }
+
+  .mango-scenario-retry-fields__group {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+
+  .mango-scenario-retry-fields__group :deep(.arco-input-wrapper) {
+    inline-size: 64px;
+  }
+
   .scenario-allow-failure-control {
     display: flex;
     align-items: center;

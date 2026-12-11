@@ -4,13 +4,13 @@ import { createIdSearchValue } from '@/components/table/config/id-search'
 import { reactive, ref } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import { useTableIndexColumn, useTableColumn } from '@/hooks/table/table'
-import { createUpdateUserCondition, updateUserColumn } from '@/components/table/config/update-user'
+import { updateUserColumn } from '@/components/table/config/update-user'
 
 export const publicationTabs = [
   { key: 'all', title: '全部' },
-  { key: 'published', title: '已发布' },
+  { key: 'unpublished', title: '编辑态' },
   { key: 'prepublished', title: '预发布' },
-  { key: 'unpublished', title: '未发布' },
+  { key: 'published', title: '已发布' },
 ]
 
 const bindingSearchOptions = [
@@ -109,7 +109,15 @@ export function createConditionItems(): FormItem[] {
         this.value = []
       },
     },
-    createUpdateUserCondition(),
+    {
+      key: 'create_date_range',
+      label: '创建时间',
+      type: 'date-range',
+      value: ref<string[]>([]),
+      reset: function () {
+        this.value = []
+      },
+    },
     {
       key: 'execution_configuration',
       label: '执行配置',
@@ -364,7 +372,7 @@ export const tableColumns = useTableColumn([
     align: 'left',
   },
   {
-    title: '用例个数',
+    title: '测试点',
     key: 'test_point_count',
     dataIndex: 'test_point_count',
     width: 120,
@@ -389,7 +397,7 @@ export const tableColumns = useTableColumn([
   {
     title: '更新时间',
     key: 'update_time',
-    dataIndex: 'update_time',
+    dataIndex: 'update_time_display',
     width: 180,
   },
   {

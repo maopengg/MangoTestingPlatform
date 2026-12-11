@@ -12,10 +12,8 @@ from src.apps.test_center.models import ProjectProduct, ProductModule
 class ApiInfoMcpConfig(models.Model):
     """MCP Tool 协议配置当前编辑态。"""
 
-    create_time = models.DateTimeField(verbose_name="创建时间", auto_now_add=True)
-    update_time = models.DateTimeField(verbose_name="修改时间", auto_now=True)
-    api_info = models.OneToOneField(
-        to="ApiInfo",
+    release = models.OneToOneField(
+        to="ApiInfoRelease",
         to_field="id",
         related_name="mcp_protocol_config",
         verbose_name="调用定义",
@@ -125,10 +123,8 @@ class GrpcMethodDefinition(models.Model):
 class ApiInfoGrpcConfig(models.Model):
     """gRPC Method 协议配置当前编辑态。"""
 
-    create_time = models.DateTimeField(verbose_name="创建时间", auto_now_add=True)
-    update_time = models.DateTimeField(verbose_name="修改时间", auto_now=True)
-    api_info = models.OneToOneField(
-        to="ApiInfo",
+    release = models.OneToOneField(
+        to="ApiInfoRelease",
         to_field="id",
         related_name="grpc_protocol_config",
         verbose_name="调用定义",
@@ -155,6 +151,15 @@ class ApiInfoGrpcConfig(models.Model):
     request_json_schema = models.JSONField(verbose_name="请求JSON Schema", null=True, blank=True)
     response_json_schema = models.JSONField(verbose_name="响应JSON Schema", null=True, blank=True)
     grpc_config = models.JSONField(verbose_name="gRPC执行配置", null=True, blank=True)
+    descriptor_file = models.ForeignKey(FileData, verbose_name='固定协议文件', null=True, blank=True,
+        related_name='api_info_version_descriptors', on_delete=models.PROTECT)
+    service_name = models.CharField(verbose_name='服务名称', max_length=256, blank=True, default='')
+    package = models.CharField(verbose_name='协议包名', max_length=256, blank=True, default='')
+    grpc_service_name = models.CharField(verbose_name='协议服务名称', max_length=256, blank=True, default='')
+    method_name = models.CharField(verbose_name='方法名称', max_length=256, blank=True, default='')
+    client_streaming = models.BooleanField(verbose_name='客户端流', default=False)
+    server_streaming = models.BooleanField(verbose_name='服务端流', default=False)
+    tls_enabled = models.BooleanField(verbose_name='启用TLS', default=False)
 
     class Meta:
         db_table = "api_info_grpc_config"

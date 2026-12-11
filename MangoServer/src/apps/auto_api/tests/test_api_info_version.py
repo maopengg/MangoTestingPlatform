@@ -8,10 +8,10 @@ from django.conf import settings
 from django.test import TestCase
 from mangotools.enums import StatusEnum
 
-from src.apps.auto_api.api.views.api_info_version import ApiInfoRevisionViews
+from src.apps.auto_api.api.views.api_info_version import ApiInfoVersionViews
 from src.apps.auto_api.exceptions import AutoApiError
-from src.apps.auto_api.models import ApiInfo, ApiInfoRelease, ApiInfoRevision
-from src.apps.auto_api.services.api_info.version import ApiInfoRevisionService
+from src.apps.auto_api.models import ApiInfo, ApiInfoRelease, ApiInfoRelease
+from src.apps.auto_api.services.api_info.version import ApiInfoVersionService
 from src.apps.test_center.models import ExecutionResult, ProductModule, Project, ProjectProduct
 from src.apps.user.models import (
     Department,
@@ -22,7 +22,7 @@ from src.apps.user.models import (
 from src.apps.user.services.authorization.permission import AuthUserContext
 
 
-class ApiInfoRevisionServiceTests(TestCase):
+class ApiInfoVersionServiceTests(TestCase):
 
     def setUp(self):
         project = Project.objects.create(name='接口版本项目')
@@ -48,21 +48,21 @@ class ApiInfoRevisionServiceTests(TestCase):
         self.token = jwt.encode({'id': self.owner.id}, settings.SECRET_KEY, algorithm='HS256')
 
     def test_publish_keeps_v1_current_while_v2_is_only_a_draft(self):
-        revision_v1 = ApiInfoRevisionService.record_current(
+        revision_v1 = ApiInfoVersionService.record_current(
             self.api_info.id,
             operator_id=self.owner.id,
             source='test',
         )
-        release_v1 = ApiInfoRevisionService.publish(
+        release_v1 = ApiInfoVersionService.publish(
             self.api_info.id,
             revision_v1.id,
             publisher_id=self.owner.id,
         )
         self.api_info.url = '/open-apis/orders/v2'
         self.api_info.save(update_fields=['url', 'update_time'])
-        revision_v2 = ApiInfoRevisionService.record_current(self.api_info.id, source='test')
+        revision_v2 = ApiInfoVersionService.record_current(self.api_info.id, source='test')
 
-        state = ApiInfoRevisionService.get_publication_state(self.api_info.id)
+        state = ApiInfoVersionService.get_publication_state(self.api_info.id)
 
         self.assertEqual(release_v1.version_label, 'V1')
         self.assertEqual(state.publication_status, 'draft_changed')
@@ -80,13 +80,13 @@ class ApiInfoRevisionServiceTests(TestCase):
 
         self.api_info.refresh_from_db()
         self.assertEqual(self.api_info.url, '/open-apis/orders/v2')
-        self.assertFalse(ApiInfoRevision.objects.filter(api_info=self.api_info).exists())
+        self.assertFalse(ApiInfoRelease.objects.filter(api_info=self.api_info).exists())
 
     def test_model_crud_update_does_not_call_revision_creation(self):
         from src.apps.auto_api.api.views.api_info import ApiInfoCRUD
 
         with patch.object(
-                ApiInfoRevisionService,
+                ApiInfoVersionService,
                 'record_current',
                 side_effect=RuntimeError('revision failed'),
         ) as record_current:
@@ -98,11 +98,11 @@ class ApiInfoRevisionServiceTests(TestCase):
         self.api_info.refresh_from_db()
         self.assertEqual(self.api_info.url, '/open-apis/orders/v2')
         record_current.assert_not_called()
-        self.assertFalse(ApiInfoRevision.objects.filter(api_info=self.api_info).exists())
+        self.assertFalse(ApiInfoRelease.objects.filter(api_info=self.api_info).exists())
 
     def test_revision_requires_latest_current_editing_run_to_succeed(self):
         with self.assertRaises(AutoApiError):
-            ApiInfoRevisionService.ensure_current_editing_run_succeeded(self.api_info.id)
+            ApiInfoVersionService.ensure_current_editing_run_succeeded(self.api_info.id)
 
         ExecutionResult.objects.create(
             source_type='page',
@@ -111,7 +111,7 @@ class ApiInfoRevisionServiceTests(TestCase):
             status=StatusEnum.FAIL.value,
         )
         with self.assertRaises(AutoApiError):
-            ApiInfoRevisionService.ensure_current_editing_run_succeeded(self.api_info.id)
+            ApiInfoVersionService.ensure_current_editing_run_succeeded(self.api_info.id)
 
         ExecutionResult.objects.create(
             source_type='page',
@@ -119,19 +119,19 @@ class ApiInfoRevisionServiceTests(TestCase):
             target_id=self.api_info.id,
             status=StatusEnum.SUCCESS.value,
         )
-        ApiInfoRevisionService.ensure_current_editing_run_succeeded(self.api_info.id)
+        ApiInfoVersionService.ensure_current_editing_run_succeeded(self.api_info.id)
 
         self.api_info.name = '创建订单 V2'
         self.api_info.save(update_fields=['name', 'update_time'])
         with self.assertRaises(AutoApiError):
-            ApiInfoRevisionService.ensure_current_editing_run_succeeded(self.api_info.id)
+            ApiInfoVersionService.ensure_current_editing_run_succeeded(self.api_info.id)
 
     def test_plaintext_secret_is_preserved_and_revision_can_be_published(self):
         self.api_info.headers = {'Authorization': 'Bearer plaintext-token'}
         self.api_info.save(update_fields=['headers', 'update_time'])
 
-        revision = ApiInfoRevisionService.record_current(self.api_info.id, source='test')
-        release = ApiInfoRevisionService.publish(
+        revision = ApiInfoVersionService.record_current(self.api_info.id, source='test')
+        release = ApiInfoVersionService.publish(
             self.api_info.id,
             revision.id,
             publisher_id=self.owner.id,
@@ -147,8 +147,8 @@ class ApiInfoRevisionServiceTests(TestCase):
         self.api_info.headers = {'Authorization': 'Bearer ${{zs_token_test}}'}
         self.api_info.save(update_fields=['headers', 'update_time'])
 
-        revision = ApiInfoRevisionService.record_current(self.api_info.id, source='test')
-        release = ApiInfoRevisionService.publish(
+        revision = ApiInfoVersionService.record_current(self.api_info.id, source='test')
+        release = ApiInfoVersionService.publish(
             self.api_info.id,
             revision.id,
             publisher_id=self.owner.id,
@@ -161,25 +161,25 @@ class ApiInfoRevisionServiceTests(TestCase):
         self.assertEqual(release.revision_id, revision.id)
 
     def test_publish_rejects_unsupported_snapshot_schema_version(self):
-        revision = ApiInfoRevisionService.record_current(self.api_info.id, source='test')
+        revision = ApiInfoVersionService.record_current(self.api_info.id, source='test')
         revision.snapshot_schema_version = 999
         revision.save(update_fields=['snapshot_schema_version'])
 
         with self.assertRaises(AutoApiError):
-            ApiInfoRevisionService.publish(
+            ApiInfoVersionService.publish(
                 self.api_info.id,
                 revision.id,
                 publisher_id=self.owner.id,
             )
 
     def test_restore_history_only_replaces_current_editing_config(self):
-        revision_v1 = ApiInfoRevisionService.record_current(self.api_info.id, source='test')
+        revision_v1 = ApiInfoVersionService.record_current(self.api_info.id, source='test')
         self.api_info.url = '/open-apis/orders/v2'
         self.api_info.body_config = {'json': {'name': '${order_name}', 'version': 2}}
         self.api_info.save(update_fields=['url', 'body_config', 'update_time'])
-        revision_v2 = ApiInfoRevisionService.record_current(self.api_info.id, source='test')
+        revision_v2 = ApiInfoVersionService.record_current(self.api_info.id, source='test')
 
-        restored = ApiInfoRevisionService.restore(
+        restored = ApiInfoVersionService.restore(
             self.api_info.id,
             revision_v1.id,
             operator_id=self.owner.id,
@@ -190,7 +190,7 @@ class ApiInfoRevisionServiceTests(TestCase):
         revision_v1.refresh_from_db()
         revision_v2.refresh_from_db()
         self.assertEqual(restored.id, revision_v1.id)
-        self.assertEqual(ApiInfoRevision.objects.filter(api_info=self.api_info).count(), 2)
+        self.assertEqual(ApiInfoRelease.objects.filter(api_info=self.api_info).count(), 2)
         self.assertEqual(self.api_info.url, '/open-apis/orders')
         self.assertEqual(self.api_info.body_config, {'json': {'name': '${order_name}'}})
         self.assertEqual(revision_v1.payload['url'], '/open-apis/orders')
@@ -227,7 +227,7 @@ class ApiInfoRevisionServiceTests(TestCase):
 
         self.api_info.url = '/open-apis/orders/v2'
         self.api_info.save(update_fields=['url', 'update_time'])
-        ApiInfoRevisionService.record_current(self.api_info.id, source='test')
+        ApiInfoVersionService.record_current(self.api_info.id, source='test')
         restore_response = self.client.post(
             '/api/api/info/revision/restore',
             data=json.dumps({
@@ -246,15 +246,15 @@ class ApiInfoRevisionServiceTests(TestCase):
         self.assertEqual(ApiInfoRelease.objects.filter(api_info=self.api_info).count(), 1)
 
     def test_api_info_list_returns_publication_state(self):
-        revision_v1 = ApiInfoRevisionService.record_current(self.api_info.id, source='test')
-        release_v1 = ApiInfoRevisionService.publish(
+        revision_v1 = ApiInfoVersionService.record_current(self.api_info.id, source='test')
+        release_v1 = ApiInfoVersionService.publish(
             self.api_info.id,
             revision_v1.id,
             publisher_id=self.owner.id,
         )
         self.api_info.url = '/open-apis/orders/v2'
         self.api_info.save(update_fields=['url', 'update_time'])
-        revision_v2 = ApiInfoRevisionService.record_current(self.api_info.id, source='test')
+        revision_v2 = ApiInfoVersionService.record_current(self.api_info.id, source='test')
 
         response = self.client.get(
             '/api/api/info',
@@ -273,8 +273,8 @@ class ApiInfoRevisionServiceTests(TestCase):
         self.assertTrue(row['has_unpublished_changes'])
 
     def test_api_info_id_filter_returns_published_state(self):
-        revision = ApiInfoRevisionService.record_current(self.api_info.id, source='test')
-        release = ApiInfoRevisionService.publish(
+        revision = ApiInfoVersionService.record_current(self.api_info.id, source='test')
+        release = ApiInfoVersionService.publish(
             self.api_info.id,
             revision.id,
             publisher_id=self.owner.id,
@@ -294,14 +294,14 @@ class ApiInfoRevisionServiceTests(TestCase):
         self.assertFalse(row['has_unpublished_changes'])
 
     def test_restore_requires_publish_permission_and_target_revision_scope(self):
-        revision_product_a = ApiInfoRevisionService.record_current(self.api_info.id, source='test')
+        revision_product_a = ApiInfoVersionService.record_current(self.api_info.id, source='test')
         other_project = Project.objects.create(name='迁移后项目')
         other_product = ProjectProduct.objects.create(project=other_project, name='迁移后产品')
         other_module = ProductModule.objects.create(project_product=other_product, name='迁移后模块')
         self.api_info.project_product = other_product
         self.api_info.module = other_module
         self.api_info.save(update_fields=['project_product', 'module', 'update_time'])
-        ApiInfoRevisionService.record_current(self.api_info.id, source='test')
+        ApiInfoVersionService.record_current(self.api_info.id, source='test')
 
         scoped_user = User.objects.create(
             name='仅迁移后产品用户',
@@ -317,10 +317,10 @@ class ApiInfoRevisionServiceTests(TestCase):
         request = SimpleNamespace(user=AuthUserContext(scoped_user))
 
         self.assertEqual(
-            permission_for_view(ApiInfoRevisionViews, 'restore'),
+            permission_for_view(ApiInfoVersionViews, 'restore'),
             'api.info:change',
         )
-        self.assertTrue(ApiInfoRevisionViews.has_info_scope(request, self.api_info.id))
+        self.assertTrue(ApiInfoVersionViews.has_info_scope(request, self.api_info.id))
         self.assertFalse(
-            ApiInfoRevisionViews.has_revision_scope(request, revision_product_a)
+            ApiInfoVersionViews.has_revision_scope(request, revision_product_a)
         )

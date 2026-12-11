@@ -14,6 +14,7 @@ from src.apps.auto_pytest.models import PytestCase
 from src.apps.auto_ui.models import Page, PageSteps, UiCase
 from src.apps.data_factory.models import DataFactoryEntity, DataFactoryExecution, DataFactoryTemplate
 from src.apps.functional_test.models import ManualTestCase, ManualTestSuite
+from src.apps.system.exceptions import SystemError
 from src.apps.task_center.models import Tasks
 from src.apps.test_center.exceptions import (
     PRODUCT_MODULE_COVERAGE_DELETE_PROTECTED, PRODUCT_MODULE_DELETE_PROTECTED, TestCenterError,
@@ -27,11 +28,25 @@ class ModuleDeleteProtectionTests(SimpleTestCase):
         self.stack = ExitStack()
         self.addCleanup(self.stack.close)
         self.module = ProductModule(id=1, project_product_id=2, name='示例模块')
+        self.stack.enter_context(patch('django.db.transaction.Atomic.__enter__'))
+        self.stack.enter_context(patch('django.db.transaction.Atomic.__exit__', return_value=False))
+        self.coverage_cleanup = self.stack.enter_context(patch(
+            'src.apps.auto_api.services.coverage.deletion.remove_scope_coverage',
+        ))
+        self.stack.enter_context(patch('src.apps.data_factory.services.assets.execution_history_deletion.remove_execution_history'))
+        self.stack.enter_context(patch('src.apps.perf.services.scenario.deletion.detach_finished_module_runs'))
         self.stack.enter_context(patch.object(ProductModule, 'children', SimpleNamespace(exists=lambda: False)))
         for model in (ApiInfo, ApiCase, UiCase, Page, PageSteps, PytestCase, DataFactoryEntity,
                       DataFactoryTemplate, DataFactoryExecution, Tasks, ManualTestSuite, ManualTestCase):
             query = self.stack.enter_context(patch.object(model.objects, 'filter'))
             query.return_value.exists.return_value = False
+
+    def test_api_info_and_case_are_manual_prerequisites(self):
+        for model in (ApiInfo, ApiCase):
+            with self.subTest(model=model), patch.object(model.objects.filter.return_value.exists, 'return_value', True):
+                with self.assertRaises(SystemError):
+                    self.module.delete()
+        self.coverage_cleanup.assert_not_called()
 
     def test_coverage_references_remain_protected_and_raise_business_error(self):
         for model in (ModuleCoverageScan, ModuleCoverageModuleInterface, ModuleCoverageInterfaceSnapshot, ModuleCoverageCase):

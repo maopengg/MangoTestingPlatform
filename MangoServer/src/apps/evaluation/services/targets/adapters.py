@@ -2,11 +2,8 @@ from jsonschema import validate as validate_json
 from src.apps.evaluation.services.targets.target_input import compile_target_input
 from src.apps.auto_api.models import (
     ApiCase,
-    ApiCaseRelease,
-    ApiCaseRevision,
     ApiInfo,
     ApiInfoRelease,
-    ApiInfoRevision,
 )
 from src.apps.auto_api.services.execution.cases.test_api_info import TestApiInfo
 from src.apps.auto_api.services.execution.cases.test_case import TestCase
@@ -66,33 +63,24 @@ class ApiCaseTargetAdapter(BaseTargetAdapter):
         if not target.target_ref_id or not ApiCase.objects.filter(id=target.target_ref_id, project_product_id=target.project_product_id).exists():
             raise EvaluationError(EVALUATION_TARGET_CONFIG_INVALID, value=("API Case不存在",))
         config = target.executor_config or {}
-        if not config.get("revision_id") and not config.get("release_id"):
-            raise EvaluationError(EVALUATION_TARGET_CONFIG_INVALID, value=("API Case评测必须固定revision_id或release_id",))
-        if config.get("revision_id") and not ApiCaseRevision.objects.filter(
-            id=config["revision_id"], api_case_id=target.target_ref_id,
-        ).exists():
-            raise EvaluationError(EVALUATION_TARGET_CONFIG_INVALID, value=("API Case修订不存在或不属于当前Case",))
-        if config.get("release_id") and not ApiCaseRelease.objects.filter(
-            id=config["release_id"], api_case_id=target.target_ref_id,
-        ).exists():
-            raise EvaluationError(EVALUATION_TARGET_CONFIG_INVALID, value=("API Case发布版本不存在或不属于当前Case",))
+        if not config.get("release_id") or config.get("revision_id"):
+            raise EvaluationError(EVALUATION_TARGET_CONFIG_INVALID, value=("API Case评测必须使用固定版本 release_id",))
+        from src.apps.auto_api.exceptions import AutoApiError
+        from src.apps.auto_api.services.api_case.version import ApiCaseVersionService
+        try:
+            ApiCaseVersionService.resolve_release(target.target_ref_id, config["release_id"])
+        except AutoApiError as error:
+            raise EvaluationError(EVALUATION_TARGET_CONFIG_INVALID, value=("API Case版本不可执行或不属于当前Case",)) from error
 
     @classmethod
     def execute(cls, *, target, dataset_item, mapping, execution, user_id):
         cls.validate_target(target)
         compiled = compile_target_input(dataset_item, mapping.input_variable, getattr(mapping, "input_variables", None))
         config = target.executor_config or {}
-        revision_id = config.get("revision_id")
-        if not revision_id and config.get("release_id"):
-            release = ApiCaseRelease.objects.filter(id=config["release_id"], api_case_id=target.target_ref_id).first()
-            revision_id = release.revision_id if release else None
-        if not revision_id:
-            raise EvaluationError(EVALUATION_TARGET_CONFIG_INVALID, value=("API Case发布版本不存在或不属于当前Case",))
         runtime = TestCase(
             user_id=user_id,
             test_env=execution.test_env,
             case_id=target.target_ref_id,
-            revision_id=revision_id,
             release_id=config.get("release_id"),
             update_case_status=False,
         )
@@ -116,17 +104,13 @@ class ApiInfoTargetAdapter(BaseTargetAdapter):
         if not target.target_ref_id or not ApiInfo.objects.filter(id=target.target_ref_id, project_product_id=target.project_product_id).exists():
             raise EvaluationError(EVALUATION_TARGET_CONFIG_INVALID, value=("API Info不存在",))
         config = target.executor_config or {}
-        if not config.get("revision_id") and not config.get("release_id"):
-            raise EvaluationError(EVALUATION_TARGET_CONFIG_INVALID, value=("API Info评测必须固定revision_id或release_id",))
-        if config.get("revision_id") and not ApiInfoRevision.objects.filter(
-            id=config["revision_id"], api_info_id=target.target_ref_id,
-        ).exists():
-            raise EvaluationError(EVALUATION_TARGET_CONFIG_INVALID, value=("API Info修订不存在或不属于当前接口",))
+        if not config.get("release_id") or config.get('revision_id'):
+            raise EvaluationError(EVALUATION_TARGET_CONFIG_INVALID, value=("API Info评测必须固定release_id",))
         if config.get("release_id") and not ApiInfoRelease.objects.filter(
             id=config["release_id"], api_info_id=target.target_ref_id,
         ).exists():
             raise EvaluationError(EVALUATION_TARGET_CONFIG_INVALID, value=("API Info发布版本不存在或不属于当前接口",))
-        contract = fixed_interface_contract(target.target_ref_id, config.get("revision_id"), config.get("release_id"))
+        contract = fixed_interface_contract(target.target_ref_id, config.get("release_id"))
         allowed = (ApiProtocolTypeEnum.MCP.value,) if target.target_type == "mcp_tool" else (
             ApiProtocolTypeEnum.HTTP.value, ApiProtocolTypeEnum.SSE.value, ApiProtocolTypeEnum.MCP.value)
         if contract is None or contract["config"].get("protocol_type") not in allowed:
@@ -136,19 +120,13 @@ class ApiInfoTargetAdapter(BaseTargetAdapter):
     def execute(cls, *, target, dataset_item, mapping, execution, user_id):
         cls.validate_target(target)
         config = target.executor_config or {}
-        revision_id = config.get("revision_id")
-        if not revision_id and config.get("release_id"):
-            release = ApiInfoRelease.objects.filter(id=config["release_id"], api_info_id=target.target_ref_id).first()
-            revision_id = release.revision_id if release else None
-        if not revision_id:
-            raise EvaluationError(EVALUATION_TARGET_CONFIG_INVALID, value=("API Info发布版本不存在或不属于当前接口",))
         runtime = TestApiInfo(user_id=user_id, test_env=execution.test_env)
         from src.apps.test_center.enums.environment import AutoTypeEnum
         runtime.test_setup.automation_type = AutoTypeEnum.EVALUATION.value
         runtime.test_setup.timeout = int(config.get("_timeout_seconds") or runtime.test_setup.timeout or 60)
         parameters = compile_target_input(dataset_item, mapping.input_variable, getattr(mapping, "input_variables", None))
         raw = runtime.api_info_run(
-            target.target_ref_id, revision_id=revision_id, release_id=config.get("release_id"), runtime_parameters=parameters,
+            target.target_ref_id, release_id=config["release_id"], runtime_parameters=parameters,
         )
         cls.ensure_response_available(raw, failed=raw.get("call_success") is False)
         output = apply_mapping(raw, mapping.output_mapping)

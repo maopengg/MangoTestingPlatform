@@ -6,7 +6,6 @@ from django.test import SimpleTestCase
 from mangotools.enums import TaskEnum
 
 from src.apps.auto_api.models import ApiCaseDetailedParameter
-from src.apps.auto_api.schemas.version import ApiCaseDetailedParameterSnapshotModel
 from src.apps.test_center.enums import TestCaseTypeEnum
 from src.apps.test_center.services.reporting.api_counting import ApiReportCountingService as Counting
 from src.apps.test_center.services.reporting.test_suite.create import TestSuiteCreateService as Create
@@ -23,13 +22,17 @@ class ApiTestPointTests(SimpleTestCase):
                 'api_counting_version': 2, 'api_count_by_scenario': mode,
                 'api_test_point_ids': list(ids), 'api_test_point_count': len(ids), 'api_scene_count': 4}})
 
-    def test_model_new_defaults_and_old_snapshot_null_are_two_state(self):
+    def test_model_defaults_and_historical_null_markers_are_not_counted(self):
+        from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
         self.assertIs(ApiCaseDetailedParameter._meta.get_field('is_test_point').default, False)
         self.assertIs(ApiCaseDetailedParameter().is_test_point, False)
-        self.assertIs(ApiCaseDetailedParameter(is_test_point=True).is_test_point, True)
-        for payload in ({}, {'is_test_point': None}, {'is_test_point': False}):
-            self.assertIs(ApiCaseDetailedParameterSnapshotModel.model_validate(payload).is_test_point, False)
-        self.assertIs(ApiCaseDetailedParameterSnapshotModel(is_test_point=True).is_test_point, True)
+        parameters = [SimpleNamespace(id=i, is_test_point=flag)
+                      for i, flag in enumerate((None, False, True))]
+        step = SimpleNamespace(parameters=Mock())
+        step.parameters.all.return_value = parameters
+        version = SimpleNamespace(steps=Mock())
+        version.steps.all.return_value = [step]
+        self.assertEqual(ApiCaseVersionSelector.point_ids(version), [2])
 
     def test_rest_null_is_normalized_and_omission_keeps_existing_value(self):
         from src.apps.auto_api.api.serializers.api_case_detailed_parameter_mutation import ApiCaseDetailedParameterSerializers
@@ -45,7 +48,7 @@ class ApiTestPointTests(SimpleTestCase):
         for original, overrides, expected in ((True, {}, True), (False, {}, False),
                                                (True, {'is_test_point': None}, False)):
             source = SimpleNamespace(id=1, name='Example', allow_failure=False,
-                                     is_test_point=original, case_detailed=SimpleNamespace(case_id=2))
+                                     is_test_point=original, case_detailed=SimpleNamespace(release_id=3, release=SimpleNamespace(api_case_id=2)))
             with patch(f'{module}.ApiCaseDetailedParameter.objects') as objects, \
                     patch(f'{module}.model_to_dict', return_value={'id': 1, 'is_test_point': original}), \
                     patch(f'{module}.ApiCaseAggregateMutationService.mutate',
@@ -55,29 +58,33 @@ class ApiTestPointTests(SimpleTestCase):
                     patch.object(ApiCaseParameterCopyService, '_copy_data_factory_configs'):
                 objects.select_related.return_value.get.return_value = source
                 objects.select_for_update.return_value.get.return_value = source
-                ApiCaseParameterCopyService.copy(1, overrides)
+                ApiCaseParameterCopyService.copy(1, overrides, expected_update_time='token')
             self.assertIs(save.call_args.args[1]['is_test_point'], expected)
 
-    def test_fixed_revision_and_parameterized_cases_use_frozen_flags_not_editing(self):
+    def test_parameterized_reports_use_selected_version_not_editing_flags(self):
         from src.apps.task_center.services.execution.add_tasks import AddTasks
-        payload = {'api_case': {'name': 'Example', 'project_product': 7,
-                               'parametrize': [{'name': 'one'}, {'name': 'two'}]},
-                   'api_case_detailed': [{'logical_id': 'example', 'api_info_id': 1, 'api_info_revision_id': 1,
-                       'api_case_detailed_parameter': [{'id': 11, 'is_test_point': True},
-                           {'id': 12, 'is_test_point': True}, {'id': 13, 'is_test_point': None}, {'id': 14}]}]}
         module = 'src.apps.task_center.services.execution.add_tasks'
+        version = SimpleNamespace(parametrize=[{'name': 'one'}, {'name': 'two'}], steps=Mock())
+        step = SimpleNamespace(parameters=Mock())
+        step.parameters.all.return_value = [SimpleNamespace(id=i, is_test_point=i in (11, 12))
+                                            for i in (11, 12, 13, 14)]
+        version.steps.all.return_value = [step]
         for mode, expected in ((True, 4), (False, 2)):
             add = AddTasks.__new__(AddTasks)
             add.test_suite_id, add.test_env, add.tasks_id, add.api_count_by_scenario = 1, 0, None, mode
-            with patch(f'{module}.ApiCase.objects.get', return_value=SimpleNamespace(id=9, name='Example', project_product_id=7)), \
-                    patch(f'{module}.ApiCaseRevision.objects.filter') as revisions, \
-                    patch(f'{module}.ApiCaseRevisionService.verify_execution_revision'), \
+            with patch(f'{module}.ApiCase.objects.get',
+                       return_value=SimpleNamespace(id=9, name='Example', project_product_id=7)), \
+                    patch(f'{module}.ApiCaseVersionSelector.versions') as versions, \
+                    patch(f'{module}.ApiCaseVersionService.resolve_release') as resolve, \
                     patch('src.apps.auto_api.services.api_case.dispatch_eligibility.ApiDispatchEligibilityService.lock_case'), \
-                    patch('src.apps.test_center.services.reporting.test_suite.unstarted_detail.UnstartedDetailService.invalid', return_value=False), \
-                    patch('src.apps.auto_api.selectors.test_points.ApiTestPointSelector.ids', side_effect=AssertionError('不能查询编辑态')), \
+                    patch('src.apps.test_center.services.reporting.test_suite.unstarted_detail.UnstartedDetailService.invalid',
+                          return_value=False), \
+                    patch('src.apps.auto_api.selectors.test_points.ApiTestPointSelector.ids',
+                          side_effect=AssertionError('不能读取其他版本')), \
                     patch('src.apps.test_center.services.reporting.test_suite.create.TestSuiteDetails.objects.create') as create:
-                revisions.return_value.first.return_value = SimpleNamespace(id=3, payload=payload)
-                add.add_test_suite_details.__wrapped__(add, 9, TestCaseTypeEnum.API, api_case_revision_id=3)
+                versions.return_value.get.return_value = version
+                add.add_test_suite_details.__wrapped__(add, 9, TestCaseTypeEnum.API, api_case_release_id=3)
+            resolve.assert_called_once_with(9, 3)
             self.assertEqual(create.call_count, 2)
             self.assertEqual(sum(call.kwargs['case_sum'] for call in create.call_args_list), expected)
             self.assertTrue(all(call.kwargs['summary_data']['meta']['api_test_point_ids'] == [11, 12]
@@ -145,11 +152,11 @@ class ApiTestPointTests(SimpleTestCase):
                     side_effect=lambda **values: SimpleNamespace(**values)):
                 detail = Create.create_detail(suite_id=1, case_type=TestCaseTypeEnum.API.value,
                     project_product_id=1, test_env=0, case_id=1, case_name='Example', parametrize=[],
-                    status=2, retry=0, case_sum=9, api_case_revision_id=3, api_case_release_id=None,
+                    status=2, retry=0, case_sum=9, api_case_release_id=3,
                     config_checksum='example', api_count_by_scenario=mode, api_test_point_ids=[11, 12, 11])
             self.assertEqual(detail.case_sum, total)
             self.assertEqual(detail.summary_data['meta']['api_test_point_ids'], [11, 12])
-            self.assertEqual(detail.api_case_revision_id, 3)
+            self.assertEqual(detail.api_case_release_id, 3)
 
     def test_unmarked_new_report_falls_back_to_case_status_and_retry_keeps_policy(self):
         for mode in (False, True):
@@ -157,8 +164,7 @@ class ApiTestPointTests(SimpleTestCase):
                        side_effect=lambda **values: SimpleNamespace(**values)):
                 detail = Create.create_detail(suite_id=1, case_type=TestCaseTypeEnum.API.value,
                     project_product_id=1, test_env=0, case_id=1, case_name='Example', parametrize=[],
-                    status=TaskEnum.SUCCESS.value, retry=0, case_sum=5, api_case_revision_id=3,
-                    api_case_release_id=None, config_checksum='example', api_count_by_scenario=mode,
+                    status=TaskEnum.SUCCESS.value, retry=0, case_sum=5, api_case_release_id=3, config_checksum='example', api_count_by_scenario=mode,
                     api_test_point_ids=[])
             self.assertEqual(detail.case_sum, 1)
             self.assertTrue(Counting.metadata(detail)['api_test_point_fallback'])

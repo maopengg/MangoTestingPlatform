@@ -1,6 +1,7 @@
 <template>
   <TableBody
     ref="tableBody"
+    :data-onboarding="embedded ? undefined : 'ui-step-workbench'"
     :embedded="embedded"
     :show-embedded-header="embedded && !compact"
     :class="[

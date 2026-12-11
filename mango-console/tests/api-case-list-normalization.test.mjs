@@ -195,7 +195,7 @@ test('delete confirmation freezes selected IDs and failed deletion does not clos
 
 test('batch submission validates frozen rows despite refreshed list and rejects duplicates', async () => {
   const pending=deferred(),writes=[],running=ref(false),ids=ref([1])
-  const submit=method('onConfirmCaseBatchRun',{pendingBatchRunCaseIds:ids,pendingBatchRows:ref([{id:1,name:'Original',prepublished_revision_id:11}]),pageVersion:1,pageActive:ref(true),Message:{success(){},error(){},warning(){throw Error('must use frozen rows')}},batchRunModalRef:ref({setConfirmLoading(){},close(){}}),caseRunning:running,postApiCaseBatchRun:(...args)=>{writes.push(args);return pending.promise},doRefresh(){},hasPublishedCaseVersion:()=>true},path.join(base,'index.vue'))
+  const submit=method('onConfirmCaseBatchRun',{pendingBatchRunCaseIds:ids,pendingBatchRows:ref([{id:1,name:'Original',prepublished_release_id:11}]),pageVersion:1,pageActive:ref(true),Message:{success(){},error(){},warning(){throw Error('must use frozen rows')}},batchRunModalRef:ref({setConfirmLoading(){},close(){}}),caseRunning:running,postApiCaseBatchRun:(...args)=>{writes.push(args);return pending.promise},doRefresh(){},hasPublishedCaseVersion:()=>true},path.join(base,'index.vue'))
   const config={executionName:'Example',testEnv:0,apiConcurrencyLimit:null,executionVersion:'prepublished'}
   const save=submit(config);ids.value=[3];await submit(config)
   assert.deepEqual(writes[0],[[1],0,'Example',null,'prepublished'])

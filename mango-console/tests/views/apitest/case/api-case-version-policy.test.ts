@@ -15,31 +15,30 @@ function assertEqual(actual: unknown, expected: unknown, message: string) {
 }
 
 assertEqual(
-  getApiCasePublicationMeta('unpublished', null, false),
-  { label: '未发布', color: 'gray' },
+  getApiCasePublicationMeta('unpublished', null),
+  { label: '编辑态', color: 'blue' },
   'unpublished case should have an explicit label'
 )
 assertEqual(
-  getApiCasePublicationMeta('published', 'V1', false),
+  getApiCasePublicationMeta('published', 'V1'),
   { label: '已发布 V1', color: 'green' },
   'published case should show its release label'
 )
 assertEqual(
-  getApiCasePublicationMeta('draft_changed', 'V1', true),
-  { label: '已发布 V1 / 有未发布变更', color: 'orange' },
-  'draft_changed case should keep the published version visible'
+  getApiCasePublicationMeta('prepublished', 'V1', 7),
+  { label: '预发布 #7', color: 'orange' },
+  'prepublished case should show the candidate ID'
 )
 
 const rows: ApiCaseVersionListRow[] = [
   {
     id: 100,
     name: '已发布且有草稿',
-    publication_status: 'draft_changed',
+    publication_status: 'published',
     published_release_id: 58,
-    published_revision_id: 312,
     published_version_label: 'V1',
-    current_revision_id: 313,
-    current_revision_no: 13,
+    draft_version_id: 313,
+    prepublished_release_id: null,
     has_unpublished_changes: true,
   },
   {
@@ -47,10 +46,9 @@ const rows: ApiCaseVersionListRow[] = [
     name: '未发布',
     publication_status: 'unpublished',
     published_release_id: null,
-    published_revision_id: null,
     published_version_label: null,
-    current_revision_id: 314,
-    current_revision_no: 1,
+    draft_version_id: 314,
+    prepublished_release_id: null,
     has_unpublished_changes: false,
   },
 ]
@@ -62,7 +60,6 @@ assertEqual(
       {
         case_id: 100,
         case_release_id: 58,
-        case_revision_id: 312,
         version_label: 'V1',
       },
     ],
@@ -79,7 +76,7 @@ assertEqual(
         title: '创建订单',
         published_release_id: 58,
         release_options: [
-          { release_id: 58, revision_id: 312, version_label: 'V1', status: 'published' },
+          { release_id: 58, version_no: 1, version_label: 'V1', status: 'published' },
         ],
       },
       {
@@ -106,17 +103,17 @@ assertEqual(
         title: '已废弃旧版本',
         published_release_id: 60,
         release_options: [
-          { release_id: 60, revision_id: 320, version_label: 'V1', status: 'deprecated' },
+          { release_id: 60, version_no: 1, version_label: 'V1', status: 'deprecated' },
         ],
       },
     ],
     { '102': 60 }
   ),
   {
-    items: [],
-    blocked: [{ case_id: 102, case_name: '已废弃旧版本', reason: '所选版本不可执行' }],
+    items: [{ case_id: 102, case_release_id: 60 }],
+    blocked: [],
   },
-  'deprecated release cannot be added to a new scheduled task binding'
+  'a scheduled task can explicitly pin a historical formal release'
 )
 
 assertEqual(

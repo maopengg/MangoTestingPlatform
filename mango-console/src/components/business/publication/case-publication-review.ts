@@ -1,20 +1,5 @@
 import type { ApiCaseConfigurationItem } from '@/types/apitest/case'
-
-export interface PublicationReviewSummary {
-  id: number
-  name: string
-  owner: string
-  product: string
-  module: string
-  status: number
-  publication_status: 'unpublished' | 'prepublished' | 'published'
-  scenario_tags: string[]
-  sql_count: number
-  factory_count: number
-  revision_id?: number | null
-  configuration_details?: ApiCaseConfigurationItem[]
-  eligibility_reasons: string[]
-}
+import type { PublicationReviewSummary } from '@/api/apitest/case-version'
 
 function reviewObject(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null
@@ -24,7 +9,7 @@ export function readPublicationReview(value: unknown, id: number): PublicationRe
   const response = reviewObject(value), row = reviewObject(response?.data)
   const count = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
   const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(item => typeof item === 'string')
-  if (!response || response.code !== 200 || !row || row.id !== id || typeof row.name !== 'string' || typeof row.status !== 'number' || !Number.isInteger(row.status) || !count(row.sql_count) || !count(row.factory_count) || !strings(row.scenario_tags) || !strings(row.eligibility_reasons)) throw new Error('Invalid publication review')
+  if (!response || response.code !== 200 || !row || row.id !== id || typeof row.name !== 'string' || (row.status !== null && (typeof row.status !== 'number' || !Number.isInteger(row.status))) || !count(row.sql_count) || !count(row.factory_count) || !strings(row.scenario_tags) || !strings(row.eligibility_reasons)) throw new Error('Invalid publication review')
   const publication = row.publication_status
   if (publication !== 'unpublished' && publication !== 'prepublished' && publication !== 'published') throw new Error('Invalid publication state')
   const revision = row.revision_id
@@ -42,6 +27,8 @@ export function readPublicationReview(value: unknown, id: number): PublicationRe
     id, name: row.name, owner: typeof row.owner === 'string' ? row.owner : '', product: typeof row.product === 'string' ? row.product : '', module: typeof row.module === 'string' ? row.module : '',
     status: row.status, publication_status: publication, sql_count: row.sql_count, factory_count: row.factory_count,
     scenario_tags: [...row.scenario_tags], eligibility_reasons: [...row.eligibility_reasons], revision_id: revision,
+    release_id: count(row.release_id) ? row.release_id : null,
+    expected_update_time: typeof row.expected_update_time === 'string' ? row.expected_update_time : undefined,
     configuration_details: configurations,
   }
 }

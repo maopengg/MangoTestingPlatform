@@ -2,7 +2,7 @@
   "compilerOptions": {
     "baseUrl": "../../..",
     "paths": {
-      "axios": [
+      "@/api/http": [
         "tests/api/apitest/api-config-version-api-types.test.ts"
       ],
       "@/*": [

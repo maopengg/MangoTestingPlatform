@@ -61,6 +61,13 @@ def bootstrap_xvfb_if_needed():
         dependencies['xvfb-run'], '-a', '-s', f'-screen 0 {screen}',
         sys.executable, os.path.abspath(__file__), *sys.argv[1:],
     ]
+    if os.getpid() == 1:
+        # xvfb-run 等待 Xvfb 的就绪信号，作为容器 PID 1 时可能一直挂起。
+        tini = shutil.which('tini')
+        if not tini:
+            _report_live_display(False, '容器启动 Xvfb 需要 tini，执行器将继续运行但不提供直播')
+            return
+        command = [tini, '-g', '--', *command]
     print('自动使用 xvfb-run 启动执行器；子进程将检查 DISPLAY 后上报直播能力。', flush=True)
     try:
         # 替换当前进程，避免父执行器等待子执行器并将业务退出误判为显示启动失败。

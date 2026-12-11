@@ -1,1 +1,1 @@
-export const CLI_VERSION = "7.2.6";
+export const CLI_VERSION = "7.3.0";

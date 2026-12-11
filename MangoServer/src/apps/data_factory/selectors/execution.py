@@ -53,12 +53,12 @@ def format_execution_source_info(obj: DataFactoryExecution) -> dict:
         from src.apps.auto_api.enums import MethodEnum
 
         parameter = ApiCaseDetailedParameter.objects.select_related(
-            "case_detailed__case",
-            "case_detailed__case__case_people",
+            "case_detailed__release__api_case",
+            "case_detailed__release__api_case__case_people",
             "case_detailed__api_info",
         ).filter(id=obj.source_id).first()
         if parameter:
-            api_case = parameter.case_detailed.case
+            api_case = parameter.case_detailed.release.api_case
             api_info = ApiInfoRuntimeService.resolve_runtime(parameter.case_detailed.api_info_id, allow_draft=True)
             info.update({
                 "case_id": api_case.id,

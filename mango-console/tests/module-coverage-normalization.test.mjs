@@ -29,7 +29,7 @@ for (const [tab, endpoint] of [['overview', 'getCoverageOverview'], ['interfaces
     const state = coveragePage({ [endpoint]: async params => { requests.push(params); return tab === 'overview' ? { data: { modules: [] } } : pageResult([]) } })
     t.after(state.close)
     state.activeTab.value = tab
-    Object.assign(state.filters, { repository_key: ' example-repository ', branch: ' dev ' })
+    Object.assign(state.sharedFilters, { repository_key: ' example-repository ', branch: ' dev ' })
     state.pagination.page = 5
     state.search(); await flush()
     assert.equal(requests.length, 1)
@@ -37,7 +37,7 @@ for (const [tab, endpoint] of [['overview', 'getCoverageOverview'], ['interfaces
     assert.equal(requests[0].branch, 'dev')
     assert.equal(state.pagination.page, 1)
     assert.equal(requests[0].page, tab === 'overview' ? undefined : 1)
-    state.filters.branch = ''
+    state.sharedFilters.branch = ''
     state.search(); await flush()
     assert.equal(requests.length, 2); assert.equal('branch' in requests[1], false)
     state.resetFilters(); await flush()
@@ -49,10 +49,10 @@ test('interface multi-select changes and clearing send current collection filter
   const requests = [], state = coveragePage({ getCoverageInterfaces: async params => { requests.push(params); return pageResult([]) } })
   t.after(state.close)
   state.activeTab.value = 'interfaces'
-  state.filters.analysis_statuses = ['excluded']
+  state.filters.value.analysis_statuses = ['excluded']
   state.search(); await flush()
   assert.equal(requests[0].analysis_status__in, 'excluded')
-  state.filters.analysis_statuses = []
+  state.filters.value.analysis_statuses = []
   state.search(); await flush()
   assert.equal('analysis_status__in' in requests[1], false)
 })
@@ -224,11 +224,41 @@ test('same-scope list retry retains data while navigation and reset restart pagi
   fail = false
   await state.loadRows()
   assert.equal(state.rows.value[0].id, 2)
-  state.filters.methods = ['GET']
+  state.filters.value.methods = ['GET']
   state.resetFilters()
   await flush()
-  assert.deepEqual(state.filters.methods, [])
+  assert.deepEqual(state.filters.value.methods, [])
   state.close()
+})
+
+test('coverage tabs preserve distinct search inputs and share the repository and branch', async t => {
+  const queries = []
+  const read = async (params) => { queries.push(params); return pageResult([]) }
+  const state = coveragePage({ getCoverageInterfaces: read, getCoverageCases: read })
+  t.after(state.close)
+  state.sharedFilters.branch = 'release'
+  state.activeTab.value = 'interfaces'
+  Object.assign(state.filters.value, { name: 'endpoint', methods: ['GET'] })
+  state.activeTab.value = 'cases'
+  state.onTabChange()
+  await flush()
+  assert.equal(queries.at(-1).name, undefined)
+  assert.equal(queries.at(-1).method__in, undefined)
+  assert.equal(queries.at(-1).branch, 'release')
+
+  state.filters.value.name = 'scenario'
+  state.activeTab.value = 'interfaces'
+  state.onTabChange()
+  await flush()
+  assert.equal(queries.at(-1).name, 'endpoint')
+  assert.equal(queries.at(-1).method__in, 'GET')
+
+  state.resetFilters()
+  state.activeTab.value = 'cases'
+  state.onTabChange()
+  await flush()
+  assert.equal(queries.at(-1).name, 'scenario')
+  assert.equal(queries.at(-1).branch, undefined)
 })
 test('overview drill selects the third-level module, resets pages and carries supported multi filters', async () => {
   const requests = [],

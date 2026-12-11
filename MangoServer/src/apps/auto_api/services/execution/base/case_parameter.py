@@ -4,10 +4,11 @@
 # @Time   : 2022-11-10 21:24
 # @Author : 毛鹏
 import json
-import os
 import re
 import traceback
 from types import SimpleNamespace
+from urllib.parse import urlsplit
+from collections.abc import Mapping
 
 import jsonschema
 import requests
@@ -244,7 +245,7 @@ class CaseParameter:
         if self.parameter.posterior_func:
             response = self.__posterior_func(self.parameter.posterior_func, response)
         if self.parameter.posterior_file:
-            self.__posterior_file(self.parameter.posterior_file)
+            self.__posterior_file(self.parameter.posterior_file, response)
         return response
 
     def __posterior_func(self, posterior_func: str, response: ApiExecutionResponse) -> ApiExecutionRequest:
@@ -358,20 +359,39 @@ class CaseParameter:
             operation='响应文本提取',
         )
 
-    def __posterior_file(self, posterior_file: list[dict]):
+    def __posterior_file(self, posterior_file: list[dict], source_response: ApiExecutionResponse | None = None):
         for i in posterior_file:
             url_path = i.get('value')
             if not url_path:
                 continue
             try:
-                filename = os.path.basename(url_path.split("?")[0])
-                response = requests.get(url_path, stream=True, timeout=30, proxies={'http': None, 'https': None})
+                url_path = self.test_setup.test_data.replace(url_path)
+                cache_key = self.test_setup.test_data.replace(i.get('key'))
+                download_options = {}
+                if source_response is not None and source_response.url and source_response.request_headers:
+                    source = urlsplit(source_response.url)
+                    target = urlsplit(url_path)
+                    source_origin = (source.scheme.lower(), source.hostname, source.port or (443 if source.scheme == 'https' else 80))
+                    target_origin = (target.scheme.lower(), target.hostname, target.port or (443 if target.scheme == 'https' else 80))
+                    if source.scheme in {'http', 'https'} and source_origin == target_origin:
+                        # 只向同源下载传递本次请求身份，禁止携带凭证跟随重定向。
+                        download_options = {'headers': {
+                            key: value for key, value in source_response.request_headers.items()
+                            if key.lower() not in {'host', 'content-length', 'content-type', 'transfer-encoding', 'connection'}
+                        }, 'allow_redirects': False}
+                response = requests.get(url_path, stream=True, timeout=30, proxies={'http': None, 'https': None},
+                                        **download_options)
                 try:
                     response.raise_for_status()
+                    if download_options and 300 <= response.status_code < 400:
+                        raise requests.HTTPError('Download redirect requires an explicit target URL', response=response)
+                    from src.apps.auto_api.services.protocols.downloads import ApiDownloadScope
+                    response_headers = response.headers if isinstance(response.headers, Mapping) else {}
+                    filename = ApiDownloadScope.response_filename(url_path, response_headers)
                     local_file_path = self.test_setup.downloads().save(response.iter_content(chunk_size=8192), filename)
                 finally:
                     response.close()
-                self.test_setup.test_data.set_cache(i.get('key'), local_file_path)
+                self.test_setup.test_data.set_cache(cache_key, local_file_path)
             except Exception as e:
                 log.api.error(f'下载文件异常：{traceback.format_exc()}')
                 raise AutoApiError(API_DOWNLOAD_FAILED, value=(e,))

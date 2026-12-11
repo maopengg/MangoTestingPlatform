@@ -23,7 +23,6 @@ class TestApiInfo:
             self,
             api_info_id: int,
             *,
-            revision_id: int | None = None,
             release_id: int | None = None,
             runtime_parameters: dict | None = None,
     ) -> dict:
@@ -37,7 +36,6 @@ class TestApiInfo:
             response = self.test_setup.api_request(
                 api_info.id,
                 self.test_env,
-                revision_id=revision_id,
                 release_id=release_id,
                 preserve_unresolved_cache_placeholders=True,
                 **({'runtime_parameters': runtime_parameters} if runtime_parameters else {}),

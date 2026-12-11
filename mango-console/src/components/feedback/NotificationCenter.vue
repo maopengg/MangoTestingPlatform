@@ -6,6 +6,17 @@
       size="small"
       lazy-load
     >
+      <a-tab-pane key="message">
+        <template #title>
+          <span class="mango-notification-center__tab-title">
+            消息
+            <a-badge :count="notificationMessage.messageUnreadCount" :max-count="99" />
+          </span>
+        </template>
+        <div class="mango-notification-center__panel">
+          <MessageContent />
+        </div>
+      </a-tab-pane>
       <a-tab-pane key="todo">
         <template #title>
           <span class="mango-notification-center__tab-title">
@@ -15,17 +26,6 @@
         </template>
         <div class="mango-notification-center__panel">
           <RiskTodos />
-        </div>
-      </a-tab-pane>
-      <a-tab-pane key="message">
-        <template #title>
-          <span class="mango-notification-center__tab-title">
-            消息中心
-            <a-badge :count="notificationMessage.messageUnreadCount" :max-count="99" />
-          </span>
-        </template>
-        <div class="mango-notification-center__panel">
-          <MessageContent />
         </div>
       </a-tab-pane>
     </a-tabs>
@@ -38,7 +38,7 @@
   import RiskTodos from '@/views/index/components/RiskTodos.vue'
   import MessageContent from './MessageContent.vue'
 
-  const activeTab = ref('todo')
+  const activeTab = ref('message')
   const notificationMessage = useNotificationMessage()
 </script>
 
@@ -46,6 +46,8 @@
   .mango-notification-center {
     width: 420px;
     height: 430px;
+    max-width: calc(100vw - 32px);
+    max-height: calc(100dvh - 80px);
     color: var(--m-text);
     background: var(--m-surface);
 

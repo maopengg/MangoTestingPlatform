@@ -108,8 +108,8 @@ test('shared database editor reports pending JSON until valid commit and leaves 
   const file = path.resolve('src/components/forms/DataSourceOperationList.vue'), events = [], item = { sql: { index: 'example', query: {} } }, operationDrafts = vue.ref(new Map())
   const props = { operationField: 'sql', onOperationDraftChange: (...args) => events.push(args) }
   const input = method('onOperationInput', { props, operationDrafts, isElasticsearch: () => true }, file)
-  const text = method('operationText', { props, operationDrafts }, file)
-  const config = method('operationConfig', { operationText: text, isElasticsearch: () => true }, file)
+  const text = method('operationText', { props, operationDrafts, stringifyLosslessJson: lossless.stringifyLosslessJson }, file)
+  const config = method('operationConfig', { operationText: text, isElasticsearch: () => true, selectedDatasourceType: () => 20, parseLosslessJson: lossless.parseLosslessJson }, file)
   const commit = method('commitOperationValue', { props, operationDrafts, operationConfig: config }, file)
   input(item, '{', 0); assert.equal(events[0][1], true); assert.throws(() => commit(item)); assert.equal(events.length, 1); assert.deepEqual(item.sql, { index: 'example', query: {} })
   input(item, '{"index":"example","query":{"match_all":{}}}', 0); commit(item); assert.equal(events.at(-1)[1], false); assert.deepEqual(item.sql, { index: 'example', query: { match_all: {} } })

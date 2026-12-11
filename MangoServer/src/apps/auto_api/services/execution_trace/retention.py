@@ -7,7 +7,9 @@ from src.apps.auto_api.models.resource_cleanup import ApiCaseExecutionResource
 from src.apps.auto_api.models.callback import ApiCaseCallbackRun
 from src.apps.auto_api.models.mock import ApiMockRequestLog
 from src.apps.auto_api.enums.resource_cleanup import ApiResourceCleanupStatus
+from src.apps.auto_api.exceptions import API_CASE_DELETE_EXECUTION_ACTIVE, AutoApiError
 from src.apps.auto_api.selectors.callback import ApiCallbackSelector
+from src.apps.auto_api.selectors.querysets import ApiQuerySelector
 from src.common.logging import log
 from src.common.logging.diagnostics import safe_exception_diagnostics
 
@@ -15,6 +17,18 @@ from src.common.logging.diagnostics import safe_exception_diagnostics
 class ApiTraceRetentionService:
     CHILD_BATCH_SIZE = 500
     TRACE_BATCH_SIZE = 100
+
+    @classmethod
+    def lock_deletable_case_traces(cls, case_id):
+        traces = ApiCaseExecutionTrace.objects.filter(case_id=case_id)
+        ids = list(traces.select_for_update().order_by('id').values_list('id', flat=True))
+        traces = traces.filter(id__in=ids)
+        if traces.exclude(ApiQuerySelector.deletable_case_trace_condition()).exists():
+            raise AutoApiError(API_CASE_DELETE_EXECUTION_ACTIVE)
+        # 其他用例仍持有资源或回调证据时，保留其链路。
+        foreign_resources = ApiCaseExecutionResource.objects.filter(trace_id=OuterRef('pk')).exclude(case_id=case_id)
+        foreign_callbacks = ApiCaseCallbackRun.objects.filter(trace_id=OuterRef('pk')).exclude(case_id=case_id)
+        return traces.filter(~Exists(foreign_resources), ~Exists(foreign_callbacks))
 
     @staticmethod
     def eligible(success_cutoff, failure_cutoff):

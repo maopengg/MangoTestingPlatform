@@ -7,7 +7,7 @@ from src.apps.auto_api.exceptions import (
     API_HEADER_PROJECT_PRODUCT_REQUEST_DELETE_INVALID,
     AutoApiError,
 )
-from src.apps.auto_api.models import ApiCase, ApiCaseDetailedParameter, ApiHeaders
+from src.apps.auto_api.models import ApiCaseDetailedParameter, ApiCaseRelease, ApiHeaders
 from src.common.database import ModelMutationValidationError, model_payload, save_model
 from src.common.exceptions import SAVE_VALIDATION_FAILED, UPDATE_VALIDATION_FAILED
 
@@ -37,8 +37,8 @@ class ApiHeaderDeleteService:
     @classmethod
     def _has_usage(cls, project_product_id, header_ids):
         case_usage_exists = (
-            ApiCase.objects
-            .filter(project_product_id=project_product_id)
+            ApiCaseRelease.objects
+            .filter(api_case__project_product_id=project_product_id)
             .annotate(_uses_selected_headers=cls._json_overlaps('front_headers', header_ids))
             .filter(_uses_selected_headers=True)
             .exists()
@@ -47,7 +47,7 @@ class ApiHeaderDeleteService:
             return True
         return (
             ApiCaseDetailedParameter.objects
-            .filter(case_detailed__case__project_product_id=project_product_id)
+            .filter(case_detailed__release__api_case__project_product_id=project_product_id)
             .annotate(_uses_selected_headers=cls._json_overlaps('headers', header_ids))
             .filter(_uses_selected_headers=True)
             .exists()

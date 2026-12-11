@@ -5,7 +5,7 @@
       <span class="resource-title">执行器下载</span>
     </button>
 
-    <button class="resource-card mango-soft-panel" type="button" @click="handleViewSkill">
+    <button class="resource-card mango-soft-panel" type="button" data-onboarding="home-skills" @click="handleViewSkill">
       <icon-code class="resource-icon" />
       <span class="resource-title">Skill 中心</span>
     </button>
@@ -15,7 +15,7 @@
       <span class="resource-title">帮助文档</span>
     </button>
 
-    <button class="resource-card mango-soft-panel" type="button" @click="handleContactAuthor">
+    <button class="resource-card mango-soft-panel" type="button" data-onboarding="home-contact" @click="handleContactAuthor">
       <icon-user class="resource-icon" />
       <span class="resource-title">联系作者</span>
     </button>

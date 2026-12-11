@@ -54,7 +54,8 @@ export interface ApiInfoListRecord {
   update_time?: string
   publication_status?: 'unpublished' | 'published' | 'draft_changed'
   published_release_id?: ApiInfoId | null
-  published_revision_id?: ApiInfoId | null
+  draft_release_id?: ApiInfoId | null
+  published_version_no?: number | null
   published_version_label?: string | null
   has_unpublished_changes?: boolean
   mcp_binding?: ApiInfoMcpBinding | null
@@ -110,8 +111,7 @@ export interface ApiInfoSaved extends ApiInfoEditableConfig {
 export type ApiInfoDetail = ApiInfoListRecord & ApiInfoEditableConfig
 
 export interface ApiInfoExecutionVersion {
-  revision_id?: number
-  release_id?: number
+  release_id?: ApiInfoId
 }
 export interface GrpcDefinitionQuery {
   id?: ApiInfoId

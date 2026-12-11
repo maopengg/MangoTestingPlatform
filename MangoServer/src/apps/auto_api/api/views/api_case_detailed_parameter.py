@@ -5,6 +5,7 @@
 # @Author : 毛鹏
 import re
 
+from django.db import transaction
 from rest_framework.decorators import action
 from rest_framework.request import Request
 from rest_framework.viewsets import ViewSet
@@ -24,7 +25,7 @@ from src.apps.auto_api.models import ApiCaseDetailed, ApiCaseDetailedParameter
 from src.apps.auto_api.schemas.case_schema import (
     merge_scenario_protocol_config,
 )
-from src.apps.auto_api.services.api_case.mutation import ApiCaseAggregateMutationService
+from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
 from src.apps.auto_api.services.api_case.mutation_io import ApiCaseParameterMutationService
 from src.apps.auto_api.services.api_case.parameter_copy import ApiCaseParameterCopyService
 from src.apps.auto_api.services.api_case.schema import ApiCaseScenarioSchemaService
@@ -65,117 +66,50 @@ class ApiCaseDetailedParameterCRUD(ApiUpdateUserCRUDMixin, ModelCRUD):
         'result_data',
     }
 
-    @classmethod
-    def clean_deprecated_fields(cls, data: dict) -> dict:
-        """移除参数场景中已废弃的字段"""
-        cleaned = data.copy()
-        if any(field in cleaned for field in ('body_config', 'mcp_config', 'grpc_config', 'protocol_expectation')):
-            cleaned['body_config'] = merge_scenario_protocol_config(
-                cleaned.get('body_config'),
-                cleaned.get('mcp_config'),
-                cleaned.get('grpc_config'),
-                cleaned.get('protocol_expectation'),
-            )
-        for field in cls.deprecated_fields:
-            cleaned.pop(field, None)
-        return cleaned
-
-    @classmethod
-    def inside_post(cls, data: dict, *, record_config: bool = True) -> dict:
-        """处理API 用例参数场景新增时的业务逻辑"""
-        return ApiCaseParameterMutationService.create(
-            data,
-            record_config=record_config,
-            source="page",
-        )
-
-    @classmethod
-    def inside_put(cls, _id: int, data: dict, *, record_config: bool = True) -> dict:
-        """处理API 用例参数场景修改时的业务逻辑"""
-        return ApiCaseParameterMutationService.update(
-            _id,
-            data,
-            record_config=record_config,
-            source="page",
-        )
-
-    @staticmethod
-    def refresh_case_flow(case_detailed_id):
-        """刷新参数场景所属的用例流程"""
-        case_detailed = ApiCaseDetailed.objects.filter(id=case_detailed_id).first()
-        if not case_detailed:
-            return
-        from src.apps.auto_api.api.views.api_case_detailed import ApiCaseDetailedCRUD
-        ApiCaseDetailedCRUD().callback(case_detailed.case_id)
-
     @error_response('api')
+    @transaction.atomic
     def post(self, request: Request):
-        """新增API 用例参数场景"""
         data = request.data.copy()
-        data.pop('api_info', None)
-        case_detailed = ApiCaseDetailed.objects.get(id=data.get('case_detailed'))
-        api_info_obj = ApiCaseStepService.resolve_step_api_runtime(case_detailed, allow_draft=True)
-        data['params'] = api_info_obj.params
-        data['body_config'] = api_info_obj.body_config
-        data['sse_config'] = api_info_obj.sse_config
-        return_data = ApiCaseAggregateMutationService.mutate(
-            case_detailed.case_id,
-            action='create_parameter',
-            operation=lambda _: self.inside_post(
-                with_update_user(data, request),
-                record_config=False,
-            ),
-            operator_id=self.get_operator_id(request),
-            source='page',
+        step = ApiCaseStepService.get_step(data.get('case_detailed'))
+        if not self.has_instance_data_scope_permission(request, step.release.api_case):
+            return ResponseData.fail(RESPONSE_MSG_0210)
+        runtime = ApiCaseStepService.resolve_step_api_runtime(step)
+        data.update(params=runtime.params, body_config=runtime.body_config, sse_config=runtime.sse_config)
+        result = ApiCaseParameterMutationService.create(
+            data, operator_id=self.get_operator_id(request), source='page',
         )
-        return ResponseData.success(RESPONSE_MSG_0024, return_data)
+        return ResponseData.success(RESPONSE_MSG_0024, {**result, **ApiCaseVersionSelector.identity(step.release_id)})
 
     @error_response('api')
+    @transaction.atomic
     def put(self, request: Request):
-        """修改API 用例参数场景"""
-        parameter = self.model.objects.get(id=request.data.get('id'))
-        return_data = ApiCaseAggregateMutationService.mutate(
-            parameter.case_detailed.case_id,
-            action='update_parameter',
-            operation=lambda _: self.inside_put(
-                parameter.id,
-                with_update_user(request.data.copy(), request),
-                record_config=False,
-            ),
-            operator_id=self.get_operator_id(request),
-            source='page',
+        parameter = self.queryset.select_related('case_detailed__release__api_case').get(pk=request.data.get('id'))
+        step = parameter.case_detailed
+        if not self.has_instance_data_scope_permission(request, step.release.api_case):
+            return ResponseData.fail(RESPONSE_MSG_0210)
+        result = ApiCaseParameterMutationService.update(
+            parameter.id, request.data, operator_id=self.get_operator_id(request), source='page',
         )
-        return ResponseData.success(RESPONSE_MSG_0082, return_data)
+        return ResponseData.success(RESPONSE_MSG_0082, {**result, **ApiCaseVersionSelector.identity(step.release_id)})
 
     @error_response('api')
+    @transaction.atomic
     def delete(self, request: Request):
-        """删除API 用例参数场景"""
-        _id = request.query_params.get('id')
-        id_list = [int(id_str) for id_str in request.query_params.getlist('id[]')]
-        if _id:
-            id_list.append(int(_id))
-        parameters = list(
-            self.model.objects.select_related('case_detailed__case').filter(
-                id__in=set(id_list)
-            )
-        )
-        if len(parameters) != len(set(id_list)):
+        ids = set(request.query_params.getlist('id[]'))
+        if parameter_id := request.query_params.get('id'):
+            ids.add(parameter_id)
+        parameters = list(self.queryset.select_related('case_detailed__release__api_case').filter(pk__in=ids))
+        if not ids or len(parameters) != len(ids):
             return ResponseData.fail(RESPONSE_MSG_0029)
-        from src.apps.auto_api.api.views.api_case import ApiCaseCRUD
-        if any(
-                not ApiCaseCRUD().has_instance_data_scope_permission(
-                    request,
-                    parameter.case_detailed.case,
-                )
-                for parameter in parameters
-        ):
+        if any(not self.has_instance_data_scope_permission(request, item.case_detailed.release.api_case)
+               for item in parameters):
             return ResponseData.fail(RESPONSE_MSG_0210)
         ApiCaseStepService.delete_parameters(
-            id_list,
+            [item.id for item in parameters], expected_update_time=request.query_params.get('expected_update_time'),
             operator_id=self.get_operator_id(request),
-            source='page',
         )
-        return ResponseData.success(RESPONSE_MSG_0005)
+        return ResponseData.success(RESPONSE_MSG_0005,
+                                    ApiCaseVersionSelector.identity(parameters[0].case_detailed.release_id))
 
 
 class ApiCaseDetailedParameterViews(ViewSet):
@@ -250,26 +184,38 @@ class ApiCaseDetailedParameterViews(ViewSet):
 
     @action(methods=['put'], detail=False)
     @error_response('api')
+    @transaction.atomic
     def put_auto_schema(self, request):
         """根据执行结果生成场景 JSON Schema 断言"""
+        crud = ApiCaseDetailedParameterCRUD()
+        parameter = self.model.objects.select_related('case_detailed__release__api_case').get(pk=request.data.get('id'))
+        if not crud.has_instance_data_scope_permission(request, parameter.case_detailed.release.api_case):
+            return ResponseData.fail(RESPONSE_MSG_0210)
         result = ApiCaseScenarioSchemaService.generate(
-            request.data.get('id'),
-            operator_id=ApiCaseDetailedParameterCRUD.get_operator_id(request),
+            parameter.id, expected_update_time=request.data.get('expected_update_time'),
+            operator_id=crud.get_operator_id(request),
             source='page',
         )
-        return ResponseData.success(RESPONSE_MSG_0157, data=result['ass_schema'])
+        return ResponseData.success(RESPONSE_MSG_0157, {
+            'ass_schema': result['ass_schema'], **ApiCaseVersionSelector.identity(parameter.case_detailed.release_id),
+        })
 
     @action(methods=['post'], detail=False)
     @error_response('api')
+    @transaction.atomic
     def copy_parameter(self, request: Request):
         """复制 API 用例参数场景"""
-        source_id = request.data.get('id')
+        crud = ApiCaseDetailedParameterCRUD()
+        source = self.model.objects.select_related('case_detailed__release__api_case').get(pk=request.data.get('id'))
+        if not crud.has_instance_data_scope_permission(request, source.case_detailed.release.api_case):
+            return ResponseData.fail(RESPONSE_MSG_0210)
         new_parameter = ApiCaseParameterCopyService.copy(
-            int(source_id),
+            source.id,
             dict(request.data),
-            operator_id=ApiCaseDetailedParameterCRUD.get_operator_id(request),
+            expected_update_time=request.data.get('expected_update_time'), operator_id=crud.get_operator_id(request),
         )
         return ResponseData.success(
             RESPONSE_MSG_0009,
-            self.serializer_class(instance=new_parameter).data,
+            {**self.serializer_class(instance=new_parameter).data,
+             **ApiCaseVersionSelector.identity(source.case_detailed.release_id)},
         )

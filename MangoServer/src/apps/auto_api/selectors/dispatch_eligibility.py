@@ -10,7 +10,7 @@ class ApiDispatchEligibilitySelector:
     @staticmethod
     def has_publication(case_id):
         # 预发布并存不会使已发布身份消失；完整性错误仍由版本解析处理。
-        return ApiCaseRelease.objects.filter(api_case_id=case_id, is_current=True,
+        return ApiCaseRelease.objects.filter(api_case_id=case_id,
             status=ApiCaseReleaseStatusEnum.PUBLISHED.value).exists()
 
     @staticmethod

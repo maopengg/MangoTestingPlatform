@@ -21,7 +21,7 @@ from src.apps.auto_api.exceptions import (
     QUALITY_COVERAGE_INVALID_CODE_INVALID,
     QUALITY_COVERAGE_MODULE_INVALID,
 )
-from src.apps.auto_api.models import ApiCaseRevision
+from src.apps.auto_api.models import ApiCaseRelease
 from src.apps.test_center.models import ProjectProduct
 from src.apps.auto_api.models import (
     ModuleCoverageCase,
@@ -46,10 +46,10 @@ class ModuleCoverageCompletionMixin:
                                )
         snapshots = list(scan.case_snapshots.select_related(
             "coverage_case__module_interface", "interface_snapshot__module_interface", "interface_snapshot__api_info",
-            "api_case", "api_case_revision",
+            "api_case", "api_case_release",
         ))
         interface_snapshots = list(scan.interface_snapshots.select_related(
-            "api_info", "api_info__http_config", "module_interface",
+            "api_info", "api_info", "module_interface",
         ))
         skipped_interface_count = 0 if inventory else sum(cls.interface_analysis_blocked(item) for item in interface_snapshots)
         if not inventory:
@@ -216,21 +216,21 @@ class ModuleCoverageCompletionMixin:
             item.status = payload["current_status"]
             item.execution_result = payload["execution_result"]
             item.api_case = snapshot.api_case
-            item.api_case_revision = snapshot.api_case_revision
+            item.api_case_release = snapshot.api_case_release
             if snapshot.api_case_id:
                 cross_module = snapshot.api_case.module_id != item.module_id
                 latest_result, executed_revision_id = cls.latest_api_case_execution(
-                    snapshot.api_case_id, **({'revision_id': snapshot.api_case_revision_id} if cross_module else {}),
+                    snapshot.api_case_id, **({'revision_id': snapshot.api_case_release_id} if cross_module else {}),
                 )
                 if cross_module:
                     item.execution_result = latest_result or ModuleCoverageExecutionResult.NOT_EXECUTED
                 elif latest_result:
                     item.execution_result = latest_result
                 if executed_revision_id and not cross_module:
-                    item.api_case_revision = ApiCaseRevision.objects.filter(
+                    item.api_case_release = ApiCaseRelease.objects.filter(
                         id=executed_revision_id,
                         api_case_id=snapshot.api_case_id,
-                    ).first() or item.api_case_revision
+                    ).first() or item.api_case_release
             item.last_reviewed_scan = scan
             item.last_seen_scan = scan
             item.current_snapshot = snapshot
@@ -243,7 +243,7 @@ class ModuleCoverageCompletionMixin:
                 "test_ownership",
                 "scenario_layer", "scenario_type", "scenario_tags",
                 "status", "execution_result", "api_case",
-                "api_case_revision", "coverage_validity",
+                "api_case_release", "coverage_validity",
                 "coverage_validity_reason", "last_reviewed_scan", "last_seen_scan",
                 "current_snapshot", "module_interface", "removed_at", "update_time",
             ])

@@ -37,7 +37,7 @@ def _api_case_delete_impact(case_id: int) -> dict:
     from src.apps.auto_api.selectors.callback import ApiCallbackSelector
 
     case = ApiQuerySelector.api_case().select_related("project_product", "module", "case_people").get(id=case_id)
-    step_ids = list(ApiQuerySelector.api_case_detailed().filter(case_id=case_id).values_list("id", flat=True))
+    step_ids = list(ApiQuerySelector.api_case_detailed().filter(release__api_case_id=case_id).values_list("id", flat=True))
     scenario_ids = list(
         ApiQuerySelector.api_case_detailed_parameter().filter(case_detailed_id__in=step_ids).values_list("id",
                                                                                                          flat=True)
@@ -56,13 +56,14 @@ def _api_case_delete_impact(case_id: int) -> dict:
         case_id=case_id,
     ).count()
     release_count = ApiQuerySelector.api_case_release().filter(api_case_id=case_id).count()
-    revision_count = ApiQuerySelector.api_case_revision().filter(api_case_id=case_id).count()
+    traces = ApiQuerySelector.api_case_execution_trace().filter(case_id=case_id)
+    has_active_execution = traces.exclude(ApiQuerySelector.deletable_case_trace_condition()).exists()
     resources = ApiResourceCleanupSelector.case_deletion_summary(case_id)
     callbacks = ApiCallbackSelector.case_deletion_summary(case_id)
-    can_delete = not step_ids and task_detail_count == 0 and resources['unfinished'] == 0 and callbacks['unfinished'] == 0
+    can_delete = not has_active_execution and task_detail_count == 0 and resources['unfinished'] == 0 and callbacks['unfinished'] == 0
     blockers = []
-    if step_ids:
-        blockers.append("该 API case 下存在接口步骤。请先删除页面可见的步骤和场景后，再删除 API case。")
+    if has_active_execution:
+        blockers.append('该用例仍有执行未结束或结果待复核，请先处理执行记录再删除。')
     if task_detail_count:
         blockers.append("该 API case 已被定时任务绑定。请先解除定时任务绑定后，再删除 API case。")
     if resources['unfinished']:
@@ -79,16 +80,15 @@ def _api_case_delete_impact(case_id: int) -> dict:
             "module_name": case.module.name if case.module else None,
             "case_people_id": case.case_people_id,
             "case_people_name": case.case_people.name if case.case_people else None,
-            "status": case.status,
         },
         "can_delete": can_delete,
         "will_delete": {
             "api_case": 1 if can_delete else 0,
             "api_case_releases": release_count if can_delete else 0,
-            "api_case_revisions": revision_count if can_delete else 0,
             "case_data_factory_configs": case_factory_count if can_delete else 0,
             "cleaned_resource_records": resources['cleaned'] if can_delete else 0,
             "completed_callback_records": callbacks['completed'] if can_delete else 0,
+            "execution_traces": traces.count() if can_delete else 0,
         },
         "references": {
             "api_case_step_count": len(step_ids),
@@ -100,66 +100,41 @@ def _api_case_delete_impact(case_id: int) -> dict:
             "unfinished_callback_record_count": callbacks['unfinished'],
         },
         "blockers": blockers,
-        "risk": "确认后删除 API case、版本数据、已清理并验证的资源台账及已结束回调和对应投递记录，不会再次删除被测系统数据。未完成清理或等待中的回调会阻止删除；步骤、场景和定时任务绑定需先处理。历史测试报告明细按 case_id 保留。",
+        "risk": "确认后删除 API case、版本数据、执行链路、已清理资源台账和已结束回调。定时任务绑定需先手动解除。历史测试报告明细保留。",
     }
 
 
-def _api_case_revision_delete_impact(case_id: int, revision_id: int) -> dict:
-    revision = ApiQuerySelector.api_case_revision().select_related("api_case", "parent_revision").get(
-        id=revision_id,
-        api_case_id=case_id,
-    )
-    release_ids = list(
-        ApiQuerySelector.api_case_release().filter(revision_id=revision_id)
-        .order_by("id")
-        .values_list("id", flat=True)
-    )
-    child_revisions = list(
-        ApiQuerySelector.api_case_revision().filter(parent_revision_id=revision_id)
-        .order_by("revision_no")
-        .values("id", "revision_no")
-    )
-    task_detail_ids = list(
-        TaskCenterQuerySelector.tasks_details().filter(api_case_revision_id=revision_id)
-        .order_by("id")
-        .values_list("id", flat=True)
-    )
-    report_detail_ids = list(
-        TestCenterQuerySelector.test_suite_details().filter(api_case_revision_id=revision_id)
-        .order_by("id")
-        .values_list("id", flat=True)
-    )
+def _api_case_revision_delete_impact(case_id: int, release_id: int) -> dict:
+    from django.db.models import Q
+    from src.apps.auto_api.enums.case import ApiCaseReleaseStatusEnum as VersionStatus
+    from src.apps.test_center.selectors.execution_result import ExecutionResultAccessSelector
+
+    version = ApiQuerySelector.api_case_release().select_related('api_case').get(id=release_id, api_case_id=case_id)
+    task_count = TaskCenterQuerySelector.tasks_details().filter(api_case_release_id=release_id).count()
+    report_count = TestCenterQuerySelector.test_suite_details().filter(api_case_release_id=release_id).count()
+    trace_exists = ApiQuerySelector.api_case_execution_trace().filter(case_id=case_id).filter(
+        Q(summary__case_release_id__in=(release_id, str(release_id))) |
+        Q(summary__legacy_api_version__release_id__in=(release_id, str(release_id)))
+    ).exists()
+    execution_evidence = ExecutionResultAccessSelector.has_api_case_version_evidence(case_id, release_id)
     blockers = []
-    if release_ids:
-        blockers.append("该 API Case 修订已发布为版本，不能删除。")
-    if child_revisions:
-        blockers.append("该 API Case 修订存在后续子修订，不能删除；请从最新的叶子修订开始倒序删除。")
-    if task_detail_ids:
-        blockers.append("该 API Case 修订已被定时任务绑定，不能删除。")
-    can_delete = not blockers
-    return {
-        "revision": {
-            "case_id": revision.api_case_id,
-            "case_name": revision.api_case.name,
-            "revision_id": revision.id,
-            "revision_no": revision.revision_no,
-            "summary": revision.summary,
-            "parent_revision_id": revision.parent_revision_id,
-        },
-        "can_delete": can_delete,
-        "will_delete": {
-            "api_case_revision": 1 if can_delete else 0,
-            "will_detach_report_detail_ids": report_detail_ids if can_delete else [],
-        },
-        "references": {
-            "release_ids": release_ids,
-            "child_revisions": child_revisions,
-            "task_detail_ids": task_detail_ids,
-            "report_detail_ids": report_detail_ids,
-        },
-        "blockers": blockers,
-        "risk": "确认后删除该未发布 API Case 修订；历史测试报告保留，但会解除对该修订的引用。",
-    }
+    if version.status not in (VersionStatus.FROZEN.value, VersionStatus.DEPRECATED.value, VersionStatus.RETIRED.value):
+        blockers.append('仅可删除用例历史版本或冻结配置。')
+    if task_count or report_count or trace_exists or execution_evidence:
+        blockers.append('该版本仍被任务、报告或执行记录引用。')
+    if version.version_no is not None and not ApiQuerySelector.api_case_release().filter(
+        api_case_id=case_id, version_no__gt=version.version_no,
+    ).exists():
+        blockers.append('最新的正式版本暂不可删除，发布新版本后可重试。')
+    if version.version_no is not None and (
+        version.derived_versions.exists() or version.module_coverage_cases.exists() or
+        version.module_coverage_snapshots.exists()
+    ):
+        blockers.append('该版本仍被后续版本或模块覆盖记录引用。')
+    return {'case_id': case_id, 'release_id': version.id, 'status': version.status,
+            'expected_update_time': version.api_case.update_time.isoformat(), 'can_delete': not blockers,
+            'references': {'tasks': task_count, 'reports': report_count, 'has_trace': trace_exists},
+            'blockers': blockers}
 
 
 def _api_case_scenario_delete_impact(scenario_id: int) -> dict:
@@ -167,11 +142,11 @@ def _api_case_scenario_delete_impact(scenario_id: int) -> dict:
 
     scenario = ApiQuerySelector.api_case_detailed_parameter().select_related(
         "case_detailed",
-        "case_detailed__case",
+        "case_detailed__release__api_case",
         "case_detailed__api_info",
     ).get(id=scenario_id)
     step = scenario.case_detailed
-    case = step.case
+    case = step.release.api_case
     data_factory_config_ids = list(
         DataFactoryQuerySelector.data_factory_case_config().filter(
             source_type=DataFactoryCaseSourceTypeEnum.API_CASE_PARAMETER.value,
@@ -205,7 +180,8 @@ def _api_case_scenario_delete_impact(scenario_id: int) -> dict:
 def _api_case_step_delete_impact(step_id: int) -> dict:
     from src.apps.data_factory.enums import DataFactoryCaseSourceTypeEnum
 
-    step = ApiQuerySelector.api_case_detailed().select_related("case", "api_info").get(id=step_id)
+    step = ApiQuerySelector.api_case_detailed().select_related("release__api_case", "api_info").get(id=step_id)
+    case = step.release.api_case
     scenario_ids = list(
         ApiQuerySelector.api_case_detailed_parameter().filter(case_detailed=step).values_list("id", flat=True))
     data_factory_config_ids = list(
@@ -214,12 +190,12 @@ def _api_case_step_delete_impact(step_id: int) -> dict:
             source_id__in=scenario_ids,
         ).values_list("id", flat=True)
     )
-    case_step_count = ApiQuerySelector.api_case_detailed().filter(case_id=step.case_id).count()
+    case_step_count = step.release.steps.count()
     return {
         "step": {
             "id": step.id,
-            "case_id": step.case_id,
-            "case_name": step.case.name,
+            "case_id": case.id,
+            "case_name": case.name,
             "api_info_id": step.api_info_id,
             "api_info_name": step.api_info.name if step.api_info else None,
             "case_sort": step.case_sort,

@@ -60,7 +60,7 @@ export function createStepFormItems(): FormItem[] {
     },
     {
       label: '接口版本',
-      key: 'pinned_api_info_revision',
+      key: 'api_info_release',
       value: ref(''),
       placeholder: '请选择接口版本',
       required: true,
@@ -99,7 +99,7 @@ export function createScenarioFormItems(): FormItem[] {
       value: ref(false),
       type: 'switch',
       required: false,
-      placeholder: '验证独立业务行为的场景开启；准备、辅助查询和清理关闭。仅影响按场景统计，不影响执行。',
+      placeholder: '标记验证独立业务行为的场景。开启「API 按场景统计」后，报告才按标记计数。',
       reset: function () { this.value = false },
     },
     {

@@ -12,6 +12,11 @@ from src.services.ui.test_case import TestCase
 
 
 class UiDataSourceExecutionServiceTest(IsolatedAsyncioTestCase):
+    def test_custom_es_request_cache_preserves_full_response(self):
+        body = {'_source': {'name': 'AUTO'}, '_seq_no': 123, '_primary_term': 7}
+        result = {'request_format': True, 'result': body, 'rows': [body]}
+        self.assertEqual(UiDataSourceExecutionService.cache_record('response', result), {'response': body})
+
     def test_business_runtime_has_no_direct_database_connection_entry(self):
         source_root = Path(__file__).resolve().parents[1] / 'src'
         forbidden = (

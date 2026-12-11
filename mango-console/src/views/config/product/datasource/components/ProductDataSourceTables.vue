@@ -289,7 +289,6 @@ import { reportLoadError } from '@/utils/request/load-error'
     ++schemaVersion
     tables.value = []
     selectedKeys.value = []
-    keyword.value = ''
     error.value = ''
     loading.value = false
     schema.value = null

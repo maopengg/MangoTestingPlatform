@@ -15,7 +15,8 @@ from src.apps.auto_api.exceptions import (
     API_VERSION_CASE_VERSION_EXECUTION_INVALID_CODE_CASE_VERSION_EXECUTION_INVALID,
     AutoApiError,
 )
-from src.apps.auto_api.services.api_case.version import ApiCaseRevisionService
+from src.apps.auto_api.services.api_case.version import ApiCaseVersionService
+from src.apps.auto_api.exceptions.definitions import API_CASE_VERSION_BINDING_INVALID, API_CASE_VERSION_STATE_CONFLICT
 from src.apps.system.enums import ExecutorTaskTypeEnum
 from src.apps.system.services.configuration.system_config import SystemConfigService
 from src.apps.task_center.schemas.execution import ApiWorkerClaimOwner, ExecutionCaseCommand
@@ -38,6 +39,8 @@ class ApiTaskClaimService:
         API_VERSION_CASE_REVISION_NOT_FOUND.code,
         API_VERSION_CASE_VERSION_EXECUTION_INVALID.code,
         API_VERSION_CASE_VERSION_EXECUTION_INVALID_CODE_CASE_VERSION_EXECUTION_INVALID.code,
+        API_CASE_VERSION_BINDING_INVALID.code,
+        API_CASE_VERSION_STATE_CONFLICT.code,
     ))
 
     @staticmethod
@@ -202,17 +205,7 @@ class ApiTaskClaimService:
 
     @classmethod
     def resolve_detail_selection(cls, detail, test_suite):
-        if detail.api_case_revision_id:
-            selection = ApiCaseRevisionService.resolve_revision(
-                detail.case_id, detail.api_case_revision_id, release_id=detail.api_case_release_id,
-            )
-            return replace(selection, case_release_id=None) if detail.api_case_release_id is None else selection
-        if not test_suite.tasks_id:
-            # 手动批量执行的编辑态不绑定修订。
-            return None
-        return ApiCaseTaskBindingService.resolve_execution_selection(
-            detail.case_id, ApiCaseTaskBindingService.report_detail_version_policy(detail),
-        )
+        return ApiCaseVersionService.resolve_release(detail.case_id, detail.api_case_release_id)
 
     @classmethod
     def claim_with_platform_lock(
@@ -301,9 +294,7 @@ class ApiTaskClaimService:
                     retry=F('retry') + 1,
                     push_time=now,
                     error_message=detail.error_message,
-                    api_case_revision_id=selection.case_revision_id if selection else None,
-                    api_case_release_id=selection.case_release_id if selection else None,
-                    config_checksum=selection.checksum if selection else None,
+                    api_case_release_id=selection.release_id,
                     update_time=now,
                     **summary_updates,
                 )
@@ -323,8 +314,6 @@ class ApiTaskClaimService:
                     user_id=test_suite.user_id,
                     tasks_id=test_suite.tasks_id,
                     parametrize=detail.parametrize,
-                    case_revision_id=selection.case_revision_id if selection else None,
-                    case_release_id=selection.case_release_id if selection else None,
-                    config_checksum=selection.checksum if selection else None,
+                    case_release_id=selection.release_id,
                 )
         return None

@@ -95,6 +95,20 @@ test('opening loads the selected mock and changing mock ignores stale responses'
   panel.cleanup()
 })
 
+test('reopening the log panel keeps the search and queries it again', async t => {
+  const requests = []
+  const panel = createPanel(async params => { requests.push(params); return { data: [], totalSize: 0 } })
+  t.after(panel.cleanup)
+  await panel.opening
+  panel.state.logs.filters.trace_id = 'example-trace'
+  panel.props.visible = false
+  await panel.change()
+  panel.props.visible = true
+  await panel.change()
+  assert.equal(panel.state.logs.filters.trace_id, 'example-trace')
+  assert.equal(requests.at(-1).trace_id, 'example-trace')
+})
+
 test('stale clear confirmation cannot delete after switching the target', async () => {
   const panel = createPanel(async () => ({ data: [{ id: 20 }], totalSize: 1 }))
   await panel.opening

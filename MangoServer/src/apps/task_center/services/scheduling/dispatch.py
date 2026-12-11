@@ -278,13 +278,12 @@ class ScheduleDispatchService:
                 selection = ApiCaseTaskBindingService.resolve_execution_selection(
                     detail.api_case_id,
                     detail.version_policy,
+                    detail.api_case_release_id,
                 )
                 add_tasks.add_test_suite_details(
                     detail.api_case_id,
                     TestCaseTypeEnum.API,
-                    api_case_revision_id=selection.case_revision_id if selection else None,
-                    api_case_release_id=selection.case_release_id if selection else None,
-                    bound_checksum=selection.checksum if selection else None,
+                    api_case_release_id=selection.release_id,
                 )
             elif detail.type == TestCaseTypeEnum.UI.value and detail.ui_case_id:
                 add_tasks.add_test_suite_details(detail.ui_case_id, TestCaseTypeEnum.UI)
@@ -301,9 +300,7 @@ class ScheduleDispatchService:
                 add_tasks.add_test_suite_details(
                     item.case_id,
                     TestCaseTypeEnum.API,
-                    api_case_revision_id=selection.case_revision_id,
-                    api_case_release_id=selection.case_release_id,
-                    bound_checksum=selection.checksum,
+                    api_case_release_id=selection.release_id,
                 )
             elif item.case_type == TestCaseTypeEnum.UI.value:
                 add_tasks.add_test_suite_details(item.case_id, TestCaseTypeEnum.UI)

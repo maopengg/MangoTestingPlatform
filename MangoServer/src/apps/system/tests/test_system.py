@@ -7,11 +7,14 @@ import jwt
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase, TestCase, override_settings
+from django.utils import timezone
 from mangotools.enums import TaskEnum
 from minio.error import S3Error
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIRequestFactory, force_authenticate
-from src.apps.auto_api.services.api_case.version import ApiCaseRevisionService
+from src.apps.auto_api.enums.case import ApiCaseReleaseStatusEnum
+from src.apps.auto_api.exceptions import API_VERSION_CASE_VERSION_EXECUTION_INVALID, AutoApiError
+from src.apps.auto_api.models import ApiCase, ApiCaseRelease
 
 from src.apps.system.api.views.cache_data import CacheDataCRUD, CacheDataViews, SECRET_VALUE_MASK
 from src.apps.system.exceptions import SystemError
@@ -20,12 +23,13 @@ from src.apps.system.services.catalog.assertion_catalog import AssertionCatalogS
 from src.apps.system.services.websocket.consumer import UIConsumer
 from src.apps.system.services.configuration.system_config import DATA_FACTORY_VALIDATION_ENVIRONMENTS_KEY, EXECUTOR_API_MAX_RUNTIME_MINUTES_KEY, EXECUTOR_PYTEST_MAX_RUNTIME_MINUTES_KEY, EXECUTOR_TIMEOUT_DEFAULT_MINUTES, EXECUTOR_UI_CASE_MAX_RUNTIME_MINUTES_KEY, EXECUTOR_UI_PAGE_STEP_MAX_RUNTIME_MINUTES_KEY, SQL_SLOW_QUERY_THRESHOLD_SECONDS_DEFAULT, SQL_SLOW_QUERY_THRESHOLD_SECONDS_KEY, TEST_SUITE_STUCK_RESET_MINUTES_DEFAULT, TEST_SUITE_STUCK_RESET_MINUTES_KEY, TEST_SUITE_TIMEOUT_RETRY_COUNT_DEFAULT, TEST_SUITE_TIMEOUT_RETRY_COUNT_KEY, SYSTEM_CONFIG_REGISTRY, SystemConfigService
 from src.apps.task_center.api.serializers.tasks import TasksSerializers
-from src.apps.task_center.services.selection.api_case_binding import ApiCaseTaskBindingService
+from src.apps.task_center.services.execution.claim import ApiTaskClaimService
 from src.apps.task_center.services.selection.api_concurrency import ApiConcurrencyService
 from src.apps.test_center.api.serializers.file_data_mutation import FileDataSerializers
 from src.apps.test_center.enums import TestCaseTypeEnum
-from src.apps.test_center.exceptions import TestCenterError
+from src.apps.test_center.exceptions import TEST_REPORT_RETRY_RUNNING, TestCenterError
 from src.apps.test_center.models import (
+    ProductModule,
     Project,
     ProjectProduct,
     TestSuite,
@@ -615,18 +619,9 @@ class ApiConcurrencyServiceTests(SimpleTestCase):
 
 class TestSuiteRetryServiceTests(TestCase):
     def setUp(self):
-        release_patcher = patch(
-            'src.apps.task_center.services.selection.api_case_binding.ApiCaseRevisionService.resolve_current_published',
-            side_effect=lambda case_id: SimpleNamespace(
-                case_revision_id=case_id * 10,
-                case_release_id=case_id * 100,
-                checksum=f'checksum-{case_id}',
-            ),
-        )
-        release_patcher.start()
-        self.addCleanup(release_patcher.stop)
         project = Project.objects.create(name='报告重试项目')
         self.product = ProjectProduct.objects.create(project=project, name='主服务')
+        module = ProductModule.objects.create(project_product=self.product, name='报告重试模块')
         self.user = User.objects.create(
             name='报告重试用户',
             username='report_retry_user',
@@ -642,21 +637,31 @@ class TestSuiteRetryServiceTests(TestCase):
             status=TaskEnum.FAIL.value,
             is_notice=0,
         )
+        cases = [
+            ApiCase.objects.create(project_product=self.product, module=module, case_people=self.user,
+                                   name=f'重试用例{index}')
+            for index in (1, 2)
+        ]
+        self.releases = {
+            case.id: ApiCaseRelease.objects.create(api_case=case, status=ApiCaseReleaseStatusEnum.PUBLISHED.value,
+                                                   version_no=2)
+            for case in cases
+        }
         self.details = [
             TestSuiteDetails.objects.create(
                 test_suite=self.suite,
                 type=TestCaseTypeEnum.API.value,
                 project_product=self.product,
                 test_env=0,
-                case_id=case_id,
-                case_name=f'重试用例{case_id}',
+                case_id=case.id,
+                case_name=case.name,
                 status=TaskEnum.FAIL.value,
                 retry=2,
                 success=1,
                 warning=1,
                 fail=1,
             )
-            for case_id in (1, 2)
+            for case in cases
         ]
         for detail in self.details:
             ExecutionResult.objects.create(
@@ -683,32 +688,73 @@ class TestSuiteRetryServiceTests(TestCase):
             self.assertEqual(detail.status, TaskEnum.STAY_BEGIN.value)
             self.assertEqual(detail.retry, 0)
             self.assertEqual((detail.success, detail.warning, detail.fail), (0, 0, 0))
-            self.assertEqual(detail.api_case_revision_id, detail.case_id * 10)
-            self.assertEqual(detail.api_case_release_id, detail.case_id * 100)
-            self.assertEqual(detail.config_checksum, f'checksum-{detail.case_id}')
+            self.assertEqual(detail.api_case_release_id, self.releases[detail.case_id].id)
         self.assertEqual(ExecutionResult.objects.count(), 2)
         self.assertFalse(ExecutionResult.objects.filter(is_latest=True).exists())
 
-    def test_retry_switches_legacy_unpublished_snapshot_to_current_editing(self):
-        detail = SimpleNamespace(
-            type=TestCaseTypeEnum.API.value,
-            case_id=1,
-            api_case_revision_id=101,
-            api_case_release_id=None,
-            config_checksum='snapshot-checksum',
-            test_suite=SimpleNamespace(tasks_id=None),
-        )
+    def test_single_retry_switches_historical_binding_to_current_publication(self):
+        detail = self.details[0]
+        historical = ApiCaseRelease.objects.create(api_case_id=detail.case_id, version_no=1,
+                                                   status=ApiCaseReleaseStatusEnum.DEPRECATED.value)
+        detail.api_case_release = historical
+        detail.config_checksum = 'old-checksum'
+        detail.save(update_fields=['api_case_release', 'config_checksum'])
 
-        with patch.object(ApiCaseRevisionService, 'resolve_manual_revision_retry', return_value=None), patch.object(
-                ApiCaseTaskBindingService,
-                'resolve_execution_selection',
-        ) as resolve_selection:
-            TestSuiteRetryService.refresh_current_api_release(detail)
+        TestSuiteRetryService.retry_detail(detail.id)
 
-        resolve_selection.assert_not_called()
-        self.assertIsNone(detail.api_case_revision_id)
-        self.assertIsNone(detail.api_case_release_id)
+        detail.refresh_from_db()
+        self.assertEqual(detail.api_case_release_id, self.releases[detail.case_id].id)
         self.assertIsNone(detail.config_checksum)
+        self.assertEqual(detail.status, TaskEnum.STAY_BEGIN.value)
+        self.assertTrue(ExecutionResult.objects.filter(test_suite_detail=detail, is_latest=False).exists())
+
+    def test_retry_batch_without_publication_keeps_original_results(self):
+        release = self.releases[self.details[1].case_id]
+        release.status = ApiCaseReleaseStatusEnum.RETIRED.value
+        release.save(update_fields=['status'])
+
+        with self.assertRaises(AutoApiError) as error:
+            TestSuiteRetryService.retry_failed(self.suite.id)
+
+        self.assertEqual(error.exception.code, API_VERSION_CASE_VERSION_EXECUTION_INVALID.code)
+        self.assertEqual(TestSuiteDetails.objects.filter(
+            test_suite=self.suite, status=TaskEnum.FAIL.value, api_case_release__isnull=True).count(), 2)
+        self.assertEqual(ExecutionResult.objects.filter(test_suite=self.suite, is_latest=True).count(), 2)
+
+    def test_single_retry_reopens_stopped_report_for_worker(self):
+        self.suite.status = TaskEnum.STOPPED.value
+        self.suite.save(update_fields=['status'])
+        TestSuiteDetails.objects.filter(test_suite=self.suite).update(status=TaskEnum.STOPPED.value)
+        detail, sibling = self.details
+
+        TestSuiteRetryService.retry_detail(detail.id)
+
+        self.suite.refresh_from_db()
+        self.assertEqual(self.suite.status, TaskEnum.STAY_BEGIN.value)
+        now = timezone.now()
+        command = ApiTaskClaimService.claim_with_platform_lock(now, now, 2, max_attempts=3)
+        self.assertIsNotNone(command)
+        self.assertEqual(command.test_suite_details, detail.id)
+        self.assertEqual(command.case_release_id, self.releases[detail.case_id].id)
+        sibling.refresh_from_db()
+        self.assertEqual(sibling.status, TaskEnum.STOPPED.value)
+        self.assertTrue(ExecutionResult.objects.filter(test_suite_detail=sibling, is_latest=True).exists())
+
+    def test_single_retry_reopens_report_with_previously_stranded_detail(self):
+        self.suite.status = TaskEnum.STOPPED.value
+        self.suite.save(update_fields=['status'])
+        detail = self.details[0]
+        detail.status = TaskEnum.STAY_BEGIN.value
+        detail.save(update_fields=['status'])
+
+        TestSuiteRetryService.retry_detail(detail.id)
+
+        self.suite.refresh_from_db()
+        self.assertEqual(self.suite.status, TaskEnum.STAY_BEGIN.value)
+        self.assertIn(self.suite.id, ApiTaskClaimService.candidate_suite_ids(timezone.now(), max_attempts=3))
+        with self.assertRaises(TestCenterError) as error:
+            TestSuiteRetryService.retry_detail(detail.id)
+        self.assertEqual(error.exception.code, TEST_REPORT_RETRY_RUNNING.code)
 
     def test_retry_all_without_environment_keeps_original_environment(self):
         selected_env, _ = TestSuiteRetryService.retry_all(self.suite.id)
@@ -749,7 +795,7 @@ class TestSuiteRetryServiceTests(TestCase):
         self.assertEqual(self.suite.api_concurrency_limit, 4)
 
     def test_retry_all_rejects_invalid_environment_without_partial_update(self):
-        with self.assertRaises(SystemError):
+        with self.assertRaises(TestCenterError):
             TestSuiteRetryService.retry_all(self.suite.id, 99)
 
         self.suite.refresh_from_db()

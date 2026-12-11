@@ -8,7 +8,9 @@ from django.test import SimpleTestCase
 
 from src.apps.auto_api.selectors.querysets import ApiQuerySelector
 from src.apps.data_factory.api.views.template import DataFactoryTemplateCRUD
-from src.apps.data_factory.exceptions import DATA_FACTORY_TEMPLATE_DELETE_REFERENCED, DataFactoryError
+from src.apps.data_factory.exceptions import (
+    DATA_FACTORY_TEMPLATE_DELETE_REFERENCED, DATA_SOURCE_BINDING_EXECUTION_ACTIVE, DataFactoryError,
+)
 from src.apps.data_factory.models import DataFactoryTemplate
 from src.apps.data_factory.models.template import DataFactoryTemplateQuerySet
 from src.apps.data_factory.services.assets.template_deletion import DataFactoryTemplateDeletionService as Deletion
@@ -16,7 +18,7 @@ from src.interfaces.mcp.tools.data_factory.template import register_template_too
 
 
 class TemplateDeletionTests(SimpleTestCase):
-    def impact(self, *, configs=None, parents=None, releases=None, items=0):
+    def impact(self, *, configs=None, parents=None, releases=None, items=0, history_blocker=None):
         configs = configs or []
         parents = parents or []
         query = Mock()
@@ -31,6 +33,9 @@ class TemplateDeletionTests(SimpleTestCase):
             patch('src.apps.data_factory.services.assets.template_deletion.DataFactoryCaseConfig.objects') as manager,
             patch('src.apps.data_factory.services.assets.template_deletion.DataFactoryTemplateItem.objects') as parent_manager,
             patch('src.apps.data_factory.services.assets.template_deletion.DataFactoryExecutionItem.objects') as item_manager,
+            patch('src.apps.data_factory.services.assets.template_deletion.DataFactoryExecution.objects'),
+            patch('src.apps.data_factory.services.assets.template_deletion.history_delete_blocker',
+                  return_value=history_blocker),
             patch.object(ApiQuerySelector, 'data_factory_template_release_references', return_value=releases or []),
         ):
             manager.using.return_value.filter.return_value = query
@@ -56,9 +61,10 @@ class TemplateDeletionTests(SimpleTestCase):
         self.assertIn('Case 51 / 发布 20', result['delete_blockers'][0])
 
     def test_execution_item_protection_matches_preview(self):
-        result = self.impact(items=2)
+        result = self.impact(items=2, history_blocker=DataFactoryError(DATA_SOURCE_BINDING_EXECUTION_ACTIVE))
         self.assertFalse(result['can_delete'])
         self.assertEqual(result['protected_execution_item_count'], 2)
+        self.assertTrue(self.impact(items=2)['can_delete'])
 
     def test_validation_returns_structured_business_error(self):
         impact = {'can_delete': False, 'delete_blockers': ['Case 51'], 'template_id': 4}
@@ -150,19 +156,12 @@ class TemplateDeletionTests(SimpleTestCase):
         self.assertIn('Case 51', response.data['msg'])
         view.record_config_delete.assert_not_called()
 
-    def test_release_selector_checks_old_and_new_snapshot_paths(self):
-        rows = [
-            {'id': 1, 'api_case_id': 51, 'revision__payload': {'data_factory_configs': [{'template': 4}]}},
-            {'id': 2, 'api_case_id': 52, 'revision__payload': {
-                'dependencies': {'data_factory_configs': [{'template': 4}]}}},
-            {'id': 3, 'api_case_id': 53, 'revision__payload': {'data_factory_configs': [{'template': 5}]}},
-        ]
-        with (
-            patch('src.apps.auto_api.selectors.querysets.ApiCaseRelease.objects') as manager,
-            patch('django.db.connections') as connections,
-        ):
-            connections.__getitem__.return_value.features.supports_json_field_contains = False
-            manager.using.return_value.filter.return_value.values.return_value.iterator.return_value = rows
+    def test_release_selector_checks_relational_version_bindings(self):
+        rows = [{'id': 1, 'api_case_id': 51}, {'id': 2, 'api_case_id': 52}]
+        with patch('src.apps.auto_api.selectors.querysets.ApiCaseRelease.objects') as manager:
+            manager.using.return_value.filter.return_value.values.return_value.distinct.return_value = rows
             result = ApiQuerySelector.data_factory_template_release_references(4)
-        self.assertEqual([row['id'] for row in result], [1, 2])
-        self.assertIn('deprecated', manager.using.return_value.filter.call_args.kwargs['status__in'])
+        self.assertEqual(result, rows)
+        filters = manager.using.return_value.filter.call_args.kwargs
+        self.assertEqual(filters['factory_configs__template_id'], 4)
+        self.assertIn('deprecated', filters['status__in'])

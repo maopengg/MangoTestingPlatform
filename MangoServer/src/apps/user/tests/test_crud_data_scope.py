@@ -8,7 +8,7 @@ from django.db.backends.sqlite3.base import DatabaseWrapper
 from django.http import QueryDict
 from django.test import SimpleTestCase
 
-from src.apps.auto_api.models import ApiCase, ApiCaseDetailed, ApiInfo
+from src.apps.auto_api.models import ApiCase, ApiCaseDetailed, ApiCaseRelease, ApiInfo
 from src.apps.system.models import CacheData
 from src.apps.user.constants import RELATED_PRODUCT_SCOPE_PATHS
 from src.apps.user.services.authorization.model_crud_scope import ModelCrudDataScopePolicy as Policy
@@ -95,16 +95,16 @@ class CrudDataScopeTests(SimpleTestCase):
         with patch.object(Policy, '_allowed_ids', return_value=[11, 12]):
             Policy.filter_queryset(ApiCaseDetailed, self.request, queryset, set())
         predicate = queryset.filter.call_args.args[0]
-        self.assertEqual(predicate.children, [('case__project_product_id__in', [11, 12])])
+        self.assertEqual(predicate.children, [('release__api_case__project_product_id__in', [11, 12])])
 
     def test_child_creation_cannot_attach_to_an_inaccessible_parent(self):
         self.request.method = 'POST'
-        with patch.object(Policy, 'filter_queryset') as visible, patch.object(ApiCase.objects, 'filter'):
+        with patch.object(Policy, 'filter_queryset') as visible, patch.object(ApiCaseRelease.objects, 'filter'):
             visible.return_value.exists.return_value = False
-            self.assertFalse(Policy.has_data_permission(ApiCaseDetailed, self.request, {'case': 9}, set()))
+            self.assertFalse(Policy.has_data_permission(ApiCaseDetailed, self.request, {'release_id': 9}, set()))
             self.assertFalse(Policy.has_data_permission(ApiCaseDetailed, self.request, {}, set()))
             visible.return_value.exists.return_value = True
-            self.assertTrue(Policy.has_data_permission(ApiCaseDetailed, self.request, {'case': 9}, set()))
+            self.assertTrue(Policy.has_data_permission(ApiCaseDetailed, self.request, {'release_id': 9}, set()))
 
     def test_direct_and_batch_ids_must_all_be_visible(self):
         self.request.query_params = QueryDict('id[]=1&id[]=2')

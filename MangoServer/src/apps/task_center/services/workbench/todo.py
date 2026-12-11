@@ -668,10 +668,9 @@ class WorkbenchTodoService:
             'api_case__name',
             'api_case__module_id',
             'api_case__module__name',
-            'revision_id',
-            'revision__revision_no',
-            'create_time',
-        ).order_by('api_case__project_product_id', 'create_time', 'id')
+            'id',
+            'api_case__update_time',
+        ).order_by('api_case__project_product_id', 'api_case__update_time', 'id')
 
         grouped: dict[int, dict] = {}
         for row in release_rows.iterator(chunk_size=500):
@@ -679,7 +678,7 @@ class WorkbenchTodoService:
             group = grouped.setdefault(
                 project_product_id,
                 {
-                    'occurred_at': row['create_time'],
+                    'occurred_at': row['api_case__update_time'],
                     'cases': [],
                 },
             )
@@ -688,9 +687,8 @@ class WorkbenchTodoService:
                 'case_name': row['api_case__name'],
                 'module_id': row['api_case__module_id'],
                 'module_name': row['api_case__module__name'],
-                'revision_id': row['revision_id'],
-                'revision_no': row['revision__revision_no'],
-                'submitted_at': row['create_time'].isoformat(),
+                'release_id': row['id'],
+                'submitted_at': row['api_case__update_time'].isoformat(),
             })
 
         active_event_keys = set()

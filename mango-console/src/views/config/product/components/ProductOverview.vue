@@ -36,12 +36,12 @@
     <template #toolbar>
       <a-space wrap>
         <span class="mango-product-overview__guide">请先在“项目配置”中创建项目，再配置产品。</span>
-        <a-button type="primary" size="small" @click="emit('add', activeProject || undefined)"
+        <a-button type="primary" size="small" data-onboarding="product-create" @click="emit('add', activeProject || undefined)"
           >新增产品</a-button
         >
       </a-space>
     </template>
-    <div ref="overviewRef" class="mango-product-overview__body">
+    <div ref="overviewRef" class="mango-product-overview__body" data-onboarding="product-config">
       <template v-if="error"><a-button size="small" type="text" :loading="loading" @click="emit('refresh')">重新加载</a-button></template>
       <MangoPanelSpin :loading="loading" class="mango-product-overview__spin">
         <div v-if="!groups.length && !loading" class="mango-empty-state"

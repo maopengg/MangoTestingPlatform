@@ -3,7 +3,7 @@ from rest_framework.decorators import action
 from rest_framework.request import Request
 from rest_framework.viewsets import ViewSet
 
-from src.apps.auto_api.models import ApiCase, ApiCaseRelease, ApiCaseRevision
+from src.apps.auto_api.models import ApiCase, ApiCaseRelease
 from src.apps.auto_api.enums.case import ApiCaseReleaseStatusEnum
 from src.apps.auto_pytest.models import PytestCase
 from src.apps.auto_pytest.enums import PytestCasePublicationStatusEnum
@@ -171,7 +171,6 @@ class TasksDetailsCRUD(ModelCRUD):
             'api_case__project_product',
             'api_case__module',
             'api_case__case_people',
-            'api_case_revision',
             'api_case_release',
             'update_user',
             'pytest_case',
@@ -265,71 +264,27 @@ class TasksDetailsViews(ViewSet):
     def _serialize_api_case_version_options(queryset):
         case_rows = list(TasksDetailsViews._candidate_queryset(queryset))
         case_ids = [row.id for row in case_rows]
-        latest_revision_by_case = {}
-        for revision in ApiCaseRevision.objects.filter(api_case_id__in=case_ids).only(
-                'id', 'api_case_id', 'revision_no',
-        ).order_by(
-            'api_case_id',
-            '-revision_no',
-        ):
-            latest_revision_by_case.setdefault(revision.api_case_id, revision)
-
+        from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
+        states = ApiCaseVersionSelector.publication_states(case_ids)
         release_options_by_case = {case_id: [] for case_id in case_ids}
-        current_release_by_case = {}
-        prepublished_case_ids = set(ApiCaseRelease.objects.filter(
-            api_case_id__in=case_ids, status=ApiCaseReleaseStatusEnum.PREPUBLISHED.value,
-        ).values_list('api_case_id', flat=True))
-        for release in ApiCaseRelease.objects.filter(api_case_id__in=case_ids).select_related(
-                'revision',
-        ).only(
-            'id', 'api_case_id', 'revision_id', 'version_label', 'status', 'is_current',
-            'revision__id', 'revision__revision_no',
-        ).order_by('api_case_id', '-version_no'):
-            release_options_by_case.setdefault(release.api_case_id, []).append({
+        for release in ApiCaseRelease.objects.filter(
+            api_case_id__in=case_ids,
+            status__in=[ApiCaseReleaseStatusEnum.PUBLISHED.value, ApiCaseReleaseStatusEnum.DEPRECATED.value],
+        ).only('id', 'api_case_id', 'version_no', 'status').order_by('api_case_id', '-version_no'):
+            release_options_by_case[release.api_case_id].append({
                 'release_id': release.id,
-                'revision_id': release.revision_id,
-                'revision_no': release.revision.revision_no,
-                'version_label': release.version_label,
+                'version_no': release.version_no,
+                'version_label': f'V{release.version_no}',
                 'status': release.status,
-                'is_current': release.is_current and release.api_case_id not in prepublished_case_ids,
+                'is_current': release.status == ApiCaseReleaseStatusEnum.PUBLISHED.value,
             })
-            if (
-                    release.is_current and
-                    release.status == ApiCaseRelease.STATUS_PUBLISHED and
-                    release.api_case_id not in current_release_by_case
-            ):
-                current_release_by_case[release.api_case_id] = release
-
-        result = []
-        for row in case_rows:
-            case_id = row.id
-            latest_revision = latest_revision_by_case.get(case_id)
-            current_release = current_release_by_case.get(case_id) if case_id not in prepublished_case_ids else None
-            has_unpublished_changes = bool(
-                current_release and
-                latest_revision and
-                latest_revision.id != current_release.revision_id
-            )
-            if case_id in prepublished_case_ids:
-                publication_status = 'prepublished'
-            elif current_release is None:
-                publication_status = 'unpublished'
-            else:
-                publication_status = 'published'
-            result.append({
-                'value': case_id,
-                'label': row.name,
-                'module': module_payload(row.module),
-                'publication_status': publication_status,
-                'current_revision_id': latest_revision.id if latest_revision else None,
-                'current_revision_no': latest_revision.revision_no if latest_revision else None,
-                'published_release_id': current_release.id if current_release else None,
-                'published_revision_id': current_release.revision_id if current_release else None,
-                'published_version_label': current_release.version_label if current_release else None,
-                'has_unpublished_changes': has_unpublished_changes,
-                'release_options': release_options_by_case.get(case_id, []),
-            })
-        return result
+        return [{
+            'value': row.id,
+            'label': row.name,
+            'module': module_payload(row.module),
+            **states[row.id],
+            'release_options': release_options_by_case[row.id],
+        } for row in case_rows]
 
     @action(methods=['get'], detail=False)
     @error_response('system')

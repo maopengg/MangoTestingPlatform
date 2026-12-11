@@ -160,7 +160,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     generation++; detailSequence++
     downloadController?.abort()
     loading.value = false; detailLoading.value = false; loadFailed.value = false
-    skills.value = []; selectedKey.value = null; keyword.value = ''
+    skills.value = []; selectedKey.value = null
     for (const url of urls.keys()) releaseUrl(url)
   }
 
@@ -262,7 +262,11 @@ import { reportLoadError } from '@/utils/request/load-error'
     if (value) void loadSkills()
     else invalidate()
   }, { immediate: true, flush: 'sync' })
-  watch(contextKey, () => { invalidate(); emit('update:visible', false) }, { flush: 'sync' })
+  watch(contextKey, () => {
+    keyword.value = ''
+    invalidate()
+    emit('update:visible', false)
+  }, { flush: 'sync' })
   onDeactivated(() => { active = false; close() })
   onActivated(() => { if (!active) { active = true; if (props.visible) void loadSkills() } })
   onBeforeUnmount(() => { active = false; invalidate() })

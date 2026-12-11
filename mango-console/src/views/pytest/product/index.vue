@@ -3,7 +3,7 @@
     <template #header>
       <TableHeader title="项目绑定">
         <template #header-extra>
-          <a-button size="small" type="primary" @click="onAdd"> 导入项目 </a-button>
+          <a-button size="small" type="primary" data-onboarding="pytest-binding-create" @click="onAdd"> 导入项目 </a-button>
         </template>
       </TableHeader>
     </template>
@@ -149,7 +149,7 @@
           </div>
 
           <section v-if="selectedBinding" class="mango-pytest-product-page__detail">
-            <header class="mango-pytest-product-page__detail-header">
+            <header class="mango-pytest-product-page__detail-header" data-onboarding="pytest-binding-config">
               <div>
                 <span>绑定详情</span>
                 <strong>{{ selectedBinding.name }}</strong>

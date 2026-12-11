@@ -7,6 +7,8 @@ import useUserStore from '@/store/modules/user'
 import usePermissionStore from '@/store/modules/permission'
 import { deleteDataFactoryCaseConfig, getDataFactoryCaseConfig, postDataFactoryCaseConfig, putDataFactoryCaseConfig, putDataFactoryCaseConfigSort } from '@/api/data-factory'
 import { factoryConfigId, factoryConfigObject, factoryConfigResponse, factoryConfigWrite, readFactoryConfigRows, type FactoryConfigId, type FactoryConfigRecord, type FactoryConfigSummary, type FactoryConfigWrite } from '../case-config-record'
+import type { ApiCaseDraftWrite } from '@/api/apitest/case-types'
+import type { DraftWrite } from '@/views/apitest/case/details/composables/useApiCaseAutoSave'
 
 interface Mutation { kind: 'save' | 'status' | 'sort' | 'delete'; recordId: FactoryConfigId | null }
 export interface FactoryConfigMutationResult { accepted: boolean; current: () => boolean }
@@ -14,6 +16,7 @@ export function useCaseConfigCollection(options: {
   caseId: () => FactoryConfigId | null | undefined; sourceType: () => number | undefined
   local: () => boolean; readonly: () => boolean; configs: () => unknown[]
   changed: (summary: FactoryConfigSummary) => void; invalidated: () => void
+  writeDraft?: DraftWrite
 }) {
   const route = useRoute(), user = useUserStore(), permission = usePermissionStore(), path = route.path
   const rows = shallowRef<FactoryConfigRecord[]>([]), loading = ref(false), loaded = ref(false), loadError = ref(''), operationError = ref(''), pending = shallowRef<Mutation | null>(null)
@@ -75,24 +78,29 @@ export function useCaseConfigCollection(options: {
     writing = request; return request
   }
   function owner() { const sourceId = factoryConfigId(options.caseId()), sourceType = options.sourceType(); return sourceId === null || sourceType == null ? null : { source_id: sourceId, source_type: sourceType } }
+  function write<T extends { data?: unknown }>(send: (draft?: ApiCaseDraftWrite) => Promise<T>) {
+    return options.writeDraft ? options.writeDraft(send) : send()
+  }
   function save(value: FactoryConfigWrite): Promise<FactoryConfigMutationResult> {
     const target = owner(); if (!target || writing) return Promise.resolve(rejected())
     let snapshot: FactoryConfigWrite
     try { snapshot = factoryConfigWrite(value) } catch { operationError.value = '数据工厂配置格式无效，请检查后重试'; return Promise.resolve(rejected()) }
     const payload = { ...snapshot, ...target }
-    return mutate({ kind: 'save', recordId: snapshot.id }, () => payload.id === null ? postDataFactoryCaseConfig(payload) : putDataFactoryCaseConfig({ ...payload, id: payload.id }), capture(), () => { loaded.value = false })
+    return mutate({ kind: 'save', recordId: snapshot.id }, () => write(draft => payload.id === null
+      ? postDataFactoryCaseConfig({ ...payload, ...draft })
+      : putDataFactoryCaseConfig({ ...payload, ...draft, id: payload.id })), capture(), () => { loaded.value = false })
   }
   function status(recordId: FactoryConfigId, enabled: boolean): Promise<boolean> {
     const row = rows.value.find(row => String(row.id) === String(recordId)), target = owner()
     if (!row?.template || !target) return Promise.resolve(false)
     const payload = { ...factoryConfigWrite({ ...row, template: row.template.id, status: enabled ? 1 : 0 }), ...target }
-    return mutate({ kind: 'status', recordId: row.id }, () => putDataFactoryCaseConfig({ ...payload, id: row.id }), capture(), () => { rows.value = rows.value.map(item => String(item.id) === String(payload.id) ? { ...item, status: payload.status } : item) }).then(result => result.accepted && result.current())
+    return mutate({ kind: 'status', recordId: row.id }, () => write(draft => putDataFactoryCaseConfig({ ...payload, ...draft, id: row.id })), capture(), () => { rows.value = rows.value.map(item => String(item.id) === String(payload.id) ? { ...item, status: payload.status } : item) }).then(result => result.accepted && result.current())
   }
   function sort(order: FactoryConfigId[]): Promise<FactoryConfigMutationResult> {
     if (order.length !== rows.value.length || new Set(order.map(String)).size !== order.length || !order.every(id => rows.value.some(row => String(row.id) === String(id)))) return Promise.resolve(rejected())
     const sourceType = options.sourceType(); if (sourceType == null) return Promise.resolve(rejected())
     const payload = { source_type: sourceType, case_sort_list: order.map((id, sort) => ({ id, sort })) }
-    return mutate({ kind: 'sort', recordId: null }, () => putDataFactoryCaseConfigSort(payload), capture(), () => {
+    return mutate({ kind: 'sort', recordId: null }, () => write(draft => putDataFactoryCaseConfigSort({ ...payload, ...draft })), capture(), () => {
       const byId = new Map(rows.value.map(row => [String(row.id), row])), saved = new Set(payload.case_sort_list.map(row => String(row.id)))
       rows.value = [...payload.case_sort_list.flatMap(item => { const row = byId.get(String(item.id)); return row ? [{ ...row, sort: item.sort }] : [] }), ...rows.value.filter(row => !saved.has(String(row.id)))]
     })
@@ -101,7 +109,7 @@ export function useCaseConfigCollection(options: {
     const row = rows.value.find(row => String(row.id) === String(recordId))
     if (!row) return Promise.resolve(rejected())
     const id = row.id
-    return mutate({ kind: 'delete', recordId: id }, () => deleteDataFactoryCaseConfig(id), current, () => { rows.value = rows.value.filter(row => String(row.id) !== String(id)) })
+    return mutate({ kind: 'delete', recordId: id }, () => write(draft => deleteDataFactoryCaseConfig(id, draft)), current, () => { rows.value = rows.value.filter(row => String(row.id) !== String(id)) })
   }
   function retry() { const previous = failed.value; return previous?.current() ? previous.retry() : Promise.resolve(rejected()) }
   function resume() { if (available()) void load(false) }

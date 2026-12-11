@@ -39,8 +39,8 @@ class ApiInfoExecutionParametersService:
         return list(names)
 
     @classmethod
-    def names(cls, api_info_id, *, revision_id=None, release_id=None):
+    def names(cls, api_info_id, *, release_id=None):
         payload, _ = ApiInfoRuntimeService.resolve_payload(
-            api_info_id, revision_id=revision_id, release_id=release_id,
+            api_info_id, release_id=release_id,
         )
         return cls.collect(payload)

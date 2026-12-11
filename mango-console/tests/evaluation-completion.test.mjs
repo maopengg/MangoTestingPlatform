@@ -28,6 +28,7 @@ function scriptModule(file, resolve) {
 async function mount(file, { api = {}, permissions = { hasPermission: () => true }, user = Vue.reactive({ selected_environment: 1 }), router, route = { query: {} }, props = {}, guards = [], modal = { warning() {} } } = {}) {
   const resolve = name => {
     if (name === 'vue') return Vue
+    if (name === '@/utils/identifier') return scriptModule('../../utils/identifier.ts', resolve)
     if (name === '@/hooks/app/useDisplayDensity') return { scaleDensityPixels: value => value }
     if (name === '@/hooks/table/useDebouncedSearch') return scriptModule('../../hooks/table/useDebouncedSearch.ts', resolve)
     if (name === '@arco-design/web-vue') return { Message: { success() {}, warning() {}, error() {} }, Modal: modal }

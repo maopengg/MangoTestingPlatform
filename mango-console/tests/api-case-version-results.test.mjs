@@ -37,8 +37,7 @@ test('no eager requests; hovering fetches once without an environment filter', a
   state.requests[0].task.resolve({data:[{publication_status:'unpublished', label:'未发布（编辑态）', status:null}]})
   await flush()
   assert.equal(state.loading.value, false)
-  assert.equal(state.items.value.length, 1)
-  assert.equal(state.resultLabel(state.items.value[0]), '待测试')
+  assert.equal(state.items.value.length, 0)
   assert.equal(state.resultLabel({status:1}), '通过')
   state.onVisibleChange(false)
   state.onVisibleChange(true)
@@ -89,20 +88,21 @@ test('each row uses its recorded environment, including zero, never the selected
   assert.equal(state.environmentLabel({status:1,test_env:0}), '测试环境')
   assert.equal(state.environmentLabel({status:0,test_env:1}), '开发环境')
   assert.equal(state.environmentLabel({status:1,test_env:2}), '生产环境')
-  assert.equal(state.environmentLabel({status:null,test_env:null}), '—')
+  assert.equal(state.environmentLabel({status:null,test_env:0}), '测试环境')
   assert.equal(state.environmentLabel({status:1,test_env:null}), '环境未记录')
   assert.equal(state.environmentLabel({status:1,test_env:99}), '环境 #99')
 })
 
-test('hover preserves separate rows for the same publication state in different environments', async t => {
+test('hover keeps results for each environment and omits untested rows', async t => {
   const state = setup(t)
   state.onVisibleChange(true)
   const rows = [
     {publication_status:'unpublished', label:'未发布（编辑态）', test_env:0, status:1},
     {publication_status:'unpublished', label:'未发布（编辑态）', test_env:1, status:0},
-    {publication_status:'prepublished', label:'预发布 r1', test_env:null, status:null},
+    {publication_status:'prepublished', label:'预发布 r1', test_env:0, status:null},
+    {publication_status:'prepublished', label:'预发布 r1', test_env:1, status:2},
   ]
   state.requests[0].task.resolve({data:rows}); await flush()
-  assert.deepEqual(state.items.value, rows)
-  assert.deepEqual(state.items.value.map(state.environmentLabel), ['测试环境','开发环境','—'])
+  assert.deepEqual(state.items.value, rows.slice(0, 2))
+  assert.deepEqual(state.items.value.map(state.environmentLabel), ['测试环境','开发环境'])
 })

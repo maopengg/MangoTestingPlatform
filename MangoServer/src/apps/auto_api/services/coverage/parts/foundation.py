@@ -41,7 +41,7 @@ class ModuleCoverageFoundationMixin:
     def get_current_interface_snapshot(interface_id: int) -> ModuleCoverageInterfaceSnapshot:
         try:
             snapshot = ModuleCoverageInterfaceSnapshot.objects.select_related(
-                "project_product", "module", "scan", "api_info", "api_info__http_config",
+                "project_product", "module", "scan", "api_info", "api_info",
                 "module_interface",
             ).get(id=interface_id)
             if snapshot.module_interface_id:
@@ -261,9 +261,9 @@ class ModuleCoverageFoundationMixin:
             from src.apps.auto_api.services.coverage.parts.binding import ModuleCoverageCaseBindingService
             try:
                 ModuleCoverageCaseBindingService.validate(coverage_case.project_product_id,
-                    coverage_case.module_id, coverage_case.api_case_id, coverage_case.api_case_revision_id,
+                    coverage_case.module_id, coverage_case.api_case_id, coverage_case.api_case_release_id,
                     interface=interface_snapshot, previous=coverage_case,
-                    api_case=coverage_case.api_case, revision=coverage_case.api_case_revision,
+                    api_case=coverage_case.api_case, revision=coverage_case.api_case_release,
                     coverage_payload=case_snapshot.payload)
             except AutoApiError as error:
                 return {"status": ModuleCoverageValidity.INVALID, "reason": error.msg}

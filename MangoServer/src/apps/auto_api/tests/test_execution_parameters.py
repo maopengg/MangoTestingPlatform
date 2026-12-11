@@ -26,8 +26,8 @@ class ExecutionParametersTests(SimpleTestCase):
     def test_detection_uses_the_selected_revision(self):
         with patch('src.apps.auto_api.services.api_info.execution_parameters.ApiInfoRuntimeService.resolve_payload',
                    return_value=({'url': '${{frozen}}', 'headers': {}}, None)) as resolve:
-            self.assertEqual(ApiInfoExecutionParametersService.names(1, revision_id=7), ['frozen'])
-        resolve.assert_called_once_with(1, revision_id=7, release_id=None)
+            self.assertEqual(ApiInfoExecutionParametersService.names(1, release_id=7), ['frozen'])
+        resolve.assert_called_once_with(1, release_id=7)
 
     def test_inherited_headers_are_not_queried_or_prompted(self):
         with patch('src.apps.auto_api.services.api_info.execution_parameters.ApiInfoRuntimeService.resolve_payload',
@@ -73,14 +73,19 @@ class ExecutionParametersTests(SimpleTestCase):
         self.assertEqual(query.validated_data['runtime_parameters'], {'count': 0, 'body': {}})
         self.assertFalse(ApiInfoExecutionQuery(data={'id': 1, 'test_env': 0, 'runtime_parameters': []}).is_valid())
 
-    def test_parameter_endpoint_requires_debug_or_execute_permission(self):
+    def test_parameter_endpoint_requires_explicit_endpoint_permission(self):
+        from src.apps.user.services.authorization.endpoint_permission import EndpointPermissionService
+        from src.apps.user.services.authorization.endpoint_catalog import http_endpoint_id
+        from src.apps.user.enums.permission import EndpointPermissionEffectEnum as Effect
         view = ApiInfoViews()
         view.action = 'get_execution_parameters'
         request = SimpleNamespace(method='GET', path='/api/api/info/execution/parameters', data={},
                                   query_params=QueryDict('id=1'), user=SimpleNamespace(user_obj=SimpleNamespace(id=9)))
         with patch.object(PermissionMenuService, 'is_effective_super_admin', return_value=False):
-            for key, expected in (('api.info:change', True), ('api.info:change', True), ('api.info', False)):
-                with patch.object(PermissionMenuService, 'permission_keys_for_user', return_value={key}):
+            endpoint = http_endpoint_id(f'{type(view).__module__}.{type(view).__name__}', view.action, 'GET')
+            for permissions, expected in (({endpoint: Effect.ALLOW}, True),
+                                          ({endpoint: Effect.DENY}, False), ({}, False)):
+                with patch.object(EndpointPermissionService, 'for_user', return_value=permissions):
                     self.assertEqual(MenuActionPermission().has_permission(request, view), expected)
 
     def test_denied_scope_neither_reads_variables_nor_executes(self):

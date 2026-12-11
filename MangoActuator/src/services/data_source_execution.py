@@ -24,6 +24,10 @@ class UiDataSourceExecutionService:
 
     @classmethod
     def cache_record(cls, key, result: dict) -> dict | None:
+        if result.get('request_format') is True:
+            keys = key if isinstance(key, list) else str(key or '').split(',')
+            keys = [str(part).strip() for part in keys if str(part).strip()]
+            return {keys[0]: result.get('result')} if keys else None
         rows = result.get('rows') or []
         if rows and isinstance(rows[0], dict):
             first = rows[0]

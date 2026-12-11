@@ -40,7 +40,7 @@ test('execute submits the backend version token without falling back to editing'
     ${functionCode('caseRun')}; return caseRun`)(...Object.values(context))
   for (const token of ['published:101', 'prepublished:202', `unpublished:${'a'.repeat(64)}`]) {
     await run({ id: 1, list_result: { version_token: token } })
-    assert.deepEqual(calls.at(-1), [1, 0, null, undefined, undefined, token])
+    assert.deepEqual(calls.at(-1), [1, 0, null, undefined, token])
   }
   const count = calls.length
   await run({ id: 1 })
@@ -64,7 +64,7 @@ test('execute rejects missing environment and concurrent submissions', async () 
 test('version hints agree with the displayed publication state', () => {
   const label = new Function(`${functionCode('listExecutionLabel')}; return listExecutionLabel`)()
   assert.equal(label({ publication_status: 'published', published_version_label: 'V1' }), '执行已发布 V1')
-  assert.equal(label({ publication_status: 'prepublished', prepublished_revision_no: 3 }), '执行预发布 r3')
+  assert.equal(label({ publication_status: 'prepublished', prepublished_release_id: 3 }), '执行预发布 #3')
   assert.equal(label({ publication_status: 'unpublished' }), '执行当前编辑态')
 })
 

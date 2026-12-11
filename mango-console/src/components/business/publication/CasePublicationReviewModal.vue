@@ -33,6 +33,14 @@
           </a-button>
           <span v-else class="mango-publication-review__configuration"><CaseExecutionConfigurationTags :sql-count="record.sql_count" :factory-count="record.factory_count" /></span>
         </template>
+        <template #publication_status="{ record }">
+          <a-tag v-if="record.publication_status === 'published'" color="green" size="small">
+            {{ record.publishedVersion ? `已发布 V${record.publishedVersion}` : '已发布' }}
+          </a-tag>
+          <a-tag v-else-if="record.publication_status === 'prepublished'" color="orange" size="small">预发布</a-tag>
+          <a-tag v-else-if="record.publication_status === 'unpublished'" size="small">编辑态</a-tag>
+          <span v-else>—</span>
+        </template>
         <template #requirements="{ record }">
           <ul class="mango-publication-review__requirements">
             <li v-for="requirement in reviewRequirements(record.scenario_tags)" :key="requirement">
@@ -40,8 +48,7 @@
                 :class="{ 'mango-publication-review__emphasis': part.emphasis }">{{ part.text }}</span>
             </li>
           </ul>
-          <div v-if="record.published" class="mango-publication-review__success">已发布</div>
-          <div data-feedback-kind="validation" v-else-if="record.error && !record.loadFailed" class="mango-publication-review__danger">{{ record.error }}</div>
+          <div data-feedback-kind="validation" v-if="record.error && !record.loadFailed" class="mango-publication-review__danger">{{ record.error }}</div>
           <template v-else>
             <div v-for="reason in record.eligibility_reasons" :key="reason" class="mango-publication-review__danger">{{ reason }}</div>
           </template>
@@ -58,10 +65,10 @@
     </div>
     <template #footer-buttons>
       <div class="mango-publication-review__footer">
-        <a-checkbox v-model="acknowledged" :disabled="loading || publishing || !allSelectedReviewed">我已核对勾选用例符合审核要求，确认发布</a-checkbox>
+        <a-checkbox v-if="!allPublished" v-model="acknowledged" :disabled="loading || publishing || !allSelectedReviewed">我已核对勾选用例符合审核要求，确认发布</a-checkbox>
         <a-space wrap>
-          <a-button size="small" :disabled="publishing" @click="close">取消</a-button>
-          <a-button  size="small" type="primary" :loading="publishing"
+          <a-button size="small" :disabled="publishing" @click="close">{{ allPublished ? '关闭' : '取消' }}</a-button>
+          <a-button v-if="!allPublished" size="small" type="primary" :loading="publishing"
             :disabled="loading || !acknowledged || !allSelectedReviewed" @click="publishSelected">确认发布 {{ selectedIds.length }} 条</a-button>
         </a-space>
       </div>
@@ -91,17 +98,19 @@
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
   import { checkPublicationResponse, publicationReviewEnumTitle as enumTitle, readPublicationReview, requiresCaseReview, reviewRequirementParts, reviewRequirements } from '@/components/business/publication/case-publication-review'
-  import type { PublicationReviewSummary } from '@/components/business/publication/case-publication-review'
+  import type { PublicationReviewSummary } from '@/api/apitest/case-version'
   import { Message } from '@arco-design/web-vue'
   import { reportLoadError } from '@/utils/request/load-error'
   import { get } from '@/api/http'
-  import { approveApiCasePrepublication } from '@/api/apitest/case-version'
+  import { approveApiCasePrepublicationBatch, getApiCasePublicationReviewBatch } from '@/api/apitest/case-version'
   import { putUiCasePublication } from '@/api/uitest/case'
   import { getPytestCasePublicationReview, putPytestCasePublication } from '@/api/pytest/case'
   import { useEnum } from '@/store/modules/get-enum'
 
   type Domain = 'api' | 'ui' | 'pytest'
-  type Review = Partial<PublicationReviewSummary> & { id: number; error?: string; loadFailed?: boolean; published?: boolean; reviewConfirmed?: boolean }
+  type Review = Partial<PublicationReviewSummary> & {
+    id: number; error?: string; loadFailed?: boolean; published?: boolean; publishedVersion?: number; reviewConfirmed?: boolean
+  }
   const emit = defineEmits<{ (event: 'published', ids: number[]): void }>()
   const enumStore = useEnum()
   const user = useUserStore(), route = useRoute()
@@ -138,11 +147,13 @@
   const allSelectedReviewed = computed(() => selectedIds.value.length > 0 && selectedIds.value.every(
     (id) => rows.value.find((row) => row.id === Number(id))?.reviewConfirmed === true,
   ))
+  const allPublished = computed(() => rows.value.length > 0 && rows.value.every((row) => row.published))
   const displayRows = computed(() => rows.value.map((row) => ({ ...row,
     disabled: loading.value || publishing.value || Boolean(row.error || row.published || row.eligibility_reasons?.length) })))
   const reviewColumns = [
     { title: '用例', slotName: 'case' },
     { title: '负责人', dataIndex: 'owner', width: 72, align: 'center' as const, ellipsis: true, tooltip: true },
+    { title: '发布状态', slotName: 'publication_status', width: 112, align: 'center' as const },
     { title: '执行结果', slotName: 'result', width: 88, align: 'center' as const },
     { title: '执行场景', slotName: 'scenes', width: 156 },
     { title: '执行配置', titleSlotName: 'execution_configuration_title', slotName: 'execution_configuration', width: 156, align: 'left' as const },
@@ -184,6 +195,36 @@
     if (!nextVisible) close()
   }
 
+  function readReviewRow(response: unknown, id: number): Review {
+    const summary = readPublicationReview(response, id)
+    return {
+      ...summary, reviewConfirmed: !requiresCaseReview(summary.scenario_tags),
+      eligibility_reasons: [...summary.eligibility_reasons,
+        ...(summary.publication_status === 'prepublished' ? [] : ['当前不是预发布状态，不能发布'])],
+    }
+  }
+
+  function failedReviewRow(id: number): Review {
+    return { id, error: '审核摘要加载失败，不能发布。请重新检查。', loadFailed: true }
+  }
+
+  async function loadApiReviewRows(caseIds: number[], version: number) {
+    try {
+      const response = await getApiCasePublicationReviewBatch(caseIds)
+      if (version !== requestVersion) return
+      if (response?.code !== 200 || !Array.isArray(response.data)) throw new Error('审核摘要加载失败')
+      const byId = new Map(response.data.filter((summary) => summary?.id).map((summary) => [summary.id, summary]))
+      rows.value = caseIds.map((id) => {
+        try { return readReviewRow({ code: response.code, data: byId.get(id) }, id) }
+        catch { return failedReviewRow(id) }
+      })
+    } catch (error) {
+      if (version !== requestVersion) return
+      rows.value = caseIds.map(failedReviewRow)
+      reportLoadError(error, '审核摘要加载失败，请重新检查')
+    }
+  }
+
   async function reload() {
     if (publishing.value || !visible.value || !available()) return
     const version = ++requestVersion
@@ -200,23 +241,25 @@
         try {
           const res = type === 'pytest'
             ? await getPytestCasePublicationReview(id)
-            : await get<unknown>({ url: type === 'api' ? '/api/case/prepublication/review' : '/ui/case/publication/review',
+            : await get<unknown>({ url: '/ui/case/publication/review',
                 data: () => ({ case_id: id }), silentError: true })
-          const summary = readPublicationReview(res, id)
-          if (version === requestVersion) rows.value[index] = {
-            ...summary, reviewConfirmed: !requiresCaseReview(summary.scenario_tags),
-            eligibility_reasons: [...summary.eligibility_reasons,
-              ...(summary.publication_status === 'prepublished' ? [] : ['当前不是预发布状态，不能发布'])],
-          }
+          const row = readReviewRow(res, id)
+          if (version === requestVersion) rows.value[index] = row
         } catch (error) {
           if (version === requestVersion) {
-            rows.value[index] = { id, error: '审核摘要加载失败，不能发布。请重新检查。', loadFailed: true }
+            rows.value[index] = failedReviewRow(id)
             reportLoadError(error, '审核摘要加载失败，请重新检查')
           }
         }
       }
     }
-    try { await Promise.all(Array.from({ length: Math.min(3, ids.value.length) }, worker)) }
+    try {
+      if (type === 'api') {
+        if (ids.value.length) await loadApiReviewRows(ids.value, version)
+      } else {
+        await Promise.all(Array.from({ length: Math.min(3, ids.value.length) }, worker))
+      }
+    }
     finally { if (version === requestVersion) loading.value = false }
     if (version === requestVersion) {
       const reasons = [...new Set(rows.value.flatMap(row => row.eligibility_reasons || []))]
@@ -267,24 +310,61 @@
     publishing.value = true
     const succeeded: number[] = []
     try {
-      for (const id of selected) {
-        if (version !== requestVersion || !visible.value) break
-        const row = rows.value.find((item) => item.id === id)!
+      if (type === 'api') {
+        const selectedRows = rows.value.filter((row) => selected.includes(row.id))
+        const items = selectedRows.flatMap((row) => row.release_id && row.expected_update_time
+          ? [{ case_id: row.id, release_id: row.release_id, expected_update_time: row.expected_update_time }] : [])
+        if (items.length !== selected.length) {
+          Message.error('所选用例缺少预发布版本信息，请刷新审核列表后重试')
+          acknowledged.value = false
+          return
+        }
         try {
-          const response = type === 'api' ? await approveApiCasePrepublication(id)
-            : type === 'ui' ? await putUiCasePublication(id, 'published')
-            : await putPytestCasePublication(id, 'published')
+          const response = await approveApiCasePrepublicationBatch(items)
+          if (version !== requestVersion || !visible.value) return
+          const results = response?.code === 200 && Array.isArray(response.data) ? response.data : []
+          const releases = new Map(results.map((release) => [release?.case_id, release]))
+          if (results.length !== items.length || releases.size !== items.length || items.some((item) => {
+            const release = releases.get(item.case_id)
+            return !release || release.release_id !== item.release_id
+              || !Number.isSafeInteger(release.version_no) || release.version_no <= 0
+          })) {
+            Message.error('未能确认整批发布结果，请刷新审核列表核对版本状态')
+            acknowledged.value = false
+            return
+          }
+          for (const row of selectedRows) {
+            row.publishedVersion = releases.get(row.id)?.version_no
+            row.publication_status = 'published'
+            row.published = true
+          }
+          succeeded.push(...selected)
+        } catch (error: unknown) {
+          if (version !== requestVersion || !visible.value) return
+          acknowledged.value = false
+          Message.error(error instanceof Error ? error.message : '批量发布失败，请刷新审核列表后重试')
+          return
+        }
+      } else {
+        for (const id of selected) {
           if (version !== requestVersion || !visible.value) break
-          checkPublicationResponse(response)
-          row.published = true
-          succeeded.push(id)
-        } catch { if (version === requestVersion && visible.value) row.error = '发布失败，状态或配置可能已变化。请重新检查。' }
+          const row = rows.value.find((item) => item.id === id)!
+          try {
+            const response = type === 'ui' ? await putUiCasePublication(id, 'published')
+              : await putPytestCasePublication(id, 'published')
+            if (version !== requestVersion || !visible.value) break
+            checkPublicationResponse(response)
+            row.publication_status = 'published'
+            row.published = true
+            succeeded.push(id)
+          } catch { if (version === requestVersion && visible.value) row.error = '发布失败，状态或配置可能已变化。请重新检查。' }
+        }
       }
       if (version !== requestVersion || !visible.value) return
       selectedIds.value = []
       acknowledged.value = false
       if (succeeded.length) { Message.success(`已发布 ${succeeded.length} 条`); emit('published', succeeded) }
-      if (rows.value.every((row) => row.published)) visible.value = false
+      if (type !== 'api' && rows.value.every((row) => row.published)) visible.value = false
     } finally { publishing.value = false }
   }
   watch(() => [user.userId, user.roleId, user.token, user.selected_environment, route.fullPath], invalidate, { flush: 'sync' })
@@ -308,7 +388,6 @@
   .mango-publication-review :deep(.arco-table-cell) { overflow-wrap: anywhere; }
   .mango-publication-review__muted { color: var(--m-text-2); }
   .mango-publication-review__danger { color: var(--m-danger); }
-  .mango-publication-review__success { color: var(--m-success); }
   .mango-publication-review__requirements { margin: 0; padding-left: 18px; white-space: normal; line-height: 1.6; }
   .mango-publication-review__emphasis { color: var(--m-danger); font-weight: 600; }
   .mango-publication-review__detail-page { height: 100%; min-height: 0; }

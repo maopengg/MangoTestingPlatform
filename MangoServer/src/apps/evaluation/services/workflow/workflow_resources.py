@@ -40,7 +40,7 @@ def freeze_dataset_configuration(value, user, *, product_id=None, target_ref_id=
         digest = content_hash(value)
         if binding.content_hash and binding.content_hash != digest:
             raise invalid_config("流程资源已变更，请复制测评集新版本并重新绑定")
-        binding.revision_id = revision
+        binding.release_id = revision
         binding.content_hash = digest
         frozen.append(binding)
     if product_id is not None:

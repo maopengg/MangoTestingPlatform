@@ -11,6 +11,8 @@ export function parseFeedback(value: unknown): FeedbackEvent | null {
       !text(value.resource_key, 180) || !value.resource_key || !Number.isSafeInteger(value.revision) || Number(value.revision) < 0 ||
       !text(value.title, 120) || !text(value.summary, 500) || !text(value.status, 32) ||
       !text(value.task_type, 64) || !text(value.business_type, 64) || !optionalId(value.task_id) || !optionalId(value.business_id) ||
+      (value.task_name !== undefined && !text(value.task_name, 128)) ||
+      (value.task_type_label !== undefined && !text(value.task_type_label, 64)) ||
       (value.subscription_key !== undefined && !text(value.subscription_key, 64)) ||
       (value.notification_enabled !== undefined && typeof value.notification_enabled !== 'boolean') ||
       !(value.duration_seconds === null || (Number.isSafeInteger(value.duration_seconds) && Number(value.duration_seconds) >= 0))) return null
@@ -21,6 +23,8 @@ export function parseFeedback(value: unknown): FeedbackEvent | null {
     status: value.status, task_id: value.task_id as string | null, task_type: value.task_type,
     business_id: value.business_id as string | null, business_type: value.business_type,
     duration_seconds: value.duration_seconds as number | null,
+    ...(typeof value.task_name === 'string' ? { task_name: value.task_name } : {}),
+    ...(typeof value.task_type_label === 'string' ? { task_type_label: value.task_type_label } : {}),
     ...(value.subscription_key === undefined ? {} : { subscription_key: value.subscription_key as string }),
     ...(value.notification_enabled === undefined ? {} : { notification_enabled: value.notification_enabled as boolean }) }
 }

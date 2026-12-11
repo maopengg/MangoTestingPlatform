@@ -12,9 +12,9 @@ from src.apps.auto_api.exceptions import (
     API_VERSION_CASE_VERSION_EXECUTION_INVALID_CODE_CASE_VERSION_EXECUTION_INVALID,
     AutoApiError,
 )
-from src.apps.auto_api.models import ApiCase, ApiCaseRelease, ApiCaseRevision
-from src.apps.auto_api.schemas.version import ApiCaseRevisionPayloadModel
-from src.apps.auto_api.services.api_case.version import ApiCaseRevisionService
+from src.apps.auto_api.models import ApiCase
+from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
+from src.apps.auto_api.services.api_case.version import ApiCaseVersionService
 from src.apps.auto_pytest.models import PytestCase
 from src.apps.auto_ui.models import UiCase
 from src.apps.task_center.enums.execution import AutomationExecutionScopeEnum
@@ -76,9 +76,7 @@ class AddTasks:
             case_id: int,
             _type: TestCaseTypeEnum,
             *,
-            api_case_revision_id: int | None = None,
             api_case_release_id: int | None = None,
-            bound_checksum: str | None = None,
     ):
         point_ids = None
         def set_task(case_id, case_name, project_product, case_sum, parametrize=None):
@@ -93,9 +91,8 @@ class AddTasks:
                 status=TaskEnum.STAY_BEGIN.value,
                 retry=0 if self.tasks_id else 2,
                 case_sum=case_sum,
-                api_case_revision_id=api_case_revision_id,
                 api_case_release_id=api_case_release_id,
-                config_checksum=bound_checksum,
+                config_checksum=None,
                 api_count_by_scenario=self.api_count_by_scenario,
                 api_test_point_ids=point_ids,
             )
@@ -119,51 +116,17 @@ class AddTasks:
                 return False
             case = ApiCase.objects.get(id=case_id)
             if self.tasks_id:
-                ApiCaseRevisionService.resolve_current_published(case_id)
-            if api_case_revision_id is not None:
-                revision = ApiCaseRevision.objects.filter(
-                    id=api_case_revision_id,
-                    api_case_id=case_id,
-                ).first()
-                if revision is None:
-                    raise AutoApiError(API_VERSION_CASE_REVISION_NOT_FOUND)
-                ApiCaseRevisionService.verify_execution_revision(revision)
-                if bound_checksum is not None and bound_checksum != revision.checksum:
-                    raise AutoApiError(API_VERSION_CASE_REVISION_CONFIG_FAILED)
-                if api_case_release_id is not None:
-                    release = ApiCaseRelease.objects.filter(
-                        id=api_case_release_id,
-                        api_case_id=case_id,
-                        revision_id=revision.id,
-                    ).first()
-                    if release is None:
-                        raise AutoApiError(API_VERSION_CASE_REVISION_NOT_FOUND)
-                    if release.status not in (
-                            ApiCaseRelease.STATUS_PUBLISHED,
-                            ApiCaseRelease.STATUS_DEPRECATED,
-                    ):
-                        raise AutoApiError(
-                            API_VERSION_CASE_VERSION_EXECUTION_INVALID_CODE_CASE_VERSION_EXECUTION_INVALID,
-                            value=(release.status,))
-                payload = ApiCaseRevisionPayloadModel.from_payload(revision.payload)
-                case_payload = payload.api_case
-                case_name = case_payload.get('name', case.name)
-                project_product_id = case_payload.get('project_product', case.project_product_id)
-                parametrize = case_payload.get('parametrize') or []
-                case_sum = sum(
-                    len(step.api_case_detailed_parameter or [])
-                    for step in payload.api_case_detailed
-                )
-                point_ids = [parameter.model_extra.get('id') for step in payload.api_case_detailed
-                             for parameter in step.api_case_detailed_parameter
-                             if parameter.is_test_point is True and parameter.model_extra.get('id') is not None]
-            else:
-                case_name = case.name
-                project_product_id = case.project_product_id
-                parametrize = case.parametrize or []
-                case_sum = TestCounter.case_api(case_id)
-                from src.apps.auto_api.selectors.test_points import ApiTestPointSelector
-                point_ids = ApiTestPointSelector.ids(case_id)
+                ApiCaseVersionService.resolve_current_published(case_id)
+            if api_case_release_id is None:
+                selection = (ApiCaseVersionService.resolve_current_published(case_id) if self.tasks_id else
+                    ApiCaseVersionService.selection(ApiCaseVersionService.freeze(case_id, operator_id=self.user_id), 'editing'))
+                api_case_release_id = selection.release_id
+            ApiCaseVersionService.resolve_release(case_id, api_case_release_id)
+            version = ApiCaseVersionSelector.versions().get(pk=api_case_release_id)
+            case_name, project_product_id = case.name, case.project_product_id
+            parametrize = version.parametrize
+            case_sum = sum(len(list(step.parameters.all())) for step in version.steps.all())
+            point_ids = ApiCaseVersionSelector.point_ids(version)
 
             if parametrize:
                 for i in parametrize:

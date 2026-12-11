@@ -1,4 +1,4 @@
-import { get } from '@/api/http'
+import { http, type Response } from '@/api/http'
 
 export interface NotificationSubscription {
   key: string
@@ -12,7 +12,7 @@ export interface NotificationSubscription {
 
 export interface NotificationSubscriptionCatalog { items: NotificationSubscription[] }
 
-export function getNotificationSubscriptions(token: string) {
-  return get<NotificationSubscriptionCatalog>({ url: '/user/info/notification-subscriptions', data: () => ({}),
+export function getNotificationSubscriptions(token: string): Promise<Response<NotificationSubscriptionCatalog>> {
+  return http<NotificationSubscriptionCatalog>({ method: 'GET', url: '/user/info/notification-subscriptions', data: () => ({}),
     headers: { Authorization: token } })
 }

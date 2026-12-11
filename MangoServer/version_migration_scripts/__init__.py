@@ -5,7 +5,6 @@
 # @Author : 毛鹏
 
 def data_cleanup(v, **kwargs):
-    data_script_7_1_0 = 'python version_migration_scripts/v_7_1_0_2026_07_22_api_version_data.py'
     if v == '4.7':
         from version_migration_scripts.v_4_7_2025_01_24 import main_4_7
         return main_4_7()
@@ -26,29 +25,13 @@ def data_cleanup(v, **kwargs):
         return main_7_0_3()
     elif v == '7.1.0':
         env = kwargs.get('env') or kwargs.get('stage_env') or 'test'
-        stage = kwargs.get('stage') if kwargs.get('stage') is not None else 'all'
-        limit = kwargs.get('limit') if kwargs.get('limit') is not None else 100
-        sleep = kwargs.get('sleep') if kwargs.get('sleep') is not None else 0.2
-        days = kwargs.get('days') if kwargs.get('days') is not None else 10
         return {
-            'message': '7.1.0 数据迁移不支持通过接口直接执行，请在后端项目目录手动执行下面命令。',
+            'message': '旧 API JSON 版本迁移入口已退役，请停服后使用统一升级命令；接口不会执行数据库迁移。',
             'workdir': 'MangoServer',
-            'status_command': (
-                f'{data_script_7_1_0} '
-                f'--env {env} --stage status'
-            ),
-            'execute_command': (
-                f'{data_script_7_1_0} '
-                f'--env {env} --stage {stage} --limit {limit} --sleep {sleep} --days {days} --execute'
-            ),
-            'dry_run_command': (
-                f'{data_script_7_1_0} '
-                f'--env {env} --stage {stage} --limit {limit} --sleep {sleep} --days {days}'
-            ),
+            'status_command': f'python manage.py upgrade_api_versions --env={env}',
             'notes': [
-                '默认 dry-run 不写库，确认输出无异常后再追加 --execute。',
-                'stage=all 会执行 API Info/API Case 版本初始化、定时任务绑定、测试报告明细绑定、修订快照修复和报告摘要回填。',
-                '如果报告结果体较大，可调整 --max-result-mb；默认超过 20MB 的结果会跳过摘要回填。',
+                '默认只预览；执行需停写确认、准确数据库名及新的备份目录。',
+                '使用 python manage.py upgrade_api_versions --help 查看升级选项。',
             ],
         }
     else:

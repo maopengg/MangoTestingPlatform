@@ -2,7 +2,7 @@
   <a-modal v-if="guide.visible && guide.phase === 'complete'" :visible="true" :width="560"
     title="已完成当前页面引导"
     :mask-closable="false" unmount-on-close @cancel="close">
-    <p class="mango-guide-intro">当前功能的介绍已完成。进入其他功能时，会自动展示对应的首次引导；需要重看时，可在个人配置中清除对应引导记录。</p>
+    <p class="mango-guide-intro">可在「个人中心 › 用户配置」清除这页的引导记录，下次进入本页时重看。</p>
     <template #footer>
       <a-space>
         <a-link :href="homeLinks.help" target="_blank" rel="noopener noreferrer">查看帮助</a-link>
@@ -19,12 +19,13 @@
           <a-button type="text" size="small" @click="close">结束引导</a-button></div>
         <h2 id="mango-guide-title">{{ current.title }}</h2>
         <p id="mango-guide-description">{{ current.description }}</p>
-        <p v-if="!focusStyle" class="mango-guide-step__hint">可先了解当前说明，再继续下一步。</p>
-        <a-button v-if="current.path && allowed.has(current.path) && route.path !== current.path" size="small"
-          :loading="navigating" :disabled="navigating" @click="navigate">{{ current.action }}</a-button>
+        <template v-if="current.prompt">
+          <p class="mango-guide-step__prompt">{{ current.prompt }}</p>
+          <a-button size="small" :loading="copying" @click="copyPrompt">复制示例指令</a-button>
+        </template>
         <div class="mango-guide-step__actions">
-          <a-button size="small" :disabled="guide.step === 0 || navigating" @click="previous">上一步</a-button>
-          <a-button type="primary" size="small" :disabled="navigating" @click="next">{{ guide.step === steps.length - 1 ? '完成引导' : '下一步' }}</a-button>
+          <a-button size="small" :disabled="guide.step === 0" @click="previous">上一步</a-button>
+          <a-button type="primary" size="small" @click="next">{{ guide.step === steps.length - 1 ? '完成引导' : '下一步' }}</a-button>
         </div>
       </section>
     </template>
@@ -33,33 +34,33 @@
 
 <script lang="ts" setup>
   import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-  import { useRoute, useRouter } from 'vue-router'
+  import { Message } from '@arco-design/web-vue'
+  import { useRoute } from 'vue-router'
   import useGuide from '@/store/modules/user-onboarding'
   import useUser from '@/store/modules/user'
   import usePreferences from '@/store/modules/user-preferences'
   import usePermission from '@/store/modules/permission'
   import { guidePage, pageGuideSteps } from './onboarding/config'
   import { homeLinks } from '@/views/index/config'
-  import { collectSearchMenus } from '@/components/forms/site-search'
   import { scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
-  import { reportLoadError } from '@/utils/request/load-error'
+  import { writeClipboardText } from '@/utils/clipboard'
 
   const guide = useGuide(), user = useUser(), preferences = usePreferences(), permission = usePermission()
-  const route = useRoute(), router = useRouter()
-  const allowed = computed(() => new Set(collectSearchMenus(permission.getPermissionSideBar).map(item => item.path)))
-  const page = computed(() => guidePage(route.path))
+  const route = useRoute()
+  const permissionReady = computed(() => permission.permissionRoutes.length > 0)
+  const page = computed(() => guidePage(route.path.replace(/\/$/, '')))
   const steps = computed(() => pageGuideSteps(guide.page || page.value || 'home'))
   const current = computed(() => steps.value[guide.step] || steps.value[0])
-  const panel = ref<HTMLElement>(), navigating = ref(false)
+  const panel = ref<HTMLElement>(), copying = ref(false)
   const focusStyle = ref<Record<string, string> | null>(null), panelStyle = ref<Record<string, string>>({})
-  let mounted = false, stopped = false, frame = 0, navigationVersion = 0
+  let mounted = false, stopped = false, frame = 0
   let retryTimer: ReturnType<typeof setTimeout> | undefined
   let observer: ResizeObserver | undefined, observed: HTMLElement | undefined
   let returnFocus: HTMLElement | null = null
 
   function target() {
-    return current.value.targets.map(key => document.querySelector<HTMLElement>(`[data-onboarding="${key}"]`))
-      .find(element => element && element.getBoundingClientRect().width > 0 && element.getBoundingClientRect().height > 0)
+    return current.value.targets.flatMap(key => [...document.querySelectorAll<HTMLElement>(`[data-onboarding="${key}"]`)])
+      .find(element => element.getClientRects().length > 0 && getComputedStyle(element).visibility === 'visible')
   }
   function measure() {
     if (!guide.visible || guide.phase !== 'steps' || document.hidden) { focusStyle.value = null; return }
@@ -81,30 +82,28 @@
   function schedule() { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure) }
   async function maybeStart() {
     clearTimeout(retryTimer)
-    if (!mounted || stopped || !page.value || !user.token || !user.userId || !preferences.ready || !allowed.value.size || guide.visible || guide.loading) return
+    if (!mounted || stopped || !page.value || !user.token || !user.userId || !preferences.ready || !permissionReady.value || guide.visible || guide.loading) return
     const otherDialog = [...document.querySelectorAll<HTMLElement>('.arco-modal-wrapper, .arco-drawer')]
       .some(element => element.getBoundingClientRect().width > 0 && getComputedStyle(element).visibility !== 'hidden')
     const editing = document.activeElement?.matches('input, textarea, select, [contenteditable="true"]')
     if (document.hidden || otherDialog || editing) { retryTimer = setTimeout(maybeStart, 300); return }
     await guide.initialize(undefined, page.value)
   }
-  async function close() { ++navigationVersion; navigating.value = false; await guide.finish('dismissed'); void maybeStart() }
+  function close() { guide.finish('dismissed') }
   function next() { if (guide.step < steps.value.length - 1) guide.step++; else void guide.finish('completed') }
   function previous() { if (guide.step > 0) guide.step-- }
-  async function navigate() {
-    if (!current.value.path || !allowed.value.has(current.value.path) || navigating.value) return
-    const version = ++navigationVersion, identity = `${user.userId}:${user.token}`
-    navigating.value = true
+  async function copyPrompt() {
+    const prompt = current.value.prompt
+    if (!prompt || copying.value) return
+    copying.value = true
     try {
-      const destination = current.value.path
-      const failure = await router.push(destination)
-      if (version !== navigationVersion || identity !== `${user.userId}:${user.token}` || !guide.visible) return
-      if (failure || route.path !== destination) throw new Error('Guide navigation did not reach the expected page')
-      await nextTick()
-      target()?.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-      schedule()
-    } catch (error) { if (version === navigationVersion) reportLoadError(error, '引导页面打开失败，可继续下一步') }
-    finally { if (version === navigationVersion) navigating.value = false }
+      await writeClipboardText(prompt)
+      Message.success('已复制示例指令')
+    } catch {
+      Message.warning('复制失败，请手动选择指令文本复制')
+    } finally {
+      copying.value = false
+    }
   }
   function keyboard(event: KeyboardEvent) {
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close() }
@@ -114,13 +113,11 @@
     if (event.shiftKey && (document.activeElement === first || document.activeElement === panel.value)) { event.preventDefault(); last?.focus() }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
   }
-  watch(() => [user.userId, user.token], () => { ++navigationVersion; navigating.value = false; guide.reset(); void maybeStart() }, { flush: 'sync' })
-  watch(() => route.path, () => {
-    ++navigationVersion; navigating.value = false
-    if (guide.visible) void guide.finish('dismissed')
-    guide.reset()
-  }, { flush: 'sync' })
-  watch(() => [preferences.ready, allowed.value.size, route.fullPath], () => { void maybeStart(); schedule() })
+  watch(() => [user.userId, user.token], () => guide.reset(), { flush: 'sync' })
+  watch(page, () => guide.reset(), { flush: 'sync' })
+  watch(() => [user.userId, user.token, preferences.ready, permissionReady.value, route.fullPath], () => {
+    void maybeStart(); schedule()
+  }, { flush: 'post' })
   watch(() => [guide.visible, guide.phase, guide.step], async () => {
     if (guide.visible && !returnFocus) returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
     await nextTick()
@@ -137,7 +134,7 @@
     void nextTick(maybeStart)
   })
   onBeforeUnmount(() => {
-    stopped = true; ++navigationVersion; clearTimeout(retryTimer); cancelAnimationFrame(frame); observer?.disconnect(); guide.reset()
+    stopped = true; clearTimeout(retryTimer); cancelAnimationFrame(frame); observer?.disconnect(); guide.reset()
     window.removeEventListener('resize', schedule); window.removeEventListener('scroll', schedule, true)
     document.removeEventListener('visibilitychange', schedule); window.removeEventListener('mango-density-change', schedule)
   })
@@ -150,6 +147,6 @@
   .mango-guide-step__meta { display: flex; justify-content: space-between; align-items: center; color: var(--m-muted); font-size: 12px; }
   .mango-guide-step h2 { margin: 10px 0; font-size: 16px; line-height: 1.5; }
   .mango-guide-step p { margin: 0 0 14px; font-size: 14px; line-height: 1.7; }
-  .mango-guide-step .mango-guide-step__hint { color: var(--m-muted); font-size: 12px; }
+  .mango-guide-step__prompt { padding: 10px; border: 1px solid var(--m-border); border-radius: 6px; user-select: text; }
   .mango-guide-step__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 </style>

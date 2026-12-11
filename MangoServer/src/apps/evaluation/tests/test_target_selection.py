@@ -59,7 +59,7 @@ class TargetSelectionTests(SimpleTestCase):
         self.assertNotIn("published_release_id", data["items"][0])
 
     def test_save_resolves_release_instead_of_trusting_client_version(self):
-        raw = {"target": {"type": "api_info", "ref_id": 7, "version_ref": {"kind": "api_info_revision", "id": 999}}, "grading": {}}
+        raw = {"target": {"type": "api_info", "ref_id": 7, "version_ref": {"kind": "api_info_release", "id": 999}}, "grading": {}}
         with patch("src.apps.evaluation.services.assets.case.validate_relation", side_effect=lambda values, _: values), \
                 patch("src.apps.evaluation.selectors.target.published_interfaces") as query:
             query.return_value.filter.return_value.first.return_value = SimpleNamespace(published_release_id=42)

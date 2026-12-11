@@ -33,11 +33,13 @@
   import usePermissionStore from '@/store/modules/permission'
   import { defineComponent } from 'vue'
   import { RouteRecordRaw, useRouter } from 'vue-router'
+  import { useMenuRouteTarget } from '../route-view-state'
 
   export default defineComponent({
     name: 'VAWHeader',
     setup() {
       const router = useRouter()
+      const menuTarget = useMenuRouteTarget()
       const appStore = useAppConfigStore()
       const permissionStore = usePermissionStore()
 
@@ -47,7 +49,7 @@
           if (it.children && it.children.length > 0) {
             handlePath(it.children)
           } else {
-            router.push(it.path)
+            router.push(menuTarget(it.path))
           }
           break
         }

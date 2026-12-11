@@ -54,7 +54,7 @@ def freeze_item_source(value, user, *, product_id=None):
     if source.binding.content_hash and source.binding.content_hash != digest:
         raise invalid_config("条目数据来源已变更，请复制测评集草稿并重新绑定")
     source.binding.content_hash = digest
-    source.binding.revision_id = revision
+    source.binding.release_id = revision
     return source.model_dump(mode="json")
 
 

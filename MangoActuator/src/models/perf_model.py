@@ -69,8 +69,6 @@ class PerfScenario(StrictModel):
     engine: Literal["k6"]
     source_case_id: int
     source_case_release_id: int
-    source_case_revision_id: int
-    source_case_revision_checksum: str
     source_case_version_label: str
     test_env: int | None = None
     initial_variables: list[PerfCaseVariable] = Field(default_factory=list)

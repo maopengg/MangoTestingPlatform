@@ -94,6 +94,7 @@
   }
 
   function handleSave() {
+    if (props.saving) return
     emit('update:modelValue', localValue.value)
     emit('save', localValue.value)
   }

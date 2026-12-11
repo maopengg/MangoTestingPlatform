@@ -36,7 +36,7 @@ function setup(t, api = {}) {
 test('catalog is server-owned; fixed entries cannot be disabled and defaults stay enabled', async t => {
   const h = setup(t); await flush()
   assert.equal(h.items.value.length, 3)
-  const helper = h.load('notification-subscriptions.ts')
+  const helper = h.load('../../utils/notifications/subscriptions.ts')
   assert.throws(() => helper.subscriptionDisabledKeys(h.items.value, 'executor_default', false))
   assert.deepEqual(helper.subscriptionDisabledKeys(h.items.value, 'task_result', false), ['task_result'])
   assert.throws(() => helper.readNotificationSubscriptions(success({ items: [...rows(), rows()[0]] })))
@@ -86,4 +86,35 @@ test('failed initial read retains edit gate and can be retried', async t => {
   await h.restore(); assert.equal(h.requests.length, 1)
   await h.reload(); assert.equal(h.failed.value, false)
   assert.equal(h.items.value.length, 3)
+})
+
+test('message filters show just the category names and retain previously received messages after opting out', async t => {
+  const user = vue.reactive({ userId: 7, roleId: 1, token: 'fixture', selected_environment: 0 })
+  const messages = vue.reactive({ messageContentList: [
+    { status: 1, subscriptionKey: 'task_result' },
+    { status: 0, kind: 'task_result' },
+    { status: 0, subscriptionKey: 'report_result' },
+    { status: 1 },
+  ] })
+  const h = harness('MessageContent', 'activeFilter,filterOptions,filteredMessages', {
+    filename: path.resolve('src/components/feedback/MessageContent.vue'),
+    modules: {
+      'vue-router': { useRouter: () => ({}) },
+      '@/store/modules/user': { default: () => user },
+      '@/store/modules/notification-message': { useNotificationMessage: () => messages },
+      '@/api/user/notification-subscriptions': { getNotificationSubscriptions: async () =>
+        success({ items: rows().map(item => item.key === 'report_result' ? { ...item, enabled: false } : item) }),
+      },
+    },
+  })
+  t.after(h.close)
+  await flush()
+  assert.deepEqual(h.filterOptions.value.map(option => option.label), [
+    '全部消息', '任务执行结果', '测试报告完成', '执行器默认反馈',
+  ])
+  assert.equal(h.filteredMessages.value.length, 4)
+  h.activeFilter.value = 'task_result'
+  assert.deepEqual(h.filteredMessages.value.map(item => item.status), [1, 0])
+  h.activeFilter.value = 'report_result'
+  assert.equal(h.filteredMessages.value.length, 1)
 })

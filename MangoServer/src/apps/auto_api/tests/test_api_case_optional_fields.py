@@ -1,6 +1,6 @@
 from django.test import SimpleTestCase
 
-from src.apps.auto_api.models import ApiCase, ApiCaseDetailedParameter
+from src.apps.auto_api.models import ApiCaseRelease, ApiCase, ApiCaseDetailedParameter
 
 
 class ApiCaseOptionalFieldValidationTests(SimpleTestCase):
@@ -14,9 +14,10 @@ class ApiCaseOptionalFieldValidationTests(SimpleTestCase):
 
         case.full_clean(exclude=["project_product", "module", "case_people"])
 
+        case = ApiCaseRelease(api_case=case)
+        case.full_clean(exclude=['api_case'], validate_constraints=False)
         self.assertIsNone(case.case_flow)
         self.assertEqual(case.parametrize, [])
-        self.assertEqual(case.scenario_tags, [])
         self.assertEqual(case.front_custom, [])
         self.assertEqual(case.front_sql, [])
         self.assertEqual(case.front_headers, [])

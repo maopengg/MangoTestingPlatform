@@ -20,10 +20,14 @@ MCP_PORT="${MCP_PORT:-8010}"
 MCP_WORKERS="${MCP_WORKERS:-1}"
 START_MCP="${START_MCP:-1}"
 
+. "$ROOT_DIR/../scripts/local_dev_logs.sh"
+
 mkdir -p "$LOG_DIR"
 cd "$ROOT_DIR"
 
 pids=()
+log_files=()
+export PYTHONUNBUFFERED=1
 
 start_service() {
   local name="$1"
@@ -33,21 +37,26 @@ start_service() {
   "$@" > "$log_file" 2>&1 &
   local pid=$!
   pids+=("$pid")
+  log_files+=("$log_file")
   printf '%-16s pid=%s log=%s\n' "$name" "$pid" "$log_file"
 }
 
 shutdown() {
+  trap - INT TERM EXIT
   echo
   echo "Stopping MangoServer services..."
   for pid in "${pids[@]}"; do
-    if kill -0 "$pid" 2>/dev/null; then
-      kill "$pid" 2>/dev/null || true
-    fi
+    kill "$pid" 2>/dev/null || true
   done
-  wait || true
+  for pid in "${pids[@]}"; do
+    wait "$pid" 2>/dev/null || true
+  done
+  stop_following_backend_logs
 }
 
-trap shutdown INT TERM EXIT
+trap shutdown EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 echo "Starting MangoServer services..."
 echo "core-api:    http://$CORE_API_HOST:$CORE_API_PORT/"
@@ -63,8 +72,10 @@ echo "Initializing system data..."
 "$PYTHON_BIN" manage.py init_system_data "--env=$ENV_NAME"
 
 start_service core-api \
-  env MANGO_SERVICE_NAME=core-api MANGO_SERVICE_INSTANCE=core-api-1 \
-  "$PYTHON_BIN" manage.py runserver "$CORE_API_HOST:$CORE_API_PORT" "--env=$ENV_NAME"
+  env DJANGO_ENV="$ENV_NAME" MANGO_SERVICE_NAME=core-api MANGO_SERVICE_INSTANCE=core-api-1 \
+  "$PYTHON_BIN" -m uvicorn src.asgi:development_application --factory \
+  --host "$CORE_API_HOST" --port "$CORE_API_PORT" --reload --reload-dir "$ROOT_DIR/src" \
+  --timeout-graceful-shutdown 10
 
 start_service realtime-service \
   env MANGO_SERVICE_NAME=realtime-service MANGO_SERVICE_INSTANCE=realtime-1 \
@@ -98,6 +109,9 @@ fi
 
 echo
 echo "All services started. Press Ctrl-C to stop."
-echo "View logs: tail -f $LOG_DIR/*.log"
+echo "Streaming backend logs. Log files: $LOG_DIR"
+follow_backend_logs "${log_files[@]}"
 
-wait
+for pid in "${pids[@]}"; do
+  wait "$pid" || true
+done

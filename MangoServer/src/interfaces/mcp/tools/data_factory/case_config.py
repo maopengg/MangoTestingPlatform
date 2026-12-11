@@ -2,8 +2,11 @@ from __future__ import annotations
 
 from typing import Literal
 
+from django.db import transaction
 from mangotools.enums import StatusEnum
 
+from src.apps.auto_api.enums.case import ApiCaseReleaseStatusEnum
+from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
 from src.apps.data_factory.enums import DataFactoryCleanupStrategyEnum
 from src.apps.data_factory.selectors.querysets import DataFactoryQuerySelector
 from src.apps.data_factory.services.assets.case_config import DataFactoryCaseConfigService
@@ -24,6 +27,7 @@ def register_case_config_tools(mcp):
             source_id: int | None = None,
             page: int = 1,
             page_size: int = 10,
+            release_id: int | None = None,
     ) -> dict:
         """查询 API/UI 用例或场景绑定的数据工厂配置。
 
@@ -35,11 +39,15 @@ def register_case_config_tools(mcp):
             source_type=source_type)
         if source_id is not None:
             queryset = queryset.filter(source_id=source_id)
+        if source_type in DataFactoryCaseConfigService.API_SOURCE_TYPES:
+            queryset = (queryset.filter(api_case_release_id=release_id) if release_id else
+                        queryset.filter(api_case_release__status=ApiCaseReleaseStatusEnum.DRAFT.value))
         queryset, count, page, page_size = paginate_queryset(queryset.order_by("sort", "id"), page, page_size)
         return ok({"items": [_case_config_summary(item) for item in queryset], "count": count, "page": page,
                    "page_size": page_size})
 
     @mcp.tool()
+    @transaction.atomic
     def bind_data_factory_to_case_source(
             source_type: Literal[1, 2, 3],
             source_id: int,
@@ -51,6 +59,8 @@ def register_case_config_tools(mcp):
             cleanup_strategy: Literal[1, 2, 3] | None = DataFactoryCleanupStrategyEnum.EXECUTION_END.value,
             status: int = StatusEnum.SUCCESS.value,
             deduplicate: bool = True,
+            release_id: int | None = None,
+            expected_update_time: str | None = None,
     ) -> dict:
         """给 API Case、UI Case 或 API 场景绑定数据工厂前置配置。
 
@@ -73,8 +83,12 @@ def register_case_config_tools(mcp):
             name=config_name,
         )
         if deduplicate and queryset.exists():
+            if source_type in DataFactoryCaseConfigService.API_SOURCE_TYPES:
+                queryset = queryset.filter(api_case_release_id=release_id,
+                                           api_case_release__status=ApiCaseReleaseStatusEnum.DRAFT.value)
             config = queryset.order_by("id").first()
-            return ok(_case_config_summary(config), "数据工厂前置配置已存在")
+            if config:
+                return ok(_case_config_summary(config), "数据工厂前置配置已存在")
         config = DataFactoryCaseConfigService.create(
             {
                 "source_type": source_type,
@@ -86,14 +100,18 @@ def register_case_config_tools(mcp):
                 "field_overrides": field_overrides or {},
                 "cleanup_strategy": cleanup_strategy,
                 "status": status,
+                "release_id": release_id,
+                "expected_update_time": expected_update_time,
             },
             update_user_id=mcp_current_user_id(),
             source="mcp",
         )
         config = DataFactoryQuerySelector.data_factory_case_config().select_related("template").get(id=config.id)
-        return ok(_case_config_summary(config), "数据工厂前置配置绑定成功")
+        identity = ApiCaseVersionSelector.identity(config.api_case_release_id) if config.api_case_release_id else {}
+        return ok({**_case_config_summary(config), **identity}, "数据工厂前置配置绑定成功")
 
     @mcp.tool()
+    @transaction.atomic
     def update_data_factory_case_config(
             config_id: int,
             name: str | None = None,
@@ -102,6 +120,7 @@ def register_case_config_tools(mcp):
             field_overrides: dict | None = None,
             cleanup_strategy: Literal[1, 2, 3] | None = None,
             status: int | None = None,
+            expected_update_time: str | None = None,
     ) -> dict:
         """更新数据工厂用例绑定配置。
 
@@ -119,6 +138,7 @@ def register_case_config_tools(mcp):
             "field_overrides": field_overrides,
             "cleanup_strategy": cleanup_strategy,
             "status": status,
+            "expected_update_time": expected_update_time,
         }
         config = DataFactoryCaseConfigService.update(
             config_id,
@@ -127,16 +147,19 @@ def register_case_config_tools(mcp):
             source="mcp",
         )
         config = DataFactoryQuerySelector.data_factory_case_config().select_related("template").get(id=config.id)
-        return ok(_case_config_summary(config), "数据工厂绑定配置更新成功")
+        identity = ApiCaseVersionSelector.identity(config.api_case_release_id) if config.api_case_release_id else {}
+        return ok({**_case_config_summary(config), **identity}, "数据工厂绑定配置更新成功")
 
     @mcp.tool()
-    def sort_data_factory_case_configs(source_type: int, items: list[dict]) -> dict:
+    def sort_data_factory_case_configs(source_type: int, items: list[dict],
+                                       expected_update_time: str | None = None) -> dict:
         """调整数据工厂用例绑定配置顺序。items 格式为 [{config_id, sort}]。"""
         updated = DataFactoryCaseConfigService.sort(
             source_type,
             items,
             update_user_id=mcp_current_user_id(),
             source="mcp",
+            expected_update_time=expected_update_time,
         )
         return ok({"items": updated}, "数据工厂绑定配置排序成功")
 

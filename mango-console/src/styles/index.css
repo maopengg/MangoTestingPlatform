@@ -1845,12 +1845,40 @@ body {
 .arco-select-dropdown,
 .arco-cascader-panel,
 .arco-tree-select-popup,
-.arco-tooltip-content,
 .arco-popover-popup-content {
   color: var(--m-text-2);
   background: var(--m-overlay-bg);
   border-color: var(--m-overlay-border);
   box-shadow: var(--m-shadow);
+}
+
+.arco-trigger-popup.arco-tooltip {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.arco-tooltip-content {
+  box-sizing: border-box;
+  max-inline-size: min(22rem, calc(100vw - 2 * var(--m-overlay-viewport-gap)));
+  padding: 6px 10px;
+  border: 1px solid var(--m-overlay-border);
+  border-radius: var(--m-radius-lg);
+  color: var(--m-text);
+  background: var(--m-overlay-bg);
+  box-shadow: var(--m-shadow);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.arco-tooltip-content.arco-tooltip-mini {
+  padding: 4px 8px;
+}
+
+.arco-tooltip-popup-arrow {
+  background: var(--m-overlay-bg);
 }
 
 .arco-dropdown-option,

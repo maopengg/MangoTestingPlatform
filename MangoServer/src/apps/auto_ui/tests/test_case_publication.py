@@ -21,7 +21,10 @@ from src.apps.task_center.models import Tasks, TasksDetails
 from src.apps.task_center.services.selection.case_binding import TaskCaseBindingService
 from src.apps.test_center.enums import TestCaseTypeEnum
 from src.apps.auto_ui.api.views.ui_case import UiCaseViews
+from src.apps.user.enums.permission import EndpointPermissionEffectEnum as Effect
 from src.apps.user.middleware.permission import MenuActionPermission
+from src.apps.user.services.authorization.endpoint_catalog import http_endpoint_id, mcp_endpoint_id
+from src.apps.user.services.authorization.endpoint_permission import EndpointPermissionService
 from src.apps.user.services.authorization.permission import PermissionMenuService, ProjectProductScopeService
 from src.interfaces.mcp.authentication import permission_error
 from src.interfaces.mcp.tools.ui.case import register_case_tools
@@ -165,31 +168,36 @@ class UiCasePublicationTests(SimpleTestCase):
         transition.assert_not_called()
         self.assertNotEqual(response.data['code'], 200)
 
-    def test_rest_publication_requires_explicit_publish_permission(self):
+    def test_rest_publication_requires_explicit_endpoint_permission(self):
         view = UiCaseViews()
         view.action = 'set_publication'
         request = SimpleNamespace(method='PUT', path='/api/ui/case/publication',
                                   data={'case_id': 1, 'target_status': 'prepublished'}, query_params={},
                                   user=SimpleNamespace(user_obj=SimpleNamespace(id=9)))
         view.request = request
+        endpoint = http_endpoint_id('src.apps.auto_ui.api.views.ui_case.UiCaseViews', 'set_publication', 'put')
         with patch.object(PermissionMenuService, 'is_effective_super_admin', return_value=False):
-            for permissions, expected in (({'ui.case:change'}, True), ({'ui.case:change'}, False),
-                                          ({'ui.case:read'}, False)):
-                with patch.object(PermissionMenuService, 'permission_keys_for_user', return_value=permissions):
+            for grants, expected in (({endpoint: Effect.ALLOW}, True), ({endpoint: Effect.DENY}, False), ({}, False)):
+                with self.subTest(grants=grants), patch.object(EndpointPermissionService, 'for_user', return_value=grants):
                     self.assertEqual(MenuActionPermission().has_permission(request, view), expected)
 
-    def test_mcp_publication_requires_publish_permission_and_scope(self):
+    def test_mcp_publication_requires_endpoint_permission_and_scope(self):
         user = SimpleNamespace(id=9)
         arguments = {'case_id': 1, 'fields': {'publication_status': 'prepublished'}}
+        endpoint = mcp_endpoint_id('update_ui_case')
         with patch.object(PermissionMenuService, 'is_effective_super_admin', return_value=False), patch(
             'src.interfaces.mcp.authentication.resolve_project_product_ids', return_value={4},
-        ), patch.object(ProjectProductScopeService, 'has_project_product', return_value=True):
-            with patch.object(PermissionMenuService, 'permission_keys_for_user', return_value={'ui.case:change'}):
-                self.assertIsNotNone(permission_error(user, 'update_ui_case', arguments))
-            with patch.object(PermissionMenuService, 'permission_keys_for_user', return_value={'ui.case:change'}):
+        ), patch.object(ProjectProductScopeService, 'has_project_product', return_value=True), patch.object(
+            PermissionMenuService, 'permission_keys_for_user', return_value={'ui.case:change'},
+        ):
+            with patch.object(EndpointPermissionService, 'for_user', return_value={}):
+                self.assertEqual(permission_error(user, 'update_ui_case', arguments)['error_code'],
+                                 'MCP_PERMISSION_DENIED')
+            with patch.object(EndpointPermissionService, 'for_user', return_value={endpoint: Effect.ALLOW}):
                 self.assertIsNone(permission_error(user, 'update_ui_case', arguments))
                 with patch.object(ProjectProductScopeService, 'has_project_product', return_value=False):
-                    self.assertIsNotNone(permission_error(user, 'update_ui_case', arguments))
+                    self.assertEqual(permission_error(user, 'update_ui_case', arguments)['error_code'],
+                                     'MCP_PROJECT_SCOPE_DENIED')
 
     def test_mcp_status_update_uses_shared_service(self):
         tools = {}

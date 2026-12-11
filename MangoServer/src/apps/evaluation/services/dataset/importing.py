@@ -1,5 +1,5 @@
 from django.db import transaction
-from src.apps.auto_api.models import ApiCaseDetailedParameter
+from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
 from src.apps.evaluation.enums import EvaluationVersionStatusEnum
 from src.apps.evaluation.exceptions import (
     EVALUATION_PUBLISHED_VERSION_IMMUTABLE,
@@ -29,10 +29,13 @@ class EvaluationApiCaseImportService:
         queryset = scope_queryset(ApiQuerySelector.api_case().filter(id__in=case_ids), user).select_related("project_product", "module")
         rows = []
         found_ids = set()
-        for case in queryset.order_by("id"):
+        cases = list(queryset.order_by("id"))
+        versions = ApiCaseVersionSelector.displayed([case.id for case in cases])
+        for case in cases:
             found_ids.add(case.id)
-            parameters = list(ApiCaseDetailedParameter.objects.filter(case_detailed__case=case))
-            variants = case.parametrize if isinstance(case.parametrize, list) else []
+            version = versions.get(case.id)
+            parameters = [parameter for step in version.steps.all() for parameter in step.parameters.all()] if version else []
+            variants = version.parametrize if version else []
             expected_rows = sum(
                 cls._expected_from_variant(item)[0] is not None
                 for item in variants if isinstance(item, dict)
@@ -84,10 +87,12 @@ class EvaluationApiCaseImportService:
             raise EvaluationError(EVALUATION_ITEM_SCHEMA_INVALID, value=("数据集版本不存在",))
         if version.status != EvaluationVersionStatusEnum.DRAFT.value:
             raise EvaluationError(EVALUATION_PUBLISHED_VERSION_IMMUTABLE)
-        cases = scope_queryset(ApiQuerySelector.api_case().filter(id__in=case_ids), user).order_by("id")
+        cases = list(scope_queryset(ApiQuerySelector.api_case().filter(id__in=case_ids), user).order_by("id"))
+        versions = ApiCaseVersionSelector.displayed([case.id for case in cases])
         imported, skipped = [], []
         for case in cases:
-            variants = case.parametrize if isinstance(case.parametrize, list) else []
+            source = versions.get(case.id)
+            variants = source.parametrize if source else []
             for index, variant in enumerate(variants, start=1):
                 if not isinstance(variant, dict):
                     skipped.append({"case_id": case.id, "index": index, "reason": "参数化数据不是对象"})

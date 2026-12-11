@@ -18,7 +18,7 @@ PERF_NODE_FAILED = ErrorDefinition(code=61008, message="指标协议或节点归
 PERF_INVALID = ErrorDefinition(code=61009, message="指标序号与已入库内容冲突")
 PERF_PERF_NOT_FOUND = ErrorDefinition(code=61010, message="性能运行不存在")
 PERF_EXECUTION_PERF_INVALID = ErrorDefinition(code=61011, message="性能执行引擎不受支持：{}")
-PERF_SCENARIO_DELETE_PERF_NOT_ALLOWED = ErrorDefinition(code=61013, message="性能测试场景已有历史运行，不能删除")
+PERF_SCENARIO_DELETE_PERF_NOT_ALLOWED = ErrorDefinition(code=61013, message="性能测试场景仍有运行未结束，请停止或等待完成后再删除")
 PERF_PROJECT_PRODUCT_PERF_ACCESS_DENIED = ErrorDefinition(code=61016, message="无权访问该项目产品的性能测试数据")
 PERF_PERF_INVALID = ErrorDefinition(code=61018, message="生产环境性能测试必须显式确认风险")
 PERF_SCENARIO_REQUEST_CONFIG_PERF_REQUIRED = ErrorDefinition(code=61019, message="性能场景配置请求缺少必填配置：{}")

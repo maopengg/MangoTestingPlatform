@@ -1,7 +1,7 @@
 <template>
   <TableBody plain class="mango-detail-workbench-page mango-evaluation-case-page">
     <template #header>
-      <div class="mango-detail-toolbar">
+      <div class="mango-detail-toolbar" data-onboarding="evaluation-case-config">
         <div class="mango-detail-heading"
           ><div class="mango-evaluation-case-title"
             ><div class="mango-detail-title" :title="record?.name">{{
@@ -119,6 +119,7 @@ import { reportLoadError } from '@/utils/request/load-error'
   import { computed, onActivated, onDeactivated, onBeforeUnmount, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { Message } from '@arco-design/web-vue'
+  import { uuid } from '@/utils/identifier'
   import useUserStore from '@/store/modules/user'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
   import { useEvaluationEnums } from '../../components/useEvaluationEnums'
@@ -281,7 +282,7 @@ import { reportLoadError } from '@/utils/request/load-error'
       environmentEpoch = environmentVersion,
       id = caseId.value
     const scope = `${user.userId}:${user.roleId}:${id}:${environment}`
-    if (!executionKeys.has(scope)) executionKeys.set(scope, crypto.randomUUID())
+    if (!executionKeys.has(scope)) executionKeys.set(scope, uuid())
     const key = executionKeys.get(scope)!
     executing.value = true
     try {

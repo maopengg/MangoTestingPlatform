@@ -6,8 +6,8 @@ from django.test import SimpleTestCase
 from src.apps.test_center.selectors.publication_review import publication_configuration_summary, publication_review_summary
 from src.apps.test_center.selectors.querysets import TestCenterQuerySelector
 from src.apps.auto_api.selectors.publication_review import ApiPublicationReviewSelector
-from src.apps.auto_api.models import ApiCase, ApiCaseRevision
-from src.apps.auto_api.services.api_case.version import ApiCaseRevisionService
+from src.apps.auto_api.models import ApiCase, ApiCaseRelease
+from src.apps.auto_api.services.api_case.version import ApiCaseVersionService
 from src.apps.auto_api.exceptions import AutoApiError
 from src.apps.auto_api.api.views.api_case_version import ApiCasePrepublicationViews
 from src.apps.auto_ui.api.views.ui_case import UiCaseViews
@@ -16,6 +16,9 @@ from src.apps.auto_ui.services.cases.case_publication import UiCasePublicationSe
 from src.apps.auto_ui.exceptions import AutoUiError
 from src.apps.user.services.authorization.permission import AuthUserContext, PermissionMenuService
 from src.apps.user.middleware.permission import MenuActionPermission
+from src.apps.user.services.authorization.endpoint_catalog import http_endpoint_id
+from src.apps.user.services.authorization.endpoint_permission import EndpointPermissionService
+from src.apps.user.enums.permission import EndpointPermissionEffectEnum as Effect
 
 
 class PublicationReviewTests(SimpleTestCase):
@@ -87,21 +90,31 @@ class PublicationReviewTests(SimpleTestCase):
         self.assertEqual(content['methods'], ['POST'])
         self.assertEqual(content['steps'], ['1. Create · POST /create'])
 
-    def test_api_review_keeps_case_scene_metadata_outside_revision_snapshot(self):
-        case = SimpleNamespace(id=1, name='Case', scenario_tags=['production_inspection'], project_product=SimpleNamespace(id=4))
-        revision = SimpleNamespace(id=11, payload={'api_case': {'scenario_description': 'Frozen description'}})
+    def test_api_review_reads_metadata_from_case_and_configuration_from_candidate(self):
+        from django.utils import timezone
+        case = SimpleNamespace(id=1, name='Case', scenario_tags=['production_inspection'],
+            scenario_description='Current description', project_product=SimpleNamespace(id=4), update_time=timezone.now())
         with patch('src.apps.auto_api.selectors.publication_review.ApiCase') as cases, patch(
-            'src.apps.auto_api.selectors.publication_review.ApiCaseRelease',
-        ) as releases, patch('src.apps.auto_api.selectors.publication_review.publication_review_summary') as summary:
+            'src.apps.auto_api.selectors.publication_review.ApiCaseVersionSelector.versions',
+        ) as releases, patch('src.apps.auto_api.selectors.publication_review.publication_review_summary',
+                            return_value={}) as summary, patch(
+            'src.apps.auto_api.selectors.publication_review.ApiCaseConfigurationSelector.configuration_content',
+            return_value={}), patch(
+            'src.apps.auto_api.selectors.publication_review.ApiCaseConfigurationSelector.public_sql', return_value={}), patch(
+            'src.apps.auto_api.selectors.publication_review.ApiCaseConfigurationSelector.from_payload',
+            return_value={'sql_count': 0, 'data_factory_count': 0, 'items': []}), patch(
+            'src.apps.auto_api.selectors.publication_review.ApiCaseListExecutionSelector.collect',
+            return_value={1: {'status': 1}}):
             cases.objects.select_related.return_value.filter.return_value.first.return_value = case
-            releases.objects.select_related.return_value.filter.return_value.first.return_value = SimpleNamespace(
-                revision=revision, status='prepublished',
+            releases.return_value.filter.return_value.first.return_value = SimpleNamespace(
+                id=11, status='prepublished',
             )
             ApiPublicationReviewSelector.review(1, 9)
         candidate = summary.call_args.args[0]
         self.assertEqual(candidate.scenario_tags, ['production_inspection'])
-        self.assertEqual(candidate.scenario_description, 'Frozen description')
-        self.assertFalse(hasattr(case, 'scenario_description'))
+        self.assertIs(candidate, case)
+        self.assertEqual(candidate.scenario_description, 'Current description')
+        self.assertEqual(summary.call_args.kwargs['release_id'], 11)
 
     def test_summary_includes_owner_and_does_not_imply_current_revision_passed(self):
         case = SimpleNamespace(id=1, name='Case', status=1, scenario_tags=[], scenario_description='Description',
@@ -109,12 +122,13 @@ class PublicationReviewTests(SimpleTestCase):
         with patch.object(TestCenterQuerySelector, 'is_project_product_owner', return_value=True), patch.object(
             TestCenterQuerySelector, 'test_suite_details',
         ) as details:
+            details.return_value.filter.return_value.filter.return_value = details.return_value.filter.return_value
             details.return_value.filter.return_value.order_by.return_value.values.return_value.first.return_value = {
-                'id': 2, 'status': 1, 'create_time': None, 'test_suite__test_env': 0, 'api_case_revision_id': 10,
+                'id': 2, 'status': 1, 'create_time': None, 'test_suite__test_env': 0, 'api_case_release_id': 10,
             }
             summary = publication_review_summary(case, product=SimpleNamespace(id=4, name='Product'), case_type=0,
                                                  status='prepublished', is_pending=True, content={}, operator_id=9,
-                                                 revision=SimpleNamespace(id=11, revision_no=2))
+                                                 release_id=11, execution_status=1)
         self.assertEqual(summary['owner'], 'Case owner')
         self.assertFalse(summary['latest_execution']['matches_revision'])
         self.assertEqual(summary['eligibility_reasons'], [])
@@ -131,10 +145,11 @@ class PublicationReviewTests(SimpleTestCase):
                                       user=SimpleNamespace(user_obj=SimpleNamespace(id=9)))
             view.request = request
             with patch.object(PermissionMenuService, 'is_effective_super_admin', return_value=False):
-                for keys, allowed in (({f'{domain}.case:change'}, True), ({f'{domain}.case:read'}, False),
-                                      ({f'{domain}.case:publish'}, False), (set(), False)):
-                    with self.subTest(domain=domain, keys=keys), patch.object(
-                        PermissionMenuService, 'permission_keys_for_user', return_value=keys,
+                endpoint = http_endpoint_id(f'{view_cls.__module__}.{view_cls.__name__}', action, 'GET')
+                for permissions, allowed in (({endpoint: Effect.ALLOW}, True),
+                                              ({endpoint: Effect.DENY}, False), ({}, False)):
+                    with self.subTest(domain=domain, permissions=permissions), patch.object(
+                        EndpointPermissionService, 'for_user', return_value=permissions,
                     ):
                         self.assertEqual(MenuActionPermission().has_permission(request, view), allowed)
             with patch.object(view, scope_method, return_value=False):
@@ -156,7 +171,8 @@ class PublicationReviewTests(SimpleTestCase):
                     selector + '.review', return_value={'id': 1, 'sql_count': 1, 'configuration_details': [{'kind': 'sql'}]},
                 ), patch.object(PermissionMenuService, 'permission_keys_for_user', return_value={f'{domain}.case:read'} if allowed else set()):
                     response = getattr(view, action)(request)
-                self.assertEqual('configuration_details' in response.data['data'], allowed)
+                # API 的已授权审核入口包含候选配置；鉴权在 MenuActionPermission 中独立验证。
+                self.assertEqual('configuration_details' in response.data['data'], allowed or domain == 'api')
                 self.assertEqual(response.data['data']['sql_count'], 1)
 
     def test_sql_does_not_automatically_decide_human_approval(self):

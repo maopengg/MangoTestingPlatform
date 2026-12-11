@@ -135,10 +135,6 @@ class TestSuiteTimeoutRecoveryService:
 
     @staticmethod
     def project_business_status(detail: TestSuiteDetails, status: int) -> int:
-        if detail.type == TestCaseTypeEnum.API.value:
-            from src.apps.auto_api.services.execution.cases.run_status import ApiCaseRunStatusService
-
-            return ApiCaseRunStatusService.project_status(detail.case_id, status)
         if detail.type == TestCaseTypeEnum.UI.value:
             from src.apps.auto_ui.services.execution.execution_status import UiExecutionStatusService
 
@@ -216,7 +212,7 @@ class TestSuiteTimeoutRecoveryService:
             target_id=detail.case_id,
             result_data=None,
             test_env=detail.test_env,
-            revision_id=detail.api_case_revision_id,
+            revision_id=None,
             release_id=detail.api_case_release_id,
             test_suite_id=detail.test_suite_id,
             test_suite_detail_id=detail.id,

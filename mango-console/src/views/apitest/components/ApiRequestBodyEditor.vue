@@ -312,7 +312,7 @@
             v-model:visible="jsonEditVisible"
             :model-value="jsonValueText"
             title="编辑 JSON 请求体"
-            :saving="saving"
+            :saving="saving || jsonSavePending"
             @save="saveJsonValue"
           />
         </div>
@@ -530,7 +530,8 @@
         body_type: string
         body_config: Record<string, unknown> | null
         sse_config: Record<string, unknown> | null
-      }
+      },
+      onComplete?: (saved: boolean) => void
     ): void
   }>()
 
@@ -572,10 +573,16 @@
   const fileResourcesLoaded = ref(false)
   const syncingFromProps = ref(false)
   const lastEmittedPayload = ref('')
+  let savedPayloadText = ''
+  const pendingJsonSourceType = ref<'template' | 'value' | null>(null)
   const jsonValueText = ref('{}')
   const jsonEditVisible = ref(false)
-  watch(() => [props.bodyConfig, props.readonly, props.bodyType, props.protocolType], () => {
+  const jsonSavePending = ref(false)
+  watch(() => [props.readonly, props.bodyType, props.protocolType], () => {
     jsonEditVisible.value = false
+  })
+  watch(() => props.bodyConfig, () => {
+    if (!jsonSavePending.value) jsonEditVisible.value = false
   })
   const bodyTypeReadonly = computed(() => props.bodyTypeReadonly === true)
   const readonly = computed(() => props.readonly === true)
@@ -701,6 +708,12 @@
         end_event: readText(props.sseConfig, 'end_event', ''),
         end_jsonpath: readText(props.sseConfig, 'end_jsonpath', ''),
       }
+      const payload = buildSavePayload()
+      savedPayloadText = payload ? stringifyLosslessJson(payload) : ''
+      lastEmittedPayload.value = ''
+      if (!readonly.value && local.body_type === 'json' && pendingJsonSourceType.value) {
+        local.body_config.source_type = pendingJsonSourceType.value
+      }
     } finally {
       nextTick(() => {
         syncingFromProps.value = false
@@ -754,9 +767,16 @@
     save()
   }
 
-  async function handleJsonSourceTypeChange() {
-    if (readonly.value) return
+  async function handleJsonSourceTypeChange(sourceType: string | number | boolean) {
+    if (readonly.value || (sourceType !== 'template' && sourceType !== 'value')) return
     await nextTick()
+    if (readonly.value || local.body_type !== 'json') return
+    local.body_config.source_type = sourceType
+    if (props.saving) {
+      pendingJsonSourceType.value = sourceType
+      return
+    }
+    pendingJsonSourceType.value = null
     save()
   }
 
@@ -884,7 +904,7 @@
   }
 
   function saveJsonValue(value: string) {
-    if (readonly.value || props.saving) return
+    if (readonly.value || syncingFromProps.value || props.saving || jsonSavePending.value) return
     try {
       parseLosslessJson(value)
     } catch {
@@ -892,8 +912,15 @@
       return
     }
     jsonValueText.value = value
-    jsonEditVisible.value = false
-    save()
+    jsonSavePending.value = true
+    if (!submitSave((saved) => {
+      jsonSavePending.value = false
+      if (saved) jsonEditVisible.value = false
+      else resetSaveState()
+    })) {
+      jsonSavePending.value = false
+      jsonEditVisible.value = false
+    }
   }
 
   function buildBodyConfig(): ApiRequestBodyConfigState | null | false {
@@ -998,23 +1025,43 @@
   }
 
   function save() {
-    if (readonly.value || syncingFromProps.value || props.saving) return
+    submitSave()
+  }
+
+  function buildSavePayload() {
     const bodyConfig = buildBodyConfig()
-    if (bodyConfig === false) return
-    const payload = {
+    if (bodyConfig === false) return null
+    return {
       body_type: local.body_type,
       body_config: bodyConfig,
       sse_config: local.protocol_type === 'sse' ? local.sse_config : null,
     }
+  }
+
+  function submitSave(onComplete?: (saved: boolean) => void) {
+    if (readonly.value || syncingFromProps.value || props.saving) return false
+    const payload = buildSavePayload()
+    if (!payload) return false
     const payloadText = stringifyLosslessJson(payload)
-    if (payloadText === lastEmittedPayload.value) return
+    if (payloadText === savedPayloadText || payloadText === lastEmittedPayload.value) return false
     lastEmittedPayload.value = payloadText
-    emit('save', cloneLosslessJson(payload))
+    emit('save', cloneLosslessJson(payload), onComplete)
+    return true
   }
 
   watch(() => [props.protocolType, props.bodyType, props.bodyConfig, props.sseConfig], syncLocal, {
     deep: true,
     immediate: true,
+  })
+  watch(() => props.saving, async (saving) => {
+    if (saving || !pendingJsonSourceType.value) return
+    await nextTick()
+    if (props.saving) return
+    const sourceType = pendingJsonSourceType.value
+    pendingJsonSourceType.value = null
+    if (readonly.value || local.body_type !== 'json' || !sourceType) return
+    local.body_config.source_type = sourceType
+    save()
   })
   watch(
     () => local.body_type,

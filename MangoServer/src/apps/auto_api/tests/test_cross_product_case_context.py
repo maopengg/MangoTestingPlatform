@@ -190,7 +190,7 @@ class CrossProductStepDebugTests(SimpleTestCase):
     @patch.object(ApiCaseStepDebugContextService, 'validate_snapshot_chain')
     def test_debug_restores_business_outputs_but_not_product_credentials(self, chain, objects):
         case = SimpleNamespace(parametrize=[], project_product_id=1)
-        steps = [SimpleNamespace(id=i, case=case, api_info=SimpleNamespace(name='fixture', project_product_id=i))
+        steps = [SimpleNamespace(id=i, release=SimpleNamespace(parametrize=[], api_case_id=1, api_case=case), api_info=SimpleNamespace(name='fixture', project_product_id=i))
                  for i in (1, 2)]
         objects.select_related.return_value.filter.return_value.order_by.return_value = steps
         snapshot = SimpleNamespace(snapshot_id='snapshot-1', data_factory_cache_data={},
@@ -206,18 +206,20 @@ class CrossProductStepDebugTests(SimpleTestCase):
 
 
 class CrossProductStepBoundaryTests(SimpleTestCase):
-    @patch('src.apps.auto_api.api.views.api_case_detailed.ApiInfo.objects')
-    @patch.object(ApiCaseStepService, 'create_step_with_default_parameter')
-    def test_http_create_checks_target_interface_scope_before_writing(self, create, infos):
-        from inspect import getclosurevars, unwrap
+    def test_http_create_checks_target_interface_scope_before_writing(self):
+        from inspect import unwrap
         from src.apps.auto_api.api.views.api_case_detailed import ApiCaseDetailedCRUD
         view = ApiCaseDetailedCRUD()
-        view.get_case_for_update = Mock(return_value=SimpleNamespace(id=1))
-        view.has_instance_data_scope_permission = Mock(return_value=False)
+        case, info = SimpleNamespace(id=1), SimpleNamespace(id=2)
         request = SimpleNamespace(data={'case': 1, 'api_info': 2})
-        unwrap(getclosurevars(ApiCaseDetailedCRUD.post).nonlocals['func'])(view, request)
-        view.has_instance_data_scope_permission.assert_called_once_with(
-            request, infos.get.return_value)
+        with patch('src.apps.auto_api.api.views.api_case_detailed.ApiCase.objects.get', return_value=case), \
+                patch('src.apps.auto_api.api.views.api_case_detailed.ApiInfo.objects.get', return_value=info), \
+                patch.object(view, 'serializer') as serializer, \
+                patch.object(view, 'has_instance_data_scope_permission', side_effect=[True, False]) as scope, \
+                patch.object(ApiCaseStepService, 'create_step_with_default_parameter') as create:
+            serializer.return_value.validated_data = {'case': case, 'api_info': info}
+            unwrap(view.post)(view, request)
+        self.assertEqual([call.args[1] for call in scope.call_args_list], [case, info])
         create.assert_not_called()
 
     @patch('src.apps.auto_api.services.api_case.step.ApiInfo.objects')
@@ -237,6 +239,8 @@ class CrossProductStepBoundaryTests(SimpleTestCase):
     @patch.object(ApiCaseStepService, 'resolve_api_runtime')
     def test_create_rejects_before_resolving_or_writing_step(self, runtime, guard):
         with self.assertRaises(AutoApiError):
-            ApiCaseStepService.create_step_with_default_parameter.__wrapped__(
-                ApiCaseStepService, case_id=1, api_info_id=2, case_sort=0)
+            with patch('src.apps.auto_api.services.api_case.step.ApiCaseAggregateMutationService.mutate',
+                       side_effect=lambda *args, **kw: kw['operation'](SimpleNamespace())):
+                ApiCaseStepService.create_step_with_default_parameter(
+                    case_id=1, release_id=3, api_info_id=2, case_sort=0, expected_update_time='token')
         runtime.assert_not_called()

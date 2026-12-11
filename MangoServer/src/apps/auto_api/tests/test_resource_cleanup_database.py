@@ -17,6 +17,9 @@ from src.apps.auto_api.services.resource_cleanup.resource_cleanup import ApiReso
 from src.apps.auto_api.services.resource_cleanup.resource_cleanup_io import ApiResourceCleanupIO as IO
 from src.apps.auto_api.tests.test_resource_cleanup import rule_data, proof_data, document
 from src.apps.data_factory.services.datasource.elasticsearch import ElasticsearchDatasourceService as ES
+from src.apps.test_center.models import ExecutionResult
+from src.apps.test_center.selectors.execution_result import ExecutionResultAccessSelector
+from src.apps.test_center.services.results.execution_result import ExecutionResultService
 
 
 class ResourceLedgerDatabaseTests(unittest.TestCase):
@@ -27,14 +30,14 @@ class ResourceLedgerDatabaseTests(unittest.TestCase):
             raise unittest.SkipTest('此测试只允许显式隔离的SQLite内存库')
         connection.disable_constraint_checking()
         with connection.schema_editor() as editor:
-            for model in (ApiCase, ApiCaseExecutionTrace, ApiCaseExecutionResource):
+            for model in (ApiCase, ApiCaseExecutionTrace, ApiCaseExecutionResource, ExecutionResult):
                 editor.create_model(model)
         connection.disable_constraint_checking()
 
     @classmethod
     def tearDownClass(cls):
         with connection.schema_editor() as editor:
-            for model in (ApiCaseExecutionResource, ApiCaseExecutionTrace, ApiCase):
+            for model in (ExecutionResult, ApiCaseExecutionResource, ApiCaseExecutionTrace, ApiCase):
                 editor.delete_model(model)
         super().tearDownClass()
 
@@ -43,11 +46,9 @@ class ResourceLedgerDatabaseTests(unittest.TestCase):
         self.addCleanup(self.stack.close)
         self.case = ApiCase.objects.create(project_product_id=3, module_id=4, case_people_id=5, name='AUTO_fixture')
         self.trace = ApiCaseExecutionTrace.objects.create(case_id=self.case.id, trace_id=f'AUTO_trace_{self.case.id}',
-            source_type=4, started_at=timezone.now(), finished_at=timezone.now())
+            source_type=4, test_env=0, started_at=timezone.now(), finished_at=timezone.now())
         self.rule = rule_data()
         self.rule['children'] = self.rule['children'][:1]
-        self.case.resource_cleanup = [self.rule]
-        self.case.save(update_fields=['resource_cleanup'])
         self.clock = 0
         self.documents = {}
         self.deleted = []
@@ -77,6 +78,7 @@ class ResourceLedgerDatabaseTests(unittest.TestCase):
                                        return_value=self.engine))
         self.stack.enter_context(patch.object(ES, 'resolve_index', return_value=('project_123', 'uuid')))
         self.stack.enter_context(patch.object(ES, 'document', side_effect=self.es_document))
+        self.stack.enter_context(patch.object(Service, 'sync_cleanup_todo'))
         self.stack.enter_context(patch('src.apps.auto_api.services.resource_cleanup.resource_cleanup.acquire_mysql_lock', return_value=True))
         self.stack.enter_context(patch('src.apps.auto_api.services.resource_cleanup.resource_cleanup.release_mysql_lock', return_value=True))
         self.stack.enter_context(patch('src.apps.auto_api.services.resource_cleanup.resource_cleanup.monotonic', side_effect=lambda: self.clock))
@@ -134,6 +136,36 @@ class ResourceLedgerDatabaseTests(unittest.TestCase):
         self.assertEqual(record.status, State.CLEANED.value)
         self.assertTrue(record.proof['es_verified'])
         self.assertGreaterEqual(self.clock, 16)
+        self.assert_zero_and_other_untouched()
+
+    def test_archived_report_rejection_recovers_original_ledger_with_no_business_delete(self):
+        self.trace.test_suite_id, self.trace.test_suite_detail_id, self.trace.user_id = 22, 23, 4
+        self.trace.save(update_fields=['test_suite_id', 'test_suite_detail_id', 'user_id'])
+        name = self.cache['api_resource_project']
+        record = self.manager.before_request(SimpleNamespace(method='POST', protocol_type='http',
+            request_body={'name': name}), 20, 0)
+        payload = [{'id': 10, 'parameter_id': 30, 'api_info_id': 20, 'execution_context': {
+            'trace_id': self.trace.trace_id, 'case_id': self.case.pk, 'case_detailed_id': 10,
+            'user_id': 4, 'test_env': 0,
+        }, 'request': {'protocol_type': 'http', 'method': 'POST', 'request_body': {'name': name}},
+            'response': {'code': 200, 'json': {'code': 119307}}}]
+        fields = dict(source_type='report', target_type='api_case', target_id=self.case.pk, test_env=0,
+                      test_suite_id=22, result_data=payload,
+                      result_checksum=ExecutionResultService.calc_result_checksum(payload))
+        archive = ExecutionResult.objects.create(test_suite_detail_id=23, **fields)
+        ExecutionResult.objects.create(test_suite_detail_id=24, **fields)
+        ExecutionResult.objects.create(test_suite_detail_id=23, trigger_user_id=8, **fields)
+        self.assertEqual((record.trace.case_id, record.trace.test_env, record.trace.test_suite_id,
+                          record.trace.test_suite_detail_id, record.trace.user_id), (self.case.id, 0, 22, 23, 4))
+        self.assertEqual(list(ExecutionResultAccessSelector.archived_api_resource_evidence(record.trace)
+                              .values_list('id', flat=True)), [archive.id])
+
+        Service.cleanup(record, rejection_recovery={'rejection_response': {'code': 119307}}, operator_id=4)
+
+        record.refresh_from_db()
+        self.assertEqual(record.status, State.CLEANED.value)
+        self.assertEqual(record.proof['rejection_evidence']['execution_result_id'], archive.id)
+        self.assertEqual(self.deleted, [])
         self.assert_zero_and_other_untouched()
 
     def test_same_execution_confirmed_version_update_cleans_latest_version_and_preserves_origin(self):

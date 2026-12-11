@@ -7,7 +7,7 @@ from src.apps.auto_api.exceptions import (
     AutoApiError,
 )
 from src.apps.auto_api.models import ApiCase
-from src.apps.auto_api.services.api_case.version import ApiCaseRevisionService
+from src.apps.auto_api.services.api_case.version import ApiCaseVersionService
 from src.apps.system.enums import TaskCaseVersionPolicyEnum, TaskCaseVersionStatusEnum
 from src.apps.task_center.models import Tasks, TasksDetails
 from src.apps.test_center.enums import TestCaseTypeEnum
@@ -22,11 +22,15 @@ class ApiCaseTaskBindingService:
 
     @staticmethod
     def normalize_version_policy(value: str | None) -> str:
+        if value == TaskCaseVersionPolicyEnum.PINNED.value:
+            return value
         return ApiCaseTaskBindingService.VERSION_STATUS_PUBLISHED
 
     @classmethod
-    def resolve_execution_selection(cls, case_id: int, version_policy: str | None):
-        return ApiCaseRevisionService.resolve_current_published(case_id)
+    def resolve_execution_selection(cls, case_id: int, version_policy: str | None, release_id=None):
+        if version_policy == TaskCaseVersionPolicyEnum.PINNED.value:
+            return ApiCaseVersionService.resolve_release(case_id, release_id, source='published')
+        return ApiCaseVersionService.resolve_current_published(case_id)
 
     @classmethod
     def report_detail_version_policy(cls, detail) -> str:
@@ -121,7 +125,7 @@ class ApiCaseTaskBindingService:
             type=TestCaseTypeEnum.API.value,
             api_case_id=case_id,
         ).first()
-        selection = ApiCaseRevisionService.resolve_release(case_id, release_id)
+        selection = ApiCaseVersionService.resolve_release(case_id, release_id, source='published')
         return cls._save_binding(
             detail=detail,
             task_id=task_id,
@@ -143,10 +147,8 @@ class ApiCaseTaskBindingService:
     ) -> tuple[TasksDetails, bool]:
         binding = {
             'type': TestCaseTypeEnum.API.value,
-            'api_case_revision_id': selection.case_revision_id if selection else None,
-            'api_case_release_id': selection.case_release_id if selection else None,
+            'api_case_release_id': selection.release_id,
             'version_policy': version_policy,
-            'bound_checksum': selection.checksum if selection else None,
             'update_user_id': update_user_id,
             'bound_at': timezone.now(),
         }

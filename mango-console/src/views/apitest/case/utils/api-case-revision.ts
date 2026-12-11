@@ -1,45 +1,33 @@
-import type { ApiCaseRevisionDetail, ApiCaseRevisionListItem } from '@/types/apitest/case-version'
-import { parseApiCaseRevisionPayload } from '@/types/apitest/case-revision-payload'
+import type { ApiCaseRelease, ApiCaseVersionDetail } from '@/types/apitest/case-version'
 
 export interface ApiCaseExecutionVersion {
-  revisionId?: number
   releaseId: number | null
   label: string
   readOnly: boolean
+  executable?: boolean
 }
 
 export function toApiCaseCurrentExecutionVersion(): ApiCaseExecutionVersion {
-  return {
-    label: '当前配置',
-    releaseId: null,
-    readOnly: false,
-  }
+  return { label: '当前配置', releaseId: null, readOnly: false, executable: true }
 }
 
-export function getApiCaseRevisionLabel(item: ApiCaseRevisionListItem): string {
-  if (!item.release) return `修订 r${item.revision_no}`
-  return `${item.release.version_label}${item.release.is_current ? '（当前已发布）' : ''}`
+export function getApiCaseRevisionLabel(item: ApiCaseRelease): string {
+  if (item.version_no) return `V${item.version_no}`
+  return item.status === 'prepublished' ? `预发布 #${item.id}` : `冻结 #${item.id}`
 }
 
-export function toApiCaseExecutionVersion(item: ApiCaseRevisionListItem): ApiCaseExecutionVersion {
+export function toApiCaseExecutionVersion(item: ApiCaseRelease): ApiCaseExecutionVersion {
   return {
-    revisionId: item.id,
-    releaseId: item.release?.id ?? null,
+    releaseId: item.id,
     label: getApiCaseRevisionLabel(item),
-    readOnly: Boolean(item.release),
+    readOnly: item.status !== 'draft',
+    executable: item.status !== 'retired',
   }
 }
 
-export function getApiCaseRevisionStats(detail: ApiCaseRevisionDetail): {
-  stepCount: number
-  scenarioCount: number
-} {
-  const payload = parseApiCaseRevisionPayload(detail.payload)
-  const steps = payload.api_case_detailed
+export function getApiCaseRevisionStats(detail: ApiCaseVersionDetail) {
   return {
-    stepCount: steps.length,
-    scenarioCount: steps.reduce((count, step) => {
-      return count + step.api_case_detailed_parameter.length
-    }, 0),
+    stepCount: detail.steps.length,
+    scenarioCount: detail.steps.reduce((count, step) => count + step.parameters.length, 0),
   }
 }

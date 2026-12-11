@@ -204,14 +204,7 @@
                 </div>
               </section>
               <section>
-                <div class="mango-mock-result-label">请求头</div>
-                <div class="mango-mock-json-panel">
-                  <JsonDisplay
-                    :data="logs.selected.request_data?.headers || {}"
-                    :show-drawer-button="false"
-                    :default-expanded="false"
-                  />
-                </div>
+                <HttpHeadersDisplay title="请求头" :data="logs.selected.request_data?.headers" />
               </section>
               <section class="mango-mock-result-grid__full">
                 <div class="mango-mock-result-label">请求体</div>
@@ -240,14 +233,7 @@
             </div>
             <div class="mango-mock-result-grid">
               <section>
-                <div class="mango-mock-result-label">响应头</div>
-                <div class="mango-mock-json-panel">
-                  <JsonDisplay
-                    :data="logs.selected.response_data?.headers || {}"
-                    :show-drawer-button="false"
-                    :default-expanded="false"
-                  />
-                </div>
+                <HttpHeadersDisplay title="响应头" :data="logs.selected.response_data?.headers" />
               </section>
               <section>
                 <div class="mango-mock-result-label">响应体</div>
@@ -275,6 +261,7 @@ import { reportLoadError } from '@/utils/request/load-error'
   import { Message, Modal } from '@arco-design/web-vue'
   import BaseSidePanel from '@/components/overlays/BaseSidePanel.vue'
   import JsonDisplay from '@/components/display/JsonDisplay.vue'
+  import HttpHeadersDisplay from '@/components/display/HttpHeadersDisplay.vue'
   import UiStructuredDataView from '@/components/display/UiStructuredDataView.vue'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
@@ -558,7 +545,7 @@ import { reportLoadError } from '@/utils/request/load-error'
       if (!isVisible || !active) return
       logs.items = []
       logs.pagination.pageCount = 0
-      await resetLogFilters()
+      await loadLogs(1)
     },
     { immediate: true }
   )

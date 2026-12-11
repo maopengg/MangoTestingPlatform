@@ -30,7 +30,7 @@ from src.apps.auto_api.api.serializers.api_case import (
     ApiCaseVersionResultsQuery,
 )
 from src.apps.auto_api.api.serializers.api_case_mutation import ApiCaseSerializers
-from src.apps.auto_api.api.serializers.api_case_presentation import ApiCaseSerializersC
+from src.apps.auto_api.api.serializers.api_case_presentation import ApiCaseListSerializer, ApiCaseSerializersC
 from src.apps.auto_api.enums import ApiCaseReleaseStatusEnum
 from src.apps.auto_api.enums.execution_trace import ApiCaseTraceSourceType
 from src.apps.auto_api.exceptions import (
@@ -39,7 +39,8 @@ from src.apps.auto_api.exceptions import (
     AutoApiError,
     API_STEP_DEBUG_ENV_REQUIRED,
 )
-from src.apps.auto_api.models import ApiCase, ApiCaseRelease, ApiCaseRevision
+from src.apps.auto_api.models import ApiCase, ApiCaseRelease
+from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
 from src.apps.auto_api.selectors.querysets import ApiQuerySelector
 from src.apps.auto_api.selectors.case_configuration import ApiCaseConfigurationSelector
 from src.apps.auto_api.selectors.case_list_execution import ApiCaseListExecutionSelector
@@ -55,7 +56,7 @@ from src.apps.auto_api.schemas.execution import ApiCaseExecutionResult
 from src.apps.auto_api.services.api_case.batch_execution import ApiCaseBatchExecutionService
 from src.apps.auto_api.services.api_case.copying import ApiCaseCopyService
 from src.apps.auto_api.services.api_case.mutation_io import ApiCaseMutationService
-from src.apps.auto_api.services.api_case.version import ApiCaseRevisionService
+from src.apps.auto_api.services.api_case.version import ApiCaseVersionService
 from src.apps.auto_api.services.execution.cases.test_case import TestCase
 from src.apps.task_center.enums.execution import AutomationExecutionScopeEnum
 from src.apps.task_center.models import Tasks, TasksDetails
@@ -231,6 +232,8 @@ class ApiCaseCRUD(ApiUpdateUserCRUDMixin, ModelCRUD):
         result_values = self.parse_in_filter_values(
             request.query_params.getlist('status__in') + request.query_params.getlist('status'))
         configuration_filter = ApiCaseConfigurationFilterQuery(data={
+            **({'version_status': request.query_params['version_status']}
+               if 'version_status' in request.query_params else {}),
             'execution_configuration': self.parse_in_filter_values(
                 request.query_params.getlist('execution_configuration__in')
                 + request.query_params.getlist('execution_configuration'),
@@ -270,6 +273,7 @@ class ApiCaseCRUD(ApiUpdateUserCRUDMixin, ModelCRUD):
                 'scheduled_task',
                 'publication_status',
                 'publication_status__in',
+                'version_status',
                 'execution_configuration',
                 'execution_configuration__in',
                 'page',
@@ -294,6 +298,11 @@ class ApiCaseCRUD(ApiUpdateUserCRUDMixin, ModelCRUD):
             else ApiCase.objects.filter(**query_dict)
         )
         queryset = self.filter_queryset_by_data_scope(request, queryset)
+        version_status = configuration_filter.validated_data.get('version_status')
+        if version_status:
+            queryset = queryset.filter(Exists(ApiCaseRelease.objects.filter(
+                api_case_id=OuterRef('pk'), status=version_status,
+            )))
         queryset = self.annotate_publication_state(queryset)
         if publication_statuses:
             # 发布状态已经由子查询统一标注，直接在数据库中筛选。旧实现会在分页前
@@ -324,19 +333,19 @@ class ApiCaseCRUD(ApiUpdateUserCRUDMixin, ModelCRUD):
             if result_values:
                 queryset = ApiCaseListExecutionSelector.filter_queryset_by_results(queryset, result_values)
         paging = request.query_params.get("pageSize") and request.query_params.get("page")
+        serializer = ApiCaseListSerializer
         if paging:
             data_list, count = self.paging_list(
                 request.query_params.get("pageSize"),
                 request.query_params.get("page"),
                 queryset,
-                self.get_serializer_class()
+                serializer,
             )
             self.enrich_publication_state(data_list, self.get_operator_id(request), precomputed=displayed_results)
             if displayed_results:
                 self.enrich_list_results(data_list, result_env)
             return ResponseData.success(RESPONSE_MSG_0001, data_list, count)
 
-        serializer = self.get_serializer_class()
         queryset = serializer.setup_eager_loading(queryset)
         data_list = serializer(instance=queryset, many=True).data
         self.enrich_publication_state(data_list, self.get_operator_id(request), precomputed=displayed_results)
@@ -365,16 +374,12 @@ class ApiCaseCRUD(ApiUpdateUserCRUDMixin, ModelCRUD):
         project_product_ids.discard(None)
         owned_ids = TestCenterQuerySelector.owned_project_product_ids(operator_id)
         configured_ids = TestCenterQuerySelector.project_product_ids_with_owners(project_product_ids)
+        states = ApiCaseVersionSelector.publication_states([item['id'] for item in data_list])
         for item in data_list:
             case_id = item.get('id') if isinstance(item, dict) else None
             if not case_id:
                 continue
-            if not precomputed:
-                state = ApiCaseRevisionService.get_publication_state(case_id)
-                item.update(state.to_dict())
-            elif item.get('publication_status') == 'published':
-                # 发布后的编辑变更仍沿用原精确比较，不能用最近修订编号猜测并隐藏提交入口。
-                item['has_unpublished_changes'] = ApiCaseRevisionService.get_publication_state(case_id).has_unpublished_changes
+            item.update(states.get(case_id, {}))
             project_product = item.get('project_product') or {}
             project_product_id = project_product.get('id') if isinstance(project_product, dict) else None
             item['is_product_owner'] = project_product_id in owned_ids
@@ -383,7 +388,7 @@ class ApiCaseCRUD(ApiUpdateUserCRUDMixin, ModelCRUD):
     @staticmethod
     def annotate_publication_state(queryset):
         """为 API 用例查询集标注发布状态"""
-        latest_revision = ApiCaseRevision.objects.filter(api_case_id=OuterRef('pk')).order_by('-revision_no')
+        draft = ApiCaseRelease.objects.filter(api_case_id=OuterRef('pk'), status=ApiCaseReleaseStatusEnum.DRAFT.value)
         prepublished_release = ApiCaseRelease.objects.filter(
             api_case_id=OuterRef('pk'),
             status=ApiCaseReleaseStatusEnum.PREPUBLISHED.value,
@@ -392,23 +397,12 @@ class ApiCaseCRUD(ApiUpdateUserCRUDMixin, ModelCRUD):
             api_case_id=OuterRef('pk'),
         ).order_by('-version_no')
         queryset = queryset.annotate(
-            current_revision_id=Subquery(latest_revision.values('id')[:1]),
-            current_revision_no=Subquery(latest_revision.values('revision_no')[:1]),
+            draft_version_id=Subquery(draft.values('id')[:1]),
             published_release_id=Subquery(current_release.values('id')[:1]),
-            published_revision_id=Subquery(current_release.values('revision_id')[:1]),
-            published_version_label=Subquery(current_release.values('version_label')[:1]),
-            prepublished_revision_id=Subquery(prepublished_release.values('revision_id')[:1]),
-            prepublished_revision_no=Subquery(prepublished_release.values('revision__revision_no')[:1]),
-        ).annotate(
-            has_unpublished_changes=Case(
-                When(published_release_id__isnull=True, then=Value(False)),
-                When(current_revision_id=F('published_revision_id'), then=Value(False)),
-                default=Value(True),
-                output_field=BooleanField(),
-            ),
+            prepublished_release_id=Subquery(prepublished_release.values('id')[:1]),
         ).annotate(
             publication_status=Case(
-                When(prepublished_revision_id__isnull=False, then=Value('prepublished')),
+                When(prepublished_release_id__isnull=False, then=Value('prepublished')),
                 When(published_release_id__isnull=True, then=Value('unpublished')),
                 default=Value('published'),
                 output_field=CharField(),
@@ -467,7 +461,7 @@ class ApiCaseViews(ViewSet):
             from src.apps.system.services.configuration.system_config import SystemConfigService
             enabled = SystemConfigService.get('API_REPORT_COUNT_BY_SCENARIO', default=False) is True
             data = ApiCaseConfigurationSelector.collect(
-                query.validated_data['case_ids'], user=user, include_test_points=enabled)
+                query.validated_data['case_ids'], user=user, include_test_points=True)
             return ResponseData.success(RESPONSE_MSG_0001, {
                 'test_point_counting_enabled': enabled, 'items': list(data.values()),
             })
@@ -512,23 +506,19 @@ class ApiCaseViews(ViewSet):
         """执行指定 API 用例"""
         if not self._has_case_scope(request, request.query_params.get('case_id')):
             return ResponseData.fail(RESPONSE_MSG_0210)
-        revision_id = request.query_params.get('revision_id')
         release_id = request.query_params.get('release_id')
-        version_kwargs = {}
         test_env = validate_test_environment(request.query_params.get('test_env'))
         if request.query_params.get('version_token') is not None:
             query = ApiCaseListExecutionQuery(data=request.query_params)
             query.is_valid(raise_exception=True)
             from src.apps.auto_api.services.execution.cases.list_execution import ApiCaseListExecutionService
-            api_case_run, revision_id, release_id = ApiCaseListExecutionService.prepare(
+            api_case_run = ApiCaseListExecutionService.prepare(
                 **query.validated_data, user_id=request.user.get('id'))
         else:
-            if revision_id is not None:
-                version_kwargs['revision_id'] = int(revision_id)
-                version_kwargs['release_id'] = int(release_id) if release_id is not None else None
             api_case_run = TestCase(
                 user_id=request.user.get('id'), test_env=test_env,
-                case_id=request.query_params.get('case_id'), **version_kwargs)
+                case_id=request.query_params.get('case_id'),
+                release_id=int(release_id) if release_id is not None else None)
         test_result: ApiCaseExecutionResult = api_case_run.test_case(
             None if request.query_params.get('version_token') is not None else request.query_params.get('case_sort')
         )
@@ -536,8 +526,7 @@ class ApiCaseViews(ViewSet):
             source_type=ExecutionResultService.SOURCE_PAGE,
             target_type=ExecutionResultService.TARGET_API_CASE,
             target_id=int(request.query_params.get('case_id')),
-            revision_id=int(revision_id) if revision_id else None,
-            release_id=int(release_id) if release_id else None,
+            release_id=test_result.case_release_id,
             test_env=test_env,
             status=test_result.status,
             error_message=test_result.error_message,

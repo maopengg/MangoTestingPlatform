@@ -1,6 +1,7 @@
 from datetime import datetime, time
 
 from django.conf import settings
+from django.db.models import Q
 from django.http import FileResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
@@ -139,8 +140,19 @@ class ExecutionResultViews(ViewSet):
             return ResponseData.fail(RESPONSE_MSG_0003)
         page = int(request.query_params.get('page') or 1)
         page_size = int(request.query_params.get('pageSize') or 20)
-        data, total = ExecutionResultService.result_options(filters, page, page_size,
-                                                            queryset=self._visible_results(request))
+        queryset = self._visible_results(request)
+        if request.query_params.get('current_configuration_only') == '1':
+            queryset = queryset.exclude(source_snapshot__has_key='legacy_api_version')
+        if request.query_params.get('api_case_editing') == '1':
+            if (filters.get('target_type') != ExecutionResultService.TARGET_API_CASE
+                    or 'release_id' in filters or 'target_id' not in filters):
+                return ResponseData.fail(RESPONSE_MSG_0003)
+            from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
+            queryset = queryset.filter(
+                Q(release_id__in=ApiCaseVersionSelector.frozen_ids(filters['target_id']))
+                | Q(release_id__isnull=True, revision_id__isnull=True),
+            )
+        data, total = ExecutionResultService.result_options(filters, page, page_size, queryset=queryset)
         return ResponseData.success(RESPONSE_MSG_0001, data, total)
 
     @action(methods=['get'], detail=False)

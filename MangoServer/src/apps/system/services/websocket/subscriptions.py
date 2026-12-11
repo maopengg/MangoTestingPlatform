@@ -10,7 +10,7 @@ class WebNotificationSubscriptions:
     @classmethod
     async def resolve(cls, payload, recipient_id):
         event = payload.get('feedback')
-        if not isinstance(event, dict) or not event.get('subscription_key'):
+        if not isinstance(event, dict) or event.get('subscription_key') not in NotificationCatalog.configurable_keys():
             return payload
         try:
             return await database_sync_to_async(cls.apply)(payload, recipient_id)

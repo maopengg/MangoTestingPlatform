@@ -9,7 +9,7 @@ from pathlib import Path
 from mangotools.enums import StatusEnum
 from mangotools.enums import TaskEnum
 
-from src.apps.auto_api.models import ApiCaseDetailedParameter, ApiCaseDetailed
+from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
 from src.apps.auto_pytest.models import PytestCase
 from src.apps.test_center.enums import TestCaseTypeEnum
 from src.apps.test_center.models import TestSuiteDetails
@@ -115,9 +115,8 @@ class TestCounter:
 
     @staticmethod
     def case_api(case_id):
-        case_sum = ApiCaseDetailedParameter.objects.filter(
-            case_detailed__in=ApiCaseDetailed.objects.filter(case_id=case_id))
-        return case_sum.count()
+        version = ApiCaseVersionSelector.displayed([case_id]).get(case_id)
+        return sum(len(step.parameters.all()) for step in version.steps.all()) if version else 0
 
     @staticmethod
     def case_ui(case_id):

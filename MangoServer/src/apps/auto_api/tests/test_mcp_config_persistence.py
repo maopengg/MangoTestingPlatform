@@ -2,7 +2,7 @@ from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-from unittest import TestCase
+from django.test import SimpleTestCase
 from unittest.mock import patch
 
 from django.db import connections, transaction
@@ -10,11 +10,11 @@ from django.db import connections, transaction
 from src.apps.auto_api.exceptions import AutoApiError
 from src.apps.auto_api.models import (
     ApiInfo, ApiInfoMcpConfig, ApiInfoHttpConfig, ApiInfoWebSocketConfig,
-    ApiInfoGrpcConfig, ApiInfoRevision, ApiInfoRelease,
+    ApiInfoGrpcConfig, ApiInfoRelease,
 )
 from src.apps.auto_api.services.api_info.mutation import ApiInfoMutationService
 from src.apps.auto_api.services.api_info.runtime import ApiInfoRuntimeService as Runtime
-from src.apps.auto_api.services.api_info.version import ApiInfoRevisionService
+from src.apps.auto_api.services.api_info.version import ApiInfoVersionService
 from src.apps.auto_api.services.protocols.mcp import McpProtocolClient
 from src.apps.auto_api.services.execution.base.api_base_test_setup import APIBaseTestSetup
 from src.apps.auto_api.services.execution.base.api_base_test_setup.request_body import prepare_request_body
@@ -22,61 +22,24 @@ from src.apps.auto_api.schemas.execution import ApiExecutionRequest
 from src.common.testing import ObtainTestData
 
 
-class McpConfigPersistenceTests(TestCase):
-    """真实 ORM 保存/回读，仅建临时 SQLite 表，不连接环境库、不运行迁移。"""
-
-    models = (ApiInfo, ApiInfoMcpConfig, ApiInfoHttpConfig, ApiInfoWebSocketConfig,
-              ApiInfoGrpcConfig, ApiInfoRevision, ApiInfoRelease)
-
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        cls.directory = TemporaryDirectory(prefix='mango-mcp-config-')
-        cls.alias = 'isolated_mcp_config'
-        config = deepcopy(connections['default'].settings_dict)
-        config.update(ENGINE='django.db.backends.sqlite3', NAME=str(Path(cls.directory.name) / 'config.db'),
-                      USER='', PASSWORD='', HOST='', PORT='', OPTIONS={}, TIME_ZONE=None)
-        connections.databases[cls.alias] = config
-        cls.connection = connections[cls.alias]
-        with cls.connection.schema_editor() as editor:
-            for model in cls.models:
-                editor.create_model(model)
-        cls.connection.disable_constraint_checking()
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.connection.close()
-        del connections.databases[cls.alias]
-        delattr(connections._connections, cls.alias)
-        cls.directory.cleanup()
-        super().tearDownClass()
+class McpConfigPersistenceTests(SimpleTestCase):
+    """真实 ORM 保存/回读，只使用独立内存数据库。"""
+    from src.apps.auto_api.tests.test_case_list_execution import CaseListExecutionQueryTests as Fixtures
+    restore_connection = Fixtures.restore_connection
 
     def setUp(self):
-        for model in reversed(self.models):
-            model.objects.using(self.alias).all()._raw_delete(self.alias)
-        update_validated = ApiInfoMutationService.update_validated.__wrapped__
-        def update_in_transaction(*args, **kwargs):
-            with transaction.atomic(using=self.alias):
-                return update_validated(ApiInfoMutationService, *args, **kwargs)
-        guards = [patch.object(model, 'objects', model.objects.db_manager(self.alias)) for model in self.models]
-        guards += [
-            patch.object(ApiInfoMutationService, 'update_validated', side_effect=update_in_transaction),
-            patch('src.apps.auto_api.services.api_info.mutation.ProductModuleService.validate_crud_binding'),
-            patch('src.apps.auto_api.services.api_info.mutation.ApiConfigSnapshotService.capture_for_instance',
-                  return_value=SimpleNamespace(snapshot={})),
-            patch.object(ApiInfoMutationService, '_validate_definition'),
-        ]
-        for guard in guards:
-            guard.start()
-            self.addCleanup(guard.stop)
-        self.info = ApiInfo.objects.create(project_product_id=1, module_id=1, name='示例 MCP',
-            protocol_type='mcp', url='/mcp')
+        self.Fixtures.setUp(self)
+        self.alias = 'default'
+        from src.apps.test_center.models import ProductModule
+        ProductModule.objects.filter(pk=self.case.module_id).update(level=3)
         self.schema = {'type': 'object', 'required': ['request_body'], 'properties': {
             'request_body': {'type': 'object', 'required': ['text'], 'properties': {'text': {'type': 'string'}}}}}
-        ApiInfoMcpConfig.objects.create(api_info=self.info,
-            binding_snapshot={'tool_name': 'ExampleTool', 'server_url': 'https://example.com/mcp',
-                              'transport_type': 0, 'tool_type': 'tool'},
-            input_schema=self.schema, schema_hash='fixture-schema')
+        self.info = ApiInfoMutationService.create_definition({
+            'project_product': self.product.id, 'module': self.case.module_id, 'name': '示例 MCP',
+            'protocol_type': 'mcp', 'url': '/mcp', 'method': 7, 'body_type': 'json',
+            'mcp_binding': {'tool_name': 'ExampleTool', 'server_url': 'https://example.com/mcp',
+                'transport_type': 0, 'tool_type': 'tool', 'input_schema': self.schema}},
+            record_config=False)
         self.headers = {'Authorization': '${{example_authorization}}'}
         self.body = {'source_type': 'value', 'body': {'request_body': {'text': 'example'}}}
 
@@ -88,7 +51,7 @@ class McpConfigPersistenceTests(TestCase):
 
     def test_flat_headers_and_body_round_trip_to_protocol_table_and_schema_validation(self):
         self.update({'headers': self.headers, 'body_type': 'json', 'body_config': self.body})
-        persisted = ApiInfoMcpConfig.objects.get(api_info=self.info)
+        persisted = ApiInfoMcpConfig.objects.get(release__api_info=self.info, release__status='draft')
         self.assertEqual(persisted.mcp_config['headers'], self.headers)
         self.assertEqual(persisted.mcp_config['body_config'], self.body)
         result = self.read()
@@ -156,10 +119,10 @@ class McpConfigPersistenceTests(TestCase):
         self.assertEqual(snapshot, before)
 
     def test_http_headers_and_body_are_unchanged_by_mcp_mapping(self):
-        http = ApiInfo.objects.create(project_product_id=1, module_id=1, name='示例 HTTP',
-                                      protocol_type='http', url='/example')
-        ApiInfoHttpConfig.objects.create(api_info=http, method=1, url='/example', headers={'X-Old': 'example'},
-            body_type='json', body_config=self.body)
+        http = ApiInfoMutationService.create_definition({'project_product': self.product.id,
+            'module': self.case.module_id, 'name': '示例 HTTP', 'protocol_type': 'http', 'url': '/example',
+            'method': 1, 'headers': {'X-Old': 'example'}, 'body_type': 'json', 'body_config': self.body},
+            record_config=False)
         ApiInfoMutationService.update_definition(http.id, {'headers': {}}, record_config=False)
         current = Runtime.current_payload(ApiInfo.objects.get(id=http.id))
         self.assertEqual(current['headers'], {})
@@ -188,14 +151,12 @@ class McpConfigPersistenceTests(TestCase):
 
     def test_published_revision_remains_frozen_after_editing_config_changes(self):
         self.update({'headers': self.headers, 'body_config': self.body})
-        frozen = Runtime.capture_revision_payload(ApiInfo.objects.get(id=self.info.id))
-        revision = ApiInfoRevision.objects.create(api_info=self.info, revision_no=1, payload=frozen,
-            checksum=ApiInfoRevisionService.checksum(frozen), snapshot_schema_version=2)
-        release = ApiInfoRelease.objects.create(api_info=self.info, revision=revision,
-            version_no=1, version_label='v1')
+        revision = ApiInfoVersionService.record_current(self.info.id)
+        frozen = Runtime.version_configuration(revision)
+        release = ApiInfoVersionService.publish(self.info.id, revision.id, publisher_id=self.case.case_people_id)
         self.update({'headers': {}, 'body_config': {'source_type': 'value', 'body': {'changed': True}}})
         revision.refresh_from_db(using=self.alias)
-        self.assertEqual(revision.payload, frozen)
+        self.assertEqual(Runtime.version_configuration(revision), frozen)
         formal = Runtime.resolve_runtime(self.info.id, release_id=release.id)
         self.assertEqual(formal.headers, self.headers)
         self.assertEqual(formal.body_config, self.body)

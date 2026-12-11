@@ -9,8 +9,20 @@ import type { ApiInfoSaved } from './info-types'
 
 type Id = number | string
 
+export interface ApiCaseDraftWrite {
+  expected_update_time: string
+  release_id?: number | null
+}
+
+export interface ApiCaseDraftWriteResult {
+  expected_update_time: string
+  release_id: number
+}
+
 export interface ApiCasePayload {
   id?: number
+  expected_update_time?: string
+  release_id?: number | null
   project_product?: Id
   module?: Id
   name?: string
@@ -62,6 +74,8 @@ export interface ApiCaseQuery {
   case_people__in?: string
   update_user?: Id
   update_user__in?: string
+  create_time__gte?: string
+  create_time__lt?: string
   result_scope?: 'displayed_version'
   scheduled_task?: 'bound' | 'unbound'
   execution_configuration__in?: string
@@ -71,8 +85,10 @@ export interface ApiCaseQuery {
 }
 
 export interface ApiCaseDetailedPayload {
-  pinned_api_info_revision?: Id | null
-  execution_config?: { is_recovery?: boolean }
+  expected_update_time?: string
+  release_id?: number | null
+  api_info_release?: Id | null
+  execution_config?: { is_recovery?: boolean; case_headers_empty?: boolean; empty_header_scenario_ids?: number[] }
   id?: Id
   case?: number | string
   api_info?: number | string
@@ -121,6 +137,7 @@ export interface ApiCaseSaved extends Omit<ApiCaseIdentity, 'project_product' | 
 export interface ApiCaseRecord extends ApiCaseSaved, ApiCasePublicationReadModel {
   create_time: string
   update_time: string
+  update_time_display: string
   has_product_owner: boolean
   list_result?: ApiCaseVersionListRow['list_result']
 }
@@ -162,11 +179,8 @@ export interface ApiCaseBatchResult {
   executions: Array<{
     case_id: number
     case_release_id: number | null
-    case_revision_id: number | null
-    case_revision_no: number | null
-    version_label: string | null
+    version_no: number | null
     execution_source: ApiCaseExecutionVersion
-    config_checksum: string
   }>
 }
 export interface ApiCaseExecutionCapacity {
@@ -176,35 +190,35 @@ export interface ApiCaseExecutionCapacity {
 }
 
 export interface ApiCaseStepSaved extends Required<Omit<ApiCaseDetailedPayload,
-  'id' | 'parent_id' | 'case_sort' | 'case' | 'api_info' | 'pinned_api_info_revision'>> {
+  'id' | 'parent_id' | 'case_sort' | 'case' | 'api_info' | 'api_info_release' | 'expected_update_time' | 'release_id'>> {
   id: Id
   case: number
   api_info: number
   case_sort: number | null
-  pinned_api_info_revision: number | null
-  update_user: number | null
+  api_info_release: number | null
+  release: number
+  expected_update_time?: string
   create_time: string
-  update_time: string
 }
-export interface ApiCaseStepRecord extends Omit<ApiCaseStepSaved, 'case' | 'api_info' | 'update_user'> {
+export interface ApiCaseStepRecord extends Omit<ApiCaseStepSaved, 'case' | 'api_info'> {
   case: ApiCaseIdentity & { create_time: string; update_time: string }
   api_info: ApiInfoSaved
-  update_user: UserReference | null
 }
 export interface ApiCaseStepConfigSaved {
   step_id: Id
-  execution_config: { is_recovery?: boolean }
+  expected_update_time: string
+  execution_config: { is_recovery?: boolean; case_headers_empty?: boolean; empty_header_scenario_ids?: number[] }
 }
 
 export interface ApiCaseParameterSaved extends Required<Omit<ApiCaseParameterPayload,
   'id' | 'case_detailed' | 'api_info' | 'protocol_expectation' | 'protocol_type' | 'body_type' |
-  'is_case_headers' | 'result_data' | 'posterior_file'>> {
+  'is_case_headers' | 'result_data' | 'posterior_file' | 'expected_update_time' | 'release_id'>> {
   id: number
   case_detailed: number
   allow_failure: boolean
   is_test_point: boolean
   posterior_file: JsonObject | JsonValue[]
-  update_user: number | null
+  expected_update_time?: string
 }
 export interface ApiCaseParameterRecord extends ApiCaseParameterSaved {
   create_time: string

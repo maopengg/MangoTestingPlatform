@@ -58,20 +58,23 @@ class ConfigurationReferenceTests(SimpleTestCase):
     def test_header_case_and_parameter_bindings_are_merged_and_deduplicated(self):
         cases = Mock()
         parameters = Mock()
-        with patch('src.apps.auto_api.selectors.configuration_references.ApiCaseDetailedParameter.objects.filter',
+        with patch('src.apps.auto_api.selectors.configuration_references.ApiCaseRelease.objects.filter'), \
+                patch('src.apps.auto_api.selectors.configuration_references.ApiCaseDetailedParameter.objects.filter',
                    return_value=parameters) as query, patch(
             'src.apps.auto_api.selectors.configuration_references.collect_json_references',
             side_effect=[{1: {10}, 2: set()}, {1: {10, 11}, 2: {11}}],
         ) as collect:
             self.assertEqual(ApiConfigurationReferenceSelector.headers(cases, [1, 2]), {1: {10, 11}, 2: {11}})
-        query.assert_called_once_with(case_detailed__case_id__in=cases.values.return_value)
-        self.assertEqual(collect.call_args.args[1:3], ('case_detailed__case_id', 'headers'))
+        query.assert_called_once_with(case_detailed__release__api_case_id__in=cases.values.return_value)
+        self.assertEqual(collect.call_args.args[1:3], ('case_detailed__release__api_case_id', 'headers'))
 
     def test_public_selector_only_reads_explicit_front_public_not_defaults_or_auth(self):
-        cases = JsonRows([(11, [4]), (12, [])])
-        with patch('src.common.utils.json_references.connections', {'default': SimpleNamespace(vendor='sqlite')}):
+        cases = Mock()
+        versions = JsonRows([(11, [4]), (12, [])])
+        with patch('src.apps.auto_api.selectors.configuration_references.ApiCaseRelease.objects.filter', return_value=versions), \
+                patch('src.common.utils.json_references.connections', {'default': SimpleNamespace(vendor='sqlite')}):
             self.assertEqual(ApiConfigurationReferenceSelector.public_variables(cases, [4]), {4: {11}})
-        self.assertEqual(cases.columns, ('id', 'front_public'))
+        self.assertEqual(versions.columns, ('api_case_id', 'front_public'))
 
     def setup_view(self, view_type, query_string, permitted_count=2):
         view = view_type()

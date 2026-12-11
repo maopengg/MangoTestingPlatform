@@ -5,7 +5,7 @@ from src.common.schemas.base import StrictSchema
 
 
 class EvaluationTargetVersion(StrictSchema):
-    kind: Literal["api_info_revision", "api_info_release"]
+    kind: Literal["api_info_release"]
     id: int = Field(gt=0, le=9223372036854775807)
 
 

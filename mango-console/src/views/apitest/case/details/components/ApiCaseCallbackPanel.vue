@@ -415,7 +415,7 @@
             ><a-tab-pane key="business" title="解密正文">
               <pre class="mango-code-panel">{{ evidence.business_body }}</pre></a-tab-pane
             ><a-tab-pane key="headers" title="协议请求头">
-              <pre class="mango-code-panel">{{ JSON.stringify(evidence.headers, null, 2) }}</pre>
+              <HttpHeadersDisplay title="请求头" :data="evidence.headers" />
             </a-tab-pane></a-tabs
           >
         </template>
@@ -429,6 +429,8 @@
   import type { ApiCallbackDelivery, ApiCallbackDeliveryEvidence } from '@/api/apitest/callback-types'
   import { computed, ref, watch, onBeforeUnmount, onDeactivated } from 'vue'
   import { Message } from '@arco-design/web-vue'
+  import HttpHeadersDisplay from '@/components/display/HttpHeadersDisplay.vue'
+  import { uuid } from '@/utils/identifier'
   import MangoTableActions from '@/components/table/MangoTableActions.vue'
   import BaseSidePanel from '@/components/overlays/BaseSidePanel.vue'
   import GeneralAssertionEditor from '@/components/forms/GeneralAssertionEditor.vue'
@@ -550,7 +552,7 @@
       detailLoading.value = false
     }
   )
-  const newKey = () => globalThis.crypto.randomUUID().replaceAll('-', '')
+  const newKey = () => uuid().replaceAll('-', '')
 
   function editRule(rule?: CallbackRuleDraft) {
     if (saving.value || props.savePending || (!rule && !canConfigure.value)) return

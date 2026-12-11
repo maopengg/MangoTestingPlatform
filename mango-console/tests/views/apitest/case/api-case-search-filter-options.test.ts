@@ -9,13 +9,9 @@ const enumStore = {
   api_case_scenario_type: [{ value: 3, label: '功能' }],
 }
 
-test('负责人和更新人始终使用用户列表', () => {
+test('负责人筛选使用用户列表', () => {
   assert.equal(
     resolveApiCaseSearchOptions({ key: 'case_people', optionItems: [] }, users, enumStore),
-    users
-  )
-  assert.equal(
-    resolveApiCaseSearchOptions({ key: 'update_user', optionItems: [] }, users, enumStore),
     users
   )
 })

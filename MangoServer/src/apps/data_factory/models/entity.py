@@ -1,4 +1,4 @@
-from django.db import models
+from django.db import models, router
 from mangotools.enums import StatusEnum
 
 from src.apps.data_factory.enums import (
@@ -21,8 +21,6 @@ from src.apps.user.models import User
      1.python manage.py makemigrations
      2.python manage.py migrate
 """
-
-from django.apps import apps
 
 
 class DataFactoryEntity(models.Model):
@@ -111,10 +109,11 @@ class DataFactoryEntity(models.Model):
             name='uniq_entity_source_schema_table',
         )]
 
-    def delete(self, *args, **kwargs):
-        if apps.get_model("data_factory", "DataFactoryTemplate").objects.filter(entity=self).exists():
+    def delete(self, using=None, keep_parents=False):
+        using = using or router.db_for_write(type(self), instance=self)
+        if self.datafactorytemplate_set.using(using).exists():
             raise DataFactoryError(DATA_FACTORY_ENTITY_SCENARIO_TEMPLATE_RELATION_DELETE_BINDING_INVALID)
-        super().delete(*args, **kwargs)
+        return super().delete(using=using, keep_parents=keep_parents)
 
     def __str__(self):
         return f"{self.name}({self.table_name})"

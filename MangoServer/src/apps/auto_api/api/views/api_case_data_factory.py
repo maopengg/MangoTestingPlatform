@@ -1,3 +1,4 @@
+from django.db import transaction
 from rest_framework.decorators import action
 from rest_framework.request import Request
 from rest_framework.viewsets import ViewSet
@@ -8,6 +9,9 @@ from src.apps.auto_api.exceptions import (
     AUTO_API_API_CASE_DATA_FACTORY_STATUS_TEMPLATE_REQUIRED,
     AutoApiError,
 )
+from src.apps.auto_api.enums.case import ApiCaseReleaseStatusEnum
+from src.apps.auto_api.models import ApiCase
+from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
 from src.apps.data_factory.enums import DataFactoryCaseSourceTypeEnum
 from src.apps.data_factory.models import DataFactoryCaseConfig
 from src.apps.data_factory.services.assets.case_config import DataFactoryCaseConfigService
@@ -15,7 +19,7 @@ from src.apps.data_factory.services.preview.preview import DataFactoryPreviewSer
 from src.common.decorators.error_response import error_response
 from src.common.responses.model_crud import ModelCRUD
 from src.common.responses.response_data import ResponseData
-from src.common.responses.response_msg import RESPONSE_MSG_0001, RESPONSE_MSG_0013
+from src.common.responses.response_msg import RESPONSE_MSG_0001, RESPONSE_MSG_0005, RESPONSE_MSG_0013, RESPONSE_MSG_0210
 
 
 # -*- coding: utf-8 -*-
@@ -25,42 +29,78 @@ from src.common.responses.response_msg import RESPONSE_MSG_0001, RESPONSE_MSG_00
 
 class ApiCaseDataFactoryCRUD(ModelCRUD):
     model = DataFactoryCaseConfig
-    queryset = DataFactoryCaseConfig.objects.all()
+    forced_source_type = DataFactoryCaseSourceTypeEnum.API_CASE.value
+    queryset = DataFactoryCaseConfig.objects.filter(source_type=forced_source_type)
     serializer_class = ApiCaseDataFactorySerializerC
     serializer = ApiCaseDataFactorySerializer
     page_permission_key = 'api.case'
     not_matching_str = ModelCRUD.not_matching_str + ['case', 'template', 'source_type', 'source_id']
 
+    def can_access(self, request, case_id):
+        case = ApiCase.objects.filter(pk=case_id).first()
+        return case is not None and self.has_instance_data_scope_permission(request, case)
+
     @error_response('api')
-    def get(self, request: Request):
-        """获取API 用例数据工厂绑定列表或指定记录"""
+    def get(self, request):
         case_id = request.query_params.get('case') or request.query_params.get('source_id')
-        queryset = DataFactoryCaseConfig.objects.filter(
-            source_type=DataFactoryCaseSourceTypeEnum.API_CASE.value,
-        )
-        if case_id:
-            queryset = queryset.filter(source_id=case_id)
-        queryset = ApiCaseDataFactorySerializerC.setup_eager_loading(queryset).order_by('sort', 'id')
-        return ResponseData.success(
-            RESPONSE_MSG_0001,
-            ApiCaseDataFactorySerializerC(instance=queryset, many=True).data,
-            queryset.count(),
-        )
+        if not self.can_access(request, case_id):
+            return ResponseData.fail(RESPONSE_MSG_0210)
+        queryset = self.serializer_class.setup_eager_loading(self.queryset.filter(
+            source_id=case_id, api_case_release__status=ApiCaseReleaseStatusEnum.DRAFT.value,
+        )).order_by('sort', 'id')
+        return ResponseData.success(RESPONSE_MSG_0001, self.serializer_class(queryset, many=True).data)
+
+    @error_response('api')
+    @transaction.atomic
+    def post(self, request):
+        data = request.data.copy()
+        source = data.get('source_id') or data.get('case')
+        if not self.can_access(request, source):
+            return ResponseData.fail(RESPONSE_MSG_0210)
+        config = DataFactoryCaseConfigService.create({
+            **data, 'source_type': self.forced_source_type, 'source_id': source,
+        }, update_user_id=self.get_request_user_id(request))
+        return ResponseData.success(RESPONSE_MSG_0001, {
+            **self.serializer(config).data, **ApiCaseVersionSelector.identity(config.api_case_release_id),
+        })
+
+    @error_response('api')
+    @transaction.atomic
+    def put(self, request):
+        config = self.queryset.filter(pk=request.data.get('id')).first()
+        if not config or not self.can_access(request, config.source_id):
+            return ResponseData.fail(RESPONSE_MSG_0210)
+        saved = DataFactoryCaseConfigService.update(config.id, request.data, update_user_id=self.get_request_user_id(request))
+        return ResponseData.success(RESPONSE_MSG_0013, {
+            **self.serializer(saved).data, **ApiCaseVersionSelector.identity(saved.api_case_release_id),
+        })
+
+    @error_response('api')
+    @transaction.atomic
+    def delete(self, request):
+        config = self.queryset.filter(pk=request.query_params.get('id')).first()
+        if not config or not self.can_access(request, config.source_id):
+            return ResponseData.fail(RESPONSE_MSG_0210)
+        DataFactoryCaseConfigService.delete_api_config(config, expected_update_time=request.query_params.get(
+            'expected_update_time'), operator_id=self.get_request_user_id(request))
+        return ResponseData.success(RESPONSE_MSG_0005, ApiCaseVersionSelector.identity(config.api_case_release_id))
 
 
 class ApiCaseDataFactoryViews(ViewSet):
 
     @action(methods=['put'], detail=False)
     @error_response('api')
-    def put_case_sort(self, request: Request):
-        """调整API 用例数据工厂绑定的执行顺序"""
-        DataFactoryCaseConfigService.sort(
-            DataFactoryCaseSourceTypeEnum.API_CASE.value,
-            request.data.get('case_sort_list', []),
-            update_user_id=ApiCaseDataFactoryCRUD.get_request_user_id(request),
-            source="page",
-        )
-        return ResponseData.success(RESPONSE_MSG_0013)
+    @transaction.atomic
+    def put_case_sort(self, request):
+        crud = ApiCaseDataFactoryCRUD()
+        items = request.data.get('case_sort_list', [])
+        configs = list(crud.queryset.filter(pk__in=[item.get('id') or item.get('config_id') for item in items]))
+        if len(configs) != len(items) or any(not crud.can_access(request, item.source_id) for item in configs):
+            return ResponseData.fail(RESPONSE_MSG_0210)
+        DataFactoryCaseConfigService.sort(crud.forced_source_type, items,
+            update_user_id=crud.get_request_user_id(request), expected_update_time=request.data.get('expected_update_time'))
+        return ResponseData.success(RESPONSE_MSG_0013,
+            ApiCaseVersionSelector.identity(configs[0].api_case_release_id) if configs else None)
 
     @action(methods=['post'], detail=False)
     @error_response('api')

@@ -83,8 +83,8 @@ class ApiInfoMutationService:
             protocol_type=effective_protocol_type,
             body_type=effective_body_type,
         )
-        model_values["url"] = effective_url
-        model_values["protocol_type"] = effective_protocol_type
+        config['url'] = effective_url
+        config['protocol_type'] = effective_protocol_type
         return cls.create_validated(
             model_values,
             config,
@@ -176,17 +176,7 @@ class ApiInfoMutationService:
         url = payload.get('url')
         if isinstance(url, str) and not ApiInfoConfigService.valid_path_variables(url):
             raise AutoApiError(API_INFO_PATH_VARIABLE_INVALID)
-        ProductModuleService.validate_crud_binding(ApiInfo, payload)
-        try:
-            instance = save_model(ApiInfo, payload)
-        except ModelMutationValidationError as error:
-            raise AutoApiError(SAVE_VALIDATION_FAILED, value=(error.errors,)) from error
-        ApiConfigDiffService.record_instance_change(
-            instance,
-            action="create",
-            source=source,
-        )
-        return instance
+        return cls.create_definition(payload, operator_id=payload.get('update_user'))
 
     @classmethod
     @transaction.atomic
@@ -206,10 +196,8 @@ class ApiInfoMutationService:
             instance = save_model(ApiInfo, payload)
         except ModelMutationValidationError as error:
             raise AutoApiError(SAVE_VALIDATION_FAILED, value=(error.errors,)) from error
-        if instance.protocol_type == ApiProtocolTypeEnum.MCP.value:
-            runtime_config = ApiInfoRuntimeService.merge_editing_payload(instance, runtime_config)
         ApiInfoRuntimeService.apply_payload(instance, runtime_config)
-        ApiInfoRuntimeService.sync_protocol_config(instance)
+        ApiInfoRuntimeService.sync_protocol_config(instance, created_by_id=instance.update_user_id)
         if record_config:
             ApiConfigDiffService.record_instance_change(instance, action="create", source="internal")
         return instance
@@ -225,6 +213,7 @@ class ApiInfoMutationService:
             operator_id: int | None = None,
             record_config: bool = True,
     ) -> ApiInfo:
+        instance = ApiInfo.objects.select_for_update().get(pk=instance.pk)
         before_snapshot = ApiConfigSnapshotService.capture_for_instance(instance).snapshot
         current_runtime = ApiInfoRuntimeService.resolve_runtime(instance.id, allow_draft=True)
         payload = dict(validated_data)

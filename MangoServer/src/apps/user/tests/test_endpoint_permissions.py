@@ -87,6 +87,13 @@ class EndpointAuthorizationTests(SimpleTestCase):
         for row in catalog.values():
             self.assertLessEqual(len(row['id']), 128)
 
+    def test_case_version_delete_is_registered_as_remove_in_http_and_mcp(self):
+        catalog = {item['id']: item for item in endpoint_catalog()}
+        http_id = http_endpoint_id(
+            'src.apps.auto_api.api.views.api_case_version.ApiCaseVersionViews', 'delete_version', 'delete')
+        for endpoint in (http_id, mcp_endpoint_id('delete_api_case_revision')):
+            self.assertEqual(catalog[endpoint]['permissions'], ['api.case:remove'])
+
     def test_override_validation_rejects_unknown_fixed_and_invalid_effects(self):
         fixed = http_endpoint_id('src.apps.user.api.views.user.UserViews', 'get_name', 'get')
         for values in (None, [], {self.http_id: 'inherit'}, {fixed: Effect.ALLOW},
@@ -342,7 +349,7 @@ class EndpointPersistenceTests(SimpleTestCase):
         self.assertEqual(Endpoint.for_role(self.role.id), snapshot)
         from django.apps import apps
         with self.assertRaises(LookupError):
-            apps.get_model('user', 'RoleMenuPermission')
+            apps.get_model(Role._meta.app_label, 'RoleMenuPermission')
 
     def test_menu_visibility_does_not_grant_http_or_mcp_and_protocols_are_independent(self):
         http_id = http_endpoint_id('src.apps.auto_api.api.views.api_case.ApiCaseCRUD', 'get', 'get')

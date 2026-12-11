@@ -106,10 +106,23 @@ class EnumCatalogTests(SimpleTestCase):
         self.assertEqual(
             EnumCatalogService.catalog()['api_case_release_status'],
             [
+                {'value': ApiCaseReleaseStatusEnum.DRAFT.value, 'label': '编辑态'},
+                {'value': ApiCaseReleaseStatusEnum.FROZEN.value, 'label': '冻结配置'},
                 {'value': ApiCaseReleaseStatusEnum.PREPUBLISHED.value, 'label': '预发布'},
                 {'value': ApiCaseReleaseStatusEnum.PUBLISHED.value, 'label': '已发布'},
-                {'value': ApiCaseReleaseStatusEnum.DEPRECATED.value, 'label': '已取消发布'},
-                {'value': ApiCaseReleaseStatusEnum.RETIRED.value, 'label': '已归档'},
+                {'value': ApiCaseReleaseStatusEnum.DEPRECATED.value, 'label': '历史正式版'},
+                {'value': ApiCaseReleaseStatusEnum.RETIRED.value, 'label': '已取消发布'},
+            ],
+        )
+
+    def test_api_info_release_status_distinguishes_frozen_and_deprecated(self):
+        self.assertEqual(
+            EnumCatalogService.catalog()['api_info_release_status'],
+            [
+                {'value': 'draft', 'label': '编辑态'},
+                {'value': 'frozen', 'label': '冻结配置'},
+                {'value': 'published', 'label': '已发布'},
+                {'value': 'deprecated', 'label': '历史正式版'},
             ],
         )
 

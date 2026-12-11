@@ -199,7 +199,11 @@ MCP 新建场景（含完整创建 Case、添加步骤自动生成的默认场�
 
 ## 前后置函数：优先现有配置
 
-**请求头选择：** 默认开启的请求头无需重复勾选。编辑态中，场景 `headers` 非空时仅使用场景所选项；否则使用 Case `front_headers`，Case 也未选时自动使用当前产品默认开启项。显式选择是整体替代，不合并上层或默认请求头，与全局变量的加载规则不同。执行已发布、预发布或指定 Case 精确修订时使用该修订冻结的请求头快照，管理页后续修改不会更新旧快照；其中 `${{变量}}` 仍在运行时替换，不是冻结 Token 值。保存后回读所选 ID，完整执行时核对最终请求。
+**请求头选择：** `headers` 和 `front_headers` 均为请求头 ID 列表。场景选择非空时整体替代 Case 的选择；两者均为空时使用当前产品默认开启项。版本固定所选 ID，不冻结请求头资产内容；资产内容及 `${{变量}}`、授权凭证按执行环境在运行时解析。保存后回读所选 ID，完整执行时核对最终请求。
+
+**版本与保存：** 主 Case 保存身份和管理信息，执行配置归 `release_id` 指定的版本，步骤、场景归该版本。只编辑草稿；写请求携带最近回读的完整精度 `expected_update_time`，并发冲突时重新回读核对，不覆盖他人修改。完整执行绑定冻结版本，提交预发布沿用通过验证的 `release_id`，不能借用其他版本的通过结果。测试点必须显式传 `is_test_point`；冻结版本的标记仅使用专用修正工具，不改写历史报告。
+
+**API Info 版本：** 接口身份 `api_info_id` 稳定，配置直接保存于接口版本及协议子表，不再使用 Revision JSON 快照。保存只改草稿；用 `create_api_info_release_from_current(api_info_id)` 冻结已确认配置，取得 `release_id`，再按授权调用 `publish_api_info_release(api_info_id, release_id)`。调试指定版本传 `run_api_info(..., release_id=...)`；恢复历史配置使用 `checkout_api_info_release_to_editing(api_info_id, release_id)`，只复制到草稿。Case 步骤传 `api_info_release_id` 固定接口版本；只传接口 ID 时绑定当前已发布版本，接口重新发布不会自动升级已有步骤。不要传旧 `revision_id` 或 `api_info_revision_id`，不要把草稿绑定成正式执行版本。
 
 创建或修复前先读 `get_api_case_schema`；能用平台配置表达就不写函数。简单或嵌套 JSON 直接填匹配接口类型的 `body_config`，动态值用 `${{变量}}`/已登记的数据方法；不得仅为构造、序列化 JSON 或原样返回请求/响应添加函数。查询前置接口用有序步骤，响应取值用 JSONPath/正则提取，常规验证用断言配置，造数与清理用获准工厂及 SQL，不将这些藏进脚本。
 
@@ -236,7 +240,7 @@ MCP 新建场景（含完整创建 Case、添加步骤自动生成的默认场�
 
 API 创建的 SQL/ES 资源按 [编写教程](references/api-created-resource-cleanup.md) 配置原生 `resource_cleanup`，不登记为工厂创建；保存完整规则列表并回读。区分 SQL 自增主键、业务 ID、ES 文档 ID 和业务版本，负向场景也必须覆盖意外创建。Case及报告只按业务执行判定：业务失败但清理成功仍失败；业务通过但辅助清理失败仍为通过，清理由首页待办、负责人通知及原台账恢复跟踪。不能将Case通过视为零残留；清理未闭环仍不能宣称资产交付完成或提交预发布。普通后置、恢复步骤及明确的零残留业务断言仍参与Case判定，不能仅凭SQL或函数名称把它们排除。
 
-候选最终审核及 `update_api_case_publication_status(target_status="prepublished", revision_id=...)` 前，MCP 回读完整编辑态，对照已保存 Case 后置和工厂绑定核验副作用清单。消费工厂数据后 API 创建行无精确、失败安全清理时 Case 不完整，不提交，先补清理或报告阻塞。MCP 看不到足够配置则报能力缺口，不提交。包括定时报告修复在内，Case 均止于预发布，正式发布交用户在页面手动完成；API Info 验证后可直接发布。`target_status="unpublished"` 为驳回，不属于成功构建流程。
+候选最终审核及 `update_api_case_publication_status(target_status="prepublished", release_id=..., expected_update_time=...)` 前，MCP 回读完整编辑态，对照已保存 Case 后置和工厂绑定核验副作用清单。消费工厂数据后 API 创建行无精确、失败安全清理时 Case 不完整，不提交，先补清理或报告阻塞。MCP 看不到足够配置则报能力缺口，不提交。包括定时报告修复在内，Case 均止于预发布，正式发布交用户在页面手动完成；API Info 验证后可直接发布。`target_status="unpublished"` 为驳回，不属于成功构建流程。
 
 ## 生产边界
 
@@ -286,7 +290,7 @@ PROD 或标记 `生产巡检/生产回归` 的平台资产/执行：
 
 修复常见安全修改：参数/body/files 位置和 JSON 类型；过时固定 ID 改合格动态前置；变量/提取路径和缓存；恢复权威业务断言；修 Info 协议/体类型并验证，具备接口发布权限时直接发布该修订，无权限则交接；过时 Info 固定版本重绑；工厂/场景清理；符合契约判断且保留原安全业务覆盖的旧请求/断言更新。
 
-Info 协议/体类型变化时：快照 Info 和引用步骤 → 修改回读编辑态 → 无 Case 专属运行变量时独立调试只要求 HTTP 200 → 自检接口契约、精确变更和引用影响后生成修订并直接发布，回读 Revision/Release；无权限保留修订交接→ 检查步骤是否仍固定旧 Release。
+Info 协议/体类型变化时：核对 Info 和引用步骤 → 修改回读草稿 → 无 Case 专属运行变量时独立调试只要求 HTTP 200 → 自检接口契约、精确变更和引用影响后冻结并发布接口版本，回读精确 `release_id`；无权限保留冻结版本交接 → 检查步骤是否仍固定旧接口版本。
 
 代码证明的路径参数必须存平台语法：`/cooperation/{cooperation_id}` 转为 `/cooperation/${{cooperation_id}}`。只转路径 token，不转查询、body、表达式或任意大括号，不重复包装既有 `${{...}}`。验证前由获准变量、提取或前置确定写入同名缓存。已有等价 Info 用框架语法时复用并正常编辑/版本化，不因语法差异新建重复 Info。
 
@@ -358,7 +362,7 @@ MCP 为改固定 Info Release 需替换步骤时，先精确预览影响，按�
 
 ### 8. 版本与发布硬边界
 
-**API Info 直接发布：** 在已授权创建/修复范围内，先自检接口 ID、method、URL/变量、协议、body type、参数、变更差异和引用影响，并按接口调试规则验证；只发布当前已验证的精确修订，回读 Revision/Release。不需用户二次确认，不套用 Case 的预发布/审批流程。已发布且内容未变则复用，不反复生成修订或发布。API Info 发布不会自动升级已有 Case 的固定版本，需在授权范围内明确重绑并完整验证 Case；无发布权限保留已验证修订并继续其他工作。
+**API Info 直接发布：** 在已授权创建/修复范围内，先自检接口 ID、method、URL/变量、协议、body type、参数、变更差异和引用影响，并按接口调试规则验证；只发布当前已验证的精确接口版本，回读 `release_id`。不需用户二次确认，不套用 Case 的预发布/审批流程。已发布且内容未变则复用，不反复冻结或发布。API Info 发布不会自动升级已有 Case 的固定版本，需在授权范围内明确重绑并完整验证 Case；无发布权限保留已验证版本并继续其他工作。
 
 确认的独立创建、修复、扩展授权编辑态、验证及合格 Case 提交预发布，不授权 AI 正式发布，负责人也一样；定时报告修复同样遵守。预发布不二次确认。不每改一次就建中间修订或发布以获得可执行版本。
 
@@ -377,8 +381,8 @@ MCP 为改固定 Info Release 需替换步骤时，先精确预览影响，按�
 
 合格 Case 无需用户二次确认：
 
-1. 再比较覆盖，从通过的精确编辑态建且只建一个不可变修订。
-2. 调 `update_api_case_publication_status(target_status="prepublished", revision_id=...)`，回读同修订为 `预发布`。
+1. 再比较覆盖，取得本次完整执行通过且与草稿配置一致的冻结版本 `release_id`。
+2. 调 `update_api_case_publication_status(target_status="prepublished", release_id=..., expected_update_time=...)`，回读同一版本为 `预发布`。
 3. 无论负责人/正式权限均止于此；包括定时报告修复在内，禁止调 `update_api_case_publication_status(target_status="published")` 或通过其他方式代用户正式发布。
 4. 加入负责人待发布交接清单，继续其余授权 Case。查询负责人只是可选交接信息，不是编写/验证/预发布前提。
 

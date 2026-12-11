@@ -12,7 +12,7 @@ from django.utils import timezone
 from mangotools.enums import TaskEnum
 
 from src.apps.auto_api.exceptions import API_VERSION_CASE_VERSION_EXECUTION_INVALID, AutoApiError
-from src.apps.auto_api.services.api_case.version import ApiCaseRevisionService
+from src.apps.auto_api.services.api_case.version import ApiCaseVersionService
 from src.apps.data_factory.schemas.performance import DatasourcePerformancePolicy
 from src.apps.data_factory.services.governance.datasource_governor import DatasourceGovernorService as Governor
 from src.apps.task_center.services.execution.claim import ApiTaskClaimService as Claim
@@ -126,7 +126,7 @@ class DatasourceClaimTests(TestCase):
         bad, good = self.details.order_by('id')
         with patch.object(Eligibility, 'has_publication', side_effect=[False, True]), \
                 patch.object(ApiCaseTaskBindingService, 'report_detail_version_policy', return_value='published'), \
-                patch.object(ApiCaseRevisionService, 'resolve_current_published', side_effect=[
+                patch.object(ApiCaseVersionService, 'resolve_current_published', side_effect=[
                     SimpleNamespace(case_revision_id=81, case_release_id=82, checksum='fixture'),
                 ]) as resolve:
             self.assertIsNone(self.claim())
@@ -140,7 +140,7 @@ class DatasourceClaimTests(TestCase):
         self.suites.filter(pk=self.suite.id).update(tasks_id=10)
         self.add_cases(1)
         with patch.object(ApiCaseTaskBindingService, 'report_detail_version_policy', return_value='published'), \
-                patch.object(ApiCaseRevisionService, 'resolve_current_published', side_effect=[
+                patch.object(ApiCaseVersionService, 'resolve_current_published', side_effect=[
                     DatabaseError('fixture'), AutoApiError(API_VERSION_CASE_VERSION_EXECUTION_INVALID),
                 ]), patch('src.apps.test_center.services.reporting.test_suite.infrastructure.transaction.on_commit') as on_commit:
             with self.assertRaises(DatabaseError):
@@ -172,7 +172,7 @@ class DatasourceClaimTests(TestCase):
         self.add_cases(1)
         self.details.update(api_case_revision_id=11, api_case_release_id=12)
         with patch.object(Eligibility, 'release_status', return_value='deprecated'), \
-                patch.object(ApiCaseRevisionService, 'resolve_revision', return_value=SimpleNamespace(
+                patch.object(ApiCaseVersionService, 'resolve_revision', return_value=SimpleNamespace(
                     case_revision_id=11, case_release_id=12, checksum='frozen')):
             command = self.claim()
         self.assertEqual((command.case_revision_id, command.case_release_id), (11, 12))
@@ -182,7 +182,7 @@ class DatasourceClaimTests(TestCase):
         self.details.update(api_case_revision_id=11, api_case_release_id=12)
         with patch.object(Eligibility, 'release_status', return_value='prepublished'), \
                 patch.object(Eligibility, 'has_publication', return_value=False) as published, \
-                patch.object(ApiCaseRevisionService, 'resolve_revision', return_value=SimpleNamespace(
+                patch.object(ApiCaseVersionService, 'resolve_revision', return_value=SimpleNamespace(
                     case_revision_id=11, case_release_id=12, checksum='prepublished')):
             self.assertIsNotNone(self.claim())
         published.assert_not_called()
@@ -314,7 +314,7 @@ class DatasourceClaimTests(TestCase):
         from src.apps.auto_api.exceptions import API_VERSION_CASE_REVISION_CONFIG_FAILED
         self.add_cases(1)
         self.details.update(api_case_revision_id=11)
-        with patch.object(ApiCaseRevisionService, 'resolve_revision', side_effect=AutoApiError(
+        with patch.object(ApiCaseVersionService, 'resolve_revision', side_effect=AutoApiError(
                 API_VERSION_CASE_REVISION_CONFIG_FAILED)):
             with self.assertRaises(AutoApiError):
                 self.claim()

@@ -1,27 +1,37 @@
 <template>
   <!--  <div class="h-full-vh">-->
   <router-view v-slot="{ Component, route }">
+    <keep-alive :include="retainedNames">
+      <component
+        v-if="activeView"
+        :is="activeView.component"
+        :key="activeView.name"
+        :route="route"
+      >
+        <component :is="Component" />
+      </component>
+    </keep-alive>
     <keep-alive :include="cacheRoutes.cachedRoutes">
-      <component :is="Component" :key="getRouteViewKey(route)" />
+      <component v-if="!activeView" :is="Component" :key="getRouteViewKey(route)" />
     </keep-alive>
   </router-view>
   <!--  </div>-->
 </template>
 
 <script lang="ts">
-  import useAppConfigStore from '@/store/modules/app-config'
-  import useCachedRouteStore from '@/store/modules/cached-routes'
   import { defineComponent } from 'vue'
   import { getRouteViewKey } from '@/router/view-key'
+  import useCachedRouteStore from '@/store/modules/cached-routes'
+  import { useRouteViewState } from './route-view-state'
 
   export default defineComponent({
     name: 'Main',
     setup() {
-      const appStore = useAppConfigStore()
-      const cacheRoutes = useCachedRouteStore()
+      const viewState = useRouteViewState()
       return {
-        appStore,
-        cacheRoutes,
+        activeView: viewState?.activeView,
+        retainedNames: viewState?.retainedNames,
+        cacheRoutes: useCachedRouteStore(),
         getRouteViewKey,
       }
     },

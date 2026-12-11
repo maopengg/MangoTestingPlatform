@@ -336,7 +336,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     enumRequest = 0,
     selectionVersion = 0
   let confirmation: ReturnType<typeof Modal.confirm> | null = null
-  const scope = useProductDatasourceScope(() => [productId.value], reset, resume)
+  const scope = useProductDatasourceScope(() => [productId.value], reset, resume, () => reset(false))
   const supportsDatasourceTables = computed(() => {
     const datasource = selectedDatasource.value
     if (datasource?.db_type == null) return false
@@ -356,14 +356,16 @@ import { reportLoadError } from '@/utils/request/load-error'
     confirmation?.close()
     confirmation = null
   }
-  function reset() {
+  function reset(clear = true) {
     ++listRequest
     ++bindingRequest
     ++enumRequest
     ++selectionVersion
-    rows.value = []
-    selectedId.value = null
-    bindings.value = []
+    if (clear) {
+      rows.value = []
+      selectedId.value = null
+      bindings.value = []
+    }
     listLoading.value = false
     bindingsLoading.value = false
     optionsLoading.value = false
@@ -543,7 +545,7 @@ import { reportLoadError } from '@/utils/request/load-error'
       '解绑数据库',
       `确认解除「${selectedDatasource.value?.name}」在「${getEnvironmentName(
         record
-      )}」与「${sourceLabel(bindingDataSource(record))}」的绑定关系？`,
+      )}」与「${sourceLabel(bindingDataSource(record))}」的绑定关系？已清理或无需清理的关联执行明细也会删除。`,
       bindingUpdating,
       () => deleteDataFactoryDatasourceBinding(id),
       loadDatasourceBindings

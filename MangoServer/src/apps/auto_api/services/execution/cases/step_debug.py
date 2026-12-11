@@ -7,6 +7,8 @@ from uuid import uuid4
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from mangotools.enums import StatusEnum
+from src.apps.auto_api.enums.case import ApiCaseReleaseStatusEnum
+from src.apps.auto_api.enums.execution_trace import ApiCaseTraceStatus
 
 from src.apps.auto_api.exceptions import (
     API_CASE_STEP_NOT_FOUND,
@@ -15,8 +17,9 @@ from src.apps.auto_api.exceptions import (
     AutoApiError,
     API_PARAMETERIZED_STEP_DEBUG_UNSUPPORTED,
 )
-from src.apps.auto_api.models import ApiCaseDetailed, ApiCaseDetailedParameter
+from src.apps.auto_api.models import ApiCaseDetailed
 from src.apps.auto_api.schemas.execution import ApiStepExecutionContext
+from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
 from src.apps.test_center.services.results.execution_result import ExecutionResultService
 
 
@@ -49,7 +52,7 @@ class ApiCaseStepDebugState:
             context_id=self.context_id,
             snapshot_id=self.snapshot_id,
             parent_snapshot_id=self.parent_snapshot_id,
-            case_id=self.step.case_id,
+            case_id=self.step.release.api_case_id,
             case_detailed_id=self.step.id,
             case_sort=self.step.case_sort,
             test_env=test_env,
@@ -75,15 +78,15 @@ class ApiCaseStepDebugContextService:
     ) -> ApiCaseStepDebugState:
         steps = list(
             ApiCaseDetailed.objects
-            .select_related('case', 'api_info')
-            .filter(case_id=case_id)
+            .select_related('release__api_case', 'api_info')
+            .filter(release__api_case_id=case_id, release__status=ApiCaseReleaseStatusEnum.DRAFT.value)
             .order_by('case_sort', 'id')
         )
         step_index = next((index for index, step in enumerate(steps) if step.id == case_detailed_id), None)
         if step_index is None:
             raise AutoApiError(API_CASE_STEP_NOT_FOUND)
         step = steps[step_index]
-        if step.case.parametrize and isinstance(step.case.parametrize, list):
+        if step.release.parametrize and isinstance(step.release.parametrize, list):
             raise AutoApiError(API_PARAMETERIZED_STEP_DEBUG_UNSUPPORTED)
 
         normalized_context_id = cls.normalize_context_id(context_id)
@@ -120,7 +123,7 @@ class ApiCaseStepDebugContextService:
         previous_step = previous_steps[-1]
         previous_snapshot = snapshots[-1]
         cache_data = copy.deepcopy(previous_snapshot.cache_data)
-        crosses_products = any(item.api_info.project_product_id != step.case.project_product_id
+        crosses_products = any(item.api_info.project_product_id != step.release.api_case.project_product_id
                                for item in [*previous_steps, step])
         if crosses_products and previous_snapshot.product_cache_keys is not None:
             for key in previous_snapshot.product_cache_keys:
@@ -166,6 +169,16 @@ class ApiCaseStepDebugContextService:
         return snapshots
 
     @classmethod
+    def latest_step_debug_result(cls, step: ApiCaseDetailed, *, test_env: int, user_id: int | None) -> dict:
+        trace = ApiCaseVersionSelector.latest_step_debug_trace(step, test_env=test_env, user_id=user_id)
+        if trace is None or trace.status != ApiCaseTraceStatus.SUCCESS:
+            return {}
+        return ExecutionResultService.api_case_step_debug_result(
+            step_id=step.id, release_id=step.release_id, test_env=test_env,
+            user_id=user_id, trace_id=trace.trace_id,
+        )
+
+    @classmethod
     def step_snapshot(
             cls,
             step: ApiCaseDetailed,
@@ -174,28 +187,20 @@ class ApiCaseStepDebugContextService:
             test_env: int,
             user_id: int | None,
     ) -> ApiCaseStepSnapshot:
-        parameters = list(
-            ApiCaseDetailedParameter.objects
-            .filter(case_detailed_id=step.id)
-            .order_by('update_time', 'id')
-        )
-        if not parameters or step.status != StatusEnum.SUCCESS.value:
+        parameter_ids = set(step.parameters.values_list('id', flat=True))
+        result = cls.latest_step_debug_result(step, test_env=test_env, user_id=user_id)
+        results = {item.get('parameter_id'): item for item in result.get('steps') or []}
+        if not parameter_ids or results.keys() != parameter_ids:
             raise AutoApiError(API_CACHE_STEP_NOT_FOUND)
 
         expected_snapshot_id = None
         expected_parent_snapshot_id = None
         latest_result = None
         latest_context = None
-        for parameter in parameters:
-            result_data = ExecutionResultService.latest_api_case_parameter_result(
-                case_id=step.case_id,
-                parameter_id=parameter.id,
-                test_env=test_env,
-            )
+        for result_data in results.values():
             execution_context = result_data.get('execution_context')
             if (
-                    parameter.status != StatusEnum.SUCCESS.value
-                    or result_data.get('status') != StatusEnum.SUCCESS.value
+                    result_data.get('status') != StatusEnum.SUCCESS.value
                     or not isinstance(execution_context, dict)
             ):
                 raise AutoApiError(API_CACHE_STEP_NOT_FOUND)
@@ -242,17 +247,8 @@ class ApiCaseStepDebugContextService:
             test_env: int,
             user_id: int | None,
     ) -> str | None:
-        parameters = (
-            ApiCaseDetailedParameter.objects
-            .filter(case_detailed_id=step.id, status=StatusEnum.SUCCESS.value)
-            .order_by('-update_time', '-id')
-        )
-        for parameter in parameters:
-            result_data = ExecutionResultService.latest_api_case_parameter_result(
-                case_id=step.case_id,
-                parameter_id=parameter.id,
-                test_env=test_env,
-            )
+        result = cls.latest_step_debug_result(step, test_env=test_env, user_id=user_id)
+        for result_data in reversed(result.get('steps') or []):
             execution_context = result_data.get('execution_context')
             if not isinstance(execution_context, dict):
                 continue

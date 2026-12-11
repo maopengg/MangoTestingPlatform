@@ -10,7 +10,7 @@ from src.apps.auto_api.exceptions import (
     MODULE_COVERAGE_CASE_MODULE_MISMATCH, MODULE_COVERAGE_CASE_REVISION_MISMATCH,
     MODULE_COVERAGE_CASE_TARGET_MISMATCH,
 )
-from src.apps.auto_api.models import ApiCase, ApiCaseRevision, ModuleCoverageModuleInterface
+from src.apps.auto_api.models import ApiCase, ApiCaseRelease, ModuleCoverageModuleInterface
 from src.apps.auto_api.schemas.module_coverage import ModuleCoverageCasePayload
 from src.apps.auto_api.selectors.coverage_binding import CoverageBindingSelector
 
@@ -29,7 +29,7 @@ class ModuleCoverageCaseBindingService:
         if api_case.project_product_id != product_id:
             raise AutoApiError(MODULE_COVERAGE_CASE_PRODUCT_MISMATCH, value=(case_id, product_id))
         if revision_id:
-            revision = revision or ApiCaseRevision.objects.filter(id=revision_id, api_case_id=case_id).first()
+            revision = revision or ApiCaseRelease.objects.filter(id=revision_id, api_case_id=case_id).first()
             if revision is None or revision.api_case_id != case_id or revision.id != revision_id:
                 raise AutoApiError(MODULE_COVERAGE_CASE_REVISION_MISMATCH, value=(case_id, revision_id))
         if api_case.module_id == module_id:
@@ -45,7 +45,7 @@ class ModuleCoverageCaseBindingService:
         historical = bool(previous is not None and previous.removed_at is None
                 and previous.project_product_id == product_id and previous.module_id == module_id
                 and previous.api_case_id == case_id
-                and previous.api_case_revision_id in (None, revision_id))
+                and previous.api_case_release_id in (None, revision_id))
         if not (interface is not None and interface.project_product_id == product_id
                 and interface.module_id == module_id and interface.api_info_id
                 and interface.lifecycle_status == ModuleCoverageInterfaceStatus.ACTIVE
@@ -75,35 +75,23 @@ class ModuleCoverageCaseBindingService:
             reject('Case模块没有该接口的有效Owner/Consumer关系')
         if not historical:
             cls.validate_consumer_evidence(coverage_payload, interface, reject)
-        payload = revision.payload if revision is not None and isinstance(revision.payload, dict) else {}
-        steps = payload.get('api_case_detailed')
-        targets = [step for step in steps if isinstance(step, dict)
-                   and step.get('api_info_id') == api_info.id] if isinstance(steps, list) else []
+        targets = list(revision.steps.filter(api_info_id=api_info.id).select_related('api_info_release'))
         if not targets:
             raise AutoApiError(MODULE_COVERAGE_CASE_TARGET_MISMATCH,
                               value=(case_id, revision_id, api_info.id))
         if not historical:
             # 覆盖绑定到 Case 修订，多次调用可共同覆盖，但不能跳过其中任何调用的身份核验。
             for target in targets:
-                frozen = target.get('api_info_snapshot')
-                frozen = frozen if isinstance(frozen, dict) else {}
-                frozen_payload = frozen.get('payload')
-                config = frozen_payload.get('api_info') if isinstance(frozen_payload, dict) else None
-                if not (isinstance(config, dict) and frozen.get('id') == api_info.id
-                        and frozen.get('project_product_id') == product_id
-                        and target.get('api_info_revision_id')
-                        and frozen.get('revision_id') == target.get('api_info_revision_id')):
-                    reject('目标接口调用的冻结快照与 Case 的接口身份或修订引用不一致')
+                frozen = target.api_info_release
+                if frozen is None or frozen.api_info_id != api_info.id:
+                    reject('目标接口与 Case 版本固定的接口修订不一致')
         return api_case, revision
 
     @staticmethod
     def validate_target(case_id, revision, interface):
         api_info_id = getattr(interface, 'api_info_id', None)
         if revision is not None:
-            payload = revision.payload if isinstance(revision.payload, dict) else {}
-            steps = payload.get('api_case_detailed')
-            matched = bool(api_info_id and isinstance(steps, list) and any(
-                isinstance(step, dict) and step.get('api_info_id') == api_info_id for step in steps))
+            matched = bool(api_info_id and revision.steps.filter(api_info_id=api_info_id).exists())
         else:
             matched = bool(api_info_id and CoverageBindingSelector.case_uses_api_info(case_id, api_info_id))
         if not matched:

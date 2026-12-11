@@ -37,7 +37,7 @@ from src.apps.auto_api.exceptions import (
     QUALITY_COVERAGE_API_INFO_INVALID,
     QUALITY_COVERAGE_API_INFO_UPLOAD_INVALID,
 )
-from src.apps.auto_api.models import ApiCase, ApiCaseRevision, ApiInfo
+from src.apps.auto_api.models import ApiCase, ApiCaseRelease, ApiInfo
 from src.apps.auto_api.models import (
     ModuleCoverageCase,
     ModuleCoverageCaseSnapshot,
@@ -56,17 +56,16 @@ from src.apps.test_center.models import ProjectProduct
 class ModuleCoverageScanMixin:
     @staticmethod
     def resolve_uploaded_interface_definition(scan, payload):
-        api_info = ApiInfo.objects.select_related("http_config").filter(
+        definition = ApiInfo.objects.filter(
             id=payload["api_info_id"], project_product_id=scan.project_product_id,
-        ).first()
-        if api_info is None:
+        ).values("method", "url", "protocol_type").first()
+        if definition is None:
             raise AutoApiError(QUALITY_COVERAGE_INVALID,
                                value=("ApiInfo 不存在或不在扫描产品范围内",))
-        config = getattr(api_info, "http_config", None)
-        method = MethodEnum.obj().get(config.method) if config else None
-        if not method or api_info.protocol_type != ApiProtocolTypeEnum.HTTP.value:
+        method = MethodEnum.obj().get(definition["method"])
+        if not method or definition["protocol_type"] != ApiProtocolTypeEnum.HTTP.value:
             raise AutoApiError(QUALITY_COVERAGE_INVALID, value=("覆盖扫描只接受已配置请求方法的 HTTP ApiInfo",))
-        return {**payload, "method": method, "url": config.url}
+        return {**payload, "method": method, "url": definition["url"]}
 
     @staticmethod
     def get_or_create_module_interface(
@@ -317,12 +316,12 @@ class ModuleCoverageScanMixin:
     @classmethod
     def validate_api_case(
             cls, scan: ModuleCoverageScan, module_id: int, api_case_id: int | None,
-            api_case_revision_id: int | None, *, interface_snapshot=None, coverage_case=None,
+            api_case_release_id: int | None, *, interface_snapshot=None, coverage_case=None,
             coverage_payload=None,
-    ) -> tuple[ApiCase | None, ApiCaseRevision | None]:
+    ) -> tuple[ApiCase | None, ApiCaseRelease | None]:
         from src.apps.auto_api.services.coverage.parts.binding import ModuleCoverageCaseBindingService
         return ModuleCoverageCaseBindingService.validate(scan.project_product_id, module_id,
-            api_case_id, api_case_revision_id, interface=interface_snapshot, previous=coverage_case,
+            api_case_id, api_case_release_id, interface=interface_snapshot, previous=coverage_case,
             coverage_payload=coverage_payload)
 
     @classmethod
@@ -476,7 +475,7 @@ class ModuleCoverageScanMixin:
 
         new_snapshot = scan.interface_snapshots.select_related("module_interface").get()
         relation = ModuleCoverageModuleInterface.objects.select_related(
-            "current_snapshot", "api_info", "api_info__http_config",
+            "current_snapshot", "api_info", "api_info",
         ).get(id=new_snapshot.module_interface_id)
         return {
             **preview,
@@ -701,8 +700,8 @@ class ModuleCoverageScanMixin:
                 project_product_id=scan.project_product_id, module_id=module_id,
                 repository_key=scan.repository_key, branch=scan.branch, source_key_hash=source_key_hash,
             ).first()
-            api_case, api_case_revision = cls.validate_api_case(
-                scan, module_id, raw.get("api_case_id"), raw.get("api_case_revision_id"),
+            api_case, api_case_release = cls.validate_api_case(
+                scan, module_id, raw.get("api_case_id"), raw.get("api_case_release_id"),
                 interface_snapshot=interface_snapshot, coverage_case=coverage_case,
                 coverage_payload=payload,
             )
@@ -717,7 +716,7 @@ class ModuleCoverageScanMixin:
             submitted_hash = cls.canonical_hash({
                 "content_hash": content_hash,
                 "api_case_id": api_case.id if api_case else None,
-                "api_case_revision_id": api_case_revision.id if api_case_revision else None,
+                "api_case_release_id": api_case_release.id if api_case_release else None,
             })
             created = coverage_case is None
             if coverage_case is None:
@@ -767,7 +766,7 @@ class ModuleCoverageScanMixin:
                 submitted_hash=submitted_hash,
                 payload=payload,
                 api_case=api_case,
-                api_case_revision=api_case_revision,
+                api_case_release=api_case_release,
                 sync_action=action,
             )
             result[action] += 1
@@ -863,7 +862,7 @@ class ModuleCoverageScanMixin:
         invalid_case_snapshot_count = 0
         for snapshot in scan.case_snapshots.select_related(
                 "coverage_case__module_interface", "interface_snapshot__module_interface",
-                "api_case", "api_case_revision", "interface_snapshot__api_info",
+                "api_case", "api_case_release", "interface_snapshot__api_info",
         ):
             interface_snapshot = snapshot.interface_snapshot
             if ((interface_snapshot is not None and cls.interface_analysis_blocked(interface_snapshot))
@@ -874,9 +873,9 @@ class ModuleCoverageScanMixin:
                 from src.apps.auto_api.services.coverage.parts.binding import ModuleCoverageCaseBindingService
                 try:
                     ModuleCoverageCaseBindingService.validate(scan.project_product_id,
-                        snapshot.coverage_case.module_id, snapshot.api_case_id, snapshot.api_case_revision_id,
+                        snapshot.coverage_case.module_id, snapshot.api_case_id, snapshot.api_case_release_id,
                         interface=interface_snapshot, previous=snapshot.coverage_case,
-                        api_case=snapshot.api_case, revision=snapshot.api_case_revision,
+                        api_case=snapshot.api_case, revision=snapshot.api_case_release,
                         coverage_payload=payload)
                 except AutoApiError as error:
                     blocking_errors.append(error.msg)

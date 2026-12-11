@@ -8,7 +8,7 @@ from src.apps.auto_api.exceptions import AutoApiError
 from src.apps.auto_api.models import ApiInfo, ApiInfoHttpConfig
 from src.apps.auto_api.services.api_info.mutation import ApiInfoMutationService
 from src.apps.auto_api.services.api_info.runtime import ApiInfoRuntimeService
-from src.apps.auto_api.services.api_info.version import ApiInfoRevisionService
+from src.apps.auto_api.services.api_info.version import ApiInfoVersionService
 from src.apps.test_center.models import ProductModule, Project, ProjectProduct
 
 
@@ -144,7 +144,7 @@ class ApiInfoPartialUpdateTests(TestCase):
             record_config=False,
         )
 
-        revision = ApiInfoRevisionService.record_current(self.api_info.id)
+        revision = ApiInfoVersionService.record_current(self.api_info.id)
         revision_config = revision.payload['api_info']
 
         self.assertEqual(revision_config['params'], params)

@@ -8,8 +8,8 @@ from django.test import SimpleTestCase, TestCase, TransactionTestCase
 from django.utils import timezone
 from mangotools.enums import TaskEnum
 
-from src.apps.auto_api.services.api_case.version import ApiCaseRevisionService
-from src.apps.auto_api.services.api_case.snapshot import ApiCaseExecutionSelection
+from src.apps.auto_api.services.api_case.version import ApiCaseVersionService
+from src.apps.auto_api.schemas.case_version import ApiCaseVersionSelection
 from src.apps.auto_pytest.models import PytestCase, PytestProduct
 from src.apps.auto_ui.services.execution.cases.case_flow import UiCaseFlow
 from src.apps.task_center.api.serializers.tasks import TasksSerializers
@@ -42,12 +42,10 @@ from src.processes.scheduler.system_jobs import SchedulerSystemJobService
 class ApiTaskClaimServiceTests(TestCase):
     def setUp(self):
         release_patcher = patch.object(
-            ApiCaseRevisionService,
+            ApiCaseVersionService,
             'resolve_current_published',
             side_effect=lambda case_id: SimpleNamespace(
-                case_revision_id=case_id * 10,
-                case_release_id=case_id * 100,
-                checksum=f'checksum-{case_id}',
+                case_id=case_id, release_id=case_id * 100, version_no=1, execution_source='published',
             ),
         )
         release_patcher.start()
@@ -219,42 +217,15 @@ class ApiTaskClaimServiceTests(TestCase):
 
         self.assertEqual(candidate_ids, [self.suite_one.id])
 
-    @patch.object(ApiConcurrencyService, 'platform_limit', return_value=3)
-    def test_claim_uses_revision_already_pinned_on_report_detail(self, _mock_limit):
-        detail = self.details[0]
-        with connection.constraint_checks_disabled():
-            TestSuiteDetails.objects.filter(id=detail.id).update(
-                api_case_revision_id=777,
-                api_case_release_id=None,
-                config_checksum='editing-checksum',
-            )
-            try:
-                with patch.object(
-                        ApiCaseRevisionService,
-                        'resolve_revision',
-                        return_value=ApiCaseExecutionSelection(
-                            case_id=detail.case_id,
-                            case_revision_id=777,
-                            case_revision_no=3,
-                            case_release_id=555,
-                            version_label='V3',
-                            checksum='editing-checksum',
-                        ),
-                ) as resolve_revision:
-                    claimed = ApiTaskClaimService.claim()
-
-                resolve_revision.assert_called_once_with(
-                    detail.case_id,
-                    777,
-                    release_id=None,
-                )
-                self.assertEqual(claimed.case_revision_id, 777)
-                self.assertIsNone(claimed.case_release_id)
-            finally:
-                TestSuiteDetails.objects.filter(id=detail.id).update(
-                    api_case_revision_id=None,
-                    config_checksum=None,
-                )
+    def test_claim_uses_version_already_pinned_on_report_detail(self):
+        detail = SimpleNamespace(case_id=1, api_case_release_id=777)
+        selected = ApiCaseVersionSelection(case_id=1, release_id=777, execution_source='editing')
+        with patch.object(ApiCaseVersionService, 'resolve_release', return_value=selected) as resolve, \
+                patch.object(ApiCaseVersionService, 'resolve_current_published') as current:
+            result = ApiTaskClaimService.resolve_detail_selection(detail, SimpleNamespace(tasks_id=None))
+        resolve.assert_called_once_with(1, 777)
+        current.assert_not_called()
+        self.assertEqual(result.release_id, 777)
 
 
 class ScheduledTaskEnvironmentTests(SimpleTestCase):
@@ -894,7 +865,7 @@ class ReportConcurrencySnapshotTests(TestCase):
 class ApiTaskConcurrentClaimTests(TransactionTestCase):
     def setUp(self):
         release_patcher = patch.object(
-            ApiCaseRevisionService,
+            ApiCaseVersionService,
             'resolve_current_published',
             side_effect=lambda case_id: SimpleNamespace(
                 case_revision_id=case_id * 10,

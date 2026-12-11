@@ -116,8 +116,10 @@ class ApiCallbackService:
         if ids and ApiMockConfig.objects.filter(id__in=ids, project_product_id=product_id).count() != len(ids):
             raise AutoApiError(API_CALLBACK_CONFIG_INVALID, value=('Mock必须属于当前产品',))
         if case_id:
+            from src.apps.auto_api.enums.case import ApiCaseReleaseStatusEnum
             from src.apps.auto_api.models import ApiCaseDetailed
-            ApiCallbackService.validate_execution(normalized, ApiCaseDetailed.objects.filter(case_id=case_id))
+            ApiCallbackService.validate_execution(normalized, ApiCaseDetailed.objects.filter(
+                release__api_case_id=case_id, release__status=ApiCaseReleaseStatusEnum.DRAFT.value))
         return normalized
 
     @staticmethod

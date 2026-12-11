@@ -47,7 +47,7 @@ export interface ScenarioForm {
   load_type: LoadType
 }
 
-export type SourceCaseRelease = Pick<PerfSourceCaseRelease, 'release_id' | 'case_id' | 'name' | 'label' | 'disabled' | 'compatible' | 'incompatible_reasons' | 'version_label' | 'revision_no' | 'module_full_path' | 'steps'>
+export type SourceCaseRelease = Pick<PerfSourceCaseRelease, 'release_id' | 'case_id' | 'name' | 'label' | 'disabled' | 'compatible' | 'incompatible_reasons' | 'version_label' | 'version_no' | 'module_full_path' | 'steps'>
 
 export interface ScenarioConfigurationRecord {
   id: number

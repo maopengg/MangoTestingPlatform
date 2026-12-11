@@ -3,7 +3,6 @@ from rest_framework import serializers
 
 class ApiInfoExecutionTargetQuery(serializers.Serializer):
     id = serializers.IntegerField(min_value=1)
-    revision_id = serializers.IntegerField(min_value=1, required=False)
     release_id = serializers.IntegerField(min_value=1, required=False)
 
 

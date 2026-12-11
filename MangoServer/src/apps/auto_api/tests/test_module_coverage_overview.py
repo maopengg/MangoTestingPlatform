@@ -50,7 +50,7 @@ def case(identity, interface_id, module_id, **kwargs):
     return SimpleNamespace(id=identity, module_id=module_id, project_product_id=1,
                            repository_key="backend", branch="main", interface_source_key_hash=f"source-{interface_id}",
                            **{"status": "completed", "api_case_id": 100, "coverage_validity": "valid",
-                              "api_case_revision_id": None, "api_case_revision": None,
+                              "api_case_release_id": None, "api_case_release": None,
                               "api_case": SimpleNamespace(id=100, project_product_id=1, module_id=module_id),
                               "current_snapshot": SimpleNamespace(scan=scan(1, module_id), payload={
                                   key: [] for key in ModuleCoverageService.REQUIRED_CURRENT_CASE_PAYLOAD_KEYS}), **kwargs})
@@ -578,7 +578,9 @@ class ModuleCoverageOverviewTests(SimpleTestCase):
         item.interface_source_key_hash = target.source_key_hash
         item.module_interface_id = None
         for payload, expected in ((valid_payload(), 1), ({"test_scenario": "旧格式"}, 0)):
-            with self.subTest(payload=payload):
+            with self.subTest(payload=payload), patch(
+                    'src.apps.auto_api.selectors.coverage_binding.CoverageBindingSelector.case_uses_api_info',
+                    return_value=True):
                 item.current_snapshot = SimpleNamespace(payload=payload, interface_snapshot=None, scan=scan(1, 1))
                 result = ModuleCoverageService.overview(modules=queryset([module(1)]), interfaces=queryset([target]),
                                                         cases=queryset([item]), scans=queryset())
@@ -604,6 +606,9 @@ class ModuleCoverageOverviewTests(SimpleTestCase):
             inputs[name].filter.assert_any_call(branch="main")
 
     def test_overview_route_requires_page_permission(self):
+        from src.apps.user.services.authorization.endpoint_permission import EndpointPermissionService
+        from src.apps.user.services.authorization.endpoint_catalog import http_endpoint_id
+        from src.apps.user.enums.permission import EndpointPermissionEffectEnum as Effect
         resolved = resolve("/api/api/module-coverage/overview")
         self.assertEqual(resolved.func.actions["get"], "overview")
         view = ModuleCoverageCaseViews()
@@ -612,8 +617,10 @@ class ModuleCoverageOverviewTests(SimpleTestCase):
         request = SimpleNamespace(method="GET", path="/api/api/module-coverage/overview", data={},
                                   query_params=QueryDict(), user=SimpleNamespace(user_obj=user))
         with patch.object(PermissionMenuService, "is_effective_super_admin", return_value=False):
-            for keys, expected in (({"api.module_coverage:read"}, True), ({"index.home:read"}, False), (set(), False)):
-                with patch.object(PermissionMenuService, "permission_keys_for_user", return_value=keys):
+            endpoint = http_endpoint_id(f'{type(view).__module__}.{type(view).__name__}', view.action, 'GET')
+            for permissions, expected in (({endpoint: Effect.ALLOW}, True),
+                                          ({endpoint: Effect.DENY}, False), ({}, False)):
+                with patch.object(EndpointPermissionService, 'for_user', return_value=permissions):
                     self.assertEqual(MenuActionPermission().has_permission(request, view), expected)
 
     def test_all_overview_sources_are_project_scoped(self):

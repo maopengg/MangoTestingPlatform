@@ -424,7 +424,7 @@ import { reportLoadError } from '@/utils/request/load-error'
       current = context
     const dialog = Modal.confirm({
       title: '删除场景模板',
-      content: `确认删除 ${record.name}？`,
+      content: `确认删除 ${record.name}？已清理或无需清理的关联执行明细也将删除。其他模板和用例的引用需先手动解除。`,
       okText: '删除',
       cancelText: '取消',
       okButtonProps: { status: 'danger' },

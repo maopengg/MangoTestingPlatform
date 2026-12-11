@@ -1,9 +1,9 @@
 import uuid
 from decimal import Decimal
 
-from django.db import models
+from django.db import models, router, transaction
 
-from src.apps.auto_api.models import ApiCase, ApiCaseRelease, ApiCaseRevision
+from src.apps.auto_api.models import ApiCase, ApiCaseRelease
 from src.apps.perf.enums import (
     PerfScenarioExecutionModeEnum,
     PerfEngineEnum,
@@ -43,8 +43,6 @@ class PerfScenario(AuditModel):
                                         related_name="perf_scenarios")
     source_case_release = models.ForeignKey(ApiCaseRelease, on_delete=models.PROTECT, null=True, blank=True,
                                             related_name="perf_scenarios")
-    source_case_revision = models.ForeignKey(ApiCaseRevision, on_delete=models.PROTECT, null=True, blank=True,
-                                             related_name="perf_scenarios")
     load_type = models.CharField(max_length=24, choices=PerfLoadTypeEnum.choices(),
                                  default=PerfLoadTypeEnum.CONCURRENCY.value)
     load_profile = models.CharField(max_length=32, choices=PerfLoadProfileEnum.choices(),
@@ -108,6 +106,16 @@ class PerfScenario(AuditModel):
             ),
         ]
         indexes = [models.Index(fields=["project_product", "status", "update_time"], name="idx_perf_scenario_list")]
+
+
+    def delete(self, using=None, keep_parents=False):
+        from src.apps.perf.services.scenario.deletion import delete_scenario_history
+
+        using = using or router.db_for_write(type(self), instance=self)
+        with transaction.atomic(using=using):
+            type(self).objects.using(using).select_for_update().get(pk=self.pk)
+            delete_scenario_history(self.pk, using=using)
+            return super().delete(using=using, keep_parents=keep_parents)
 
 
 class PerfRun(AuditModel):

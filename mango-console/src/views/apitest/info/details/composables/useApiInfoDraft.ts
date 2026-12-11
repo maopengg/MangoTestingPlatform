@@ -24,23 +24,38 @@ export function useApiInfoDraft(id: () => ApiInfoId, editable: () => boolean) {
     invalidate()
     draft.value = cloneLosslessJson(record)
   }
+  function hasChanged(patch: ApiInfoPatch, key: keyof ApiInfoPatch) {
+    const previous = saved.value[key]
+    const value = patch[key]
+    if ((key === 'params' || key === 'posterior_func') && !previous && !value) return false
+    return stringifyLosslessJson(previous) !== stringifyLosslessJson(value)
+  }
   function persist(payload: ApiInfoPatch) {
     if (!editable()) return Promise.resolve(null)
     const token = generation,
       target = id()
     const patch = cloneLosslessJson(payload),
       submittedDraft = cloneLosslessJson(draft.value)
-    const keys = Object.keys(patch) as Array<keyof ApiInfoPatch>
+    const keys = (Object.keys(patch) as Array<keyof ApiInfoPatch>).filter(
+      (key) => pendingFields.has(key) || hasChanged(patch, key)
+    )
+    if (!keys.length) return Promise.resolve(null)
     keys.forEach((key) => pendingFields.set(key, (pendingFields.get(key) || 0) + 1))
     const current = () => token === generation && String(target) === String(id()) && editable()
     const request = queue
       .catch(() => undefined)
       .then(async () => {
         if (!current()) return null
-        const response = await putApiInfo({ id: target, ...patch })
+        const changedKeys = keys.filter((key) => hasChanged(patch, key))
+        if (!changedKeys.length) return null
+        const changes = Object.fromEntries(changedKeys.map((key) => [key, patch[key]]))
+        const response = await putApiInfo({ id: target, ...changes })
         if (!current()) return null
         const confirmed = response.data ? normalizeApiInfoRecord(response.data, target) : null
-        for (const key of keys) {
+        if (confirmed && Object.prototype.hasOwnProperty.call(confirmed, 'update_user')) {
+          saved.value.update_user = confirmed.update_user
+        }
+        for (const key of changedKeys) {
           const value = cloneLosslessJson(
             confirmed && Object.prototype.hasOwnProperty.call(response.data, key)
               ? confirmed[key]

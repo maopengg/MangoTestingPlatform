@@ -3,7 +3,11 @@ import { useRoute } from 'vue-router'
 import useUserStore from '@/store/modules/user'
 
 // 同一连接可能经历 A→B→A；身份、缓存停用也必须使旧响应失效。
-export function useSourceScope(reset: () => void, resume: () => void = () => {}) {
+export function useSourceScope(
+  reset: () => void,
+  resume: () => void = () => {},
+  pause: () => void = reset
+) {
   const route = useRoute()
   const user = useUserStore()
   const ownerPath = route.path
@@ -16,10 +20,11 @@ export function useSourceScope(reset: () => void, resume: () => void = () => {})
   }
   function deactivate() {
     active = false
-    invalidate()
+    ++version
+    pause()
   }
   onDeactivated(deactivate)
-  onBeforeUnmount(deactivate)
+  onBeforeUnmount(() => { active = false; invalidate() })
   onActivated(() => {
     if (!active) {
       active = true

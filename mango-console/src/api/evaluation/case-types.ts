@@ -44,7 +44,7 @@ export interface EvaluationCaseConfig {
   target: {
     type: 'api_info' | 'script'
     ref_id?: number | null
-    version_ref?: { kind: 'api_info_revision' | 'api_info_release'; id: number } | null
+    version_ref?: { kind: 'api_info_release'; id: number } | null
     parameters?: { code?: string }
   }
   mapping?: { output?: { paths?: string[] } }

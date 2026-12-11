@@ -8,6 +8,7 @@ import type {
   ApiCaseTaskCandidate,
   ApiCaseVersionListRow,
 } from '@/types/apitest/case-version'
+import type { ApiOption } from '@/api/option-response'
 
 export function buildScheduledTaskCaseItems(
   rows: ApiCaseTaskCandidate[],
@@ -17,7 +18,7 @@ export function buildScheduledTaskCaseItems(
     (plan, row) => {
       const releaseId = selectedReleaseIds[String(row.key)] ?? row.published_release_id
       const release = row.release_options.find(
-        (item) => item.release_id === releaseId && item.status === 'published'
+        (item) => item.release_id === releaseId && ['published', 'deprecated'].includes(item.status)
       )
       if (!release) {
         plan.blocked.push({
@@ -46,26 +47,21 @@ export function toApiCaseBatchRunItems(
 export function getApiCasePublicationMeta(
   status: ApiCasePublicationStatus,
   versionLabel: string | null,
-  hasUnpublishedChanges: boolean,
-  prepublishedRevisionNo?: number | null
+  prepublishedReleaseId?: number | null,
+  releaseStatusOptions: ApiOption[] = []
 ): ApiCasePublicationMeta {
-  void hasUnpublishedChanges
-  if (status === 'prepublished') {
-    const prepublishedLabel = prepublishedRevisionNo
-      ? `预发布 r${prepublishedRevisionNo}`
-      : '预发布'
-    return {
-      label: prepublishedLabel,
-      color: 'orange',
-    }
+  const labels = {
+    draft: { label: '编辑态', color: 'blue' },
+    prepublished: { label: '预发布', color: 'orange' },
+    published: { label: '已发布', color: 'green' },
   }
-  if (status === 'published') {
-    return {
-      label: versionLabel ? `已发布 ${versionLabel}` : '已发布',
-      color: 'green',
-    }
-  }
-  return { label: '未发布', color: 'gray' }
+  const versionStatus = status === 'published' || status === 'prepublished' ? status : 'draft'
+  const fallback = labels[versionStatus]
+  const label = releaseStatusOptions.find(option => option.value === versionStatus)?.label || fallback.label
+  const version = versionStatus === 'prepublished' && prepublishedReleaseId
+    ? `#${prepublishedReleaseId}`
+    : versionStatus === 'published' ? versionLabel : null
+  return { label: version ? `${label} ${version}` : label, color: fallback.color }
 }
 
 export function buildPublishedBatchItems(rows: ApiCaseVersionListRow[]): ApiCaseBatchExecutionPlan {
@@ -73,7 +69,6 @@ export function buildPublishedBatchItems(rows: ApiCaseVersionListRow[]): ApiCase
     (plan, row) => {
       if (
         row.published_release_id === null ||
-        row.published_revision_id === null ||
         !row.published_version_label
       ) {
         plan.blocked.push({
@@ -86,7 +81,6 @@ export function buildPublishedBatchItems(rows: ApiCaseVersionListRow[]): ApiCase
       plan.executable.push({
         case_id: row.id,
         case_release_id: row.published_release_id,
-        case_revision_id: row.published_revision_id,
         version_label: row.published_version_label,
       })
       return plan

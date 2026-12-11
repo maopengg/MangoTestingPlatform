@@ -8,7 +8,7 @@ from django.test import SimpleTestCase
 from src.apps.auto_api.exceptions import AutoApiError
 from src.apps.auto_api.management.commands.backfill_module_coverage_snapshot_links import Command
 from src.apps.auto_api.models import (
-    ApiCase, ApiCaseRevision, ApiInfo, ApiInfoHttpConfig,
+    ApiCase, ApiCaseRelease, ApiInfo, ApiInfoHttpConfig,
     ModuleCoverageCase, ModuleCoverageCaseSnapshot, ModuleCoverageInterfaceSnapshot,
     ModuleCoverageModuleInterface, ModuleCoverageScan,
 )
@@ -28,7 +28,6 @@ class ModuleCoverageTargetLinkTests(SimpleTestCase):
                                                 source_key=source, source_key_hash=source_hash)
         definition = valid_interface_payload()
         api_info = ApiInfo(id=1, name='订单列表搜索', project_product_id=1, module_id=2)
-        api_info.http_config = ApiInfoHttpConfig(api_info=api_info, method=1, url='/api/orders/search')
         interface = ModuleCoverageInterfaceSnapshot(
             id=7, scan=scan, module_interface=relation, project_product_id=1, module_id=2,
             repository_key='backend', branch='main', source_key=source, source_key_hash=source_hash,
@@ -36,13 +35,14 @@ class ModuleCoverageTargetLinkTests(SimpleTestCase):
             mermaid=definition['mermaid'], node_ids=definition['node_ids'], branch_ids=definition['branch_ids'],
             is_current=True, lifecycle_status='active', content_hash='baseline',
         )
+        interface.definition_method, interface.definition_url = 1, '/api/orders/search'
         relation.current_snapshot = interface
         case = ModuleCoverageCase(id=11, project_product_id=1, module_id=2, repository_key='backend',
                                   branch='main', interface_source_key=source, interface_source_key_hash=source_hash,
-                                  api_case_id=6592, api_case_revision_id=8828,
+                                  api_case_id=6592, api_case_release_id=8828,
                                   status='completed', execution_result='passed', coverage_validity='pending_review')
         case.api_case = ApiCase(id=6592, project_product_id=1, module_id=2)
-        case.api_case_revision = ApiCaseRevision(id=8828, api_case_id=6592)
+        case.api_case_release = ApiCaseRelease(id=8828, api_case_id=6592)
         snapshot = ModuleCoverageCaseSnapshot(id=13, scan=scan, coverage_case=case, payload=payload)
         case.current_snapshot = snapshot
         case.save = Mock()
@@ -68,7 +68,7 @@ class ModuleCoverageTargetLinkTests(SimpleTestCase):
         self.assertEqual(result, 1)
         update.assert_called_once_with(id=snapshot.id, interface_snapshot__isnull=True)
         update.return_value.update.assert_called_once_with(interface_snapshot=interface)
-        self.assertEqual((case.api_case_id, case.api_case_revision_id, case.execution_result), (6592, 8828, 'passed'))
+        self.assertEqual((case.api_case_id, case.api_case_release_id, case.execution_result), (6592, 8828, 'passed'))
 
     def test_missing_or_ambiguous_target_is_not_guessed(self):
         for count in (0, 2):
@@ -96,6 +96,8 @@ class ModuleCoverageTargetLinkTests(SimpleTestCase):
     def repair(self, case, snapshot, interface):
         snapshot.interface_snapshot = interface
         with patch.object(Service, 'link_pending_case_snapshots') as link, \
+                patch('src.apps.auto_api.services.coverage.parts.binding.ModuleCoverageCaseBindingService.validate',
+                      return_value=(case.api_case, case.api_case_release)), \
                 patch.object(ModuleCoverageCaseSnapshot.objects, 'select_related') as rows:
             rows.return_value.get.return_value = snapshot
             Service.repair_case_target(case)
@@ -109,7 +111,7 @@ class ModuleCoverageTargetLinkTests(SimpleTestCase):
         self.repair(case, snapshot, interface)
         self.assertEqual(case.module_interface_id, interface.module_interface_id)
         self.assertEqual(case.coverage_validity, 'valid')
-        self.assertEqual((case.api_case_id, case.api_case_revision_id, case.execution_result), (6592, 8828, 'passed'))
+        self.assertEqual((case.api_case_id, case.api_case_release_id, case.execution_result), (6592, 8828, 'passed'))
         self.assertNotIn('api_case', case.save.call_args.kwargs['update_fields'])
 
     def test_missing_target_remains_pending(self):

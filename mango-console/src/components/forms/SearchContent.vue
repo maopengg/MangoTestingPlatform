@@ -31,16 +31,18 @@
 
 <script lang="ts" setup>
   import { computed, onBeforeUnmount, ref, watch } from 'vue'
-  import { useRouter } from 'vue-router'
+  import { useRoute, useRouter } from 'vue-router'
   import usePermissionStore from '@/store/modules/permission'
   import useUserStore from '@/store/modules/user'
   import { get } from '@/api/http'
   import { reportLoadError } from '@/utils/request/load-error'
+  import { useMenuRouteTarget } from '@/layouts/route-view-state'
   import { buildSearchQueries, collectSearchMenus, searchSources, toSearchRow } from './site-search'
   import type { SearchSource, SearchRow } from './site-search'
 
   interface SearchGroup { source: SearchSource; rows: SearchRow[]; total: number; page: number; loading: boolean }
-  const router = useRouter(), permission = usePermissionStore(), user = useUserStore()
+  const route = useRoute(), router = useRouter(), permission = usePermissionStore(), user = useUserStore()
+  const menuTarget = useMenuRouteTarget()
   const visible = ref(false), keyword = ref(''), loading = ref(false), searchFailed = ref(false)
   const groups = ref<SearchGroup[]>([])
   const menus = computed(() => collectSearchMenus(permission.getPermissionSideBar))
@@ -48,8 +50,13 @@
   const menuMatches = computed(() => keyword.value.trim() ? menus.value.filter(menu => menu.context.toLowerCase().includes(keyword.value.trim().toLowerCase())).slice(0, 12) : [])
   let timer: ReturnType<typeof setTimeout> | undefined, sequence = 0
   function cancel() { if (timer) clearTimeout(timer); timer = undefined; ++sequence; loading.value = false }
-  function show() { visible.value = true }
-  function close() { cancel(); visible.value = false; keyword.value = ''; groups.value = []; searchFailed.value = false }
+  function show() {
+    if (visible.value) return
+    visible.value = true
+    if (keyword.value.trim()) void searchNow()
+  }
+  function close() { cancel(); visible.value = false; groups.value = []; searchFailed.value = false }
+  function reset() { close(); keyword.value = '' }
   async function request(source: SearchSource, text: string, page: number) {
     const response = await get<unknown>({ url: source.endpoint, data: () => buildSearchQueries(source, text, page)[0] }) as { code?: number; data?: unknown; totalSize?: unknown }
     if (response.code !== 200 || !Array.isArray(response.data)) throw new Error('搜索响应格式不正确')
@@ -84,12 +91,13 @@
     finally { group.loading = false }
   }
   async function navigate(path: string, id?: string) {
-    try { await router.push(id === undefined ? path : { path, query: { id } }); close() }
+    try { await router.push(id === undefined ? menuTarget(path) : { path, query: { id } }); close() }
     catch (error) { reportLoadError(error, '页面打开失败，请重试') }
   }
   watch(keyword, () => { cancel(); groups.value = []; searchFailed.value = false; if (visible.value && keyword.value.trim()) timer = setTimeout(() => { void searchNow() }, 500) })
   watch(availableSources, () => { cancel(); groups.value = [] })
-  watch(() => [user.userId, user.roleId, user.token, user.selected_environment], close, { flush: 'sync' })
+  watch(() => route.path, (path) => { if (path.startsWith('/redirect/')) reset() })
+  watch(() => [user.userId, user.roleId, user.token, user.selected_environment], reset, { flush: 'sync' })
   onBeforeUnmount(close)
   defineExpose({ show, close })
 </script>

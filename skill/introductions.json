@@ -32,7 +32,7 @@
   "mango-scheduled-api-report-maintainer": {
     "title": "定时任务失败用例排查与修复",
     "category": "API 报告维护",
-    "description": "仅排查和修复指定项目产品的定时 API 报告失败 Case。按页面统一原因类型归因；授权后分批修复、精确重试，并通过 MCP 回写每个报告执行项的原因和说明，不自动排除。未授权修复先给诊断方案，严格只读请求不回写。",
+    "description": "默认只读排查指定范围内的定时 API 报告并按根因分类。用户要求开始或继续修复后，连续修完可修项并在原环境验证，最后汇总测试平台 Bug、产品 Bug 和 Case 数据不满足三类未修复项。",
     "mcp_enabled": true
   },
   "mango-test-platform-asset-governance": {

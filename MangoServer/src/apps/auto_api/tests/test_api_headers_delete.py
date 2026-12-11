@@ -17,7 +17,7 @@ class ApiHeadersDeleteTestCase(SimpleTestCase):
 
     @patch('django.db.models.Model.delete')
     @patch('src.apps.auto_api.models.ApiCaseDetailedParameter.objects.filter')
-    @patch('src.apps.auto_api.models.ApiCase.objects.filter')
+    @patch('src.apps.auto_api.models.ApiCaseRelease.objects.filter')
     def test_enabled_default_header_is_blocked_without_reference_query(
             self,
             case_filter,
@@ -33,7 +33,7 @@ class ApiHeadersDeleteTestCase(SimpleTestCase):
 
     @patch('django.db.models.Model.delete')
     @patch('src.apps.auto_api.models.ApiCaseDetailedParameter.objects.filter')
-    @patch('src.apps.auto_api.models.ApiCase.objects.filter')
+    @patch('src.apps.auto_api.models.ApiCaseRelease.objects.filter')
     def test_case_reference_blocks_delete_and_skips_parameter_query(
             self,
             case_filter,
@@ -46,7 +46,7 @@ class ApiHeadersDeleteTestCase(SimpleTestCase):
             self._header().delete()
 
         case_filter.assert_called_once_with(
-            project_product_id=202,
+            api_case__project_product_id=202,
             front_headers__contains=[101],
         )
         parameter_filter.assert_not_called()
@@ -54,7 +54,7 @@ class ApiHeadersDeleteTestCase(SimpleTestCase):
 
     @patch('django.db.models.Model.delete')
     @patch('src.apps.auto_api.models.ApiCaseDetailedParameter.objects.filter')
-    @patch('src.apps.auto_api.models.ApiCase.objects.filter')
+    @patch('src.apps.auto_api.models.ApiCaseRelease.objects.filter')
     def test_parameter_reference_blocks_delete_with_product_scope(
             self,
             case_filter,
@@ -68,14 +68,14 @@ class ApiHeadersDeleteTestCase(SimpleTestCase):
             self._header().delete()
 
         parameter_filter.assert_called_once_with(
-            case_detailed__case__project_product_id=202,
+            case_detailed__release__api_case__project_product_id=202,
             headers__contains=[101],
         )
         model_delete.assert_not_called()
 
     @patch('django.db.models.Model.delete')
     @patch('src.apps.auto_api.models.ApiCaseDetailedParameter.objects.filter')
-    @patch('src.apps.auto_api.models.ApiCase.objects.filter')
+    @patch('src.apps.auto_api.models.ApiCaseRelease.objects.filter')
     def test_unused_header_can_be_deleted(
             self,
             case_filter,
@@ -94,7 +94,7 @@ class ApiHeadersDeleteTestCase(SimpleTestCase):
 class ApiHeaderBatchDeleteServiceTestCase(SimpleTestCase):
 
     @patch('src.apps.auto_api.services.configuration.api_header.ApiCaseDetailedParameter.objects.filter')
-    @patch('src.apps.auto_api.services.configuration.api_header.ApiCase.objects.filter')
+    @patch('src.apps.auto_api.services.configuration.api_header.ApiCaseRelease.objects.filter')
     def test_multiple_products_are_rejected_before_usage_query(
             self,
             case_filter,
@@ -112,7 +112,7 @@ class ApiHeaderBatchDeleteServiceTestCase(SimpleTestCase):
         parameter_filter.assert_not_called()
 
     @patch('src.apps.auto_api.services.configuration.api_header.ApiCaseDetailedParameter.objects.filter')
-    @patch('src.apps.auto_api.services.configuration.api_header.ApiCase.objects.filter')
+    @patch('src.apps.auto_api.services.configuration.api_header.ApiCaseRelease.objects.filter')
     def test_case_usage_short_circuits_parameter_query(
             self,
             case_filter,
@@ -127,5 +127,5 @@ class ApiHeaderBatchDeleteServiceTestCase(SimpleTestCase):
         with self.assertRaisesMessage(AutoApiError, 'API Case或场景使用'):
             ApiHeaderDeleteService.validate_batch(headers)
 
-        case_filter.assert_called_once_with(project_product_id=10)
+        case_filter.assert_called_once_with(api_case__project_product_id=10)
         parameter_filter.assert_not_called()

@@ -4,7 +4,8 @@ from unittest.mock import Mock, patch
 from django.test import SimpleTestCase
 from sqlalchemy.exc import IntegrityError, ProgrammingError
 
-from src.apps.auto_api.exceptions import AutoApiError
+from src.apps.auto_api.exceptions import AutoApiError, API_PUBLIC_DATA_SOURCE_SQL_DATABASE_VARIABLE_EXECUTION_NOT_ALLOWED
+from src.apps.data_factory.exceptions import DataFactoryError
 from src.apps.auto_api.schemas.case_schema import validate_data_source_operation_list
 from src.apps.auto_api.services.execution.base.api_base_test_setup.public_base import PublicBase
 from src.apps.auto_api.services.execution.base.case_base import CaseBase
@@ -24,6 +25,9 @@ class FakeResult:
     def keys(self):
         return list(self._rows[0]._mapping.keys()) if self._rows else []
 
+    def close(self):
+        return
+
     def fetchmany(self, size):
         return self._rows[:size]
 
@@ -37,6 +41,12 @@ class FakeConnection:
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         return False
+
+    def execution_options(self, **_options):
+        return self
+
+    def invalidate(self):
+        return
 
     def execute(self, _statement):
         return self.result
@@ -62,6 +72,13 @@ class FakeEngine:
 
 
 class DataSourceExecutionServiceTests(SimpleTestCase):
+    def setUp(self):
+        for mock in (patch('src.apps.data_factory.services.datasource.data_source_execution.DatasourceTargetService.resolve',
+                           side_effect=lambda binding: binding.database),
+                     patch.object(DataSourceExecutionService, 'max_rows', return_value=100)):
+            mock.start()
+            self.addCleanup(mock.stop)
+
     @patch(
         'src.apps.auto_api.services.execution.base.api_base_test_setup.public_base.'
         'DataSourceExecutionService.execute'
@@ -118,7 +135,7 @@ class DataSourceExecutionServiceTests(SimpleTestCase):
                 'datasource_alias': 12,
                 'value': 'SELECT token FROM session LIMIT 1',
             },
-            write_error=(300, 'SQL全局变量仅允许执行查询语句，不允许增删改数据库数据'),
+            write_error=API_PUBLIC_DATA_SOURCE_SQL_DATABASE_VARIABLE_EXECUTION_NOT_ALLOWED,
             operation_name='SQL全局变量查询语句',
             source_context={
                 'source_type': 'api_global_variable',
@@ -294,6 +311,16 @@ class DataSourceExecutionServiceTests(SimpleTestCase):
         )
 
     @patch('src.apps.data_factory.services.datasource.data_source_execution.DataFactoryDatasource.create_engine')
+    def test_oversized_result_is_rejected_instead_of_returning_partial_rows(self, create_engine):
+        from src.apps.data_factory.exceptions import DATA_SOURCE_QUERY_RESULT_LIMIT_EXCEEDED
+        create_engine.return_value = FakeEngine(FakeResult(
+            rows=[SimpleNamespace(_mapping={'id': i}) for i in range(101)], rowcount=-1))
+        database = SimpleNamespace(db_type=DataSourceTypeEnum.MYSQL.value, password='test-only')
+        with self.assertRaises(DataFactoryError) as error:
+            DataSourceExecutionService.execute_sql(database, 'SELECT id FROM items', is_write=False)
+        self.assertEqual(error.exception.code, DATA_SOURCE_QUERY_RESULT_LIMIT_EXCEEDED.code)
+
+    @patch('src.apps.data_factory.services.datasource.data_source_execution.DataFactoryDatasource.create_engine')
     def test_sql_syntax_error_keeps_driver_reason(self, create_engine: Mock):
         create_engine.side_effect = ProgrammingError(
             'SELECT FORM users',
@@ -305,7 +332,7 @@ class DataSourceExecutionServiceTests(SimpleTestCase):
             password='secret',
         )
 
-        with self.assertRaises(AutoApiError) as error:
+        with self.assertRaises(DataFactoryError) as error:
             DataSourceExecutionService.execute_sql(
                 database,
                 'SELECT FORM users',
@@ -327,7 +354,7 @@ class DataSourceExecutionServiceTests(SimpleTestCase):
             password='secret',
         )
 
-        with self.assertRaises(AutoApiError) as error:
+        with self.assertRaises(DataFactoryError) as error:
             DataSourceExecutionService.execute_sql(
                 database,
                 'INSERT INTO users(id) VALUES (1)',
@@ -348,7 +375,7 @@ class DataSourceExecutionServiceTests(SimpleTestCase):
         resolve_binding.return_value = SimpleNamespace(
             database=SimpleNamespace(db_type=DataSourceTypeEnum.MYSQL.value),
         )
-        with self.assertRaisesMessage(AutoApiError, '包含写入行为'):
+        with self.assertRaisesMessage(DataFactoryError, '包含写入行为'):
             DataSourceExecutionRequestService.execute_operation(
                 project_product_id=1,
                 datasource_alias_id=2,
@@ -371,7 +398,7 @@ class DataSourceExecutionServiceTests(SimpleTestCase):
             audit_start: Mock,
             audit_finish: Mock,
     ):
-        rows = [SimpleNamespace(_mapping={'id': index}) for index in range(101)]
+        rows = [SimpleNamespace(_mapping={'id': index}) for index in range(100)]
         engine = FakeEngine(FakeResult(rows=rows, rowcount=-1))
         create_engine.return_value = engine
         resolve_binding.return_value = SimpleNamespace(
@@ -386,7 +413,7 @@ class DataSourceExecutionServiceTests(SimpleTestCase):
         )
         audit_start.return_value = SimpleNamespace(
             existing=False,
-            record=SimpleNamespace(id=11, is_slow=False),
+            record=SimpleNamespace(id=11, is_slow=False, duration_ms=0),
         )
 
         result = DataSourceExecutionService.execute(
@@ -403,7 +430,7 @@ class DataSourceExecutionServiceTests(SimpleTestCase):
         self.assertTrue(engine.disposed)
         self.assertEqual(result['execution_type'], 'query')
         self.assertEqual(result['row_count'], 100)
-        self.assertTrue(result['truncated'])
+        self.assertFalse(result['truncated'])
         audit_start.assert_called_once()
         audit_finish.assert_called_once()
 
@@ -420,7 +447,7 @@ class DataSourceExecutionServiceTests(SimpleTestCase):
         )
         handle = SimpleNamespace(
             existing=False,
-            record=SimpleNamespace(id=12, is_slow=False),
+            record=SimpleNamespace(id=12, is_slow=False, duration_ms=0),
         )
         with patch(
                 'src.apps.data_factory.services.datasource.data_source_execution.'

@@ -90,7 +90,7 @@
                     <span>
                       <strong>{{ stepName(record) }}</strong>
                       <a-tag v-if="record.execution_config?.is_recovery" size="small">恢复</a-tag>
-                      <small>修订 {{ displayValue(record.api_info_revision_id) }}</small>
+                      <small>修订 {{ displayValue(record.api_info_release_id) }}</small>
                     </span>
                   </div>
                 </template>
@@ -410,7 +410,7 @@
   const selectedStepDescription = computed(() =>
     selectedStep.value
       ? `接口 ${displayValue(selectedStep.value.api_info)} / 修订 ${displayValue(
-          selectedStep.value.api_info_revision_id
+          selectedStep.value.api_info_release_id
         )}`
       : '请先在执行编排中选择一个步骤'
   )

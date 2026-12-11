@@ -20,18 +20,33 @@ test('JSON reuses display and edit drawer; template keeps textarea', () => {
 test('drawer validates before changing JSON and respects read-only mode', () => {
   const code = source.slice(source.indexOf('  function saveJsonValue('), source.indexOf('  function buildBodyConfig('))
   let saves = 0, errors = 0
+  let complete
   const readonly = {value: false}, jsonValueText = {value: '{}'}, jsonEditVisible = {value: true}
-  const save = new Function('readonly', 'props', 'parseLosslessJson', 'Message', 'jsonValueText', 'jsonEditVisible', 'save', ts.transpileModule(code, {}).outputText + ';return saveJsonValue')(readonly, {}, JSON.parse, {error: () => errors++}, jsonValueText, jsonEditVisible, () => saves++)
+  const syncingFromProps = {value: false}, jsonSavePending = {value: false}
+  const save = new Function('readonly', 'props', 'parseLosslessJson', 'Message', 'jsonValueText', 'jsonEditVisible',
+    'syncingFromProps', 'jsonSavePending', 'submitSave', 'resetSaveState', ts.transpileModule(code, {}).outputText + ';return saveJsonValue')(
+    readonly, {}, JSON.parse, {error: () => errors++}, jsonValueText, jsonEditVisible, syncingFromProps, jsonSavePending,
+    (done) => { saves++; complete = done; return true }, () => {})
   save('{bad')
   assert.equal(errors, 1)
   assert.equal(jsonEditVisible.value, true)
   assert.equal(jsonValueText.value, '{}')
   save('{"taskRef":"${{task_ref}}"}')
   assert.equal(saves, 1)
+  assert.equal(jsonSavePending.value, true)
+  assert.equal(jsonEditVisible.value, true)
+  save('{"duplicate":true}')
+  assert.equal(saves, 1)
+  complete(false)
+  assert.equal(jsonSavePending.value, false)
+  assert.equal(jsonEditVisible.value, true)
+  save('{"taskRef":"${{task_ref}}"}')
+  assert.equal(saves, 2)
+  complete(true)
   assert.equal(jsonEditVisible.value, false)
   readonly.value = true
   save('{"changed":true}')
-  assert.equal(saves, 1)
+  assert.equal(saves, 2)
   assert.match(jsonValueText.value, /taskRef/)
 })
 test('display defaults preserve view-only consumers; edit is emitted from the shared toolbar', () => {

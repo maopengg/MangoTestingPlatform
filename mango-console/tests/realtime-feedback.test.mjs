@@ -33,12 +33,50 @@ test('snapshot refresh replaces an unchanged task placeholder name without repla
   const { reconcileFeedbackSnapshot } = loader()('src/utils/notifications/snapshot.ts')
   const old = fixture({ kind: 'task.progress', title: '未命名任务' })
   const start = new Map([[old.resource_key, old.event_id]])
-  const named = { ...old, title: '真实业务名称' }
+  const named = { ...old, title: '真实业务名称', task_name: '批次任务', task_type_label: 'UI用例' }
   for (const truncated of [false, true]) {
     assert.equal(reconcileFeedbackSnapshot([old], start, [named], truncated)[0].title, '真实业务名称')
+    assert.equal(reconcileFeedbackSnapshot([old], start, [named], truncated)[0].task_name, '批次任务')
     const newer = { ...old, event_id: 'new-event', title: '更新后的任务', revision: 200 }
     assert.equal(reconcileFeedbackSnapshot([newer], start, [named], truncated)[0].title, '更新后的任务')
   }
+})
+
+test('task name metadata is optional and rejects malformed values', () => {
+  const { parseFeedback } = loader()('src/utils/notifications/protocol.ts')
+  const progress = fixture({ kind: 'task.progress' })
+  assert.equal(parseFeedback(progress).task_name, undefined)
+  assert.equal(parseFeedback({ ...progress, task_name: '批次任务', task_type_label: 'UI用例' }).task_name, '批次任务')
+  assert.equal(parseFeedback({ ...progress, task_name: {}, task_type_label: 'UI用例' }), null)
+})
+
+test('background task window restores its position only for its owner and stays closed after unpinning', t => {
+  const storage = new Map()
+  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    value: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
+  })
+  t.after(() => {
+    if (previousStorage) Object.defineProperty(globalThis, 'sessionStorage', previousStorage)
+    else delete globalThis.sessionStorage
+  })
+  const { useBackgroundTaskPanel } = loader()('src/store/modules/background-task-panel.ts')
+  const restore = owner => {
+    const panel = useBackgroundTaskPanel(createPinia())
+    panel.setOwner(owner)
+    return panel
+  }
+  const original = restore('7:1')
+  original.setPinned(true)
+  original.rememberPosition({ x: 200, y: 100 })
+  assert.equal(restore('7:2').isPinned, false)
+  const refreshed = restore('7:1')
+  assert.equal(refreshed.isPinned, true)
+  assert.deepEqual(refreshed.position, { x: 200, y: 100 })
+  refreshed.setPinned(false)
+  assert.equal(restore('7:1').isPinned, false)
+  assert.deepEqual(restore('7:1').position, { x: 200, y: 100 })
 })
 
 test('unsubscribed notification still closes active task and emits business event without toast or unread', () => {
@@ -97,7 +135,7 @@ test('shared level presentation covers four Notification types and keeps idle ne
   const idle = { recent: null, tasks: [], connection: 'connected', snapshotFailed: false, hasMore: false }
   assert.equal(feedbackHeadline(idle).level, 'neutral')
   const component = readFileSync('src/components/feedback/RealtimeFeedbackStatus.vue', 'utf8')
-  assert.match(component, /<a-popover v-if="tasks.length \|\| state.recent"/)
+  assert.match(component, /<a-popover\s+v-if="tasks.length \|\| state.recent"/)
   assert.equal(feedbackHeadline({ ...idle, tasks: [fixture({ status: 'running' })] }).level, 'info')
   assert.equal(feedbackHeadline({ ...idle, snapshotFailed: true }).level, 'neutral')
   assert.equal(feedbackHeadline({ ...idle, connection: 'reconnecting' }).level, 'neutral')
@@ -138,7 +176,7 @@ test('transient feedback replaces timers safely, expires and disposes without st
   temporary.show('不再接收', 4000); assert.equal(shown.length, before)
 })
 
-test('runtime uses shared level durations and suppresses temporary feedback while a task is active', t => {
+test('runtime times ordinary feedback and stores failures without a temporary title bar timer', t => {
   setActivePinia(createPinia())
   const callbacks = [], user = { userId: 7, roleId: 1, token: 'fixture' }
   t.mock.method(globalThis, 'setTimeout', (callback, duration) => { callbacks.push({ callback, duration }); return callbacks.length })
@@ -149,6 +187,7 @@ test('runtime uses shared level durations and suppresses temporary feedback whil
     './presenter': { clearFeedbackNotifications() {}, showFeedbackNotification() {} } })
   const { receiveFeedback, feedbackContext } = load('src/utils/notifications/runtime.ts')
   const state = load('src/store/modules/realtime-feedback.ts').useRealtimeFeedback()
+  const messages = load('src/store/modules/notification-message.ts').useNotificationMessage()
   receiveFeedback({ feedback: fixture({ kind: 'notice', event_id: 'notice-1' }) }, feedbackContext())
   assert.equal(callbacks.at(-1).duration, 4000)
   callbacks.at(-1).callback(); assert.equal(state.recent, null)
@@ -156,7 +195,12 @@ test('runtime uses shared level durations and suppresses temporary feedback whil
   receiveFeedback({ feedback: fixture({ kind: 'notice', resource_key: 'notice:2', event_id: 'notice-2', level: 'error' }) }, feedbackContext())
   assert.equal(state.recent, null)
   receiveFeedback({ feedback: fixture({ event_id: 'result-1', revision: 102, status: 'failed', level: 'error' }) }, feedbackContext())
-  assert.equal(state.tasks.length, 0); assert.equal(callbacks.at(-1).duration, 8000)
+  assert.equal(state.tasks.length, 0)
+  assert.equal(state.recent, null)
+  assert.equal(callbacks.length, 1)
+  assert.equal(messages.latestUnreadFailure.eventId, 'result-1')
+  receiveFeedback({ feedback: fixture({ kind: 'notice', resource_key: 'notice:3', event_id: 'notice-3', level: 'warning' }) }, feedbackContext())
+  assert.equal(callbacks.at(-1).duration, 8000)
   user.token = 'another-session'
   load('src/utils/notifications/runtime.ts').synchronizeFeedbackIdentity()
   callbacks.at(-1).callback(); assert.equal(state.recent, null)
@@ -294,6 +338,59 @@ test('message store prevents duplicate unread increments and preserves explicit 
   assert.equal(messages.messageContentList.length, 1)
   messages.markAllMessagesRead()
   assert.equal(messages.messageUnreadCount, 0)
+})
+
+test('only unread failures are held in the title bar and acknowledgements retain message history', () => {
+  setActivePinia(createPinia())
+  const messages = loader()('src/store/modules/notification-message.ts').useNotificationMessage()
+  messages.addMessage('示例', '第一次失败', 300, { eventId: 'failure-1', level: 'error' })
+  messages.addMessage('示例', '第二次失败', 300, { eventId: 'failure-2', level: 'error' })
+  messages.addMessage('示例', '执行成功', 200, { eventId: 'success', level: 'success', read: false })
+  messages.addMessage('示例', '执行告警', 300, { eventId: 'warning', level: 'warning', read: false })
+  assert.equal(messages.latestUnreadFailure.eventId, 'failure-2')
+
+  messages.markMessageRead('failure-2')
+  messages.markMessageRead('failure-2')
+  assert.equal(messages.latestUnreadFailure.eventId, 'failure-1')
+  assert.equal(messages.messageUnreadCount, 3)
+  assert.equal(messages.messageContentList.length, 4)
+  messages.markAllMessagesRead()
+  assert.equal(messages.latestUnreadFailure, undefined)
+})
+
+test('the inbox keeps confirmed results and actionable recording outcomes, with one report per batch', () => {
+  const businessEvents = [], inboxEvents = [], toastEvents = []
+  const { createFeedbackProcessor } = loader()('src/utils/notifications/processor.ts')
+  const processor = createFeedbackProcessor({
+    event: (event, keepInInbox) => businessEvents.push([event.event_id, keepInInbox]),
+    message: event => inboxEvents.push(event.event_id),
+    toast: event => toastEvents.push(event.event_id),
+  })
+  processor.reset('current', '7')
+  const entries = [
+    ['queued', { kind: 'task.progress', status: 'pending', level: 'info' }],
+    ['task-final', { kind: 'task.result', status: 'failed', level: 'error' }],
+    ['batch-detail-1', { kind: 'legacy.result', level: 'info', subscription_key: 'executor_default' }],
+    ['batch-detail-2', { kind: 'legacy.result', level: 'warning', subscription_key: 'executor_default' }],
+    ['batch-report', { kind: 'notice', level: 'error', subscription_key: 'report_result' }],
+    ['recorded', { kind: 'notice', level: 'success', subscription_key: 'api_recording' }],
+    ['recording-skipped', { kind: 'notice', level: 'info', subscription_key: 'api_recording' }],
+    ['recording-warning', { kind: 'notice', level: 'warning', subscription_key: 'api_recording' }],
+    ['operation-error', { kind: 'notice', level: 'error', subscription_key: 'executor_default' }],
+    ['connection', { kind: 'executor.state', level: 'warning', subscription_key: 'required' }],
+    ['risk-notice', { kind: 'notice', level: 'warning', subscription_key: 'required' }],
+    ['muted-report', { kind: 'notice', level: 'error', subscription_key: 'report_result', notification_enabled: false }],
+  ]
+  for (const [id, fields] of entries) {
+    const feedback = fixture({ ...fields, event_id: id, resource_key: id })
+    assert.equal(processor.receive({ feedback }, 'current'), true)
+  }
+  assert.deepEqual(inboxEvents, ['task-final', 'batch-report', 'recorded', 'recording-warning'])
+  assert.deepEqual(toastEvents, [
+    'task-final', 'batch-report', 'recorded', 'recording-skipped', 'recording-warning', 'operation-error', 'risk-notice',
+  ])
+  assert.deepEqual(businessEvents.map(([id]) => id), entries.map(([id]) => id))
+  assert.deepEqual(businessEvents.filter(([, keep]) => keep).map(([id]) => id), inboxEvents)
 })
 
 test('task state is bounded and confirmed result removes only its own active task', () => {

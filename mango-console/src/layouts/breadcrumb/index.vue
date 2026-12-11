@@ -16,82 +16,65 @@
 </template>
 
 <script lang="ts">
-  import { defineComponent, onMounted, reactive, watch } from 'vue'
+  import { computed, defineComponent } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
+  import { transfromMenu } from '@/store/modules/help'
+  import usePermissionStore from '@/store/modules/permission'
+  import type { MenuOption } from '@/store/types'
+  import { useMenuRouteTarget } from '../route-view-state'
 
-  interface DropItem {
+  interface BreadcrumbItem {
     label: string
     key: string
     path?: string
   }
 
-  interface BreadcrumbMetaItem {
-    title: string
-    path?: string
+  function findMenuTrail(menus: MenuOption[], path: string): BreadcrumbItem[] {
+    for (const menu of menus) {
+      if (!menu.key || !menu.label) continue
+      const item = { key: menu.key, label: menu.label }
+      if (menu.key === path) {
+        return [{ ...item, path: menu.children ? undefined : menu.key }]
+      }
+      if (menu.children) {
+        const trail = findMenuTrail(menu.children, path)
+        if (trail.length) return [item, ...trail]
+      }
+    }
+    return []
   }
 
   export default defineComponent({
     name: 'Breadcrumb',
     setup() {
-      const breadcrumbs = reactive<Array<DropItem>>([])
       const route = useRoute()
       const router = useRouter()
+      const permissionStore = usePermissionStore()
+      const menuTarget = useMenuRouteTarget()
+      const menus = computed(() => transfromMenu(permissionStore.getPermissionSideBar))
 
-      function generatorBreadcrumb() {
-        breadcrumbs.length = 0
-        const matchedPath: DropItem[] = []
-        route.matched.forEach((it, index) => {
-          const label = (it.meta ? it.meta.title || '' : '') as string
-          if (!label) return
-          const isLastMatched = index === route.matched.length - 1
-          matchedPath.push({
-            label,
-            key: it.path,
-          })
-        })
-        const currentRoute = route.matched[route.matched.length - 1]
-        const extraBreadcrumb = (currentRoute?.meta?.breadcrumb || []) as BreadcrumbMetaItem[]
-        const lastItem = matchedPath.pop()
-        extraBreadcrumb.forEach((item) => {
-          if (!item.title) return
-          matchedPath.push({
-            label: item.title,
-            key: item.path || item.title,
-            path: item.path,
-          })
-        })
-        if (lastItem) {
-          matchedPath.push({
-            ...lastItem,
-            path: undefined,
-          })
+      const breadcrumbs = computed<BreadcrumbItem[]>(() => {
+        const currentMenu = findMenuTrail(menus.value, route.matched.at(-1)?.path ?? route.path)
+        if (currentMenu.length) {
+          delete currentMenu[currentMenu.length - 1].path
+          return currentMenu
         }
-        breadcrumbs.push(
-          ...matchedPath.filter((item, index, array) => {
-            return item.label && array.findIndex((it) => it.key === item.key) === index
-          })
-        )
-      }
+
+        const { breadcrumbParentPath, title } = route.meta
+        const trail = typeof breadcrumbParentPath === 'string'
+          ? findMenuTrail(menus.value, breadcrumbParentPath)
+          : []
+        if (typeof title === 'string' && title) {
+          trail.push({ key: route.path, label: title })
+        }
+        return trail
+      })
 
       function handleSelect(path: string) {
         if (!path || path === route.path) return
-        router.push(path)
+        router.push(menuTarget(path))
       }
 
-      onMounted(() => {
-        generatorBreadcrumb()
-      })
-      watch(
-        () => route.fullPath,
-        () => {
-          if (
-            route.path.startsWith('/redirect') ||
-            ['/login', '/404', '/405', '/403'].includes(route.path)
-          )
-            return
-          generatorBreadcrumb()
-        }
-      )
       return {
         breadcrumbs,
         handleSelect,

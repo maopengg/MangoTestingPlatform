@@ -152,13 +152,37 @@ class WebFeedbackTests(SimpleTestCase):
     def test_active_task_uses_business_name_not_id_and_handles_missing_names(self):
         row = {'id': 12345, 'update_time': timezone.now(), 'task_type': 'ui_case',
                'status': 'running', 'business_type': 'u_case', 'business_id': 8}
-        event = Feedback.active_task({**row, 'display_name': '  示例用例  '}, 7)
+        event = Feedback.active_task({**row, 'display_name': '  示例用例  ', 'task_name': '批次任务'}, 7)
         self.assertEqual(event.title, '示例用例')
+        self.assertEqual(event.task_name, '批次任务')
+        self.assertEqual(event.task_type_label, 'UI用例')
         self.assertNotIn('12345', event.title)
         self.assertEqual(event.task_id, '12345')
         for name in (None, '', '   ', {}, []):
             self.assertEqual(Feedback.active_task({**row, 'display_name': name}, 7).title, 'UI用例')
         self.assertNotIn('secret-value', Feedback.active_task({**row, 'display_name': 'password=secret-value'}, 7).title)
+        self.assertNotIn('secret-value', Feedback.active_task({**row, 'task_name': 'token=secret-value'}, 7).task_name)
+
+    def test_active_task_names_are_loaded_in_one_owner_scoped_report_query(self):
+        suite_id = 9007199254740993
+        rows = [
+            {'id': 1, 'suite_id': suite_id, 'display_name': '用例一'},
+            {'id': 2, 'suite_id': str(suite_id), 'display_name': '用例二'},
+            {'id': 3, 'suite_id': 12, 'display_name': '用例三'},
+            {'id': 4, 'suite_id': 25, 'display_name': '无权关联'},
+            {'id': 5, 'suite_id': True, 'display_name': '独立用例'},
+        ]
+        with patch('src.apps.task_center.selectors.web_feedback.TestCenterQuerySelector.test_suite') as suites:
+            suites.return_value.filter.return_value.values_list.return_value = [
+                (suite_id, '批次执行名称', '计划名称'),
+                (12, '  ', '定时任务名称'),
+            ]
+            result = WebFeedbackTaskSelector.with_task_names(rows, 7)
+        suites.assert_called_once_with()
+        suites.return_value.filter.assert_called_once_with(user_id=7, id__in={suite_id, 12, 25})
+        self.assertEqual([row['task_name'] for row in result],
+                         ['批次执行名称', '批次执行名称', '定时任务名称', '', ''])
+        self.assertEqual(result[0]['display_name'], '用例一')
 
     def test_active_names_use_snapshot_or_batch_business_record_without_n_plus_one(self):
         rows = [{'id': 1, 'task_type': 'ui_case', 'business_type': 'u_case', 'business_id': 10},

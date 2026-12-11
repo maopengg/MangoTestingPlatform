@@ -71,13 +71,6 @@ class TestSuiteDetails(models.Model):
     case_id = models.BigIntegerField(verbose_name="用例ID")
     case_name = models.CharField(verbose_name="key", max_length=528, null=True, blank=True)
     parametrize = models.JSONField(verbose_name="参数化", default=list, blank=True)
-    api_case_revision = models.ForeignKey(
-        to='auto_api.ApiCaseRevision',
-        to_field="id",
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-    )
     api_case_release = models.ForeignKey(
         to='auto_api.ApiCaseRelease',
         to_field="id",

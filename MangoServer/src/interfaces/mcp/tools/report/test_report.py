@@ -383,7 +383,9 @@ def register_test_report_tools(mcp):
     @mcp.tool()
     def get_test_report_detail(test_suite_id: int) -> dict:
         """查询单个测试报告头信息。"""
-        item = TestCenterQuerySelector.test_suite().filter(id=test_suite_id).first()
+        item = prepare_test_suite_queryset(
+            TestCenterQuerySelector.test_suite().filter(id=test_suite_id),
+        ).first()
         if not item:
             return fail("测试报告不存在", "TEST_REPORT_NOT_FOUND")
         return ok(_format_report(item))
@@ -480,7 +482,11 @@ def register_test_report_tools(mcp):
 
     @mcp.tool()
     def retry_test_report_case(test_suite_detail_id: int, confirm_infrastructure_retry: bool = False) -> dict:
-        """重试单个报告明细。新版临时中断由平台自动恢复；手工重试仍校验原资源安全。confirm_infrastructure_retry 仅用于历史受阻记录确认，不绕过清理校验。"""
+        """重试单个报告明细。API 用例使用重试提交时的已发布版本。
+
+        新版临时中断由平台自动恢复；手工重试仍校验原资源安全。
+        confirm_infrastructure_retry 仅用于历史受阻记录确认，不绕过清理校验。
+        """
         item = TestCenterQuerySelector.test_suite_details().filter(id=test_suite_detail_id).first()
         if not item:
             return fail("测试报告详情不存在", "TEST_REPORT_DETAIL_NOT_FOUND")
@@ -502,6 +508,7 @@ def register_test_report_tools(mcp):
 
         未传确认信息时返回本次重试的影响范围和确认 token；确认后使用相同的
         test_env 和 api_concurrency_limit 再次调用。两项不传时保留报告当前值。
+        API 用例使用确认提交时的已发布版本。
         注意：用户没有明确要求重试整份报告时，不允许调用本工具；
         应优先引导使用 retry_test_report_case 对单个失败 case 进行重试。
         新版执行由恢复策略自动处理；历史受阻记录须核查后传 confirm_infrastructure_retry=true，不绕过资源校验。

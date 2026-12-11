@@ -466,9 +466,9 @@ def register_template_tools(mcp):
             "execution_count": execution_count,
             "recent_executions": recent_executions,
             "can_delete": deletion_impact['can_delete'],
-            "will_delete": "DataFactoryTemplate 场景模板记录",
+            "will_delete": "DataFactoryTemplate 场景模板及已清理或无需清理的关联执行明细",
             "delete_blockers": deletion_impact['delete_blockers'],
-            "risk": "删除后无法再通过该模板创建测试数据；历史执行记录会保留，但 template 关联可能置空或无法继续按模板复用。",
+            "risk": "删除场景模板后无法继续造数。关联执行明细会删除，存在待清理数据时会阻止删除。",
             "safer_alternative": "优先使用 set_data_factory_template_status(status=0) 停用场景模板。",
         }
         impact.update(deletion_impact)

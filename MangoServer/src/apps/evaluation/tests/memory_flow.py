@@ -22,11 +22,11 @@ def main():
     from src.apps.evaluation.services.execution.execution import EvaluationCaseExecutionService
     from src.apps.evaluation.exceptions import EvaluationError
     from src.apps.system.services.configuration.system_config import SystemConfigService
-    from src.apps.auto_api.models import ApiInfo, ApiInfoRevision, ApiInfoRelease
+    from src.apps.auto_api.models import ApiInfo, ApiInfoRelease, ApiInfoHttpConfig
     SystemConfigService._environment_display_names_cache = (float("inf"), {})
     assert connection.vendor == "sqlite" and connection.settings_dict["NAME"] == ":memory:"
     with connection.schema_editor() as editor:
-        for model in (User, ProjectProduct, ProductModule, TestSuite, TestSuiteDetails, ApiInfo, ApiInfoRevision, ApiInfoRelease, EvaluationDataset, EvaluationDatasetVersion, EvaluationDatasetItem, EvaluationCase, EvaluationCaseExecution, EvaluationItemResult, EvaluationGradeResult):
+        for model in (User, ProjectProduct, ProductModule, TestSuite, TestSuiteDetails, ApiInfo, ApiInfoRelease, ApiInfoHttpConfig, EvaluationDataset, EvaluationDatasetVersion, EvaluationDatasetItem, EvaluationCase, EvaluationCaseExecution, EvaluationItemResult, EvaluationGradeResult):
             editor.create_model(model)
     def seed(model, pk):
         values = {"id": pk}
@@ -63,10 +63,11 @@ def main():
         case = EvaluationCaseService.save(values={"name": "smoke Case", "project_product": product, "dataset_version": version, "status": "enabled", "config": config})
         from src.apps.evaluation.selectors.target import interface_choices
         published_api, unpublished_api, unsupported_api = [seed(ApiInfo, pk) for pk in (1, 2, 3)]
-        ApiInfo.objects.filter(pk=3).update(protocol_type="grpc")
-        revision = seed(ApiInfoRevision, 1)
-        release = seed(ApiInfoRelease, 1)
-        ApiInfoRelease.objects.filter(pk=release.pk).update(is_current=True, status="published", revision=revision)
+        for interface in (published_api, unpublished_api, unsupported_api):
+            ApiInfoRelease.objects.create(api_info=interface, url='/example', status='draft',
+                protocol_type='grpc' if interface.id == unsupported_api.id else 'http')
+        release = ApiInfoRelease.objects.create(api_info=published_api, url='/example',
+            status='published', version_no=1)
         choices = interface_choices(case.id, user, module_id=module.id)
         assert [row["id"] for row in choices["items"]] == [published_api.id, unpublished_api.id]
         assert [row["published"] for row in choices["items"]] == [True, False]

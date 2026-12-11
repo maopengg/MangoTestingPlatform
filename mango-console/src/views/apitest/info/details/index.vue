@@ -6,11 +6,11 @@
           <div class="mango-detail-title">{{ apiDetailTitle }}</div>
           <div class="mango-detail-subtitle"> 维护请求配置、后置处理、断言和最近一次响应结果 </div>
         </div>
-        <a-space class="mango-detail-actions" wrap>
+        <a-space class="mango-detail-actions" data-onboarding="api-service-actions" wrap>
           <a-button
             size="small"
             status="success"
-            :loading="caseRunning"
+            :loading="workbenchBusy"
             :disabled="!recordReady || configurationLoading"
             @click="onRunCase"
             data-testid="qa-views-apitest-info-details-button-执行"
@@ -65,7 +65,7 @@
               loadFailed ? '版本配置暂不可用' : '正在加载版本配置'
             }}</div>
           </MangoPanelSpin>
-          <aside class="api-detail-nav">
+          <aside class="api-detail-nav" data-onboarding="api-service-config">
             <div class="api-detail-nav-head">
               <div class="api-detail-nav-title">配置项</div>
               <div class="api-detail-nav-subtitle">按执行链路维护接口配置</div>
@@ -115,7 +115,7 @@
                 <a-button
                   class="api-request-save"
                   type="primary"
-                  :loading="requestMetaSaving"
+                  :loading="workbenchBusy"
                   :disabled="editingLocked"
                   @click="saveRequestMeta"
                   data-testid="qa-views-apitest-info-details-button-保存"
@@ -146,11 +146,11 @@
                   </div>
                   <div class="api-detail-panel-subtitle">{{ currentNavItem.description }}</div>
                 </div>
-                <a-spin v-if="pendingFields.size" :loading="true" />
                 <a-space v-if="canAddExtraction && !apiVersionReadOnly">
                   <a-button
                     size="small"
                     type="primary"
+                    :loading="workbenchBusy"
                     @click="addData"
                     data-testid="qa-views-apitest-info-details-button-增加"
                     >增加</a-button
@@ -173,10 +173,7 @@
                       @blur="saveHeaders"
                       data-testid="qa-views-apitest-info-details-textarea-请输入-json-格式的请求头-例如-content-type-application-json"
                     />
-                    <div v-if="isDefaultHeadersPreview" class="default-headers-preview">
-                      <div class="default-headers-preview-title">请求头管理中已开启的 Headers</div>
-                      <pre>{{ defaultHeadersText }}</pre>
-                    </div>
+                    <HttpHeadersDisplay v-if="isDefaultHeadersPreview" title="已启用的默认请求头" :data="defaultHeadersText" />
                   </a-space>
                 </div>
 
@@ -296,6 +293,7 @@ import { reportLoadError } from '@/utils/request/load-error'
   import VariableReferencePanel from '@/components/business/variables/VariableReferencePanel.vue'
   import KeyValueList from '@/components/forms/KeyValueList.vue'
   import TipMessage from '@/components/feedback/TipMessage.vue'
+  import HttpHeadersDisplay from '@/components/display/HttpHeadersDisplay.vue'
   import CodeEditor from '@/components/editors/CodeEditor.vue'
   import MangoPanelSpin from '@/components/feedback/MangoPanelSpin.vue'
   import ApiInfoVersionPanel from './components/ApiInfoVersionPanel.vue'
@@ -335,7 +333,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     configurationLoading = ref(false),
     loadFailed = ref(false)
   const selectedApiVersion = ref<Omit<ApiVersionSelection, 'payload'> | null>(null)
-  const apiVersionReadOnly = computed(() => selectedApiVersion.value?.kind === 'revision')
+  const apiVersionReadOnly = computed(() => selectedApiVersion.value?.kind === 'release')
   const editingLocked = computed(
     () => apiVersionReadOnly.value || !recordReady.value || configurationLoading.value
   )
@@ -362,6 +360,9 @@ import { reportLoadError } from '@/utils/request/load-error'
     caseRunning = ref(false)
   const requestMetaSaving = ref(false),
     requestBodySaving = ref(false)
+  const workbenchBusy = computed(
+    () => caseRunning.value || requestMetaSaving.value || requestBodySaving.value || pendingFields.size > 0
+  )
   const posteriorFuncSnapshot = ref('')
   const viewGeneration = ref(0)
   let contextVersion = 0,
@@ -388,8 +389,8 @@ import { reportLoadError } from '@/utils/request/load-error'
       : fallbackMethodOptions
   )
   const executionVersionTitle = computed(() =>
-    selectedApiVersion.value?.kind === 'revision'
-      ? `当前执行：${selectedApiVersion.value.label}（Revision #${selectedApiVersion.value.id}）`
+    selectedApiVersion.value?.kind === 'release'
+      ? `当前执行：${selectedApiVersion.value.label}（版本 #${selectedApiVersion.value.id}）`
       : '当前执行：编辑态配置'
   )
   const executionVersionDescription = computed(() =>
@@ -425,7 +426,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     if (await upDate('posterior_func', value)) posteriorFuncSnapshot.value = value
   }
   function addData() {
-    if (editingLocked.value) return
+    if (editingLocked.value || workbenchBusy.value) return
     if (activeSection.value === '5')
       apiRecord.value.posterior_json_path.push({ key: '', value: '' })
     if (activeSection.value === '6') apiRecord.value.posterior_re.push({ key: '', value: '' })
@@ -442,6 +443,7 @@ import { reportLoadError } from '@/utils/request/load-error'
   ) {
     if (editingLocked.value || pendingFields.has(key)) return false
     let value: unknown = input === '' ? null : input
+    if (Array.isArray(input)) value = input.filter((row) => row.key?.trim() || row.value?.trim())
     if (key === 'headers') {
       try {
         value = input ? JSON.parse(String(input)) : null
@@ -487,7 +489,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     return true
   }
   async function saveRequestMeta() {
-    if (editingLocked.value || requestMetaSaving.value) return
+    if (editingLocked.value || workbenchBusy.value) return
     const record = apiRecord.value,
       saved = currentApiInfoPayload.value
     if (record.method === saved.method && record.url === saved.url) return
@@ -506,16 +508,22 @@ import { reportLoadError } from '@/utils/request/load-error'
       requestMetaSaving.value = false
     }
   }
-  async function saveRequestBody(value: ApiInfoPatch) {
-    if (editingLocked.value || requestBodySaving.value) return
+  async function saveRequestBody(value: ApiInfoPatch, onComplete?: (saved: boolean) => void) {
+    if (editingLocked.value || requestBodySaving.value) {
+      onComplete?.(false)
+      return
+    }
     const token = contextVersion
     requestBodySaving.value = true
+    let saved = false
     try {
-      if (await persistApiInfo(value)) showEditingSavedMessage()
+      saved = Boolean(await persistApiInfo(value))
+      if (saved) showEditingSavedMessage()
     } catch {
       if (isCurrent(token)) bodyEditorRef.value?.resetSaveState()
     } finally {
       requestBodySaving.value = false
+      onComplete?.(saved)
     }
   }
   async function loadDefaultHeadersPreview(record: ApiInfoRecord) {
@@ -557,7 +565,8 @@ import { reportLoadError } from '@/utils/request/load-error'
     executionResult.value = null
     runtimeParametersRef.value?.cancel()
     selectedApiVersion.value = { kind: selection.kind, id: selection.id, label: selection.label }
-    view(normalizeApiInfoRecord(selection.payload, apiInfoId.value))
+    const { name, project_product } = currentApiInfoPayload.value
+    view(normalizeApiInfoRecord({ ...selection.payload, name, project_product }, apiInfoId.value))
     headersText.value = formatJson(apiRecord.value.headers)
     recordPosteriorFuncSnapshot()
     switchPageType()
@@ -575,9 +584,9 @@ import { reportLoadError } from '@/utils/request/load-error'
         source_type: 'page',
         target_type: 'api_info',
         target_id: apiInfoId.value,
-        ...(selection?.kind === 'revision'
-          ? { revision_id: selection.id }
-          : { revision_id_isnull: 1 }),
+        ...(selection?.kind === 'release'
+          ? { release_id: selection.id }
+          : { release_id_isnull: 1 }),
       })
       if (request === resultRequest && isCurrent(token))
         executionResult.value = readInfoExecutionResult(response.data?.result_data)
@@ -601,8 +610,8 @@ import { reportLoadError } from '@/utils/request/load-error'
       targetId = apiInfoId.value,
       testEnv = userStore.selected_environment
     const versionParams =
-      selectedApiVersion.value?.kind === 'revision'
-        ? { revision_id: selectedApiVersion.value.id }
+      selectedApiVersion.value?.kind === 'release'
+        ? { release_id: selectedApiVersion.value.id }
         : {}
     const request = ++resultRequest
     caseRunning.value = true
@@ -917,33 +926,6 @@ import { reportLoadError } from '@/utils/request/load-error'
 
   .config-pane {
     min-width: 0;
-  }
-
-  .default-headers-preview {
-    overflow: hidden;
-    border: 1px solid var(--m-border);
-    border-radius: var(--m-radius-md);
-    background: var(--m-surface-soft);
-  }
-
-  .default-headers-preview-title {
-    padding: 8px 10px;
-    border-bottom: 1px solid var(--m-border);
-    color: var(--m-text);
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 20px;
-  }
-
-  .default-headers-preview pre {
-    overflow: auto;
-    max-height: 220px;
-    margin: 0;
-    padding: 10px;
-    color: var(--m-text);
-    font-size: 12px;
-    line-height: 18px;
-    white-space: pre-wrap;
   }
 
   .fill-editor {

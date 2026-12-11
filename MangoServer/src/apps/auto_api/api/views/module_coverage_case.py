@@ -41,9 +41,9 @@ class ModuleCoverageCaseViews(ViewSet):
             queryset = queryset.filter(removed_at__isnull=True)
         queryset = scope_queryset(request, queryset).select_related(
             "project_product", "project_product__project", "module", "api_case",
-            "api_case_revision", "last_seen_scan", "current_snapshot",
+            "api_case_release", "last_seen_scan", "current_snapshot",
             "last_reviewed_scan", "module_interface", "module_interface__current_snapshot",
-            "current_snapshot__interface_snapshot__api_info", "current_snapshot__interface_snapshot__api_info__http_config",
+            "current_snapshot__interface_snapshot__api_info", "current_snapshot__interface_snapshot__api_info",
         )
         return ProductModuleService.with_full_paths(queryset, "module")
 
@@ -98,7 +98,7 @@ class ModuleCoverageCaseViews(ViewSet):
     def snapshots(self, request: Request):
         """获取模块用例覆盖记录历史快照"""
         item = self.queryset(request, include_removed=True).get(id=request.query_params.get("id"))
-        queryset = item.snapshots.select_related("scan", "api_case", "api_case_revision").order_by("-id")
+        queryset = item.snapshots.select_related("scan", "api_case", "api_case_release").order_by("-id")
         return ResponseData.success(
             RESPONSE_MSG_0001,
             page_response(queryset, request, ModuleCoverageCaseSnapshotSerializer),

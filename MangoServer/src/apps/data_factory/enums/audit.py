@@ -18,6 +18,7 @@ class DatasourceAuditStageEnum(BaseEnum):
     STATEMENT = ('statement', '结构语句')
     REDIS_COMMAND = ('redis_command', 'Redis命令')
     ES_SEARCH = ('es_search', 'ES查询')
+    ES_REQUEST = ('es_request', 'ES请求')
     DISCOVER_INDICES = ('discover_indices', '索引发现')
     GENERATED_KEY_LOOKUP = ('generated_key_lookup', '生成主键回读')
     NESTED_QUERY = ('nested_query', '关联查询')

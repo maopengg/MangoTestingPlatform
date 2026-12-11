@@ -24,8 +24,7 @@
           </div>
           <div>
             <span>执行环境</span>
-            <strong>{{ state.trace.test_env == null ? '历史记录未标注环境'
-              : enumStore.environment_type?.[state.trace.test_env]?.label || state.trace.test_env }}</strong>
+            <strong>{{ executionEnvironmentLabel }}</strong>
           </div>
           <div v-if="state.trace.test_suite_id">
             <span>执行报告</span>
@@ -127,6 +126,13 @@
     nodes: [] as ReportExecutionTraceNode[],
     selectedNode: null as ReportExecutionTraceNode | null,
     expandedNodeIds: [] as string[],
+  })
+  const executionEnvironmentLabel = computed(() => {
+    const environment = state.trace?.test_env
+    if (environment == null) return '历史记录未标注环境'
+    return enumStore.environment_type?.find((option) =>
+      String(option.value) === String(environment)
+    )?.label || environment
   })
   const nodeMap = computed(
     () => new Map(state.nodes.map((node: ReportExecutionTraceNode) => [String(node.id), node]))

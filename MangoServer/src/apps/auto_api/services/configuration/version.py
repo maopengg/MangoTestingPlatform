@@ -10,6 +10,7 @@ from typing import Any
 from django.db import models
 
 from src.apps.auto_api.enums import ApiConfigObjectTypeEnum
+from src.apps.auto_api.enums.case import ApiCaseReleaseStatusEnum
 from src.apps.auto_api.models import (
     ApiCase,
     ApiCaseDetailed,
@@ -104,8 +105,11 @@ class ApiConfigSnapshotService:
         if not api_case:
             return None
         data = cls.serialize_model(api_case)
+        version = api_case.versions.filter(status=ApiCaseReleaseStatusEnum.DRAFT.value).first()
+        data['version'] = cls.serialize_model(version) if version else None
         data['steps'] = []
-        steps = ApiCaseDetailed.objects.filter(case_id=case_id).order_by('case_sort', 'id')
+        steps = ApiCaseDetailed.objects.filter(release__api_case_id=case_id,
+            release__status=ApiCaseReleaseStatusEnum.DRAFT.value).order_by('case_sort', 'id')
         for step in steps:
             step_data = cls.serialize_model(step)
             parameters = ApiCaseDetailedParameter.objects.filter(case_detailed_id=step.id).order_by('id')
@@ -121,10 +125,10 @@ class ApiConfigSnapshotService:
         if isinstance(instance, ApiCase):
             return ApiConfigObjectTypeEnum.API_CASE, instance.id
         if isinstance(instance, ApiCaseDetailed):
-            return ApiConfigObjectTypeEnum.API_CASE, instance.case_id
+            return ApiConfigObjectTypeEnum.API_CASE, instance.release.api_case_id
         if isinstance(instance, ApiCaseDetailedParameter):
-            case_id = ApiCaseDetailed.objects.filter(id=instance.case_detailed_id).values_list('case_id',
-                                                                                               flat=True).first()
+            case_id = ApiCaseDetailed.objects.filter(id=instance.case_detailed_id).values_list(
+                'release__api_case_id', flat=True).first()
             if case_id:
                 return ApiConfigObjectTypeEnum.API_CASE, case_id
         data_factory_target = cls.resolve_data_factory_target(instance)
@@ -146,7 +150,7 @@ class ApiConfigSnapshotService:
         if instance.source_type == DataFactoryCaseSourceTypeEnum.API_CASE_PARAMETER.value:
             case_id = ApiCaseDetailedParameter.objects.filter(
                 id=instance.source_id,
-            ).values_list('case_detailed__case_id', flat=True).first()
+            ).values_list('case_detailed__release__api_case_id', flat=True).first()
             if case_id:
                 return ApiConfigObjectTypeEnum.API_CASE, case_id
         return None
@@ -176,11 +180,14 @@ class ApiConfigSnapshotService:
             DataFactoryCaseConfig.objects.filter(
                 source_type=DataFactoryCaseSourceTypeEnum.API_CASE.value,
                 source_id=case_id,
+                api_case_release__status=ApiCaseReleaseStatusEnum.DRAFT.value,
             ),
             DataFactoryCaseConfig.objects.filter(
                 source_type=DataFactoryCaseSourceTypeEnum.API_CASE_PARAMETER.value,
+                api_case_release__status=ApiCaseReleaseStatusEnum.DRAFT.value,
                 source_id__in=ApiCaseDetailedParameter.objects.filter(
-                    case_detailed__case_id=case_id,
+                    case_detailed__release__api_case_id=case_id,
+                    case_detailed__release__status=ApiCaseReleaseStatusEnum.DRAFT.value,
                 ).values_list('id', flat=True),
             ),
         ]

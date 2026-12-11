@@ -45,6 +45,8 @@ const ENUM_KEYS = [
   'api_case_list_result_state',
   'api_case_configuration_filter',
   'api_case_scenario_tag',
+  'api_info_release_status',
+  'api_case_release_status',
   'product_type',
   'auto_type',
   'data_source_category',

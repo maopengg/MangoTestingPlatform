@@ -36,6 +36,7 @@ export interface CaseWorkspaceRecord {
   posterior_sql: import('@/types/apitest/case').ApiKeyValueItem[]
   parametrize?: import('@/types/apitest/case').ApiParametrizeSuite[]
   published_release_id?: number | null
+  draft_version_id?: number | null
   publication_status?: string
   scenario_description?: string | null
   update_time?: string | null
@@ -46,7 +47,7 @@ export interface ApiCaseStep {
   case?: number | { id: number }
   case_sort?: number | null
   logical_id?: string
-  pinned_api_info_revision?: number | null
+  api_info_release?: number | null
   api_info: {
     id: CaseEntityId
     project_product?: CaseEntityId | { id: CaseEntityId } | null

@@ -41,15 +41,12 @@ class ApiTestCaseParameterMixin:
             case_detailed: ApiCaseDetailed
     ) -> tuple[int, str] | None:
         api_info = case_detailed.api_info
-        if self.revision_aggregate is None:
+        if self.version_aggregate is None:
             api_info = ApiCaseStepService.resolve_step_api_runtime(case_detailed, allow_draft=True)
             case_detailed.api_info = api_info
         failed_parameter_list = []
         warning_parameter_list = []
         for parameter in self.get_parameters_for_step(case_detailed):
-            if self.is_step_debug and self.revision_aggregate is None:
-                parameter.status = TaskEnum.PROCEED.value
-                parameter.save(update_fields=['status'])
             scenario_step = self.trace_recorder.start_step(
                 ApiCaseTraceStepType.SCENARIO,
                 parameter.name or self.get_case_detailed_name(case_detailed),
@@ -101,8 +98,8 @@ class ApiTestCaseParameterMixin:
                     test_env=self.test_env,
                 )
                 parameter_data_factory_configs = None
-                if self.revision_aggregate is not None:
-                    parameter_data_factory_configs = self.revision_aggregate.data_factory_configs_for(
+                if self.version_aggregate is not None:
+                    parameter_data_factory_configs = self.version_aggregate.data_factory_configs_for(
                         DataFactoryCaseSourceTypeEnum.API_CASE_PARAMETER.value,
                         parameter.id,
                     )
@@ -227,7 +224,7 @@ class ApiTestCaseParameterMixin:
                         case_detailed.api_info_id,
                         self.test_env,
                         request_model,
-                        api_info=(case_detailed.api_info if self.revision_aggregate is not None else None),
+                        api_info=(case_detailed.api_info if self.version_aggregate is not None else None),
                         apply_api_info_posterior=not has_user_assertions,
                         initialize_public_context=False,
                     )
@@ -504,17 +501,11 @@ class ApiTestCaseParameterMixin:
 
     @classmethod
     def update_test_case(cls, case_id: int, status: int):
-        if status in (TaskEnum.STAY_BEGIN.value, TaskEnum.PROCEED.value):
-            return
-        ApiCase.objects.filter(id=case_id).update(status=status)
+        return
 
     def update_test_case_detailed_parameter(self, parameter_id, result_data: ApiCaseStepResult):
         if result_data.execution_context is not None:
             result_data.execution_context.product_cache_keys = self.test_setup.product_cache_keys()
-        ApiCaseDetailedParameter.objects.filter(
-            id=parameter_id,
-            case_detailed__case_id=self.case_id,
-        ).update(status=result_data.status)
 
     @staticmethod
     def format_parameter_failure_message(failures: list[dict]) -> str:

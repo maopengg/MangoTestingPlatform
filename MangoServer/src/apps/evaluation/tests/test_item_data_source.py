@@ -27,7 +27,7 @@ class ItemDataSourceTests(SimpleTestCase):
         with patch('src.apps.evaluation.services.dataset.item_source.resource_configuration', return_value=(12, {'checksum': 'fixed'})) as configuration:
             result = freeze_item_source(self.api_source(), SimpleNamespace(), product_id=1)
             self.assertEqual(configuration.call_args.args[0].value, 'api_info')
-            self.assertEqual(result['binding']['revision_id'], 12)
+            self.assertEqual(result['binding']['release_id'], 12)
             self.assertTrue(result['binding']['content_hash'])
             with self.assertRaises(EvaluationError):
                 freeze_item_source(self.api_source(), SimpleNamespace(), product_id=2)

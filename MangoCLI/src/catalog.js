@@ -223,27 +223,27 @@ export const catalog = Object.freeze([
     "reason": "页面缺少已发布 API Info 修改影响预览 API"
   },
   {
-    "legacy_name": "checkout_api_info_revision_to_editing",
+    "legacy_name": "checkout_api_info_release_to_editing",
     "domain": "api",
-    "command": "checkout-api-info-revision-to-editing",
+    "command": "checkout-api-info-release-to-editing",
     "method": "POST",
-    "path": "api/info/revision/checkout",
-    "summary": "POST /api/api/info/revision/checkout",
+    "path": "api/info/release/checkout",
+    "summary": "POST /api/api/info/release/checkout",
     "status": "complete"
   },
   {
-    "legacy_name": "create_api_info_revision_from_current",
+    "legacy_name": "create_api_info_release_from_current",
     "domain": "api",
-    "command": "create-api-info-revision-from-current",
+    "command": "create-api-info-release-from-current",
     "method": "POST",
-    "path": "api/info/revision",
-    "summary": "POST /api/api/info/revision",
+    "path": "api/info/release/freeze",
+    "summary": "POST /api/api/info/release/freeze",
     "status": "complete"
   },
   {
-    "legacy_name": "publish_api_info_revision",
+    "legacy_name": "publish_api_info_release",
     "domain": "api",
-    "command": "publish-api-info-revision",
+    "command": "publish-api-info-release",
     "method": "POST",
     "path": "api/info/release",
     "summary": "POST /api/api/info/release",
@@ -518,8 +518,8 @@ export const catalog = Object.freeze([
     "domain": "api",
     "command": "checkout-api-case-revision-to-editing",
     "method": "POST",
-    "path": "api/case/revision/checkout",
-    "summary": "POST /api/api/case/revision/checkout",
+    "path": "api/case/version/checkout",
+    "summary": "POST /api/api/case/version/checkout",
     "status": "complete"
   },
   {
@@ -527,8 +527,8 @@ export const catalog = Object.freeze([
     "domain": "api",
     "command": "create-api-case-revision-from-current",
     "method": "POST",
-    "path": "api/case/revision",
-    "summary": "POST /api/api/case/revision",
+    "path": "api/case/version/freeze",
+    "summary": "POST /api/api/case/version/freeze",
     "status": "complete"
   },
   {
@@ -699,20 +699,20 @@ export const catalog = Object.freeze([
     "status": "complete"
   },
   {
-    "legacy_name": "preview_delete_api_info_revision_impact",
+    "legacy_name": "preview_delete_api_info_release_impact",
     "domain": "api",
-    "command": "preview-delete-api-info-revision-impact",
+    "command": "preview-delete-api-info-release-impact",
     "summary": "等待后端 REST API",
     "status": "pending_api",
     "reason": "页面缺少对应删除影响预览 API"
   },
   {
-    "legacy_name": "delete_api_info_revision",
+    "legacy_name": "delete_api_info_release",
     "domain": "api",
-    "command": "delete-api-info-revision",
+    "command": "delete-api-info-release",
     "method": "DELETE",
-    "path": "api/info/revision",
-    "summary": "DELETE /api/api/info/revision",
+    "path": "api/info/release",
+    "summary": "DELETE /api/api/info/release",
     "status": "complete"
   },
   {
@@ -745,8 +745,8 @@ export const catalog = Object.freeze([
     "domain": "api",
     "command": "delete-api-case-revision",
     "method": "DELETE",
-    "path": "api/case/revision",
-    "summary": "DELETE /api/api/case/revision",
+    "path": "api/case/version",
+    "summary": "DELETE /api/api/case/version",
     "status": "complete"
   },
   {

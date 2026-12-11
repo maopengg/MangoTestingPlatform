@@ -50,8 +50,8 @@ class ModuleCoverageQueryMixin:
         if branch:
             queryset = queryset.filter(branch=branch)
         return queryset.select_related(
-            'api_case', 'api_case_revision', 'current_snapshot__interface_snapshot__api_info',
-            'current_snapshot__interface_snapshot__api_info__http_config',
+            'api_case', 'api_case_release', 'current_snapshot__interface_snapshot__api_info',
+            'current_snapshot__interface_snapshot__api_info',
         )
 
     @classmethod
@@ -110,7 +110,7 @@ class ModuleCoverageQueryMixin:
         queryset = queryset.order_by(
             "project_product_id", "module_id", "api_info_id", "id",
         )
-        queryset = queryset.select_related("scan", "module_interface__last_seen_scan", "api_info", "api_info__http_config")
+        queryset = queryset.select_related("scan", "module_interface__last_seen_scan", "api_info", "api_info")
         if resolution_statuses or coverage_statuses or analysis_statuses:
             matched_interfaces = [
                 item for item in queryset
@@ -334,7 +334,7 @@ class ModuleCoverageQueryMixin:
         if interface_snapshot.lifecycle_status == ModuleCoverageInterfaceStatus.ACTIVE:
             cases = cases.filter(removed_at__isnull=True)
         cases = list(cases.select_related(
-            "api_case", "api_case_revision", "last_seen_scan", "current_snapshot",
+            "api_case", "api_case_release", "last_seen_scan", "current_snapshot",
             "current_snapshot__interface_snapshot", "current_snapshot__scan",
         ).order_by("name", "id"))
         resolution = cls.interface_resolution(
@@ -538,7 +538,7 @@ class ModuleCoverageQueryMixin:
             interfaces = interfaces.filter(branch=branch)
         excluded_interface_count = interfaces.filter(module_interface__coverage_policy=ModuleCoveragePolicy.EXCLUDED).count()
         interfaces = interfaces.exclude(module_interface__coverage_policy=ModuleCoveragePolicy.EXCLUDED)
-        current_interfaces = list(interfaces.select_related('api_info', 'api_info__http_config'))
+        current_interfaces = list(interfaces.select_related('api_info', 'api_info'))
         interface_usage_total = len(current_interfaces)
         if module_id:
             api_total = interface_usage_total

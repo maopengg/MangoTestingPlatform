@@ -9,6 +9,7 @@ from django.urls import URLResolver, get_resolver
 
 from src.apps.auto_api.api.views.api_headers import ApiHeadersCRUD
 from src.apps.auto_api.api.views.api_mock import ApiMockConfigCRUD, ApiMockConfigViews
+from src.apps.auto_api.api.views.api_case_version import ApiCasePrepublicationViews
 from src.apps.auto_api.api.views.module_coverage_case import ModuleCoverageCaseViews
 from src.apps.data_factory.api.views.execution import DataFactoryExecutionViews
 from src.apps.functional_test.api.views.requirement_case import FunctionalRequirementCaseViews
@@ -72,6 +73,10 @@ class RolePermissionTests(SimpleTestCase):
             (ApiMockConfigCRUD(), None, 'post', '/api/api/mock/config', 'api.mock:add', {}),
             (ApiMockConfigViews(), 'change_state', 'put', '/api/api/mock/config/state', 'api.mock:change', {}),
             (ApiMockConfigViews(), 'debug', 'post', '/api/api/mock/config/debug', 'api.mock:change', {}),
+            (ApiCasePrepublicationViews(), 'approve_batch', 'post',
+             '/api/api/case/prepublication/approve/batch', 'api.case:change', {}),
+            (ApiCasePrepublicationViews(), 'review_batch', 'get',
+             '/api/api/case/prepublication/review/batch', 'api.case:change', {}),
             (PageStepsViews(), 'copy_page_steps', 'post', '/api/ui/page/steps/copy', 'ui.page_steps:add', {}),
             (PageStepsViews(), 'heal_apply', 'post', '/api/ui/page/steps/healing/apply', 'ui.page_steps:change', {}),
             (PageStepsViews(), 'heal_rollback', 'post', '/api/ui/page/steps/healing/rollback', 'ui.page_steps:change',

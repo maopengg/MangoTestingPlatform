@@ -373,6 +373,8 @@ export interface DataFactoryCaseConfigQuery extends DataFactoryPageQuery {
   case?: DataFactoryId
 }
 export interface DataFactoryCaseConfigPayload {
+  expected_update_time?: string
+  release_id?: number | null
   source_type: number
   case?: DataFactoryId
   source_id?: DataFactoryId
@@ -395,6 +397,8 @@ export interface DataFactoryCaseConfigRecord extends Omit<DataFactoryCaseConfigS
   update_user: UserReference | null
 }
 export interface DataFactoryCaseConfigSortPayload {
+  expected_update_time?: string
+  release_id?: number | null
   source_type: number
   case_sort_list: Array<{ id: DataFactoryId; sort: number }>
 }

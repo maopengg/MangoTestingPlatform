@@ -127,7 +127,7 @@ class PerfSchemaTests(SimpleTestCase):
             step={
                 "id": 1,
                 "api_info_id": 2,
-                "api_info_revision_id": 3,
+                "api_info_release_id": 3,
                 "api_info_snapshot": {"checksum": "checksum"},
             },
             parameter={"id": 4, "name": "查询", "ass_json_all": {"code": 0}},
@@ -293,8 +293,6 @@ class PerfSchemaTests(SimpleTestCase):
             "engine": "k6",
             "source_case_id": 1,
             "source_case_release_id": 1,
-            "source_case_revision_id": 1,
-            "source_case_revision_checksum": "a" * 64,
             "source_case_version_label": "v1",
             "execution_mode": "sequential",
             "load_type": "concurrency",
@@ -314,6 +312,20 @@ class PerfSchemaTests(SimpleTestCase):
             },
         })
 
+        # 使用执行器实际接收模型往返校验，防止服务端重填已经移除的 Case 修订字段。
+        import runpy
+        from pathlib import Path
+        receiver = runpy.run_path(str(Path(__file__).resolve().parents[5] /
+                                      'MangoActuator/src/models/perf_model.py'))['PerfScenario']
+        payload = scenario.model_dump(mode='json')
+        received = receiver.model_validate(payload)
+        self.assertEqual(received.source_case_release_id, scenario.source_case_release_id)
+        self.assertEqual(PerfScenarioIR.model_validate(received.model_dump(mode='json')).model_dump(),
+                         scenario.model_dump())
+        self.assertNotIn('source_case_revision_id', payload)
+        self.assertNotIn('source_case_revision_checksum', payload)
+        with self.assertRaises(ValidationError):
+            PerfScenarioIR.model_validate({**payload, 'source_case_revision_id': 99})
         rules = PerfPerformanceGoalService.to_result_rules(scenario.performance_goal.model_dump())
 
         self.assertEqual(len(rules), 3)
@@ -421,9 +433,11 @@ class PerfModelContractTests(SimpleTestCase):
         field = PerfScenario._meta.get_field("engine")
         self.assertEqual(field.default, "k6")
         self.assertEqual(list(field.choices), [("k6", "k6")])
-        self.assertTrue(PerfScenarioWriteSerializer(data={"engine": "k6", "target_users": 10}, partial=True).is_valid())
-        self.assertFalse(
-            PerfScenarioWriteSerializer(data={"engine": "locust", "target_users": 10}, partial=True).is_valid())
+        for engine, expected in (("k6", True), ("locust", False)):
+            serializer = PerfScenarioWriteSerializer(data={"engine": engine, "target_users": 10}, partial=True)
+            # 本项只验证引擎枚举；产品和名称唯一约束由资产写入测试覆盖。
+            serializer.validators = []
+            self.assertEqual(serializer.is_valid(), expected, serializer.errors)
 
     def test_core_tables_and_metric_uniqueness_exist(self):
         self.assertEqual(PerfScenario._meta.db_table, "perf_scenario")

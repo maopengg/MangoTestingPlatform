@@ -429,6 +429,7 @@
     DataFactoryFieldRule,
     DataFactoryOutputConfig,
   } from '@/types/data-factory'
+  import type { DraftWrite } from '@/views/apitest/case/details/composables/useApiCaseAutoSave'
 
   const props = withDefaults(
     defineProps<{
@@ -439,6 +440,7 @@
       showAddButton?: boolean
       readonly?: boolean
       configs?: unknown[]
+      writeDraft?: DraftWrite
     }>(),
     {
       caseId: null,
@@ -558,6 +560,7 @@
   })
   let closeDeleteConfirmation: (() => void) | null = null
   const collection = useCaseConfigCollection({
+    writeDraft: props.writeDraft,
     caseId: () => props.caseId, sourceType: () => props.sourceType, readonly: () => props.readonly, local: () => props.local, configs: () => props.configs,
     changed: state => { emit('collection-state', state); if (state.count !== null) emit('count-change', state.count) },
     invalidated: () => {

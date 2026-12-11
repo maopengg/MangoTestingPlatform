@@ -54,10 +54,13 @@ class DataFactoryDatasourceQuery:
     REDIS_BLOCKED_COMMANDS = {
         'ACL', 'CONFIG', 'DEBUG', 'EVAL', 'EVALSHA', 'FLUSHALL', 'FLUSHDB',
         'FUNCTION', 'MODULE', 'SCRIPT', 'SHUTDOWN',
+        'MIGRATE', 'REPLICAOF', 'SLAVEOF', 'SYNC', 'PSYNC',
     }
 
     @classmethod
     def redis_command_name(cls, command: str) -> str:
+        if isinstance(command, dict):
+            return cls.redis_parts(command)[0]
         command = (command or '').strip()
         if not command:
             raise DataFactoryError(DATA_SOURCE_INVALID)
@@ -70,6 +73,22 @@ class DataFactoryDatasourceQuery:
         if not parts:
             raise DataFactoryError(DATA_SOURCE_INVALID)
         return parts[0].upper()
+
+    @classmethod
+    def redis_parts(cls, value):
+        from pydantic import ValidationError
+        from src.apps.data_factory.schemas.datasource_operation import RedisOperation
+        from src.apps.data_factory.exceptions import DATA_SOURCE_REQUEST_CONFIG_INVALID
+        if isinstance(value, dict):
+            if len(json.dumps(value, ensure_ascii=False)) > cls.MAX_INPUT_LENGTH:
+                raise DataFactoryError(DATA_SOURCE_FAILED, value=('命令内容过长',))
+            try:
+                config = RedisOperation.model_validate(value, strict=True)
+            except ValidationError as caught:
+                raise DataFactoryError(DATA_SOURCE_REQUEST_CONFIG_INVALID, value=('command / args',)) from caught
+            return [config.command, *config.args]
+        cls.redis_command_name(value)
+        return shlex.split(value)
 
     @classmethod
     def query(cls, database: Database, payload: dict, allow_query: bool = False) -> dict:
@@ -110,17 +129,7 @@ class DataFactoryDatasourceQuery:
             allow_query: bool,
             allow_write: bool,
     ) -> dict:
-        command = (command or '').strip()
-        if not command:
-            raise DataFactoryError(DATA_SOURCE_INVALID)
-        if len(command) > cls.MAX_INPUT_LENGTH:
-            raise DataFactoryError(DATA_SOURCE_FAILED, value=('命令内容过长',))
-        try:
-            parts = shlex.split(command)
-        except ValueError as error:
-            raise DataFactoryError(DATA_SOURCE_INVALID_CODE_INVALID, value=(str(error),)) from error
-        if not parts:
-            raise DataFactoryError(DATA_SOURCE_INVALID)
+        parts = cls.redis_parts(command)
         command_name = parts[0].upper()
         if command_name in cls.REDIS_BLOCKED_COMMANDS:
             raise DataFactoryError(DATA_SOURCE_EXECUTION_NOT_ALLOWED, value=(command_name,))

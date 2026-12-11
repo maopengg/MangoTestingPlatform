@@ -56,12 +56,12 @@ def resource_configuration(action, binding, user):
         interface = ApiQuerySelector.api_info().filter(id=binding.ref_id, project_product_id=binding.project_product_id).first()
         if interface is None:
             raise invalid_config("流程接口不存在或不属于绑定项目产品")
-        revision = binding.revision_id
+        revision = binding.release_id
         if revision is not None and not ApiQuerySelector.api_info_release().filter(api_info_id=binding.ref_id,
-                revision_id=revision, status=ApiCaseReleaseStatusEnum.PUBLISHED.value).exists():
+                id=revision, status=ApiCaseReleaseStatusEnum.PUBLISHED.value).exists():
             raise invalid_config("流程不能绑定未发布的接口修订")
         if revision is None:
-            revision = ApiQuerySelector.current_published_info_releases().filter(api_info_id=binding.ref_id).order_by("-id").values_list("revision_id", flat=True).first()
+            revision = ApiQuerySelector.current_published_info_releases().filter(api_info_id=binding.ref_id).order_by("-id").values_list("id", flat=True).first()
         contract = fixed_interface_contract(binding.ref_id, revision)
         if contract is None or contract["config"].get("protocol_type") not in {"http", "sse", "mcp"}:
             raise invalid_config("流程只能引用已发布的 HTTP/SSE/MCP 接口")

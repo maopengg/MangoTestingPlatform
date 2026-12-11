@@ -95,12 +95,20 @@ class NotificationSubscriptionsTests(SimpleTestCase):
             payload = WebFeedbackService.decorate({'code': 200, 'msg': '示例', 'data': {'func_name': name},
                                                    'feedback': {'subscription_key': 'task_result'}}, 7,
                                                   actuator_origin=True, subscription_key='task_result')
-            self.assertEqual(payload['feedback']['subscription_key'], '')
+            self.assertEqual(payload['feedback']['subscription_key'], 'executor_default')
             with patch('src.apps.system.services.websocket.subscriptions.UserQuerySelector.user') as query:
                 self.assertEqual(WebNotificationSubscriptions.apply(payload, 7), payload)
                 query.assert_not_called()
         presence = WebFeedbackService.decorate({'code': 200}, 7, connection_state='online', subscription_key='task_result')
-        self.assertEqual(presence['feedback']['subscription_key'], '')
+        self.assertEqual(presence['feedback']['subscription_key'], 'required')
+
+    async def test_always_received_topics_skip_subscription_lookup(self):
+        for options, topic in (({'actuator_origin': True}, 'executor_default'), ({}, 'required')):
+            payload = WebFeedbackService.decorate({'code': 200, 'msg': '示例'}, 7, **options)
+            self.assertEqual(payload['feedback']['subscription_key'], topic)
+            with patch.object(WebNotificationSubscriptions, 'apply') as apply:
+                self.assertEqual(await WebNotificationSubscriptions.resolve(payload, 7), payload)
+                apply.assert_not_called()
 
     def test_server_confirmed_task_results_have_the_registered_topic(self):
         payload = WebFeedbackService.decorate({'code': 200, 'data': {'func_name': 'executor_task_result',

@@ -272,8 +272,6 @@ class GrpcDefinitionMutationService:
         }
         if operator_id is not None:
             payload["update_user"] = operator_id
-        api_info = ApiInfoMutationService.create(payload, source="grpc_import")
-        api_info_data = {"id": api_info.id}
         normalized_grpc_config = dict(grpc_config or {})
         if grpc_target:
             normalized_grpc_config["target"] = grpc_target
@@ -281,11 +279,17 @@ class GrpcDefinitionMutationService:
             "source_type": "value",
             "body": method.default_request or {},
         }
-        ApiInfoGrpcConfig.objects.update_or_create(
-            api_info_id=api_info_data["id"],
-            defaults={
-                "grpc_service": service,
-                "grpc_method": method,
+        payload['grpc_binding'] = {
+                'service_id': service.id,
+                'method_id': method.id,
+                'descriptor_file_id': service.descriptor_file_id,
+                'service_name': service.name,
+                'package': service.package,
+                'grpc_service_name': service.service_name,
+                'method_name': method.name,
+                'client_streaming': method.client_streaming,
+                'server_streaming': method.server_streaming,
+                'tls_enabled': service.tls_enabled,
                 "full_method": method.full_method,
                 "request_message": method.request_message,
                 "response_message": method.response_message,
@@ -293,12 +297,11 @@ class GrpcDefinitionMutationService:
                 "request_json_schema": method.request_json_schema,
                 "response_json_schema": method.response_json_schema,
                 "grpc_config": normalized_grpc_config,
-            },
-        )
+            }
+        api_info = ApiInfoMutationService.create_definition(payload, operator_id=operator_id)
+        api_info_data = {"id": api_info.id}
         return {
             "api_info_id": api_info_data["id"],
-            "revision_id": None,
-            "revision_no": None,
             "publication_status": "unpublished",
             **api_info_data,
         }

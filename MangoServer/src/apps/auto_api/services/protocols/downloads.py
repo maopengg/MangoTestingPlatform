@@ -4,7 +4,10 @@ import re
 import logging
 import threading
 import time
+import mimetypes
+from email.message import Message
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 from uuid import uuid4
 
 import portalocker
@@ -16,6 +19,19 @@ logger = logging.getLogger(__name__)
 class ApiDownloadScope:
     _guard = threading.Lock()
     _last_recovery = {}
+
+    @staticmethod
+    def response_filename(url, headers):
+        disposition = Message()
+        disposition['Content-Disposition'] = headers.get('Content-Disposition', '')
+        name = disposition.get_filename() or Path(urlsplit(url).path).name or 'response'
+        name = Path(unquote(name).replace('\\', '/')).name
+        if name in {'', '.', '..'}:
+            name = 'response'
+        if not Path(name).suffix:
+            content_type = headers.get('Content-Type', '').split(';', 1)[0].strip().lower()
+            name += mimetypes.guess_extension(content_type) or '.bin'
+        return name
 
     def __init__(self):
         self.artifacts = []

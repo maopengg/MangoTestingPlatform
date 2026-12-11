@@ -346,31 +346,60 @@ class ApiResourceCleanupService:
         except ValidationError as error:
             raise AutoApiError(API_RESOURCE_CONFIG_INVALID, value=('ES归属更正不符合原规则约束',)) from error
 
+    @staticmethod
+    def rejection_result(record, rule):
+        from src.apps.test_center.selectors.execution_result import ExecutionResultAccessSelector
+        from src.apps.test_center.services.results.execution_result import ExecutionResultService
+
+        trace = record.trace
+        item = ExecutionResultAccessSelector.api_resource_evidence_result(trace)
+        payload = ExecutionResultService.load_result_data(item)
+        if isinstance(payload, dict) and (
+            payload.get('trace_id'), payload.get('id'), payload.get('test_env'), payload.get('user_id'),
+        ) == (trace.trace_id, record.case_id, record.test_env, trace.user_id):
+            steps = payload.get('steps')
+            if not isinstance(steps, list):
+                IO.fail('原执行步骤证据缺失')
+            steps = [step for step in steps if isinstance(step, dict) and step.get('id') == record.step_id
+                     and step.get('parameter_id') == record.parameter_id and step.get('api_info_id') == rule.api_info_id]
+        else:
+            matches = []
+            for archive in ExecutionResultAccessSelector.archived_api_resource_evidence(trace):
+                archived_payload = ExecutionResultService.load_result_data(archive)
+                if not isinstance(archived_payload, list):
+                    continue
+                matching_steps = []
+                for step in archived_payload:
+                    if not isinstance(step, dict) or (
+                        step.get('id'), step.get('parameter_id'), step.get('api_info_id'),
+                    ) != (record.step_id, record.parameter_id, rule.api_info_id):
+                        continue
+                    context = step.get('execution_context')
+                    if isinstance(context, dict) and (
+                        context.get('trace_id'), context.get('case_id'), context.get('test_env'),
+                        context.get('user_id'), context.get('case_detailed_id'),
+                    ) == (trace.trace_id, record.case_id, record.test_env, trace.user_id, record.step_id):
+                        matching_steps.append(step)
+                if matching_steps:
+                    matches.append((archive, archived_payload, matching_steps))
+            if len(matches) != 1:
+                IO.fail('原执行完整结果缺失、执行归属不符或存在多份证据，不能补认拒绝创建')
+            item, payload, steps = matches[0]
+        checksum = ExecutionResultService.calc_result_checksum(payload)
+        if not item.result_checksum or checksum != item.result_checksum:
+            IO.fail('原执行结果完整性校验未通过，不能恢复历史拒绝台账')
+        if len(steps) != 1:
+            IO.fail('原执行创建步骤缺失或存在多次请求，不能猜测拒绝结果')
+        return item, checksum, steps[0]
+
     @classmethod
     def recover_rejection(cls, record, rule, proof, recovery, operator_id, *, persist=True):
-        from src.apps.test_center.selectors.execution_result import ExecutionResultAccessSelector
         from src.apps.test_center.services.results.execution_result import ExecutionResultService
         recovery = ApiResourceRejectionRecovery.model_validate(recovery)
         if (proof.root or proof.response_identity or proof.version_transitions or proof.unknown_permits
                 or not proof.request_sent or record.trace.finished_at is None):
             IO.fail('历史拒绝恢复仅限原执行已结束、未取得创建身份且无未知请求占用的资源')
-        item = ExecutionResultAccessSelector.api_resource_evidence_result(record.trace)
-        payload = ExecutionResultService.load_result_data(item)
-        if (not isinstance(payload, dict) or payload.get('trace_id') != record.trace.trace_id
-                or payload.get('id') != record.case_id or payload.get('test_env') != record.test_env
-                or payload.get('user_id') != record.trace.user_id):
-            IO.fail('原执行完整结果缺失或执行归属不符，不能补认拒绝创建')
-        checksum = ExecutionResultService.calc_result_checksum(payload)
-        if not item.result_checksum or checksum != item.result_checksum:
-            IO.fail('原执行结果完整性校验未通过，不能恢复历史拒绝台账')
-        rows = payload.get('steps')
-        if not isinstance(rows, list):
-            IO.fail('原执行步骤证据缺失')
-        steps = [step for step in rows if isinstance(step, dict) and step.get('id') == record.step_id
-                 and step.get('parameter_id') == record.parameter_id and step.get('api_info_id') == rule.api_info_id]
-        if len(steps) != 1:
-            IO.fail('原执行创建步骤缺失或存在多次请求，不能猜测拒绝结果')
-        step = steps[0]
+        item, checksum, step = cls.rejection_result(record, rule)
         response, request = step.get('response') or {}, step.get('request') or {}
         if not isinstance(response, dict) or not isinstance(request, dict):
             IO.fail('原执行请求响应证据格式无效')
@@ -381,12 +410,16 @@ class ApiResourceCleanupService:
             except ValueError:
                 body = None
         code, data = response.get('code'), response.get('json')
+        rejection_matches = all(
+            type(actual) is type(expected) and actual == expected
+            for path, expected in recovery.rejection_response.items()
+            for actual in (resource_path(data, path),)
+        )
         if (request.get('protocol_type') != 'http' or not isinstance(request.get('method'), str)
                 or request['method'].upper() != 'POST'
                 or resource_path(body, rule.request_unique_path) != proof.unique_name
                 or type(code) is not int or not (200 <= code < 300 or 400 <= code < 500)
-                or any(type(resource_path(data, path)) is not bool or resource_path(data, path) is not expected
-                       for path, expected in recovery.rejection_response.items())):
+                or resource_path(data, 'success') is True or not rejection_matches):
             IO.fail('原始请求或响应不满足精确唯一键及明确拒绝契约，禁止补认未创建')
         # 旧规则可能误写驼峰/下划线路径；不能因旧路径没读到而忽略响应实际返回的创建标识。
         def has_identity(value):
@@ -832,15 +865,24 @@ class ApiResourceCleanupRetryService:
                 record.refresh_from_db()
             return {**ApiResourceCleanupSelector.summary(record), **(check if preview else {'pre_cleanup': check}), 'preview': preview,
                     'replays_business_request': False, 'uses_original_snapshot': True}
+        rejection_preview = {}
         if rejection_recovery is not None:
             try:
                 rejection_recovery = ApiResourceRejectionRecovery.model_validate(rejection_recovery).model_dump()
             except ValidationError as error:
-                raise AutoApiError(API_RESOURCE_CONFIG_INVALID, value=('历史拒绝恢复必须提供布尔false契约',)) from error
+                raise AutoApiError(API_RESOURCE_CONFIG_INVALID, value=('历史拒绝恢复必须提供支持的拒绝响应契约',)) from error
             if preview:
-                ApiResourceCleanupService.recover_rejection(record,
-                    ApiResourceCleanupRule.model_validate(record.rule), ApiResourceProof.model_validate(record.proof),
-                    rejection_recovery, user.id, persist=False)
+                rule = ApiResourceCleanupRule.model_validate(record.rule)
+                proof = ApiResourceProof.model_validate(record.proof)
+                evidence = ApiResourceCleanupService.recover_rejection(
+                    record, rule, proof, rejection_recovery, user.id, persist=False,
+                )
+                sql, _ = IO.binding(rule.sql_datasource_alias_id, record.case.project_product_id,
+                                    record.test_env, sql=True, frozen=proof.sql_target)
+                with IO.sql(sql, ApiResourceCleanupService.context(record)) as connection:
+                    if IO.find(connection, rule, proof) is not None:
+                        IO.fail('原执行的冻结唯一键仍存在新增SQL记录，不能按拒绝创建处理')
+                rejection_preview = {'execution_result_id': evidence.execution_result_id, 'sql_residual_found': False}
         if child_mapping:
             if not isinstance(child_mapping, list) or len(child_mapping) > 10:
                 raise AutoApiError(API_RESOURCE_CONFIG_INVALID, value=('附属表更正最多10项',))
@@ -870,4 +912,4 @@ class ApiResourceCleanupRetryService:
         return {**ApiResourceCleanupSelector.summary(record), 'preview': preview,
                 'replays_business_request': False, 'uses_original_snapshot': True,
                 'identity_mapping': identity_mapping, 'child_mapping': child_mapping,
-                'rejection_recovery': rejection_recovery}
+                'rejection_recovery': rejection_recovery, **rejection_preview}

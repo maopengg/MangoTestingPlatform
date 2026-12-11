@@ -2,8 +2,8 @@ from src.apps.test_center.models import TestSuite, TestSuiteDetails
 from src.apps.task_center.enums.execution import ReportRetentionPolicyEnum
 from src.apps.task_center.models import Tasks
 from src.apps.system.services.configuration.system_config import SystemConfigService
-from src.apps.test_center.enums.reporting import ApiCountingVersionEnum
 from src.apps.test_center.enums import TestCaseTypeEnum
+from src.apps.test_center.services.reporting.api_counting import ApiReportCountingService
 
 
 class TestSuiteCreateService:
@@ -57,20 +57,17 @@ class TestSuiteCreateService:
             status: int,
             retry: int,
             case_sum: int,
-            api_case_revision_id: int | None,
             api_case_release_id: int | None,
             config_checksum: str | None,
             api_count_by_scenario: bool = False,
             api_test_point_ids: list[int] | None = None,
     ) -> TestSuiteDetails:
         api = case_type == TestCaseTypeEnum.API.value
-        point_ids = list(dict.fromkeys(api_test_point_ids or []))
-        snapshot = {'children': None, 'meta': {
-            'api_count_by_scenario': api_count_by_scenario, 'api_scene_count': case_sum,
-            'api_counting_version': ApiCountingVersionEnum.TEST_POINTS.value,
-            'api_test_point_ids': point_ids, 'api_test_point_count': max(len(point_ids), 1),
-            'api_test_point_fallback': not point_ids,
-        }} if api else None
+        metadata = ApiReportCountingService.execution_metadata(
+            by_scenario=api_count_by_scenario, scene_count=case_sum, point_ids=api_test_point_ids or [],
+        ) if api else None
+        if metadata:
+            case_sum = metadata['api_test_point_count'] if api_count_by_scenario else 1
         return TestSuiteDetails.objects.create(
             test_suite_id=suite_id,
             type=case_type,
@@ -82,9 +79,8 @@ class TestSuiteCreateService:
             status=status,
             error_message=None,
             retry=retry,
-            case_sum=(max(len(point_ids), 1) if api_count_by_scenario else 1) if api else case_sum,
-            summary_data=snapshot,
-            api_case_revision_id=api_case_revision_id,
+            case_sum=case_sum,
+            summary_data={'children': None, 'meta': metadata} if metadata else None,
             api_case_release_id=api_case_release_id,
             config_checksum=config_checksum,
         )
