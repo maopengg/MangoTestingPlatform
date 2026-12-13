@@ -381,12 +381,16 @@ class ApiCaseVersionService:
         return version
 
     @classmethod
+    def check_checkout_unlocked(cls, case_id):
+        if cls.single(case_id, VersionStatus.PREPUBLISHED.value, required=False):
+            raise AutoApiError(API_CASE_VERSION_FROZEN)
+
+    @classmethod
     @transaction.atomic
     def checkout_to_editing(cls, case_id, release_id, *, operator_id, expected_update_time):
         case = cls.lock_case(case_id)
         cls.check_expected(case, expected_update_time)
-        if cls.single(case_id, VersionStatus.PREPUBLISHED.value, required=False):
-            raise AutoApiError(API_CASE_VERSION_FROZEN)
+        cls.check_checkout_unlocked(case_id)
         source = ApiCaseRelease.objects.filter(pk=release_id, api_case_id=case_id).first()
         if source is None or source.status == VersionStatus.DRAFT.value:
             raise AutoApiError(API_CASE_VERSION_BINDING_INVALID)

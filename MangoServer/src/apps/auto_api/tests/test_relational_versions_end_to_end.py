@@ -317,6 +317,36 @@ class RelationalVersionsEndToEndTests(SimpleTestCase):
                 self.assertEqual(response['totalSize'], 1)
                 self.assertEqual([row['id'] for row in response['data']], [expected])
 
+    def test_checkout_preview_blocks_a_case_under_prepublication(self):
+        case = type(self.case).objects.create(
+            id=7626, project_product=self.product, module=self.case.module,
+            case_people=self.user, name='预发布检出验证',
+        )
+        draft = ApiCaseRelease.objects.create(id=20676, api_case=case, status='draft')
+        candidate = ApiCaseRelease.objects.create(id=9265, api_case=case, status='prepublished')
+        published = ApiCaseRelease.objects.create(api_case=case, status='published', version_no=1)
+        preview_tool = 'preview_checkout_api_case_revision_impact'
+        for source in (candidate, published):
+            with self.subTest(release_id=source.id):
+                payload = {'case_id': case.id, 'release_id': source.id}
+                response = self.mcp(preview_tool, payload)
+                self.assertFalse(response['success'], response)
+                self.assertEqual(response['error_code'], '43202')
+                self.assertIn('请先退回未发布', response['message'])
+                result = self.rest('post', '/api/api/case/version/checkout', {
+                    **payload, 'expected_update_time': case.update_time.isoformat(),
+                })
+                self.assertEqual(result['code'], 43202, result)
+        self.assertTrue(ApiCaseRelease.objects.filter(pk=draft.id, status='draft').exists())
+        self.assertTrue(ApiCaseRelease.objects.filter(pk=candidate.id, status='prepublished').exists())
+
+        candidate.status = 'frozen'
+        candidate.save(update_fields=['status'])
+        response = self.mcp(preview_tool, {'case_id': case.id, 'release_id': candidate.id})
+        self.assertTrue(response['success'], response)
+        self.assertTrue(response['data']['overwrites_draft'])
+        self.assertEqual(response['data']['expected_update_time'], case.update_time.isoformat())
+
     def test_case_list_formats_update_time_and_retains_the_version_token(self):
         from django.utils import timezone
 

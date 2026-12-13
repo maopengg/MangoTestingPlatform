@@ -5,6 +5,8 @@ from typing import Literal
 from django.db import transaction
 from pydantic import StrictBool
 
+from src.apps.auto_api.exceptions import AutoApiError
+from src.apps.auto_api.exceptions.definitions import API_CASE_VERSION_FROZEN
 from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
 from src.apps.auto_api.selectors.querysets import ApiQuerySelector
 from src.apps.auto_api.services.api_case.version import ApiCaseVersionService
@@ -52,10 +54,16 @@ def register_case_revision_tools(mcp):
 
     @mcp.tool()
     def preview_checkout_api_case_revision_impact(case_id: int, release_id: int) -> dict:
-        """预览从指定版本恢复为草稿；检查该版本是否属于当前 Case。"""
+        """预览从指定版本恢复为草稿；有预发布候选时须先退回未发布。"""
         version = ApiCaseVersionSelector.versions().filter(pk=release_id, api_case_id=case_id).first()
         if version is None:
             return fail('找不到指定用例版本', 'API_CASE_RELEASE_NOT_FOUND')
+        try:
+            ApiCaseVersionService.check_checkout_unlocked(case_id)
+        except AutoApiError as error:
+            if error.code != API_CASE_VERSION_FROZEN.code:
+                raise
+            return fail('用例存在预发布版本，请先退回未发布，再检出到编辑态', error.error_code)
         return ok({'case_id': case_id, 'release_id': version.id, 'status': version.status,
                    'overwrites_draft': True, 'expected_update_time': version.api_case.update_time.isoformat()})
 
