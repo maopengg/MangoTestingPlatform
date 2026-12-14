@@ -8,17 +8,33 @@ import { parse, compileScript, compileTemplate } from '@vue/compiler-sfc'
 const filename = 'src/components/feedback/AssertionResult.vue'
 const source = fs.readFileSync(filename, 'utf8')
 const page = fs.readFileSync('src/views/apitest/case/details/index.vue', 'utf8')
+const assertionState = ts.transpileModule(
+  source.slice(source.indexOf('  const assertionRows ='), source.indexOf('  const displayValueMaxLength')),
+  { compilerOptions: { target: ts.ScriptTarget.ES2020 } },
+).outputText
 const rows = [
   {source_type: 'jsonpath', status: 0, group_name: 'or', group_logic: 'OR', group_result: true},
   {source_type: 'jsonpath', status: 1, group_name: 'or', group_logic: 'OR', group_result: true},
   {source_type: 'assertion_group', status: 1, group_name: 'or'},
 ]
-test('display and failure filter omit synthetic summaries without mutating archived results', () => {
-  const code = source.slice(source.indexOf('  const assertionData ='), source.indexOf('  watch(failedCount'))
-  const state = new Function('props', 'computed', 'ref', ts.transpileModule(code, {}).outputText + '; return {assertionData, onlyFailed, visibleAssertions}')({data: rows}, computed, ref)
-  assert.equal(state.assertionData.value.length, 2)
+test('failure filter shows complete failed groups and excludes passed OR groups and summaries', () => {
+  const failing = [
+    { status: 1, group_name: 'and', group_logic: 'AND', group_result: false },
+    { status: 0, group_name: 'and', group_logic: 'AND', group_result: false },
+    { status: 1, group_name: 'archived-and', group_logic: 'AND' },
+    { status: 0, group_name: 'archived-and', group_logic: 'AND' },
+    { status: 1, group_name: 'summary-only', group_logic: 'AND' },
+    { status: 0 },
+  ]
+  const data = [...rows, ...failing, { status: 0, group_name: 'summary-only', source_type: 'assertion_group' },
+    { status: 0, group_name: 'archived-or', group_logic: 'OR' },
+    { status: 1, group_name: 'archived-or', group_logic: 'OR' }, { status: 1 }]
+  const state = new Function('props', 'computed', 'ref', assertionState + '; return {assertionData, onlyFailed, visibleAssertions}')({data}, computed, ref)
+  assert.equal(state.assertionData.value.length, data.length - 2)
   state.onlyFailed.value = true
-  assert.deepEqual(state.visibleAssertions.value, [rows[0]])
+  assert.deepEqual(state.visibleAssertions.value, failing)
+  state.onlyFailed.value = false
+  assert.deepEqual(state.visibleAssertions.value, state.assertionData.value)
   assert.equal(rows.length, 3)
   assert.equal(rows[0].group_result, true)
 })
@@ -30,9 +46,8 @@ test('scenario badge counts exclude summaries for archived and one-click verific
   assert.deepEqual(read({}), [])
 })
 test('group colors stay identical across pass/fail rows and failure filtering', () => {
-  const code = source.slice(source.indexOf('  const assertionData ='), source.indexOf('  watch(failedCount'))
   const data = [...rows, {source_type: 'jsonpath', status: 1, group_name: 'other'}]
-  const state = new Function('props', 'computed', 'ref', ts.transpileModule(code, {}).outputText + '; return {groupTones, onlyFailed}')({data}, computed, ref)
+  const state = new Function('props', 'computed', 'ref', assertionState + '; return {groupTones, onlyFailed}')({data}, computed, ref)
   assert.equal(state.groupTones.value.get('or'), 0)
   assert.equal(state.groupTones.value.get('other'), 1)
   state.onlyFailed.value = true
@@ -46,19 +61,16 @@ test('assertion result component compiles', () => {
   const script = compileScript(descriptor, {id: 'assertion-summary'})
   assert.deepEqual(compileTemplate({source: descriptor.template.content, filename, id: 'assertion-summary', compilerOptions: {bindingMetadata: script.bindings}}).errors, [])
 })
-test('ungrouped assertions use plain row backgrounds regardless of result', () => {
-  const code = source.slice(source.indexOf('  const assertionData ='), source.indexOf('  watch(failedCount'))
-  const {rowStatusClass} = new Function('props', 'computed', 'ref', ts.transpileModule(code, {}).outputText + '; return {rowStatusClass}')({data: []}, computed, ref)
-  for (const group_name of [undefined, null, '', '   ']) {
-    for (const status of [0, 1]) assert.equal(rowStatusClass({group_name, status}), undefined)
+test('ungrouped assertions show the same success and failure colors as grouped assertions', () => {
+  const {rowStatusClass} = new Function('props', 'computed', 'ref', assertionState + '; return {rowStatusClass}')({data: []}, computed, ref)
+  for (const group_name of [undefined, null, '', '   ', 'group']) {
+    for (const status of [1, '1']) assert.equal(rowStatusClass({group_name, status}), 'mango-assertion-grid__item--pass')
+    for (const status of [0, '0']) assert.equal(rowStatusClass({group_name, status}), 'mango-assertion-grid__item--fail')
   }
-  assert.equal(rowStatusClass({group_name: 'group', status: 1}), 'mango-assertion-grid__item--pass')
-  assert.equal(rowStatusClass({group_name: 'group', status: 0}), 'mango-assertion-grid__item--fail')
 })
 test('at least 50 groups receive unique theme-derived hues without cycling', () => {
-  const code = source.slice(source.indexOf('  const assertionData ='), source.indexOf('  watch(failedCount'))
   const data = Array.from({length: 50}, (_, index) => ({source_type: 'jsonpath', group_name: `group-${index}`, status: index % 2}))
-  const state = new Function('props', 'computed', 'ref', ts.transpileModule(code, {}).outputText + '; return {groupStyle, onlyFailed}')({data}, computed, ref)
+  const state = new Function('props', 'computed', 'ref', assertionState + '; return {groupStyle, onlyFailed}')({data}, computed, ref)
   const hues = data.map(item => state.groupStyle(item)['--m-assertion-group-hue'])
   assert.equal(new Set(hues).size, 50)
   assert.equal(state.groupStyle(data[0])['--m-assertion-group-strength'], '24%')

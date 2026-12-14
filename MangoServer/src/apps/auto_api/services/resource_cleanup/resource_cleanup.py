@@ -815,13 +815,16 @@ class ApiResourceExecutionManager:
 
     def cleanup(self):
         errors = []
+        failed_resource_ids = []
         for record in ApiCaseExecutionResource.objects.filter(trace=self.trace).select_related('case', 'trace').order_by('-id'):
             try:
                 ApiResourceCleanupService.cleanup(record)
             except AutoApiError as error:
+                failed_resource_ids.append(record.id)
                 errors.append(f'资源 {record.id}：{error.msg}')
         if errors:
-            raise AutoApiError(API_RESOURCE_CLEANUP_FAILED, value=('；'.join(errors),))
+            raise AutoApiError(API_RESOURCE_CLEANUP_FAILED, value=('；'.join(errors),),
+                               details={'resource_ids': failed_resource_ids})
 
 
 class ApiResourceCleanupRetryService:

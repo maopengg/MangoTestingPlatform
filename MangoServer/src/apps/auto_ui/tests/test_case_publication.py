@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 from django.test import SimpleTestCase
 from mangotools.enums import StatusEnum
 
-from src.apps.auto_ui.enums.case import UiCasePublicationStatusEnum as Publication
+from src.apps.test_center.enums.case import CasePublicationStatusEnum as Publication
 from src.apps.auto_ui.exceptions import AutoUiError
 from src.apps.auto_ui.exceptions.definitions import (
     UI_CASE_PUBLICATION_INVALID_TRANSITION, UI_CASE_PUBLICATION_OWNER_REQUIRED,

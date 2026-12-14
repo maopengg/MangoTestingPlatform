@@ -1,9 +1,10 @@
+import json
 from contextlib import ExitStack, nullcontext
 from copy import deepcopy
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 from pydantic import ValidationError
 
 from src.apps.auto_api.exceptions import AutoApiError
@@ -417,6 +418,43 @@ class ApiResourceLifecycleTests(SimpleTestCase):
         runtime.resource_cleanup_manager.cleanup.assert_called_once()
         self.assertEqual(runtime.api_case_result.status, 0)
         self.assertEqual(runtime.api_case_result.error_message, '业务断言失败')
+
+    @override_settings(MANGO_SERVICE_NAME='api-worker')
+    def test_cleanup_finalizer_records_failed_resources_without_reclassifying_case_result(self):
+        from src.apps.auto_api.exceptions import API_RESOURCE_CLEANUP_FAILED
+        from src.apps.auto_api.models import ApiCaseExecutionResource
+        from src.apps.auto_api.services.execution.cases.test_case_parts.execution import ApiTestCaseExecutionMixin
+        from src.apps.system.services.runtime_center.system_error_event import SystemErrorEventService
+
+        manager = Manager(Mock(), SimpleNamespace(id=8), Mock(), [])
+        result = SimpleNamespace(status=1, error_message='', resource_cleanup_results=[])
+        runtime = SimpleNamespace(resource_cleanup_manager=manager, api_case_result=result)
+        failed_summary = [{'id': 6, 'status': 'failed'}]
+        with patch.object(ApiCaseExecutionResource.objects, 'filter') as records, \
+             patch.object(Service, 'cleanup', side_effect=[
+                 AutoApiError(API_RESOURCE_CLEANUP_FAILED, value=('private test detail',)), None,
+             ]) as cleanup, \
+             patch('src.apps.auto_api.selectors.resource_cleanup.ApiResourceCleanupSelector.trace_summary',
+                   return_value=failed_summary), \
+             patch.object(SystemErrorEventService, 'record') as record:
+            records.return_value.select_related.return_value.order_by.return_value = [
+                SimpleNamespace(id=6), SimpleNamespace(id=5),
+            ]
+            ApiTestCaseExecutionMixin.run_resource_cleanup(runtime)
+
+        self.assertEqual(cleanup.call_count, 2)
+        self.assertEqual(result.status, 1)
+        self.assertEqual(result.error_message, '')
+        self.assertEqual(result.resource_cleanup_results, failed_summary)
+        self.assertTrue(runtime._resource_cleanup_finished)
+        record.assert_called_once()
+        event = record.call_args.kwargs
+        self.assertEqual(event['source'], 'api-worker')
+        self.assertEqual(event['exception_type'], 'ApiResourceCleanupFailure')
+        self.assertIn('资源清理未完成', event['message'])
+        self.assertEqual(json.loads(event['trace']),
+                         {'execution_trace_id': 8, 'resource_ids': [6], 'error_code': 31233})
+        self.assertNotIn('private test detail', str(event))
 
     def test_active_execution_not_retryable(self):
         record = SimpleNamespace(proof={}, trace=SimpleNamespace(finished_at=None, worker_name='worker',

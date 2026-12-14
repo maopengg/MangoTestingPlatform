@@ -93,15 +93,6 @@ export function createConditionItems(): FormItem[] {
       reset: function () {},
     },
     {
-      key: 'project_product__api_client_type',
-      label: '端类型',
-      value: ref(''),
-      type: 'select',
-      placeholder: '请选择端类型',
-      optionItems: [],
-      reset: function () {},
-    },
-    {
       key: 'method',
       label: '方法',
       value: ref(''),
@@ -393,12 +384,6 @@ export const tableColumns = useTableColumn([
     dataIndex: 'bound_case_count',
     align: 'center',
     width: 110,
-  },
-  {
-    title: '端类型',
-    key: 'client',
-    dataIndex: 'client',
-    width: 80,
   },
   { ...updateUserColumn(), key: 'update_user' },
   {

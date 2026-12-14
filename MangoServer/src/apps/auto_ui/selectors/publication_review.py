@@ -1,10 +1,11 @@
 from src.apps.auto_ui.models import UiCase, UiCaseStepsDetailed, PageStepsDetailed
 from src.apps.auto_ui.exceptions import AutoUiError
 from src.apps.auto_ui.exceptions.definitions import UI_CASE_PUBLICATION_NOT_FOUND
-from src.apps.auto_ui.enums import UiPublicTypeEnum, UiCasePublicationStatusEnum
+from src.apps.auto_ui.enums import UiPublicTypeEnum
 from src.apps.auto_ui.selectors.querysets import UiQuerySelector
 from src.apps.data_factory.enums.execution import DataFactoryCaseSourceTypeEnum
 from src.apps.data_factory.selectors.querysets import DataFactoryQuerySelector
+from src.apps.test_center.enums.case import CasePublicationStatusEnum
 from src.apps.test_center.enums import TestCaseTypeEnum
 from src.apps.test_center.selectors.publication_review import publication_review_summary
 
@@ -38,6 +39,6 @@ class UiPublicationReviewSelector:
             raise AutoUiError(UI_CASE_PUBLICATION_NOT_FOUND)
         result = publication_review_summary(case, product=case.project_product, case_type=TestCaseTypeEnum.UI.value,
                                             status=case.publication_status,
-                                            is_pending=case.publication_status == UiCasePublicationStatusEnum.PREPUBLISHED.value,
+                                            is_pending=case.publication_status == CasePublicationStatusEnum.PREPUBLISHED.value,
                                             content=cls.content(case), operator_id=operator_id)
         return result

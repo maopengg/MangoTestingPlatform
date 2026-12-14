@@ -536,6 +536,7 @@ import { reportLoadError } from '@/utils/request/load-error'
   ])
   const GUEST_CAN_VIEW_ALL_PROJECT_DATA_KEY = 'GUEST_CAN_VIEW_ALL_PROJECT_DATA'
   const SYSTEM_SERVICES_GROUP_KEY = 'system-services'
+  const PLATFORM_NAMES_GROUP_KEY = 'platform-names'
   const DATA_CAPABILITIES_GROUP_KEY = 'data-capabilities'
   const AI_CAPABILITIES_GROUP_KEY = 'ai-capabilities'
   const route = useRoute()
@@ -693,7 +694,7 @@ import { reportLoadError } from '@/utils/request/load-error'
       key: SYSTEM_SERVICES_GROUP_KEY,
       title: '系统服务',
       description: '基础服务与邮件',
-      groupKeys: ['system', 'email'],
+      groupKeys: [PLATFORM_NAMES_GROUP_KEY, 'system', 'email'],
       includeBackendService: true,
     },
     {
@@ -796,14 +797,19 @@ import { reportLoadError } from '@/utils/request/load-error'
   const visibleGroups = computed(() => {
     const groups = settingsGroups.value
       .filter((group) => !hiddenGroupKeys.includes(group.key))
-      .map((group) => ({
-        ...group,
-        items: group.items.filter((item) =>
-          group.key === 'system'
-            ? isEnvironmentDisplayNames(item)
-            : !hiddenConfigKeys.includes(item.key)
-        ),
-      }))
+      .flatMap((group): ConfigGroup[] => {
+        if (group.key !== 'system') {
+          return [{ ...group, items: group.items.filter((item) => !hiddenConfigKeys.includes(item.key)) }]
+        }
+        return [
+          {
+            key: PLATFORM_NAMES_GROUP_KEY,
+            title: '平台名称',
+            items: group.items.filter(({ key }) => key === 'PLATFORM_NAME' || key === 'PLATFORM_NAME_EN'),
+          },
+          { ...group, items: group.items.filter(isEnvironmentDisplayNames) },
+        ]
+      })
     const execution = groups.find((group) => group.key === 'execution')
     const pytestTimeout = execution?.items.find(
       (item) => item.key === EXECUTOR_PYTEST_MAX_RUNTIME_MINUTES_KEY

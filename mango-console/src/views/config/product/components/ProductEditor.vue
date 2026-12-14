@@ -2,7 +2,8 @@
   ><a-modal
     modal-class="mango-simple-form-modal"
     v-model:visible="visible"
-    :title="editingId === null ? '新增' : '编辑'"
+    :title="editingId === null ? '新增产品' : '编辑'"
+    :ok-text="editingId === null ? '创建产品' : undefined"
     :width="560"
     :on-before-ok="save"
     :closable="!saving"
@@ -18,6 +19,9 @@
         :key="item.key"
         :class="[item.required ? 'mango-form-item__require' : 'mango-form-item__no_require']"
         :label="item.label"
+        :extra="item.key === 'ui_client_type'
+          ? '用于选择 UI 自动化驱动。仅做 API 自动化时，保留默认即可。'
+          : undefined"
       >
         <template v-if="item.type === 'input'">
           <a-input v-model="item.value" :placeholder="item.placeholder" />
@@ -49,17 +53,6 @@
             :multiple="item.multiple"
             :max-tag-count="item.multiple ? 1 : undefined"
             :options="enumStore.drive_type"
-            :placeholder="item.placeholder"
-            allow-clear
-            allow-search
-          />
-        </template>
-        <template v-else-if="item.type === 'select' && item.key === 'api_client_type'">
-          <a-select
-            v-model="item.value"
-            :multiple="item.multiple"
-            :max-tag-count="item.multiple ? 1 : undefined"
-            :options="enumStore.api_client"
             :placeholder="item.placeholder"
             allow-clear
             allow-search
@@ -112,7 +105,6 @@
     name: '',
     owners: [],
     ui_client_type: null,
-    api_client_type: null,
     description: '',
   })
   const draft = reactive(defaults()),
@@ -141,10 +133,10 @@
             name: record.name,
             owners: (record.owners || []).map((owner) => owner.id),
             ui_client_type: record.ui_client_type,
-            api_client_type: record.api_client_type,
             description: record.description ?? '',
           }
         : {
+            ui_client_type: 0,
             project:
               props.projects.find((option) => String(option.value) === projectId)?.value ??
               projectId ??
@@ -165,8 +157,8 @@
       !formItems.every((item) => !item.validator || item.validator())
     )
       return false
-    const { project, ui_client_type, api_client_type } = draft
-    if (project === null || ui_client_type === null || api_client_type === null) return false
+    const { project, ui_client_type } = draft
+    if (project === null || ui_client_type === null) return false
     const current = session,
       version = scope.snapshot(),
       id = editingId.value,
@@ -175,13 +167,14 @@
         name: draft.name,
         owners: [...draft.owners],
         ui_client_type,
-        api_client_type,
         description: draft.description.trim(),
       }
     saving.value = true
     try {
       const createPayload = { ...payload, status: 1 }
-      const res = await (id === null ? postUserProduct(createPayload) : putUserProduct({ ...payload, id }))
+      const res = await (id === null
+        ? postUserProduct(createPayload)
+        : putUserProduct({ ...payload, id }))
       projectStore.invalidateProjectOptionsCache()
       if (current !== session || !scope.current(version)) return false
       Message.success(res.msg)

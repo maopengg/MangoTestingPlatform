@@ -141,13 +141,27 @@ class ExecutionResultViews(ViewSet):
         page = int(request.query_params.get('page') or 1)
         page_size = int(request.query_params.get('pageSize') or 20)
         queryset = self._visible_results(request)
-        if request.query_params.get('current_configuration_only') == '1':
+        current_configuration_only = request.query_params.get('current_configuration_only') == '1'
+        if current_configuration_only:
             queryset = queryset.exclude(source_snapshot__has_key='legacy_api_version')
         if request.query_params.get('api_case_editing') == '1':
             if (filters.get('target_type') != ExecutionResultService.TARGET_API_CASE
                     or 'release_id' in filters or 'target_id' not in filters):
                 return ResponseData.fail(RESPONSE_MSG_0003)
             from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
+            if current_configuration_only:
+                matched = ApiCaseVersionSelector.latest_matching_editing_result(
+                    filters['target_id'], queryset.filter(**filters),
+                )
+                if matched is None:
+                    return ResponseData.success(RESPONSE_MSG_0001, [], 0)
+                result_id, id_map = matched
+                data, total = ExecutionResultService.result_options(
+                    filters, page, page_size, queryset=queryset.filter(id=result_id),
+                )
+                if data:
+                    data[0]['editing_configuration_map'] = id_map
+                return ResponseData.success(RESPONSE_MSG_0001, data, total)
             queryset = queryset.filter(
                 Q(release_id__in=ApiCaseVersionSelector.frozen_ids(filters['target_id']))
                 | Q(release_id__isnull=True, revision_id__isnull=True),

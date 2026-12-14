@@ -6,7 +6,7 @@
         <p>同组按且/或判断，组间均需通过；或组中单条失败不代表整组失败。</p>
       </div>
       <div class="mango-assertion-result__actions">
-        <a-button v-if="failedCount" size="small" type="outline" :aria-pressed="onlyFailed" @click="onlyFailed = !onlyFailed">
+        <a-button v-if="assertionData.length" size="small" type="outline" :aria-pressed="onlyFailed" @click="onlyFailed = !onlyFailed">
           {{ onlyFailed ? '查看全部' : '只看失败' }}
         </a-button>
         <AssertionAiAnalysis :data="assertionData" />
@@ -16,6 +16,7 @@
       配置或环境已变化，以下是修改前的验证结果；请重新验证。
     </p>
     <div v-if="!assertionData.length" class="mango-empty-placeholder">暂无断言结果</div>
+    <div v-else-if="!visibleAssertions.length" class="mango-empty-placeholder">暂无失败断言或断言组</div>
     <div v-else class="mango-assertion-grid-viewport mango-native-scrollbar">
       <div class="mango-assertion-grid" aria-label="断言结果">
         <div class="mango-assertion-grid__row mango-assertion-grid__header">
@@ -64,14 +65,14 @@
             </a-tooltip>
           </div>
           <div class="mango-assertion-grid__cell mango-assertion-grid__status"
-            :aria-label="item.status === 1 ? '断言通过' : '断言失败'">
+            :aria-label="Number(item.status) === 1 ? '断言通过' : '断言失败'">
             <a-tooltip :content="getResultSentence(item)" mini>
               <span
                 class="mango-assertion-grid__description mango-assertion-grid__ellipsis"
-                :class="{ 'mango-assertion-grid__description--pass': item.status === 1 }"
+                :class="{ 'mango-assertion-grid__description--pass': Number(item.status) === 1 }"
               >{{ getResultSentence(item) }}</span>
             </a-tooltip>
-            <a-tooltip v-if="item.status !== 1 && item.ass_msg?.trim()" :content="item.ass_msg" mini>
+            <a-tooltip v-if="Number(item.status) !== 1 && item.ass_msg?.trim()" :content="item.ass_msg" mini>
               <span class="mango-assertion-grid__raw-error mango-assertion-grid__ellipsis">原始错误：{{ item.ass_msg }}</span>
             </a-tooltip>
           </div>
@@ -82,7 +83,7 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, ref, watch } from 'vue'
+  import { computed, ref } from 'vue'
   import { useEnum } from '@/store/modules/get-enum'
   import AssertionAiAnalysis from './AssertionAiAnalysis.vue'
 
@@ -94,6 +95,7 @@
     status: number
     group_name?: string | null
     group_logic?: string | null
+    group_result?: boolean | null
     source_type?: string | null
     actual_source?: unknown
     expect_source?: unknown
@@ -101,8 +103,8 @@
 
   const props = defineProps<{ data?: AssertionItem[] | null; stale?: boolean }>()
   const enumStore = useEnum()
-  const assertionData = computed(() => Array.isArray(props.data)
-    ? props.data.filter(item => item.source_type !== 'assertion_group') : [])
+  const assertionRows = computed(() => Array.isArray(props.data) ? props.data : [])
+  const assertionData = computed(() => assertionRows.value.filter(item => item.source_type !== 'assertion_group'))
   const groupTones = computed(() => {
     const tones = new Map<string, number>()
     for (const item of assertionData.value) {
@@ -121,16 +123,39 @@
     }
   }
   function rowStatusClass(item: AssertionItem) {
-    if (!item.group_name?.trim()) return undefined
-    return item.status === 1 ? 'mango-assertion-grid__item--pass' : 'mango-assertion-grid__item--fail'
+    return Number(item.status) === 1 ? 'mango-assertion-grid__item--pass' : 'mango-assertion-grid__item--fail'
   }
   const onlyFailed = ref(false)
-  const failedCount = computed(() => assertionData.value.filter(item => Number(item.status) === 0).length)
-  const visibleAssertions = computed(() => {
-    if (!onlyFailed.value) return assertionData.value
-    return assertionData.value.filter(item => Number(item.status) === 0)
+  const failedAssertions = computed(() => {
+    const groups = new Map<string, AssertionItem[]>()
+    for (const item of assertionRows.value) {
+      const name = item.group_name?.trim()
+      if (!name) continue
+      const group = groups.get(name) ?? []
+      group.push(item)
+      groups.set(name, group)
+    }
+
+    const failedGroups = new Set<string>()
+    for (const [name, group] of groups) {
+      const recorded = group.find(item => typeof item.group_result === 'boolean')?.group_result
+      const summary = group.find(item => item.source_type === 'assertion_group')
+      const inferred = group[0].group_logic?.trim().toUpperCase() === 'OR'
+        ? group.some(item => Number(item.status) === 1)
+        : group.every(item => Number(item.status) === 1)
+      const passed = recorded ?? (summary ? Number(summary.status) === 1 : inferred)
+      if (!passed) failedGroups.add(name)
+    }
+
+    return assertionData.value.filter(item => {
+      const name = item.group_name?.trim()
+      if (!name) return Number(item.status) === 0
+      return item.group_result === false || (item.group_result == null && failedGroups.has(name))
+    })
   })
-  watch(failedCount, count => { if (!count) onlyFailed.value = false })
+  const visibleAssertions = computed(() => {
+    return onlyFailed.value ? failedAssertions.value : assertionData.value
+  })
   const displayValueMaxLength = computed(() => {
     const value = Number(enumStore.assertion_result_display_max_length)
     return Number.isInteger(value) && value > 0 ? value : 1000
@@ -161,7 +186,7 @@
   }
 
   function getFailureDescription(item: AssertionItem) {
-    if (item.status === 1) return '—'
+    if (Number(item.status) === 1) return '—'
     const message = String(item.ass_msg || '')
     if (!message) return '断言未通过，未提供失败说明'
     const match = message.match(/(?:断言失败原因|执行异常|原因|错误)[:：]([^；\n]+)/)
@@ -284,7 +309,7 @@
   .mango-assertion-grid__item--fail:hover { background: color-mix(in srgb, var(--m-danger) 10%, var(--m-surface)); }
   .mango-assertion-grid__status { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
   .mango-assertion-grid__description { max-width: 100%; color: var(--m-danger); font-size: 11px; font-weight: 600; }
-  .mango-assertion-grid__description--pass { color: var(--m-text-2); font-weight: 400; }
+  .mango-assertion-grid__description--pass { color: var(--m-success); }
   .mango-assertion-grid__raw-error { max-width: 100%; color: var(--m-muted); font-size: 11px; }
   .mango-assertion-grid__cell { min-width: 0; overflow: hidden; }
   .mango-assertion-grid__group {

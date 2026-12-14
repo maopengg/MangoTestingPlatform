@@ -220,7 +220,7 @@
             </template>
             <template v-else-if="item.key === 'publication_status'" #cell="{ record }">
               <a-tag :color="record.publication_status === 'published' ? 'green' : record.publication_status === 'prepublished' ? 'orange' : 'gray'" size="small">
-                {{ publicationTabs.find((tab) => tab.key === record.publication_status)?.title || '未发布' }}
+                {{ getEnumTitle(enumStore.ui_case_publication_status, record.publication_status) }}
               </a-tag>
             </template>
             <template v-else-if="item.key === 'project_product'" #cell="{ record }">

@@ -1,6 +1,14 @@
 from src.common.enums.base import BaseEnum
 
 
+class CasePublicationStatusEnum(BaseEnum):
+    """用例列表与发布流程使用的状态。"""
+
+    UNPUBLISHED = 'unpublished', '编辑态'
+    PREPUBLISHED = 'prepublished', '预发布'
+    PUBLISHED = 'published', '已发布'
+
+
 class ReportFailureReasonEnum(BaseEnum):
     PRODUCT_PENDING = 'product_pending'
     PRODUCT_ACCEPTED = 'product_accepted'

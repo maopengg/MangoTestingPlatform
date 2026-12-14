@@ -1,5 +1,14 @@
 from rest_framework import serializers
 
+from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
+
+
+class ApiCaseVersionSerializer(serializers.Serializer):
+    create_time = serializers.DateTimeField(format='%Y-%m-%d %H:%M:%S', read_only=True)
+
+    def to_representation(self, instance):
+        return {**ApiCaseVersionSelector.present(instance), **super().to_representation(instance)}
+
 
 class ApiCaseVersionQuery(serializers.Serializer):
     case_id = serializers.IntegerField(min_value=1)

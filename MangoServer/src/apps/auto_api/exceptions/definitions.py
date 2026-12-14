@@ -34,7 +34,7 @@ API_DATA_SOURCE_OPERATION_DATABASE_DATA_SOURCE_REQUIRED = ErrorDefinition(code=3
 API_DATA_SOURCE_OPERATION_DATABASE_EXECUTION_REQUIRED = ErrorDefinition(code=31003,
                                                                         message='数据库操作缺少当前执行环境上下文')
 API_PROJECT_PRODUCT_API_INFO_MODULE_REQUEST_TYPE_DUPLICATED = ErrorDefinition(code=1092,
-                                                                              message='接口定义已存在相同的项目产品、端类型、请求方法、协议类型、请求体类型和URL（不区分模块），重复接口ID：{}')
+                                                                              message='接口定义已存在相同的项目产品、请求方法、协议类型、请求体类型和URL（不区分模块），重复接口ID：{}')
 API_PROJECT_PRODUCT_TYPE_VARIABLE_DUPLICATED = ErrorDefinition(code=1106,
                                                                message='已存在项目/产品、环境、类型、Key和Value完全相同的全局变量，重复变量ID：{}')
 API_CASE_EXECUTION_REQUIRED = ErrorDefinition(code=1109, message='请选择要批量执行的API用例')
@@ -477,7 +477,7 @@ AUTO_API_GRPC_DEFINITION_SERVICE_NOT_FOUND_CODE_SERVICE_NOT_FOUND = ErrorDefinit
 AUTO_API_GRPC_DEFINITION_PROJECT_PRODUCT_MODULE_INVALID = ErrorDefinition(code=31155,
                                                                           message='导入gRPC Method前必须确定项目/产品和模块')
 AUTO_API_GRPC_DEFINITION_PROJECT_PRODUCT_API_INFO_MODULE_REQUEST_TYPE_DUPLICATED = ErrorDefinition(code=31156,
-                                                                                                   message='接口定义已存在相同的项目产品、端类型、请求方法、协议类型、请求体类型和URL（不区分模块），重复接口ID：{}')
+                                                                                                   message='接口定义已存在相同的项目产品、请求方法、协议类型、请求体类型和URL（不区分模块），重复接口ID：{}')
 AUTO_API_GRPC_DEFINITION_FILE_READ_FAILED = ErrorDefinition(code=31157, message='gRPC descriptor文件读取失败：{}')
 AUTO_API_GRPC_DEFINITION_INVALID = ErrorDefinition(code=31158, message='gRPC descriptor不是合法FileDescriptorSet：{}')
 AUTO_API_PROTOCOLS_GRPC_JSON_INVALID = ErrorDefinition(code=31159, message='{}不符合JSON Schema：{}')

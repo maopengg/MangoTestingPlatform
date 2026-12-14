@@ -35,18 +35,6 @@
                   @change="onSearch"
                 />
               </template>
-              <template v-else-if="item.type === 'select' && item.key === 'api_client_type'">
-                <a-select
-                  v-model="item.value"
-                  :multiple="item.multiple"
-                  :max-tag-count="item.multiple ? 1 : undefined"
-                  :options="enumStore.api_client"
-                  :placeholder="item.placeholder"
-                  allow-clear
-                  allow-search
-                  @change="onSearch"
-                />
-              </template>
               <template v-else-if="item.type === 'select' && item.key === 'owners'">
                 <a-select
                   v-model="item.value"

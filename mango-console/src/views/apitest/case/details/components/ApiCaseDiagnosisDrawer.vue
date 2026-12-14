@@ -18,11 +18,7 @@
             完整结果不可用，本次仅根据执行链路摘要分析。
           </div>
           <div v-if="!preview.can_analyze" class="mango-case-diagnosis__notice">
-            {{
-              preview.status === 0
-                ? '没有足够的执行证据，无法分析。'
-                : '本次执行没有失败，无需 AI 分析。'
-            }}
+            没有足够的执行证据，无法分析。
           </div>
           <template v-else>
             <section class="mango-case-diagnosis__steps" aria-label="提供的上下文">
@@ -101,6 +97,7 @@
 import { reportLoadError } from '@/utils/request/load-error'
 
   import { ref, watch, onBeforeUnmount, onDeactivated } from 'vue'
+  import { Message } from '@arco-design/web-vue'
   import { getApiCaseDiagnosisPreview, postApiCaseDiagnosis } from '@/api/system/reports/execution-result'
   import type {
     ApiCaseDiagnosisPreview,
@@ -120,7 +117,7 @@ import { reportLoadError } from '@/utils/request/load-error'
   let analysisSequence = 0
 
   function open() {
-    visible.value = true
+    if (previewLoading.value) return
     void loadPreview()
   }
 
@@ -137,11 +134,20 @@ import { reportLoadError } from '@/utils/request/load-error'
     try {
       const response = await getApiCaseDiagnosisPreview(props.resultId)
       if (token !== sequence) return
+      if (!response.data.can_analyze && response.data.status !== 0) {
+        visible.value = false
+        Message.info('本次执行没有失败，无需 AI 分析。')
+        return
+      }
       preview.value = response.data
       focusIndex.value = response.data.units.find((unit) => unit.status === 0)?.unit_index ?? 0
       scope.value = 'auto'
-    } catch (loadFailure0) {
-      if (token === sequence) (reportLoadError(loadFailure0, "执行结果加载失败，请稍后重试。", false), previewError.value = '执行结果加载失败，请稍后重试。')
+      visible.value = true
+    } catch (error) {
+      if (token === sequence) {
+        previewError.value = '执行结果加载失败，请稍后重试。'
+        reportLoadError(error, previewError.value)
+      }
     } finally {
       if (token === sequence) previewLoading.value = false
     }
@@ -214,7 +220,7 @@ import { reportLoadError } from '@/utils/request/load-error'
   })
   onBeforeUnmount(close)
   onDeactivated(close)
-  defineExpose({ open, close })
+  defineExpose({ open, close, previewLoading })
 </script>
 
 <style scoped>

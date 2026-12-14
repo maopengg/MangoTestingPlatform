@@ -26,7 +26,7 @@ class ProjectProductCRUD(ModelCRUD):
     serializer_class = ProjectProductSerializersC
     serializer = ProjectProductSerializers
     page_permission_key = 'config.product'
-    not_matching_str = ModelCRUD.not_matching_str + ['ui_client_type', 'api_client_type', 'owners']
+    not_matching_str = ModelCRUD.not_matching_str + ['ui_client_type', 'owners']
 
     def filter_queryset_by_data_scope(self, request: Request, queryset):
         """按当前用户的数据范围筛选项目产品"""

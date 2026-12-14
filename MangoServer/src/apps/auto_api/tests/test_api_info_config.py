@@ -101,9 +101,6 @@ class ApiInfoConfigServiceTests(SimpleTestCase):
         queryset.only.return_value = [self.existing]
         with (
             patch(
-                'src.apps.auto_api.services.api_info.config.ProjectProduct.objects.only',
-            ) as project_product_only,
-            patch(
                 'src.apps.auto_api.services.api_info.config.ApiInfo.objects.filter',
                 return_value=queryset,
             ) as api_filter,
@@ -112,7 +109,6 @@ class ApiInfoConfigServiceTests(SimpleTestCase):
                 return_value=self.runtime,
             ),
         ):
-            project_product_only.return_value.get.return_value = SimpleNamespace(api_client_type=1)
             result = ApiInfoConfigService.find_duplicate_api_config(
                 project_product_id=1,
                 url='/resources',
@@ -120,9 +116,7 @@ class ApiInfoConfigServiceTests(SimpleTestCase):
                 protocol_type='http',
                 body_type=body_type,
             )
-            api_filter.assert_called_once_with(
-                project_product_id=1, project_product__api_client_type=1,
-            )
+            api_filter.assert_called_once_with(project_product_id=1)
             return result
 
     def test_same_request_identity_with_different_body_type_is_allowed(self):
@@ -137,17 +131,15 @@ class ApiInfoConfigServiceTests(SimpleTestCase):
         queryset.only.return_value = [self.existing]
         module = 'src.apps.auto_api.services.api_info.config'
         with (
-            patch(module + '.ProjectProduct.objects.only') as product,
             patch(module + '.ApiInfo.objects.filter', return_value=queryset) as api_filter,
             patch(module + '.ApiInfoRuntimeService.resolve_runtime', return_value=self.runtime),
         ):
-            product.return_value.get.return_value = SimpleNamespace(api_client_type=1)
             result = ApiInfoConfigService.find_duplicate_api_config(
                 project_product_id=1, url='/resources', method=1,
                 protocol_type='http', body_type='multipart', exclude_id=20,
             )
         self.assertEqual(result, self.runtime)
-        api_filter.assert_called_once_with(project_product_id=1, project_product__api_client_type=1)
+        api_filter.assert_called_once_with(project_product_id=1)
         queryset.exclude.assert_called_once_with(id=20)
 
     def test_different_method_or_protocol_is_not_duplicate(self):

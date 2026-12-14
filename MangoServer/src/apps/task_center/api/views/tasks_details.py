@@ -6,9 +6,7 @@ from rest_framework.viewsets import ViewSet
 from src.apps.auto_api.models import ApiCase, ApiCaseRelease
 from src.apps.auto_api.enums.case import ApiCaseReleaseStatusEnum
 from src.apps.auto_pytest.models import PytestCase
-from src.apps.auto_pytest.enums import PytestCasePublicationStatusEnum
 from src.apps.auto_ui.models import UiCase
-from src.apps.auto_ui.enums.case import UiCasePublicationStatusEnum
 from src.apps.task_center.enums.execution import AutomationExecutionScopeEnum
 from src.apps.task_center.exceptions import (
     SYSTEM_TASK_CATEGORY_CASE_EXECUTION_DELETE_NOT_ALLOWED,
@@ -16,6 +14,7 @@ from src.apps.task_center.exceptions import (
 )
 from src.apps.task_center.models import Tasks, TasksDetails
 from src.apps.task_center.services.selection.case_binding import TaskCaseBindingService
+from src.apps.test_center.enums.case import CasePublicationStatusEnum
 from src.apps.test_center.enums import TestCaseTypeEnum
 from src.apps.test_center.services.project.product_module import ProductModuleService
 from src.common.decorators.error_response import error_response
@@ -317,7 +316,7 @@ class TasksDetailsViews(ViewSet):
         scenario_types = self._split_query_values(request, 'scenario_types')
         scenario_tags = self._split_query_values(request, 'scenario_tags')
         if _type == TestCaseTypeEnum.UI.value:
-            queryset = UiCase.objects.filter(publication_status=UiCasePublicationStatusEnum.PUBLISHED.value)
+            queryset = UiCase.objects.filter(publication_status=CasePublicationStatusEnum.PUBLISHED.value)
             if task and project_product_id:
                 queryset = queryset.filter(project_product=project_product_id)
             if module_ids:
@@ -357,7 +356,7 @@ class TasksDetailsViews(ViewSet):
                 self._serialize_api_case_version_options(queryset),
             )
         else:
-            queryset = PytestCase.objects.filter(publication_status=PytestCasePublicationStatusEnum.PUBLISHED.value)
+            queryset = PytestCase.objects.filter(publication_status=CasePublicationStatusEnum.PUBLISHED.value)
             if task and project_product_id:
                 queryset = queryset.filter(project_product__project_product=project_product_id)
             if module_ids:

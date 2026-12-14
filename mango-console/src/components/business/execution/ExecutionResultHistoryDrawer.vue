@@ -95,14 +95,6 @@
         </section>
       </div>
       <section class="execution-result-history__detail">
-        <div v-if="selectedDetail" class="mango-execution-result-evidence">
-          <span>结果 #{{ selectedDetail.id }} · {{ historyVersionText(selectedDetail) }} · {{ historyEnvironmentText(selectedDetail) }}</span>
-          <span v-if="historyObject(selectedDetail.result_data)?.test_time">执行开始：{{ historyObject(selectedDetail.result_data)?.test_time }}</span>
-          <span v-else>结果保存：{{ selectedDetail.create_time || '时间未记录' }}</span>
-          <span v-if="selectedDetail.trace_id">Trace：{{ selectedDetail.trace_id }}</span>
-          <span v-if="historyObject(selectedDetail.result_data)?.config_checksum">配置校验值：{{ historyObject(selectedDetail.result_data)?.config_checksum }}</span>
-          <a-button v-if="selectedDetail.trace_id" size="small" @click="openExecutionTrace">查看本次执行链路</a-button>
-        </div>
         <mango-panel-spin :loading="detailLoading" class="execution-result-history__spin">
           <template v-if="detailFailed"></template>
           <template v-else>
@@ -583,21 +575,6 @@ import { reportLoadError } from '@/utils/request/load-error'
 </script>
 
 <style scoped>
-  .mango-execution-result-evidence {
-    display: flex;
-    flex: 0 0 auto;
-    flex-direction: column;
-    gap: 4px;
-    padding: var(--m-page-gap);
-    border-bottom: 1px solid var(--m-border);
-    color: var(--m-text-2);
-    font-size: 12px;
-    overflow-wrap: anywhere;
-  }
-
-  .mango-execution-result-evidence .arco-btn {
-    align-self: flex-start;
-  }
   :deep(.execution-result-history-drawer .arco-drawer-header) {
     height: auto;
     min-height: 64px;

@@ -265,7 +265,27 @@ class ExecutionResultService:
         total = queryset.count()
         start = max(page - 1, 0) * page_size
         data = [cls.serialize_summary(item) for item in queryset[start:start + page_size]]
+        cls.populate_history_release_labels(data)
         return data, total
+
+    @classmethod
+    def populate_history_release_labels(cls, rows):
+        from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
+        from src.apps.auto_api.selectors.info_version import ApiInfoVersionSelector
+
+        for target, selector in (
+            (cls.TARGET_API_CASE, ApiCaseVersionSelector),
+            (cls.TARGET_API_INFO, ApiInfoVersionSelector),
+        ):
+            versioned = [row for row in rows if row['target_type'] == target and row['release_id']
+                         and not row.get('migration_legacy')]
+            if not versioned:
+                continue
+            labels = selector.history_release_labels({row['release_id'] for row in versioned})
+            for row in versioned:
+                label = labels.get((row['target_id'], row['release_id']))
+                if label:
+                    row['version_label'] = label
 
     @classmethod
     def summary_queryset(cls):

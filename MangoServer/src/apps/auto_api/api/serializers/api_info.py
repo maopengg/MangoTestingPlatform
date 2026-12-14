@@ -3,10 +3,12 @@ from django.db.models.functions import Cast, Coalesce, Concat
 from rest_framework import serializers
 from src.apps.auto_api.enums import ApiProtocolTypeEnum, MethodEnum
 from src.apps.auto_api.enums.info import ApiInfoVersionStatusEnum as VersionStatus
+from src.apps.auto_api.exceptions import API_INFO_PATH_VARIABLE_INVALID, AutoApiError
 from src.apps.auto_api.models import ApiCase, ApiInfo, ApiInfoRelease
 from src.apps.auto_api.schemas.config_fields import API_INFO_CONFIG_FIELDS
 from src.apps.auto_api.selectors.info_version import ApiInfoVersionSelector
 from src.apps.auto_api.selectors.info_case_count import ApiInfoCaseCountSelector
+from src.apps.auto_api.services.api_info.config import ApiInfoConfigService
 from src.apps.auto_api.services.api_info.runtime import ApiInfoRuntimeService
 from src.apps.test_center.formatters.related import format_product_module, format_project_product
 from src.apps.test_center.formatters.related import format_project_product_summary, format_product_module_summary
@@ -20,12 +22,19 @@ class ApiInfoListQuery(serializers.Serializer):
     page = serializers.IntegerField(min_value=1, required=False)
     pageSize = serializers.IntegerField(min_value=1, required=False)
     summary = serializers.ChoiceField(choices=('true', 'false'), required=False)
+    url = serializers.CharField(required=False, allow_blank=True)
     publication_status = serializers.ChoiceField(choices=('published', 'unpublished'), required=False)
     publication_status__in = serializers.CharField(required=False, allow_blank=True)
     version_status = serializers.ChoiceField(choices=VersionStatus.choices(), required=False)
     version_status__in = serializers.CharField(required=False, allow_blank=True)
     bound_case_count_min = serializers.IntegerField(min_value=0, required=False)
     bound_case_count_max = serializers.IntegerField(min_value=0, required=False)
+
+    @staticmethod
+    def validate_url(value):
+        if not ApiInfoConfigService.valid_path_variables(value):
+            raise AutoApiError(API_INFO_PATH_VARIABLE_INVALID)
+        return value
 
     def validate_publication_status__in(self, value):
         return self._validate_statuses(value, 'publication_status')

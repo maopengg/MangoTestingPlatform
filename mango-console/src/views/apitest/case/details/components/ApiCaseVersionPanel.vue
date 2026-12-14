@@ -164,9 +164,8 @@
   <ExecutionResultHistoryDrawer
     :key="`history-${caseId}-${historySession}`"
     v-model:visible="resultHistoryVisible"
-    :title="resultHistoryTitle"
+    title="用例执行历史"
     :case-id="caseId"
-    :query="resultHistoryQuery"
     @show-trace="(query) => emit('show-trace', query)"
   />
   <CasePublicationReviewModal
@@ -279,20 +278,6 @@
       label: getApiCaseRevisionLabel(revision),
     }))
   )
-  const resultHistoryTitle = computed(
-    () =>
-      `用例执行历史：${
-        selectedRevision.value ? getApiCaseRevisionLabel(selectedRevision.value) : '当前编辑态'
-      }`
-  )
-  const resultHistoryQuery = computed(() => ({
-    target_type: 'api_case',
-    target_id: props.caseId,
-    ...(selectedRevision.value
-      ? { release_id: selectedRevision.value.id }
-      : { api_case_editing: 1 }),
-  }))
-
   function unwrap<T>(response: Record<string, unknown> | unknown): T {
     return ((response as Record<string, unknown>)?.data ?? response) as T
   }

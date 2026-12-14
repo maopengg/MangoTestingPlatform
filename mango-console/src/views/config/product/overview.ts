@@ -93,8 +93,6 @@ export function groupProducts(
           ? product.update_user?.id
           : item.key === 'ui_client_type'
           ? product.ui_client_type
-          : item.key === 'api_client_type'
-          ? product.api_client_type
           : undefined
       return values.includes(String(actual))
     })

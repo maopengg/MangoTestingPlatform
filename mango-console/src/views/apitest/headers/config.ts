@@ -28,15 +28,6 @@ export function createConditionItems(): FormItem[] {
       optionItems: [],
       reset: function () {},
     },
-    {
-      key: 'project_product__api_client_type',
-      label: '客户端',
-      value: ref(''),
-      type: 'select',
-      placeholder: '请选择客户端',
-      optionItems: [],
-      reset: function () {},
-    },
     createUpdateUserCondition(),
     {
       key: 'key',
@@ -117,12 +108,6 @@ export function createFormItems(): FormItem[] {
 
 export const tableColumns = useTableColumn([
   { ...useTableIndexColumn(), align: 'center' },
-  {
-    title: '客户端',
-    key: 'client',
-    dataIndex: 'client',
-    width: 80,
-  },
   {
     title: 'key',
     key: 'key',

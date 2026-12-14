@@ -53,10 +53,8 @@ for (const domain of ['apitest', 'uitest']) {
         }
       }
     }
-    const expected = domain === 'apitest' ? [
+    const expected = [
       ['all', '全部'], ['unpublished', '编辑态'], ['prepublished', '预发布'], ['published', '已发布'],
-    ] : [
-      ['all', '全部'], ['published', '已发布'], ['prepublished', '预发布'], ['unpublished', '未发布'],
     ]
     assert.deepEqual(tabs.map((tab) => [tab.key, tab.title]), expected)
     const conditions = config.slice(config.indexOf('export const conditionItems'), config.indexOf('enableMultiSelectSearch(conditionItems)'))

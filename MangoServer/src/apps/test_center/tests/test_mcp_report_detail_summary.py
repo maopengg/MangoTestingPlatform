@@ -4,6 +4,7 @@ from unittest.mock import Mock, patch
 from django.test import SimpleTestCase
 
 from src.apps.test_center.api.serializers.test_suite import TestSuiteSerializersC
+from src.apps.test_center.models import TestSuite
 from src.interfaces.mcp.tools.report import test_report
 
 
@@ -16,6 +17,15 @@ class McpReportDetailSummaryTests(SimpleTestCase):
                 return function
             return register
         test_report.register_test_report_tools(SimpleNamespace(tool=tool))
+
+    def test_report_preload_does_not_sort_execution_summary_rows(self):
+        queryset = test_report.prepare_test_suite_queryset(TestSuite.objects.all())
+        summary_prefetch = next(
+            prefetch for prefetch in queryset._prefetch_related_lookups
+            if getattr(prefetch, 'to_attr', None) == '_execution_summary_rows'
+        )
+        self.assertTrue(queryset.ordered)
+        self.assertFalse(summary_prefetch.queryset.ordered)
 
     def test_detail_preloads_rows_before_summary_serialization(self):
         for details, expected in (([], 0), ([SimpleNamespace(id=1, type=1, status=1,

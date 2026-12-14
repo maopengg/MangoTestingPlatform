@@ -6,9 +6,7 @@ from src.apps.auto_api.enums.case import ApiCaseScenarioTagEnum
 from src.apps.auto_api.models import ApiCase, ApiCaseRelease
 from src.apps.auto_api.selectors.querysets import ApiQuerySelector
 from src.apps.auto_pytest.models import PytestCase
-from src.apps.auto_pytest.enums import PytestCasePublicationStatusEnum
 from src.apps.auto_ui.models import UiCase
-from src.apps.auto_ui.enums.case import UiCasePublicationStatusEnum
 from src.apps.task_center.enums.execution import (
     AutomationExecutionSceneEnum,
     AutomationExecutionScopeEnum,
@@ -28,6 +26,7 @@ from src.apps.task_center.exceptions import (
     TaskCenterError,
 )
 from src.apps.task_center.models import Tasks
+from src.apps.test_center.enums.case import CasePublicationStatusEnum
 from src.apps.test_center.enums import TestCaseTypeEnum
 from src.apps.test_center.enums.environment import EnvironmentEnum
 from src.apps.test_center.services.project.product_module import ProductModuleService
@@ -356,7 +355,7 @@ class ScheduledTaskCaseSelectionService:
         if TestCaseTypeEnum.UI.value in selected_types:
             queryset = cls._base_queryset(
                 UiCase.objects.filter(project_product_id=project_product_id,
-                                      publication_status=UiCasePublicationStatusEnum.PUBLISHED.value),
+                                      publication_status=CasePublicationStatusEnum.PUBLISHED.value),
                 module_ids,
             )
             for case in queryset:
@@ -395,7 +394,7 @@ class ScheduledTaskCaseSelectionService:
             queryset = cls._base_queryset(
                 PytestCase.objects.filter(
                     project_product__project_product_id=project_product_id,
-                    publication_status=PytestCasePublicationStatusEnum.PUBLISHED.value,
+                    publication_status=CasePublicationStatusEnum.PUBLISHED.value,
                 ),
                 module_ids,
             ).select_related("project_product")

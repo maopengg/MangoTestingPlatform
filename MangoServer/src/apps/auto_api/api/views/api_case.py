@@ -63,6 +63,7 @@ from src.apps.task_center.models import Tasks, TasksDetails
 from src.apps.task_center.services.selection.api_concurrency import ApiConcurrencyService
 from src.apps.task_center.services.selection.case_selection import ScheduledTaskCaseSelectionService
 from src.apps.test_center.enums import TestCaseTypeEnum
+from src.apps.test_center.enums.case import CasePublicationStatusEnum
 from src.apps.test_center.enums.environment import EnvironmentEnum
 from src.apps.test_center.selectors.querysets import TestCenterQuerySelector
 from src.apps.test_center.services.results.execution_result import ExecutionResultService
@@ -249,12 +250,7 @@ class ApiCaseCRUD(ApiUpdateUserCRUDMixin, ModelCRUD):
         legacy_publication_status = request.query_params.get('publication_status')
         if legacy_publication_status:
             publication_statuses.add(legacy_publication_status.strip())
-        valid_publication_statuses = {
-            'unpublished',
-            'prepublished',
-            'published',
-            'draft_changed',
-        }
+        valid_publication_statuses = {*CasePublicationStatusEnum.get_key_list(), 'draft_changed'}
         publication_statuses &= valid_publication_statuses
         scenario_tags = request.query_params.getlist('scenario_tags[]')
         scenario_tags.extend(request.query_params.getlist('scenario_tags'))
@@ -402,9 +398,9 @@ class ApiCaseCRUD(ApiUpdateUserCRUDMixin, ModelCRUD):
             prepublished_release_id=Subquery(prepublished_release.values('id')[:1]),
         ).annotate(
             publication_status=Case(
-                When(prepublished_release_id__isnull=False, then=Value('prepublished')),
-                When(published_release_id__isnull=True, then=Value('unpublished')),
-                default=Value('published'),
+                When(prepublished_release_id__isnull=False, then=Value(CasePublicationStatusEnum.PREPUBLISHED.value)),
+                When(published_release_id__isnull=True, then=Value(CasePublicationStatusEnum.UNPUBLISHED.value)),
+                default=Value(CasePublicationStatusEnum.PUBLISHED.value),
                 output_field=CharField(),
             ),
         )

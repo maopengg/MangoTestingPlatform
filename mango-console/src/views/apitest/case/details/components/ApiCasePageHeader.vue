@@ -18,6 +18,7 @@
       <a-button
         v-if="caseId"
         size="small"
+        :loading="analysisLoading"
         :disabled="analysisDisabled"
         @click="$emit('analyze')"
       >
@@ -59,6 +60,7 @@
     running?: boolean
     executionDisabled?: boolean
     analysisDisabled?: boolean
+    analysisLoading?: boolean
   }>()
 
   defineEmits<{

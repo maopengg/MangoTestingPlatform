@@ -5,7 +5,7 @@ from rest_framework.viewsets import ViewSet
 from src.apps.auto_api.enums.case import ApiCaseReleaseStatusEnum as VersionStatus
 from src.apps.auto_api.api.serializers.api_case_version import (
     ApiCaseBatchApprovalCommand, ApiCaseBatchReviewQuery, ApiCaseTestPointCommand, ApiCaseVersionCommand,
-    ApiCaseVersionDetailQuery, ApiCaseVersionQuery,
+    ApiCaseVersionDetailQuery, ApiCaseVersionQuery, ApiCaseVersionSerializer,
 )
 from src.apps.auto_api.models import ApiCase
 from src.apps.auto_api.selectors.case_version import ApiCaseVersionSelector
@@ -42,7 +42,7 @@ class ApiCaseVersionScopeMixin:
     @staticmethod
     def present(version_id):
         version = ApiCaseVersionSelector.versions().get(pk=version_id)
-        return ApiCaseVersionSelector.present(version)
+        return ApiCaseVersionSerializer(version).data
 
 
 class ApiCaseVersionViews(ApiCaseVersionScopeMixin, ViewSet):
@@ -77,7 +77,7 @@ class ApiCaseVersionViews(ApiCaseVersionScopeMixin, ViewSet):
         ).order_by('display_priority', '-id')
         start = (data['page'] - 1) * data['pageSize']
         return ResponseData.success(RESPONSE_MSG_0001,
-            [ApiCaseVersionSelector.present(version) for version in query[start:start + data['pageSize']]], query.count())
+            ApiCaseVersionSerializer(query[start:start + data['pageSize']], many=True).data, query.count())
 
     @error_response('api')
     def version_detail(self, request):
@@ -87,7 +87,7 @@ class ApiCaseVersionViews(ApiCaseVersionScopeMixin, ViewSet):
         if not self.has_case_scope(request, version.api_case_id):
             return ResponseData.fail(RESPONSE_MSG_0210)
         return ResponseData.success(RESPONSE_MSG_0001,
-            {**ApiCaseVersionSelector.present(version), **ApiCaseVersionSelector.configuration(version),
+            {**ApiCaseVersionSerializer(version).data, **ApiCaseVersionSelector.configuration(version),
              'expected_update_time': version.api_case.update_time.isoformat()})
 
     @error_response('api')

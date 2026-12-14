@@ -3,7 +3,6 @@ export type HeaderEntityId = number | string
 export interface HeaderProduct {
   id: HeaderEntityId
   name: string
-  api_client_type?: number
   project?: { id: HeaderEntityId; name: string }
 }
 

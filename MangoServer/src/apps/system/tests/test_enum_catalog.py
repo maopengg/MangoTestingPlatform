@@ -5,7 +5,7 @@ from django.test import SimpleTestCase
 from rest_framework.request import Request
 from rest_framework.test import APIRequestFactory
 
-from src.apps.auto_api.enums import ApiCaseReleaseStatusEnum, ApiClientEnum
+from src.apps.auto_api.enums import ApiCaseReleaseStatusEnum
 from src.apps.auto_api.enums.case import ApiCaseScenarioTagEnum, ApiCaseScenarioLayerEnum
 from src.apps.functional_test.services.cases.common import ENUM_FIELD_MAP
 from src.apps.system.api.views.system_api import SystemViews
@@ -115,6 +115,16 @@ class EnumCatalogTests(SimpleTestCase):
             ],
         )
 
+    def test_ui_and_pytest_case_publication_use_the_same_display_states(self):
+        catalog = EnumCatalogService.catalog()
+        expected = [
+            {'value': 'unpublished', 'label': '编辑态'},
+            {'value': 'prepublished', 'label': '预发布'},
+            {'value': 'published', 'label': '已发布'},
+        ]
+        self.assertEqual(catalog['ui_case_publication_status'], expected)
+        self.assertEqual(catalog['pytest_case_publication_status'], expected)
+
     def test_api_info_release_status_distinguishes_frozen_and_deprecated(self):
         self.assertEqual(
             EnumCatalogService.catalog()['api_info_release_status'],
@@ -134,19 +144,6 @@ class EnumCatalogTests(SimpleTestCase):
     def test_report_retention_policy_is_registered(self):
         from src.apps.task_center.enums.execution import ReportRetentionPolicyEnum
         self.assertEqual(EnumCatalogService.catalog()['report_retention_policy'], ReportRetentionPolicyEnum.get_option())
-
-    def test_tuple_enum_uses_one_definition_for_value_and_label(self):
-        self.assertEqual(ApiClientEnum.PC.value, 1)
-        self.assertEqual(ApiClientEnum.APP.value, 2)
-        self.assertEqual(
-            ApiClientEnum.get_option(),
-            [
-                {'value': 0, 'label': 'WEB'},
-                {'value': 1, 'label': 'PC桌面'},
-                {'value': 2, 'label': 'APP'},
-                {'value': 3, 'label': '小程序'},
-            ],
-        )
 
     def test_catalog_version_is_stable_and_changes_with_content(self):
         first = EnumCatalogService.build({'status': [{'value': 1, 'label': '成功'}]})
@@ -361,7 +358,7 @@ class EnumCatalogTests(SimpleTestCase):
             if isinstance(options, list):
                 for option in options:
                     self.assertEqual(set(option), {'value', 'label'}, name)
-        self.assertEqual(data['api_client'], ApiClientEnum.get_option())
+        self.assertNotIn('api_client', data)
         self.assertEqual(
             data['assertion_result_display_max_length'],
             settings.ASSERTION_RESULT_DISPLAY_MAX_LENGTH,

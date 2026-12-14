@@ -8,6 +8,7 @@ from django.conf import settings
 from mangotools.enums import NoticeEnum
 from mangotools.enums import StatusEnum
 from mangotools.enums import TaskEnum
+from src.apps.test_center.enums.case import CasePublicationStatusEnum
 from src.apps.test_center.enums.report_delivery import ReportSourceEnum
 from src.apps.test_center.enums.content_search import ContentSearchKindEnum, ContentSearchStatusEnum
 from src.apps.auto_api.enums.callback import (
@@ -34,7 +35,6 @@ from src.apps.auto_api.enums import (
     ApiCaseScenarioTagEnum,
     ApiCaseScenarioTypeEnum,
     ApiCaseReleaseStatusEnum,
-    ApiClientEnum,
     ApiParameterTypeEnum,
     ApiPublicTypeEnum,
     MethodEnum,
@@ -48,7 +48,7 @@ from src.apps.evaluation.enums.memory import MemoryFactStatusEnum
 from src.apps.evaluation.enums.data_source import EvaluationItemSourceEnum
 from src.apps.evaluation.enums.workflow import (EvaluationPreparationEnum, EvaluationSequenceEnum,
     EvaluationWorkflowStageEnum, EvaluationWorkflowScopeEnum, EvaluationWorkflowActionEnum, EvaluationTurnKindEnum)
-from src.apps.auto_pytest.enums import FileStatusEnum, PytestAssetStatusEnum, PytestSourceStatusEnum, PytestCasePublicationStatusEnum
+from src.apps.auto_pytest.enums import FileStatusEnum, PytestAssetStatusEnum, PytestSourceStatusEnum
 from src.apps.auto_ui.enums import (
     BrowserTypeEnum,
     DriveTypeEnum,
@@ -57,7 +57,6 @@ from src.apps.auto_ui.enums import (
     UiAuthRefreshModeEnum,
     UiAuthRefreshStatusEnum,
     UiAuthTypeEnum,
-    UiCasePublicationStatusEnum,
     UiPublicTypeEnum,
 )
 from src.apps.data_factory.enums import (
@@ -150,7 +149,6 @@ class EnumCatalogService:
             'api_auth_type': ApiAuthTypeEnum.get_option(),
             'api_auth_refresh_mode': ApiAuthRefreshModeEnum.get_option(),
             'api_auth_refresh_status': ApiAuthRefreshStatusEnum.get_option(),
-            'api_client': ApiClientEnum.get_option(),
             'notice': NoticeEnum.get_option(k='value', v='label'),
             'status': StatusEnum.get_option(k='value', v='label'),
             'drive_type': DriveTypeEnum.get_option(k='value', v='label'),
@@ -159,7 +157,7 @@ class EnumCatalogService:
             'case_level': CaseLevelEnum.get_option(),
             'ui_public': UiPublicTypeEnum.get_option(k='value', v='label'),
             'ui_auth_type': UiAuthTypeEnum.get_option(),
-            'ui_case_publication_status': UiCasePublicationStatusEnum.get_option(),
+            'ui_case_publication_status': CasePublicationStatusEnum.get_option(),
             'ui_auth_refresh_mode': UiAuthRefreshModeEnum.get_option(),
             'ui_auth_refresh_status': UiAuthRefreshStatusEnum.get_option(),
             'element_ope': ElementOperationEnum.get_option(),
@@ -225,7 +223,7 @@ class EnumCatalogService:
             'file_status': FileStatusEnum.get_option(),
             'pytest_source_status': PytestSourceStatusEnum.get_option(),
             'pytest_asset_status': PytestAssetStatusEnum.get_option(),
-            'pytest_case_publication_status': PytestCasePublicationStatusEnum.get_option(),
+            'pytest_case_publication_status': CasePublicationStatusEnum.get_option(),
             'monitoring_task_status': MonitoringTaskStatusEnum.get_option(),
             'monitoring_log_status': MonitoringLogStatusEnum.get_option(),
             'test_suite_notice': TestSuiteNoticeEnum.get_option(),

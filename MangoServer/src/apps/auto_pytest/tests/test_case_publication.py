@@ -10,7 +10,7 @@ from mangotools.enums import StatusEnum
 from src.apps.auto_pytest.api.serializers.pytest_case_mutation import PytestCaseSerializers
 from src.apps.auto_pytest.api.views.pytest_case import PytestCaseViews
 from src.apps.auto_pytest.enums import PytestAssetStatusEnum, PytestSourceStatusEnum
-from src.apps.auto_pytest.enums.case import PytestCasePublicationStatusEnum as Publication
+from src.apps.test_center.enums.case import CasePublicationStatusEnum as Publication
 from src.apps.auto_pytest.exceptions import AutoPytestError
 from src.apps.auto_pytest.models import PytestCase
 from src.apps.auto_pytest.selectors.case_publication import PytestCasePublicationSelector as Selector

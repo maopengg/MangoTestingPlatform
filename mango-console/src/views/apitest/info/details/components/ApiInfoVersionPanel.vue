@@ -147,7 +147,7 @@
   <ExecutionResultHistoryDrawer
     :key="`history-${windowSession}`"
     v-model:visible="resultHistoryVisible"
-    :title="resultHistoryTitle"
+    title="接口执行历史"
     :query="resultHistoryQuery"
   />
 </template>
@@ -259,18 +259,9 @@
       label: getRevisionTitle(revision),
     }))
   )
-  const resultHistoryTitle = computed(
-    () =>
-      `接口执行历史：${
-        selectedRevision.value ? getRevisionTitle(selectedRevision.value) : '当前编辑态'
-      }`
-  )
   const resultHistoryQuery = computed(() => ({
     target_type: 'api_info',
     target_id: props.apiInfoId,
-    ...(selectedRevision.value
-      ? { release_id: selectedRevision.value.id }
-      : { release_id_isnull: 1 }),
   }))
 
   function stableSerialize(value: unknown): string {

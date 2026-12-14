@@ -50,7 +50,7 @@
         </template>
         <a-table
           class="mango-native-scroll-table"
-          :scroll="{ x: 1600, y: '100%' }"
+          :scroll="{ x: 1520, y: '100%' }"
           :bordered="false"
           :columns="tableColumns"
           :data="batchSelectableDataList"
@@ -78,18 +78,6 @@
               <template v-else-if="item.key === 'case_reference_count'" #cell="{ record }">
                 <a-link v-if="referenceCounts[String(record.id)] != null" @click="referenceCasesRef?.open(record)">{{ referenceCounts[String(record.id)] }}</a-link>
                 <span v-else>{{ referencesLoading ? '查询中…' : '-' }}</span>
-              </template>
-              <template v-else-if="item.key === 'client'" #cell="{ record }">
-                <a-tag
-                :color="enumStore.colors[record.project_product?.api_client_type ?? -1] || 'gray'"
-                  size="small"
-                  >{{
-                    enumStore.api_client?.find(
-                      (option) =>
-                        String(option.value) === String(record.project_product?.api_client_type)
-                    )?.label || '-'
-                  }}
-                </a-tag>
               </template>
               <template v-else-if="item.key === 'status'" #cell="{ record }">
                 <a-tooltip content="接口调试及未指定请求头的用例默认使用；显式选择时仅使用所选项。">

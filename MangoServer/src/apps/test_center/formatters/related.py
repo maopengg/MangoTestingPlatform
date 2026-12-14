@@ -17,7 +17,6 @@ def format_project_product_summary(instance):
     return {
         'id': instance.id,
         'name': instance.name,
-        'api_client_type': instance.api_client_type,
         'ui_client_type': instance.ui_client_type,
         'project': {'id': project.id, 'name': project.name} if project else None,
     }

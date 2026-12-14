@@ -5,16 +5,12 @@
   >
     <div class="mango-api-report__hero">
       <div class="mango-api-report__title-block">
-        <span class="mango-api-report__eyebrow">API 调用明细</span>
         <div class="mango-api-report__title-row">
           <h2>{{ resultData?.name || '未命名接口' }}</h2>
           <a-tag v-if="resultData?.is_recovery" size="small">最终恢复</a-tag>
           <a-tag class="mango-api-report__method" color="arcoblue">{{ requestMethod }}</a-tag>
         </div>
-        <p>
-          <span>接口 ID：{{ resultData.id ?? '-' }}</span>
-          <span v-if="resultData?.test_time">执行时间：{{ resultData.test_time }}</span>
-        </p>
+        <p v-if="resultData.test_time">执行时间：{{ resultData.test_time }}</p>
       </div>
 
       <div class="mango-api-report__status-card" :class="statusClass">
@@ -31,10 +27,8 @@
       <span v-if="resultData.protocol_status"> 协议状态：{{ resultData.protocol_status }}</span>
     </a-alert>
 
-    <a-space v-if="resultData?.recovery_status !== undefined && resultData?.recovery_status !== null" wrap>
-      <span>主流程：{{ resultData.main_status === 1 ? '成功' : resultData.main_status === 5 ? '已停止' : '未通过' }}</span>
-      <span>最终恢复：{{ resultData.recovery_status === 1 ? '成功' : '失败' }}</span>
-      <span v-if="resultData.recovery_errors?.length">{{ resultData.recovery_errors.join('；') }}</span>
+    <a-space v-if="resultData.recovery_errors?.length" wrap>
+      <span>{{ resultData.recovery_errors.join('；') }}</span>
     </a-space>
     <div class="mango-api-report__request-line">
       <span class="mango-api-report__request-method">{{ requestMethod }}</span>
@@ -492,18 +486,11 @@
     padding: 14px 16px;
   }
 
-  .mango-api-report__eyebrow {
-    color: var(--m-muted);
-    font-size: 12px;
-    line-height: 18px;
-  }
-
   .mango-api-report__title-row {
     display: flex;
     gap: 8px;
     align-items: center;
     min-width: 0;
-    margin-top: 4px;
   }
 
   .mango-api-report__title-row h2 {

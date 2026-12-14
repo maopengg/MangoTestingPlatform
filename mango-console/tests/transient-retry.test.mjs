@@ -83,6 +83,29 @@ test('last retry decides each scenario without hiding failures in different scen
   assert.match(header, /自动重试后/)
 })
 
+test('editing result maps execution identifiers and leaves the original result intact', () => {
+  const { readCaseExecutionResult } = load('views/apitest/case/details/execution-results.ts')
+  const result = {
+    trace_id: 'original-trace',
+    steps: [
+      { id: 31, parameter_id: 41, status: 1, result_data: { id: 31, parameter_id: 41 } },
+      { id: 31, parameters: [{ id: 41, status: 1 }, { id: 42, status: 0 }] },
+      { id: 31, parameter_id: 42, status: 0 },
+      { id: 32, parameter_id: 43, status: 0 },
+    ],
+    callback_results: [{ trigger_step_key: 'step-31' }, { rule_key: 'legacy' }],
+  }
+  const original = structuredClone(result)
+  const mapped = readCaseExecutionResult(result, { step_ids: { 31: '11' }, parameter_ids: { 41: '21' } })
+  assert.deepEqual(mapped.steps, [
+    { id: '11', parameter_id: '21', status: 1, result_data: { id: 31, parameter_id: 41 } },
+    { id: '11', parameters: [{ id: '21', status: 1 }] },
+  ])
+  assert.deepEqual(mapped.callback_results, [{ trigger_step_key: 'step-11' }, { rule_key: 'legacy' }])
+  assert.equal(mapped.trace_id, 'original-trace')
+  assert.deepEqual(result, original)
+})
+
 test('case result reader accepts historical step arrays and preserves current result metadata', () => {
   const { readCaseExecutionResult } = load('views/apitest/case/details/execution-results.ts')
   const step = { id: 1, parameter_id: 2, status: 0, error_message: 'time out' }

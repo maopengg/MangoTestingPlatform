@@ -87,7 +87,6 @@ class ApiInfoCRUD(ApiUpdateUserCRUDMixin, ModelCRUD):
     max_page_size = 200
     eager_loading_after_paging = True
     not_matching_str = ModelCRUD.not_matching_str + [
-        'project_product__api_client_type',
         'method',
         'protocol_type',
         'update_user',
@@ -103,7 +102,7 @@ class ApiInfoCRUD(ApiUpdateUserCRUDMixin, ModelCRUD):
 
     def is_valid_query_param(self, key: str) -> bool:
         """检查API 接口查询参数是否合法"""
-        if key in ('summary', 'bound_case_count_min', 'bound_case_count_max',
+        if key in ('summary', 'url', 'bound_case_count_min', 'bound_case_count_max',
                    'publication_status', 'publication_status__in', 'version_status', 'version_status__in'):
             return False
         return super().is_valid_query_param(key)
@@ -120,6 +119,7 @@ class ApiInfoCRUD(ApiUpdateUserCRUDMixin, ModelCRUD):
         if books.query.is_empty():
             return ResponseData.success(RESPONSE_MSG_0001, [], 0)
         filters = getattr(self, 'list_query', {})
+        books = ApiInfoVersionSelector.filter_url(books, filters.get('url'))
         statuses = filters.get('publication_status__in') or (
             [filters['publication_status']] if 'publication_status' in filters else []
         )

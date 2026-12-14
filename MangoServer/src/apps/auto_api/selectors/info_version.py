@@ -8,6 +8,19 @@ from src.apps.auto_api.models import ApiInfoRelease
 
 class ApiInfoVersionSelector:
     @staticmethod
+    def history_release_labels(release_ids):
+        labels = VersionStatus.obj()
+        return {
+            (info_id, release_id): (
+                f'{labels[status]} V{number}' if number else
+                f'{labels[status]} #{release_id}' if status != VersionStatus.DRAFT.value else labels[status]
+            )
+            for info_id, release_id, status, number in ApiInfoRelease.objects.filter(pk__in=release_ids)
+            .values_list('api_info_id', 'id', 'status', 'version_no')
+            if status in labels
+        }
+
+    @staticmethod
     def preload_configuration(versions):
         relations = {
             ApiProtocolTypeEnum.WEBSOCKET.value: 'websocket_config',
@@ -36,6 +49,12 @@ class ApiInfoVersionSelector:
     @classmethod
     def published(cls, api_info_id):
         return cls.versions().filter(api_info_id=api_info_id, status=VersionStatus.PUBLISHED.value).first()
+
+    @staticmethod
+    def filter_url(queryset, url):
+        if not url:
+            return queryset
+        return queryset.filter(url__contains=url)
 
     @staticmethod
     def filter_publication_status(queryset, statuses):

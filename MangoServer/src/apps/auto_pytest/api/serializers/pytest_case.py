@@ -7,12 +7,10 @@
 from rest_framework import serializers
 
 from src.apps.auto_pytest.api.serializers.pytest_product import PytestProductSerializersC
-from src.apps.auto_pytest.enums import (
-    PytestAssetStatusEnum,
-    PytestCasePublicationStatusEnum,
-)
+from src.apps.auto_pytest.enums import PytestAssetStatusEnum
 from src.apps.auto_pytest.models import PytestCase
 from src.apps.auto_pytest.selectors.case_publication import PytestCasePublicationSelector
+from src.apps.test_center.enums.case import CasePublicationStatusEnum
 from src.apps.test_center.formatters.related import format_product_module
 from src.apps.test_center.services.project.product_module import ProductModuleService
 from src.apps.user.formatters import format_user, format_user_simple
@@ -43,7 +41,7 @@ class PytestCaseSerializersC(serializers.ModelSerializer):
     def to_representation(self, instance):
         data = super().to_representation(instance)
         if (
-                instance.publication_status == PytestCasePublicationStatusEnum.PUBLISHED.value
+                instance.publication_status == CasePublicationStatusEnum.PUBLISHED.value
                 and instance.asset_status == PytestAssetStatusEnum.DRAFT.value
         ):
             data['asset_status'] = PytestAssetStatusEnum.PUBLISHED.value

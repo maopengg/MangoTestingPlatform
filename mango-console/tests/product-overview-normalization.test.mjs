@@ -13,7 +13,7 @@ const record = (id = 1) => ({
   project: { id: 4, name: 'Project' },
   owners: [{ id: 7 }],
   ui_client_type: 0,
-  api_client_type: 0,
+
 })
 function setup(name, bindings, api = {}, props = {}) {
   const life = {},
@@ -165,7 +165,7 @@ test('failed save keeps input and permits retry', async () => {
       description: 'New product purpose',
       owners: [7],
       ui_client_type: 0,
-      api_client_type: 0,
+
     })
     assert.equal(await s.save(), false)
     assert.equal(s.visible.value, true)
@@ -185,7 +185,7 @@ test('description is required on create and edit, and valid saves trim it', asyn
     const s = edit({ postUserProduct: save, putUserProduct: save })
     try {
       s.open(editing ? { ...record(), description: null } : undefined)
-      Object.assign(s.draft, { project: 4, name: 'Example', owners: [7], ui_client_type: 0, api_client_type: 0 })
+      Object.assign(s.draft, { project: 4, name: 'Example', owners: [7], ui_client_type: 0 })
       assert.equal(s.formItems.find((item) => item.key === 'description').required, true)
       for (const value of ['', ' \n\t ']) {
         s.draft.description = value
@@ -201,6 +201,29 @@ test('description is required on create and edit, and valid saves trim it', asyn
     }
   }
 })
+test('new products default to WEB for UI and omit API client classification', async () => {
+  const calls = []
+  const s = edit({ postUserProduct: async (payload) => {
+    calls.push(payload)
+    return { msg: 'ok' }
+  } })
+  try {
+    s.open()
+    assert.equal(s.draft.ui_client_type, 0)
+    assert.deepEqual(s.formItems.map((item) => item.key),
+      ['project', 'name', 'owners', 'ui_client_type', 'description'])
+    Object.assign(s.draft, { project: 4, name: 'Example', owners: [7], description: 'Example purpose' })
+    assert.equal(await s.save(), true)
+    assert.equal(calls[0].ui_client_type, 0)
+    assert.equal(Object.hasOwn(calls[0], 'api_client_type'), false)
+    s.open(record())
+    assert.deepEqual(s.formItems.map((item) => item.key),
+      ['project', 'name', 'owners', 'ui_client_type', 'description'])
+  } finally {
+    s.dispose()
+  }
+})
+
 test('cleared required type is rejected', async () => {
   const s = edit()
   try {

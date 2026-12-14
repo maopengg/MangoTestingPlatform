@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from mangotools.enums import TaskEnum
 
-from src.apps.auto_pytest.enums import PytestAssetStatusEnum, PytestCasePublicationStatusEnum
+from src.apps.auto_pytest.enums import PytestAssetStatusEnum
+from src.apps.test_center.enums.case import CasePublicationStatusEnum
 from src.apps.test_center.enums import CaseLevelEnum
 from src.apps.test_center.enums.environment import EnvironmentEnum
 from src.interfaces.mcp.common import ok
@@ -23,7 +24,7 @@ def register_schema_tools(mcp):
                     "file_status": _enum_options(FileStatusEnum),
                     "source_status": _enum_options(PytestSourceStatusEnum),
                     "asset_status": _enum_options(PytestAssetStatusEnum),
-                    "publication_status": _enum_options(PytestCasePublicationStatusEnum),
+                    "publication_status": _enum_options(CasePublicationStatusEnum),
                     "case_level": _enum_options(CaseLevelEnum),
                     "task_status": _enum_options(TaskEnum),
                     "environment": _enum_options(EnvironmentEnum),

@@ -1,5 +1,6 @@
 """串联真实 REST、MCP handler、关系化配置及本地 HTTP 执行；只写独立内存库。"""
 import json
+from datetime import datetime
 from functools import wraps
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
@@ -232,6 +233,19 @@ class RelationalVersionsEndToEndTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200, response.data)
         return response.data
 
+    def test_case_version_endpoints_return_readable_creation_time(self):
+        version = ApiCaseRelease.objects.create(api_case=self.case, status='prepublished')
+        ApiCaseRelease.objects.filter(pk=version.pk).update(
+            create_time=datetime(2026, 12, 11, 18, 13, 7, 123456),
+        )
+        versions = self.rest('get', '/api/api/case/version', {'case_id': self.case.id})['data']
+        summary = next(item for item in versions if item['id'] == version.id)
+        detail = self.rest('get', '/api/api/case/version/detail', {'id': version.id})['data']
+
+        for item in (summary, detail):
+            self.assertEqual(item['create_time'], '2026-12-11 18:13:07')
+            self.assertEqual(item['expected_update_time'], self.token())
+
     def test_info_publication_filter_includes_changed_drafts_in_published_before_paging(self):
         from datetime import timedelta
         from django.utils import timezone
@@ -259,6 +273,50 @@ class RelationalVersionsEndToEndTests(SimpleTestCase):
         self.assertEqual([row['id'] for row in selected['data']], [unpublished.id])
         all_states = self.rest('get', path, {**query, 'publication_status__in': 'published,unpublished'})
         self.assertEqual(all_states['totalSize'], 3)
+
+    def test_info_url_search_matches_current_urls_before_paging(self):
+        from src.apps.auto_api.tests.info_version_fixtures import http_version
+
+        path = '/example/resource_items'
+        first = self.api
+        second = ApiInfo.objects.create(project_product=self.product, module=self.case.module, name='匹配接口')
+        unrelated = ApiInfo.objects.create(project_product=self.product, module=self.case.module, name='其他接口')
+        http_version(first, status='draft', configuration={'url': f'{path}/details'})
+        http_version(second, status='draft', configuration={'url': path})
+        http_version(unrelated, status='draft', configuration={'url': '/example/resource-items'})
+        http_version(unrelated, status='published', version_no=1, configuration={'url': path})
+
+        endpoint = '/api/api/info'
+        for summary in ('true', 'false'):
+            with self.subTest(summary=summary):
+                for page, api in ((1, second), (2, first)):
+                    result = self.rest('get', endpoint,
+                        {'url': path, 'page': page, 'pageSize': 1, 'summary': summary})
+                    self.assertEqual(result['code'], 200, result)
+                    self.assertEqual(result['totalSize'], 2)
+                    self.assertEqual([row['id'] for row in result['data']], [api.id])
+                    self.assertIn(path, result['data'][0]['url'])
+
+        unmatched = self.rest('get', endpoint, {'url': '/example/missing', 'summary': 'true'})
+        self.assertEqual(unmatched['code'], 200, unmatched)
+        self.assertEqual(unmatched['data'], [])
+
+    def test_info_url_search_explains_invalid_path_variables(self):
+        from src.apps.auto_api.tests.info_version_fixtures import http_version
+
+        http_version(self.api, status='draft', configuration={'url': '/example/${{id}}'})
+        endpoint = '/api/api/info'
+        for url in ('{id}', '/example/{id}'):
+            with self.subTest(url=url):
+                invalid = self.rest('get', endpoint, {'url': url, 'summary': 'true'})
+                self.assertEqual(invalid['code'], 31234)
+                self.assertIn('/url/${{id}}', invalid['msg'])
+
+        for url in ('/example/${{id}}', '${{id}}', 'example'):
+            with self.subTest(url=url):
+                result = self.rest('get', endpoint, {'url': url, 'summary': 'true'})
+                self.assertEqual(result['code'], 200, result)
+                self.assertEqual([row['id'] for row in result['data']], [self.api.id])
 
     def test_info_version_filter_matches_any_selected_version_without_duplicate_interfaces(self):
         from src.apps.auto_api.tests.info_version_fixtures import http_version
@@ -452,6 +510,10 @@ class RelationalVersionsEndToEndTests(SimpleTestCase):
         version = ApiCaseRelease.objects.get(pk=version_id)
         self.assertEqual(version.status, 'published')
         self.assertEqual(version.version_no, 1)
+        history = self.rest('get', '/api/system/execution/result/list', {
+            'target_type': 'api_case', 'target_id': self.case.id,
+        })
+        self.assertEqual(history['data'][0]['version_label'], '已发布 V1')
         detail = self.rest('get', '/api/api/case/version/detail', {'id': version_id})
         self.assertEqual(detail['code'], 200, detail)
         self.assertEqual(detail['data']['steps'][0]['parameters'][0]['name'], '独立查询验证')
@@ -461,6 +523,53 @@ class RelationalVersionsEndToEndTests(SimpleTestCase):
         self.assertEqual(displayed['status'], 1)
         self.assertEqual(displayed['trace_id'], result.trace_id)
         self.assertEqual(self.parameter.__class__.objects.get(pk=self.parameter.pk).name, '独立查询验证')
+
+    def test_editing_result_follows_matching_snapshot_after_prepublish(self):
+        step = self.parameter.case_detailed
+        version_id = self.freeze()
+        result = self.execute(version_id)
+        self.assertEqual(result.status, 1, result.error_message)
+        saved = ExecutionResultService.save_result(
+            source_type=ExecutionResultService.SOURCE_PAGE,
+            target_type=ExecutionResultService.TARGET_API_CASE, target_id=self.case.id,
+            result_data=result.model_dump(), test_env=0, release_id=version_id, trace_id=result.trace_id,
+        )
+        response = self.mcp('update_api_case_publication_status', {
+            'case_id': self.case.id, 'target_status': 'prepublished', 'release_id': version_id,
+            'expected_update_time': self.token(),
+        })
+        self.assertTrue(response['success'], response)
+        snapshot_step = ApiCaseRelease.objects.get(pk=version_id).steps.get()
+        snapshot_parameter = snapshot_step.parameters.get()
+        prepublished_result = self.execute(version_id)
+        saved_prepublished = ExecutionResultService.save_result(
+            source_type=ExecutionResultService.SOURCE_PAGE,
+            target_type=ExecutionResultService.TARGET_API_CASE, target_id=self.case.id,
+            result_data=prepublished_result.model_dump(), test_env=0,
+            release_id=version_id, trace_id=prepublished_result.trace_id,
+        )
+        path = '/api/system/execution/result/list'
+        common = {'target_type': 'api_case', 'target_id': self.case.id, 'current_configuration_only': 1}
+        editing = {**common, 'api_case_editing': 1}
+        response = self.rest('get', path, editing)
+        self.assertEqual(response['code'], 200, response)
+        self.assertEqual(len(response['data']), 1)
+        row = response['data'][0]
+        self.assertEqual(int(row['id']), saved.id)
+        self.assertEqual(int(row['release_id']), version_id)
+        self.assertEqual(row['editing_configuration_map'], {
+            'step_ids': {str(snapshot_step.id): str(step.id)},
+            'parameter_ids': {str(snapshot_parameter.id): str(self.parameter.id)},
+        })
+        history = self.rest('get', path, {'target_type': 'api_case', 'target_id': self.case.id})
+        self.assertEqual([int(item['id']) for item in history['data']], [saved_prepublished.id, saved.id])
+        self.assertEqual({item['version_label'] for item in history['data']}, {f'预发布 #{version_id}'})
+        self.parameter.ass_json_all = {'ok': False}
+        self.parameter.save(update_fields=['ass_json_all'])
+        self.assertEqual(self.rest('get', path, editing)['data'], [])
+        version_view = self.rest('get', path, {**common, 'release_id': version_id})
+        self.assertEqual(int(version_view['data'][0]['id']), saved_prepublished.id)
+        self.assertNotIn('editing_configuration_map', version_view['data'][0])
 
     def test_failed_assertion_keeps_trace_and_cannot_be_submitted(self):
         self.parameter.ass_json_all = {'ok': False}
@@ -506,6 +615,11 @@ class RelationalVersionsEndToEndTests(SimpleTestCase):
         result = ExecutionResult.objects.filter(target_type='api_info', target_id=self.api.id).get()
         self.assertEqual(result.release_id, release_id)
         self.assertIsNone(result.revision_id)
+        history = self.rest('get', '/api/system/execution/result/list', {
+            'target_type': 'api_info', 'target_id': self.api.id,
+        })
+        self.assertEqual(int(history['data'][0]['id']), result.id)
+        self.assertEqual(history['data'][0]['version_label'], f"已发布 {detail['data']['version_label']}")
 
     def test_info_rest_rejects_foreign_version_and_checkout_is_a_demo_guarded_write(self):
         from src.apps.auto_api.tests.info_version_fixtures import http_version

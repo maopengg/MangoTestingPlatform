@@ -719,7 +719,6 @@ def mcp_asgi_app(domain: str | None = None):
             "id": item.id,
             "name": item.name,
             "project": {"id": item.project.id, "name": item.project.name},
-            "api_client_type": item.api_client_type,
             "ui_client_type": item.ui_client_type,
         }
 

@@ -1,7 +1,6 @@
 from django.db import transaction
 from mangotools.enums import StatusEnum
 
-from src.apps.auto_ui.enums.case import UiCasePublicationStatusEnum
 from src.apps.auto_ui.exceptions import AutoUiError
 from src.apps.auto_ui.exceptions.definitions import (
     UI_CASE_PUBLICATION_INVALID_TRANSITION, UI_CASE_PUBLICATION_OWNER_REQUIRED,
@@ -9,6 +8,7 @@ from src.apps.auto_ui.exceptions.definitions import (
 )
 from src.apps.auto_ui.models import UiCase
 from src.apps.auto_ui.selectors.case_publication import UiCasePublicationSelector
+from src.apps.test_center.enums.case import CasePublicationStatusEnum
 from src.apps.test_center.selectors.querysets import TestCenterQuerySelector
 
 
@@ -20,7 +20,7 @@ class UiCasePublicationService:
         if case is None:
             raise AutoUiError(UI_CASE_PUBLICATION_NOT_FOUND)
         status = UiCasePublicationSelector.status(case)
-        statuses = UiCasePublicationStatusEnum
+        statuses = CasePublicationStatusEnum
         if target_status not in statuses.get_key_list() or target_status == status:
             raise AutoUiError(UI_CASE_PUBLICATION_INVALID_TRANSITION)
         if target_status in (statuses.PREPUBLISHED.value, statuses.PUBLISHED.value):

@@ -3,7 +3,6 @@ from .asset import (
     PytestAssetStatusEnum,
 )
 from .file import FileStatusEnum
-from .case import PytestCasePublicationStatusEnum
 from .repository import (
     PytestRepositoryProviderEnum,
     PytestRepositorySyncStatusEnum,
@@ -15,7 +14,6 @@ from .result import (
 )
 
 __all__ = [
-    "PytestCasePublicationStatusEnum",
     "FileStatusEnum",
     "PytestSourceStatusEnum",
     "PytestAssetStatusEnum",

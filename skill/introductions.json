@@ -38,7 +38,7 @@
   "mango-test-platform-asset-governance": {
     "title": "测试平台资产治理",
     "category": "资产治理",
-    "description": "审计和治理测试平台中的接口、用例、生产标签与定时任务，识别名称失真、重复资产和不安全绑定，并按确认范围安全修复。",
+    "description": "按规范审计或整改 API Info、API Case、执行标签与定时任务绑定，并处理风险待办。仅查询接口、核对步骤关联或统计实际数量时，直接使用 MCP 查询工具。",
     "mcp_enabled": true
   },
   "mango-restricted-env-test-verifier": {

@@ -43,7 +43,7 @@ const guides: Record<GuidePage, GuideStep[]> = {
     { title: '在个人中心管理设置', description: '将鼠标移到右上角头像，选择「个人中心」。可在「个人信息」改密码，在「通知订阅」调整消息接收，在「用户配置」查看偏好或清除对应引导记录。', targets: ['personal-center'] },
   ],
   product: [
-    { title: '建立产品归属', description: '新增产品时先选择所属项目，填写产品名称，再选 UI 端和 API 端类型。接口、用例和测试对象都可以归到这个产品。', targets: ['product-create', 'product-config'] },
+    { title: '建立产品归属', description: '新增产品时先选择所属项目，填写产品名称，再选择 UI 自动化客户端。接口、用例和测试对象都可以归到这个产品。', targets: ['product-create', 'product-config'] },
     { title: '设置负责人和模块', description: '配置产品负责人，供 API 用例预发布使用。再从产品行的「模块」建立业务层级，让接口和用例归到对应模块。', targets: ['product-config'] },
   ],
   test_object: [

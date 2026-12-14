@@ -13,6 +13,7 @@
         :running="caseRunning"
         :execution-disabled="caseExecutionActive"
         :analysis-disabled="caseExecutionActive || !selectedExecutionResultSummary?.id"
+        :analysis-loading="caseDiagnosisDrawerRef?.previewLoading"
         @execute="caseRun(null)"
         @analyze="caseDiagnosisDrawerRef?.open()"
         @search="openConfigSearch"
@@ -940,7 +941,12 @@
 
   const { saveCase, saveParameter, writeDraft } = useApiCaseAutoSave(
     () => caseRecord.value,
-    () => scenarios.value
+    () => scenarios.value,
+    () => {
+      if (!pageActive || caseVersionPayloadActive.value) return
+      clearDisplayedRuntimeResults()
+      void refreshSelectedRuntimeResult()
+    }
   )
 
   const {
@@ -1936,8 +1942,10 @@
   }
   function onScenarioSaved(stepId: string | number) {
     parameterCacheByStep.delete(String(stepId))
-    if (String(selectedStep.value?.id) === String(stepId))
-      void doRefreshParameter(Number(stepId), { force: true })
+    if (String(selectedStep.value?.id) !== String(stepId)) return
+    void doRefreshParameter(stepId, { force: true }).then((applied) => {
+      if (applied && latestExecutionResultData) applyLatestExecutionResultToSnapshot(latestExecutionResultData)
+    })
   }
   function parameterDelete(item: ApiCaseScenario) {
     if (!ensureCaseEditable()) return
@@ -2462,7 +2470,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
     const detailRes = await getExecutionResultDetailResolved(latest.id)
     return {
       summary: latest,
-      resultData: readCaseExecutionResult(detailRes.data?.result_data),
+      resultData: readCaseExecutionResult(detailRes.data?.result_data, latest.editing_configuration_map),
     }
   }
 
@@ -2502,6 +2510,7 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
   function applyLatestExecutionResultToSnapshot(resultData: ExecutionResultData) {
     const resultSteps = normalizeExecutionResultSteps(resultData)
     const configChangedAfterExecution =
+      !selectedExecutionResultSummary.value?.editing_configuration_map &&
       Boolean(caseRecord.value?.update_time) &&
       Boolean(selectedExecutionResultSummary.value?.create_time) &&
       String(caseRecord.value.update_time) >

@@ -235,12 +235,33 @@ test('execution trace resolves environment labels by value regardless of option 
   h.close()
 })
 
+test('AI preview shows a message without opening the drawer when there is no failure', async () => {
+  const pending = deferred(), messages = []
+  let requests = 0
+  const h = harness('ApiCaseDiagnosisDrawer', 'visible,previewLoading', {
+    api: { getApiCaseDiagnosisPreview: () => { requests++; return pending.promise } },
+    modules: { '@arco-design/web-vue': { Message: { info: message => messages.push(message) } } },
+  })
+  h.exposed.open()
+  h.exposed.open()
+  assert.equal(requests, 1)
+  assert.equal(h.previewLoading.value, true)
+  assert.equal(h.visible.value, false)
+  pending.resolve({ data: { status: 1, can_analyze: false, units: [] } })
+  await flush()
+  assert.equal(h.visible.value, false)
+  assert.equal(h.previewLoading.value, false)
+  assert.deepEqual(messages, ['本次执行没有失败，无需 AI 分析。'])
+  h.close()
+})
+
 test('AI focus/record/close invalidates previous analyses and releases both loading flags',async()=>{
   const pending=[],previews=[]
-  const h=harness('ApiCaseDiagnosisDrawer','preview,analysis,analyze,selectUnit,analysisLoading,previewLoading',{
+  const h=harness('ApiCaseDiagnosisDrawer','visible,preview,analysis,analyze,selectUnit,analysisLoading,previewLoading',{
     api:{getApiCaseDiagnosisPreview:()=>{const d=deferred();previews.push(d);return d.promise},postApiCaseDiagnosis:()=>{const d=deferred();pending.push(d);return d.promise}},
   })
   h.exposed.open();previews[0].resolve({data:{can_analyze:true,evidence_level:'result',units:[{status:0,unit_index:0}]}});await flush()
+  assert.equal(h.visible.value,true)
   const first=h.analyze();h.selectUnit(1);pending[0].resolve({data:{available:true,analysis:{cause:'old'}}});await first
   assert.equal(h.analysis.value,null);assert.equal(h.analysisLoading.value,false)
   const second=h.analyze();h.exposed.close();pending[1].reject(Error('closed'));await second

@@ -61,7 +61,7 @@ class ProductDescriptionTests(SimpleTestCase):
         register_project_context_tools(Registry())
         product = SimpleNamespace(id=7, name='示例产品', description='用途与仓库说明',
                                   project=SimpleNamespace(id=1, name='示例项目'),
-                                  owners=MagicMock(), api_client_type=0, ui_client_type=0)
+                                  owners=MagicMock(), ui_client_type=0)
         product.owners.all.return_value = []
         with patch('src.interfaces.mcp.tools.project.context._project_product_queryset_for_current_user'), \
                 patch('src.interfaces.mcp.tools.project.context.paginate_queryset', return_value=([product], 1, 1, 10)):

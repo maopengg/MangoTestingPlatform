@@ -19,8 +19,6 @@ export interface ApiInfoListQuery {
   status__in?: string
   update_user?: ApiInfoId
   update_user__in?: string
-  project_product__api_client_type?: number
-  project_product__api_client_type__in?: string
   bound_case_count_min?: number
   bound_case_count_max?: number
 }
@@ -45,7 +43,6 @@ export interface ApiInfoListRecord {
   project_product?: {
     id: ApiInfoId
     name: string
-    api_client_type?: number
     project?: { id: ApiInfoId; name: string }
   } | null
   module?: { id: ApiInfoId; name?: string; full_path?: string } | null

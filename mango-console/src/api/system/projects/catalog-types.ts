@@ -17,7 +17,6 @@ export interface ProductCatalogSaved {
   owners: number[]
   update_user: number | null
   ui_client_type: number
-  api_client_type: number
   create_time: string
   update_time: string
 }
@@ -51,7 +50,6 @@ export interface ProductCatalogCreate {
   description: string
   owners: (number | string)[]
   ui_client_type?: number | string
-  api_client_type?: number | string
 }
 
 export type ProductCatalogUpdate = Partial<ProductCatalogCreate> & { id: number | string }

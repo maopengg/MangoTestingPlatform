@@ -7,13 +7,13 @@ from django.utils import timezone
 from src.apps.auto_pytest.enums import (
     FileStatusEnum,
     PytestAssetStatusEnum,
-    PytestCasePublicationStatusEnum,
     PytestSourceStatusEnum,
 )
 from src.apps.auto_pytest.models import PytestCase, PytestProduct
 from src.apps.auto_pytest.services.synchronization.base.update_file import UpdateFile
 from src.apps.auto_pytest.services.repository.repository_lock import GitRepositoryLockService
 from src.apps.auto_pytest.services.repository.repository_service import RepositoryGitService
+from src.apps.test_center.enums.case import CasePublicationStatusEnum
 
 
 class PytestCaseSyncService:
@@ -144,7 +144,7 @@ class PytestCaseSyncService:
 
         PytestCase.objects.filter(
             project_product=product,
-            publication_status=PytestCasePublicationStatusEnum.PUBLISHED.value,
+            publication_status=CasePublicationStatusEnum.PUBLISHED.value,
             asset_status=PytestAssetStatusEnum.DRAFT.value,
         ).update(asset_status=PytestAssetStatusEnum.PUBLISHED.value)
 
@@ -238,7 +238,7 @@ class PytestCaseSyncService:
                 else PytestSourceStatusEnum.ACTIVE.value
             )
             if (
-                    pytest_case.publication_status == PytestCasePublicationStatusEnum.PUBLISHED.value
+                    pytest_case.publication_status == CasePublicationStatusEnum.PUBLISHED.value
                     and pytest_case.asset_status == PytestAssetStatusEnum.DRAFT.value
             ):
                 pytest_case.asset_status = PytestAssetStatusEnum.PUBLISHED.value

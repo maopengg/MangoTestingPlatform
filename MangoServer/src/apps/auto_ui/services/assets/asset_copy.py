@@ -4,8 +4,8 @@ from django.db import transaction
 from django.forms import model_to_dict
 from mangotools.enums import StatusEnum
 
+from src.apps.test_center.enums.case import CasePublicationStatusEnum
 from src.apps.auto_ui.exceptions import AutoUiError
-from src.apps.auto_ui.enums.case import UiCasePublicationStatusEnum
 from src.apps.auto_ui.models import PageSteps, PageStepsDetailed, UiCase, UiCaseStepsDetailed
 from src.common.database import ModelMutationValidationError, save_model
 from src.common.exceptions import SAVE_VALIDATION_FAILED
@@ -31,7 +31,7 @@ class UiAssetCopyService:
             overrides={
                 "name": f"(副本){source.name}",
                 "status": StatusEnum.FAIL.value,
-                "publication_status": UiCasePublicationStatusEnum.UNPUBLISHED.value,
+                "publication_status": CasePublicationStatusEnum.UNPUBLISHED.value,
                 "update_user": operator_id,
             },
         )

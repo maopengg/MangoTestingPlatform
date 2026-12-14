@@ -99,7 +99,7 @@ class TestSuiteSerializersC(serializers.ModelSerializer):
             'project_product__owners',
             Prefetch(
                 'testsuitedetails_set',
-                queryset=TestSuiteDetails.objects.only(
+                queryset=TestSuiteDetails.objects.order_by().only(
                     'id',
                     'test_suite_id',
                     'status',

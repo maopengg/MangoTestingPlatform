@@ -108,7 +108,6 @@ def _api_header_summary(header: ApiHeaders) -> dict:
         "id": header.id,
         "project_product_id": header.project_product_id,
         "project_product_name": project_product.name if project_product else None,
-        "api_client_type": getattr(project_product, "api_client_type", None) if project_product else None,
         "key": header.key,
         "value": header.value,
         "status": header.status,

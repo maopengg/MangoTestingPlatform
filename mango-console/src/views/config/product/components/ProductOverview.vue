@@ -76,7 +76,7 @@
               :data="group.products"
               :pagination="false"
               :bordered="false"
-              :scroll="{ x: 1370 }"
+              :scroll="{ x: 1280 }"
               row-key="id"
             >
               <template #columns>
@@ -105,12 +105,6 @@
                       :color="enumStore.colors[record.ui_client_type]"
                       size="small"
                       >{{ enumTitle(enumStore.drive_type, record.ui_client_type) }}</a-tag
-                    >
-                    <a-tag
-                      v-else-if="item.key === 'api_client_type'"
-                      :color="enumStore.colors[record.api_client_type]"
-                      size="small"
-                      >{{ enumTitle(enumStore.api_client, record.api_client_type) }}</a-tag
                     >
                     <template v-else-if="item.key === 'update_user'">{{
                       record.update_user?.name || record.update_user?.username || '-'

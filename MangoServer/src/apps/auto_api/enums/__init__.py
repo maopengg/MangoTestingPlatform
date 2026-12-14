@@ -12,7 +12,6 @@ from .case import (
     ApiCaseScenarioLayerEnum,
     ApiCaseScenarioTagEnum,
 )
-from .client import ApiClientEnum
 from .config import ApiConfigDraftStatusEnum, ApiConfigObjectTypeEnum
 from .execution_trace import (
     ApiCaseTraceSourceType,
@@ -30,7 +29,6 @@ from .request import (
 
 __all__ = [
     "ApiCaseConfigurationFilterEnum",
-    "ApiClientEnum",
     "MethodEnum",
     "ApiParameterTypeEnum",
     "ApiBodyTypeEnum",

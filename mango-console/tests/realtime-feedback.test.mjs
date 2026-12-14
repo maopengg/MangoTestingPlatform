@@ -146,6 +146,25 @@ test('shared level presentation covers four Notification types and keeps idle ne
   assert.equal(headline.level, 'info'); assert.match(headline.label, /正在执行/)
 })
 
+test('background task details describe cleanup and Case execution actions', () => {
+  const { backgroundTaskTitle, feedbackHeadline } = loader()('src/utils/notifications/levels.ts')
+  const cleanup = fixture({ task_type: 'data_factory_cleanup', title: '示例模板', status: 'running' })
+  assert.equal(backgroundTaskTitle(cleanup, true), '正在清理模板「示例模板」生成的数据')
+  assert.equal(backgroundTaskTitle({ ...cleanup, status: 'pending' }, true), '等待清理模板「示例模板」生成的数据')
+  assert.equal(backgroundTaskTitle({ ...cleanup, title: '数据工厂清理' }, true), '正在清理数据工厂生成的数据')
+  const testCase = fixture({ title: '示例 Case', status: 'running' })
+  assert.equal(backgroundTaskTitle(testCase, true), '正在执行用例「示例 Case」')
+  assert.equal(backgroundTaskTitle({ ...testCase, status: 'pending', task_type: 'pytest_execution' }, true),
+    '等待执行用例「示例 Case」')
+  assert.equal(backgroundTaskTitle({ ...testCase, task_type: 'api_execution', business_type: 'a_api_case' }, true),
+    '正在执行用例「示例 Case」')
+  assert.equal(backgroundTaskTitle({ ...testCase, title: 'UI用例', task_type_label: 'UI用例' }, true), '正在执行用例')
+  assert.equal(backgroundTaskTitle({ ...testCase, task_type: 'api_execution', business_type: 'a_api_info' }, true),
+    '示例 Case')
+  assert.equal(backgroundTaskTitle(testCase), '示例 Case')
+  assert.match(feedbackHeadline({ tasks: [cleanup], recent: null }).label, /清理模板「示例模板」生成的数据/)
+})
+
 test('task headline summarizes two names, separates queue count and omits completed tasks', () => {
   const { feedbackHeadline, activeFeedbackTasks } = loader()('src/utils/notifications/levels.ts')
   const tasks = [fixture({ title: '已完成名称', status: 'success' }), ...Array.from({ length: 13 }, (_, i) =>

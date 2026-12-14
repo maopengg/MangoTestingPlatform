@@ -50,7 +50,8 @@ function editableValues(record: { id?: string | number } | null, fields: string[
 
 export function useApiCaseAutoSave(
   record: () => CaseWorkspaceRecord,
-  scenarios: () => ApiCaseScenario[]
+  scenarios: () => ApiCaseScenario[],
+  onDraftSaved?: () => void
 ) {
   const writeDraft: DraftWrite = async (send) => {
     const before = record()
@@ -58,10 +59,14 @@ export function useApiCaseAutoSave(
     if (!expected || !before.draft_version_id) throw new Error('草稿已失效，请刷新后再保存')
     const response = await send({ expected_update_time: expected, release_id: before.draft_version_id })
     const next = response.data
-    if (record().id === before.id && record().update_time === expected && next && typeof next === 'object') {
-      const value = next as Record<string, unknown>
-      const timestamp = value.expected_update_time ?? value.update_time
-      if (typeof timestamp === 'string') record().update_time = timestamp
+    const current = record()
+    if (current.id === before.id && current.update_time === expected) {
+      if (next && typeof next === 'object') {
+        const value = next as Record<string, unknown>
+        const timestamp = value.expected_update_time ?? value.update_time
+        if (typeof timestamp === 'string') current.update_time = timestamp
+      }
+      onDraftSaved?.()
     }
     return response
   }

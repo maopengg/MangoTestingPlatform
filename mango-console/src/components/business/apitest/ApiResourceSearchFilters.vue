@@ -37,7 +37,6 @@
     api_auth_type?: Array<SelectOptionItem>
     api_auth_refresh_mode?: Array<SelectOptionItem>
     api_auth_refresh_status?: Array<SelectOptionItem>
-    api_client?: Array<SelectOptionItem>
   }
 
   const props = defineProps<{
@@ -58,7 +57,6 @@
       auth_type: props.enumStore.api_auth_type,
       refresh_mode: props.enumStore.api_auth_refresh_mode,
       last_refresh_status: props.enumStore.api_auth_refresh_status,
-      project_product__api_client_type: props.enumStore.api_client,
       update_user: props.userList,
     }
     return props.optionOverrides?.[item.key] ?? options[item.key] ?? item.optionItems

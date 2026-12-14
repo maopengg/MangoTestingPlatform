@@ -6,6 +6,7 @@ import traceback as traceback_module
 import uuid
 from datetime import timedelta
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db import connection
 from django.db.models import F, Q
@@ -34,6 +35,22 @@ class SystemErrorEventService:
                    trace=json.dumps({'report_id': int(suite_id), 'detail_id': int(detail_id),
                                      'attempt': int(attempt), 'cause': cause.value, 'reason': reason,
                                      'issue_codes': [int(code) for code in codes]}, ensure_ascii=False))
+
+    @classmethod
+    def record_api_resource_cleanup_failure(cls, *, trace_id, resource_ids, code):
+        service_name = settings.MANGO_SERVICE_NAME
+        source = next((source for source, name in cls.SOURCE_SERVICE_MAP.items() if name == service_name),
+                      SystemErrorEventSource.HTTP)
+        try:
+            cls.record(service_name=service_name, source=source,
+                       request_path=f'execution/{int(trace_id)}/resource-cleanup',
+                       exception_type='ApiResourceCleanupFailure',
+                       message='API 执行资源清理未完成，请查看执行链路的资源清理记录',
+                       trace=json.dumps({'execution_trace_id': int(trace_id),
+                                         'resource_ids': [int(resource_id) for resource_id in resource_ids],
+                                         'error_code': int(code)}))
+        except Exception:
+            log.system.warning('API 执行资源清理异常登记失败，执行链路ID=%s', trace_id)
 
     SOURCE_SERVICE_MAP = {
         SystemErrorEventSource.HTTP: 'core-api',

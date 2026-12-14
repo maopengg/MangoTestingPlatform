@@ -5,7 +5,6 @@ from src.apps.auto_api.enums import ApiBodyTypeEnum, ApiProtocolTypeEnum
 from src.apps.auto_api.exceptions import API_INFO_PATH_VARIABLE_INVALID
 from src.apps.auto_api.models import ApiInfo
 from src.apps.auto_api.services.api_info.runtime import ApiInfoRuntimeService
-from src.apps.test_center.models import ProjectProduct
 
 
 class ApiInfoConfigService:
@@ -82,11 +81,7 @@ class ApiInfoConfigService:
             return None
         if protocol_type == ApiProtocolTypeEnum.MCP.value:
             return None
-        project_product = ProjectProduct.objects.only('api_client_type').get(id=project_product_id)
-        queryset = ApiInfo.objects.filter(
-            project_product_id=project_product_id,
-            project_product__api_client_type=project_product.api_client_type,
-        )
+        queryset = ApiInfo.objects.filter(project_product_id=project_product_id)
         if exclude_id:
             queryset = queryset.exclude(id=exclude_id)
         for item in queryset.only('id', 'name'):

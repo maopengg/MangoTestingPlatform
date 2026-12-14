@@ -69,7 +69,6 @@
   import { resolveSearchFilterOptions } from '../../search-filter-options'
 
   const enumKeys: Record<string, string> = {
-    project_product__api_client_type: 'api_client',
     method: 'method',
     status: 'task_status',
   }

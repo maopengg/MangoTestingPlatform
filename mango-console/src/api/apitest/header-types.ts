@@ -4,7 +4,6 @@ export interface ApiHeaderQuery {
   id?: ApiHeaderId
   project_product?: ApiHeaderId
   project_product_id?: ApiHeaderId | null
-  project_product__api_client_type__in?: string
   update_user__in?: string
   key?: string
   value?: string

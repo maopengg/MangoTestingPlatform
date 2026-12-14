@@ -1,7 +1,6 @@
 from django.db import models
 
 from src.apps.auto_pytest.enums import (
-    PytestCasePublicationStatusEnum,
     PytestAssetStatusEnum,
     PytestRepositoryCredentialTypeEnum,
     PytestRepositoryProviderEnum,
@@ -13,6 +12,7 @@ from src.apps.auto_pytest.exceptions import (
     AutoPytestError,
 )
 from src.apps.task_center.models import TasksDetails
+from src.apps.test_center.enums.case import CasePublicationStatusEnum
 from src.apps.test_center.models import ProductModule
 from src.apps.test_center.models import ProjectProduct
 from src.apps.user.models import User
@@ -154,8 +154,8 @@ class PytestCase(models.Model):
     scenario_description = models.TextField(verbose_name="场景描述", null=True, blank=True)
     status = models.SmallIntegerField(verbose_name="状态", default=2, db_index=True)
     publication_status = models.CharField(
-        verbose_name="发布状态", max_length=32, choices=PytestCasePublicationStatusEnum.choices(),
-        default=PytestCasePublicationStatusEnum.UNPUBLISHED.value,
+        verbose_name="发布状态", max_length=32, choices=CasePublicationStatusEnum.choices(),
+        default=CasePublicationStatusEnum.UNPUBLISHED.value,
         help_text="用例发布审批状态；仅已发布用例可参与定时执行。",
     )
     file_name = models.CharField(verbose_name="文件名称", max_length=1024)

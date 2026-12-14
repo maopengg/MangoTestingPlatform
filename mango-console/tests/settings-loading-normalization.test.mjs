@@ -126,3 +126,42 @@ test('moving Pytest timeout into its own visual section does not drop execution-
   assert.equal(pytest.value, 10); assert.equal(writes.length, 0)
   assert.equal(h.messages.at(-1)[0], 'warning')
 })
+
+test('System Services displays a separate platform names card and saves both names', async t => {
+  const items = [
+    item({ id: 1, key: 'PLATFORM_NAME', describe: '测试平台中文名称', value: '芒果测试平台' }),
+    item({ id: 2, key: 'PLATFORM_NAME_EN', describe: '测试平台英文名称', value: 'mango-test-platform' }),
+    item({ id: 3, key: 'ENVIRONMENT_DISPLAY_NAMES', value: {} }),
+    item({ id: 4, key: 'EXAMPLE_INTERNAL_CONFIG' }),
+  ]
+  const writes = []
+  const brandingUpdates = []
+  const h = settingsPageHarness({
+    api: {
+      getSystemCacheDataGrouped: async () => ok([{ key: 'system', title: '后端服务设置', items }]),
+      putSystemCacheData: async payload => { writes.push(...payload); return ok(null) },
+    },
+    applyBranding: config => brandingUpdates.push(config),
+  })
+  t.after(h.close)
+  await h.doRefresh()
+
+  const services = h.navigationGroups.value.find(group => group.title === '系统服务')
+  const names = services.groups.find(group => group.title === '平台名称')
+  const environment = services.groups.find(group => group.key === 'system')
+  assert.deepEqual(names.items.map(({ key }) => key), ['PLATFORM_NAME', 'PLATFORM_NAME_EN'])
+  assert.deepEqual(environment.items.map(({ key }) => key), ['ENVIRONMENT_DISPLAY_NAMES'])
+
+  names.items[0].value = '示例测试平台'
+  names.items[1].value = 'Example Test Platform'
+  assert.equal(await h.saveItem(names, names.items[0]), true)
+  assert.equal(await h.saveItem(names, names.items[1]), true)
+  assert.deepEqual(writes, [
+    { id: 1, key: 'PLATFORM_NAME', value: '示例测试平台' },
+    { id: 2, key: 'PLATFORM_NAME_EN', value: 'Example Test Platform' },
+  ])
+  assert.deepEqual(brandingUpdates, [
+    { platform_name: '示例测试平台' },
+    { platform_name_en: 'Example Test Platform' },
+  ])
+})

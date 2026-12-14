@@ -26,36 +26,6 @@ export function createFormItems() {
       },
     },
     {
-      label: 'UI端类型',
-      key: 'ui_client_type',
-      value: ref(''),
-      type: 'select',
-      required: true,
-      placeholder: '请选择产品的端类型',
-      validator: function () {
-        if (this.value == null || this.value === '') {
-          Message.error(this.placeholder || '')
-          return false
-        }
-        return true
-      },
-    },
-    {
-      label: 'API端类型',
-      key: 'api_client_type',
-      value: ref(''),
-      type: 'select',
-      required: true,
-      placeholder: '请选择产品的端类型',
-      validator: function () {
-        if (this.value == null || this.value === '') {
-          Message.error(this.placeholder || '')
-          return false
-        }
-        return true
-      },
-    },
-    {
       label: '产品名称',
       key: 'name',
       value: ref(''),
@@ -81,6 +51,21 @@ export function createFormItems() {
       optionItems: [],
       validator: function () {
         if (!Array.isArray(this.value) || this.value.length === 0) {
+          Message.error(this.placeholder || '')
+          return false
+        }
+        return true
+      },
+    },
+    {
+      label: 'UI 自动化客户端',
+      key: 'ui_client_type',
+      value: ref(''),
+      type: 'select',
+      required: true,
+      placeholder: '请选择 UI 自动化客户端',
+      validator: function () {
+        if (this.value == null || this.value === '') {
           Message.error(this.placeholder || '')
           return false
         }
@@ -149,16 +134,6 @@ export function createConditionItems() {
         this.value = ''
       },
     },
-    {
-      key: 'api_client_type',
-      label: 'API类型',
-      type: 'select',
-      placeholder: '请选择API产品类型',
-      value: ref(''),
-      reset: function () {
-        this.value = ''
-      },
-    },
     createUpdateUserCondition(),
   ]
   return enableMultiSelectSearch(reactive(fields))
@@ -192,12 +167,6 @@ export const tableColumns = useTableColumn([
     title: 'UI客户端',
     key: 'ui_client_type',
     dataIndex: 'ui_client_type',
-    width: 90,
-  },
-  {
-    title: 'API客户端',
-    key: 'api_client_type',
-    dataIndex: 'api_client_type',
     width: 90,
   },
   { ...updateUserColumn(), key: 'update_user' },

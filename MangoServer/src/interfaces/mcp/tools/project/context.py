@@ -281,7 +281,6 @@ def register_project_context_tools(mcp):
                     }
                     for owner in item.owners.all()
                 ],
-                "api_client_type": item.api_client_type,
                 "ui_client_type": item.ui_client_type,
             }
             for item in queryset

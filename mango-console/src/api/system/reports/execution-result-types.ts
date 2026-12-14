@@ -1,8 +1,14 @@
 import type { ApiOption } from '@/api/option-response'
 import type { JsonObject, JsonValue } from '@/types/apitest/case'
 
+export interface EditingConfigurationMap {
+  step_ids: Record<string, string>
+  parameter_ids: Record<string, string>
+}
+
 export interface ExecutionResultSummary {
   migration_legacy?: boolean
+  editing_configuration_map?: EditingConfigurationMap
   id: number | string
   source_type: string
   source_type_name: string
@@ -13,6 +19,7 @@ export interface ExecutionResultSummary {
   test_suite_detail: number | string | null
   revision_id: number | string | null
   release_id: number | string | null
+  version_label?: string
   test_env: number | null
   test_env_name: string
   status: number | null

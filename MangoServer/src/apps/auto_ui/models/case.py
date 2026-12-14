@@ -1,11 +1,11 @@
 from django.db import models
-from src.apps.auto_ui.enums.case import UiCasePublicationStatusEnum
 
 from src.apps.auto_ui.exceptions import (
     AUTO_UI_CASE_STEP_PAGE_RELATION_DELETE_BINDING_INVALID,
     AUTO_UI_CASE_TASK_RELATION_DELETE_BINDING_INVALID,
     AutoUiError,
 )
+from src.apps.test_center.enums.case import CasePublicationStatusEnum
 from src.apps.test_center.models import ProjectProduct, ProductModule
 from src.apps.user.models import User
 
@@ -34,8 +34,8 @@ class UiCase(models.Model):
     # 0失败，1成功，2待开始，3，进行中
     status = models.SmallIntegerField(verbose_name="状态", default=2, db_index=True)
     publication_status = models.CharField(
-        verbose_name="发布状态", max_length=32, choices=UiCasePublicationStatusEnum.choices(),
-        default=UiCasePublicationStatusEnum.UNPUBLISHED.value,
+        verbose_name="发布状态", max_length=32, choices=CasePublicationStatusEnum.choices(),
+        default=CasePublicationStatusEnum.UNPUBLISHED.value,
         help_text="用例发布审批状态；仅已发布用例可参与定时执行。",
     )
     level = models.SmallIntegerField(verbose_name="用例级别", default=0, db_index=True)

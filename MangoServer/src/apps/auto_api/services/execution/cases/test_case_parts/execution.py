@@ -13,6 +13,7 @@ from src.apps.auto_api.enums.execution_trace import ApiCaseTraceStepType
 from src.apps.auto_api.exceptions import (
     AutoApiError,
     API_CASE_STEP_DEBUG_BUSY,
+    API_RESOURCE_CLEANUP_FAILED,
 )
 from src.apps.auto_api.exceptions import TestSuiteStopped
 from src.apps.auto_api.schemas.execution import (
@@ -329,8 +330,15 @@ class ApiTestCaseExecutionMixin:
             except TestSuiteStopped:
                 raise
             except Exception as error:
-                reference = DatasourceInfrastructureService.log_reference(error, 'api_resource_case_finalizer')
-                log.api.warning(f'API辅助资源清理未完成，保留台账及待办恢复：reference={reference}')
+                if isinstance(error, AutoApiError) and error.code == API_RESOURCE_CLEANUP_FAILED.code:
+                    from src.apps.system.services.runtime_center.system_error_event import SystemErrorEventService
+                    SystemErrorEventService.record_api_resource_cleanup_failure(
+                        trace_id=manager.trace.id, resource_ids=error.details.get('resource_ids', []), code=error.code,
+                    )
+                    log.api.warning('API辅助资源清理未完成，保留台账及待办恢复：执行链路ID=%s', manager.trace.id)
+                else:
+                    reference = DatasourceInfrastructureService.log_reference(error, 'api_resource_case_finalizer')
+                    log.api.warning(f'API辅助资源清理未完成，保留台账及待办恢复：reference={reference}')
             finally:
                 try:
                     self.api_case_result.resource_cleanup_results = ApiResourceCleanupSelector.trace_summary(manager.trace.id)

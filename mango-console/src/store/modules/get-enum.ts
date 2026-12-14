@@ -25,7 +25,6 @@ const ENUM_KEYS = [
   'api_auth_type',
   'api_auth_refresh_mode',
   'api_auth_refresh_status',
-  'api_client',
   'notice',
   'status',
   'drive_type',

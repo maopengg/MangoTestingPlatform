@@ -26,7 +26,7 @@ class ApiHeadersCRUD(ApiUpdateUserCRUDMixin, ModelCRUD):
     serializer_class = ApiHeadersSerializersC
     serializer = ApiHeadersSerializers
     page_permission_key = 'api.headers'
-    not_matching_str = ModelCRUD.not_matching_str + ['project_product__api_client_type', 'update_user']
+    not_matching_str = ModelCRUD.not_matching_str + ['update_user']
 
     @error_response('system')
     def delete(self, request: Request):

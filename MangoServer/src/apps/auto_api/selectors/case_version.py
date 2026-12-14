@@ -1,10 +1,12 @@
 from copy import deepcopy
+from itertools import islice
 
-from django.db.models import BigIntegerField, F, OuterRef, Prefetch, Q, Subquery, Window
-from django.db.models.functions import Coalesce, RowNumber
+from django.db.models import BigIntegerField, CharField, Exists, F, OuterRef, Prefetch, Q, Subquery, Window
+from django.db.models.fields.json import KeyTextTransform
+from django.db.models.functions import Cast, Coalesce, RowNumber
 
 from src.apps.auto_api.enums.case import ApiCaseReleaseStatusEnum as VersionStatus
-from src.apps.auto_api.enums.execution_trace import ApiCaseTraceSourceType
+from src.apps.auto_api.enums.execution_trace import ApiCaseTraceSourceType, ApiCaseTraceStatus
 from src.apps.auto_api.models import (
     ApiCaseDetailed, ApiCaseDetailedParameter, ApiCaseExecutionTrace, ApiCaseRelease, ApiInfoRelease,
 )
@@ -12,9 +14,23 @@ from src.apps.auto_api.schemas.case_version import CASE_VERSION_CONFIG_FIELDS
 from src.apps.auto_api.formatters import api_info_configuration
 from src.apps.auto_api.enums.info import ApiInfoVersionStatusEnum as InfoStatus
 from src.apps.auto_api.selectors.info_version import ApiInfoVersionSelector
+from src.apps.test_center.enums.case import CasePublicationStatusEnum
 
 
 class ApiCaseVersionSelector:
+    @staticmethod
+    def history_release_labels(release_ids):
+        labels = VersionStatus.obj()
+        return {
+            (case_id, release_id): (
+                f'{labels[status]} V{number}' if number else
+                f'{labels[status]} #{release_id}' if status != VersionStatus.DRAFT.value else labels[status]
+            )
+            for case_id, release_id, status, number in ApiCaseRelease.objects.filter(pk__in=release_ids)
+            .values_list('api_case_id', 'id', 'status', 'version_no')
+            if status in labels
+        }
+
     @staticmethod
     def latest_step_debug_trace(step, *, test_env, user_id):
         return ApiCaseExecutionTrace.objects.filter(
@@ -55,6 +71,50 @@ class ApiCaseVersionSelector:
     @staticmethod
     def frozen_ids(case_id):
         return ApiCaseRelease.objects.filter(api_case_id=case_id, status=VersionStatus.FROZEN.value).values('id')
+
+    @classmethod
+    def latest_matching_editing_result(cls, case_id, results):
+        draft = cls.versions().filter(api_case_id=case_id, status=VersionStatus.DRAFT.value).first()
+        if draft is None:
+            return None
+        finished_states = (ApiCaseTraceStatus.FAIL, ApiCaseTraceStatus.SUCCESS,
+                           ApiCaseTraceStatus.CLEANUP_FAIL, ApiCaseTraceStatus.SKIP)
+        editing_traces = cls.validation_traces().filter(
+            case_id=case_id, trace_id=OuterRef('trace_id'), summary__execution_source='editing',
+            status__in=finished_states,
+        ).annotate(
+            version_key=Cast(KeyTextTransform('case_release_id', 'summary'), CharField()),
+        ).filter(version_key=OuterRef('release_key'))
+        latest_by_release = results.filter(
+            release_id__isnull=False, status__in=finished_states,
+        ).annotate(
+            release_key=Cast('release_id', CharField()),
+            release_result_rank=Window(
+                RowNumber(), partition_by=F('release_id'), order_by=[F('create_time').desc(), F('id').desc()],
+            ),
+        ).filter(Exists(editing_traces), release_result_rank=1).order_by('-create_time', '-id')
+
+        draft_config = cls.comparison(draft, normalize_scenario_references=True)
+        candidates = latest_by_release.values_list('id', 'release_id').iterator(chunk_size=8)
+        while batch := list(islice(candidates, 8)):
+            versions = cls.versions().filter(api_case_id=case_id).exclude(status=VersionStatus.DRAFT.value).in_bulk(
+                {release_id for _, release_id in batch},
+            )
+            for result_id, release_id in batch:
+                version = versions.get(release_id)
+                if version is None or cls.comparison(version, normalize_scenario_references=True) != draft_config:
+                    continue
+                if not ApiCaseRelease.objects.filter(
+                    pk=draft.id, status=VersionStatus.DRAFT.value, api_case__update_time=draft.api_case.update_time,
+                ).exists():
+                    return None
+                step_ids, parameter_ids = {}, {}
+                for source, target in zip(version.steps.all(), draft.steps.all(), strict=True):
+                    step_ids[str(source.id)] = str(target.id)
+                    for original, current in zip(source.parameters.all(), target.parameters.all(), strict=True):
+                        parameter_ids[str(original.id)] = str(current.id)
+                return result_id, {'step_ids': step_ids, 'parameter_ids': parameter_ids}
+        return None
 
     @staticmethod
     def identity(version_id):
@@ -135,7 +195,7 @@ class ApiCaseVersionSelector:
                 'test_point_count': max(points, 1) * groups}
 
     @classmethod
-    def comparison(cls, version):
+    def comparison(cls, version, *, normalize_scenario_references=False):
         steps = list(version.steps.all())
         positions = {f'step-{step.id}': index for index, step in enumerate(steps)}
         configuration = {field: deepcopy(getattr(version, field))
@@ -159,6 +219,13 @@ class ApiCaseVersionSelector:
                     for field in parameter._meta.concrete_fields
                     if field.name not in {'id', 'create_time', 'update_time', 'case_detailed', 'is_test_point'}}
                     for parameter in scenes]})
+        if normalize_scenario_references:
+            for child in children:
+                ids = child['execution_config'].get('empty_header_scenario_ids')
+                if ids:
+                    child['execution_config']['empty_header_scenario_ids'] = [
+                        parameters.get(pk, pk) for pk in ids
+                    ]
         from src.apps.data_factory.enums import DataFactoryCaseSourceTypeEnum as FactorySource
         factories = []
         for config in version.factory_configs.all():
@@ -182,10 +249,12 @@ class ApiCaseVersionSelector:
             draft = versions.get(VersionStatus.DRAFT.value)
             candidate = versions.get(VersionStatus.PREPUBLISHED.value)
             published = versions.get(VersionStatus.PUBLISHED.value)
+            status = (CasePublicationStatusEnum.PREPUBLISHED if candidate else
+                      CasePublicationStatusEnum.PUBLISHED if published else CasePublicationStatusEnum.UNPUBLISHED)
             result[case_id] = {'draft_version_id': draft.id if draft else None,
                 'prepublished_release_id': candidate.id if candidate else None,
                 'published_release_id': published.id if published else None,
                 'published_version_label': f'V{published.version_no}' if published else None,
-                'publication_status': 'prepublished' if candidate else 'published' if published else 'unpublished',
+                'publication_status': status.value,
                 'has_unpublished_changes': bool(draft and published and cls.comparison(draft) != cls.comparison(published))}
         return result

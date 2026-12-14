@@ -146,20 +146,6 @@
                 <template v-if="item.key === 'index'" #cell="{ record }">
                   {{ record.id }}
                 </template>
-                <template v-else-if="item.key === 'client'" #cell="{ record }">
-                  <a-tag
-                    :color="
-                      enumStore.colors[record.project_product?.api_client_type ?? -1] || 'gray'
-                    "
-                    size="small"
-                    >{{
-                      enumStore.api_client?.find(
-                        (option) =>
-                          String(option.value) === String(record.project_product?.api_client_type)
-                      )?.label || '-'
-                    }}
-                  </a-tag>
-                </template>
                 <template v-else-if="item.key === 'bound_case_count'" #cell="{ record }">
                   <a-link v-if="record.bound_case_count > 0" @click="onBoundCases(record)">
                     {{ record.bound_case_count }}

@@ -6,9 +6,7 @@ from django.db.models import Q
 from src.apps.auto_api.models import ApiCase, ApiCaseRelease
 from src.apps.auto_api.selectors.querysets import ApiQuerySelector
 from src.apps.auto_pytest.models import PytestCase
-from src.apps.auto_pytest.enums import PytestCasePublicationStatusEnum
 from src.apps.auto_ui.models import UiCase
-from src.apps.auto_ui.enums.case import UiCasePublicationStatusEnum
 from src.apps.task_center.enums.execution import AutomationExecutionScopeEnum
 from src.apps.task_center.exceptions import (
     SYSTEM_TASK_CATEGORY_CASE_EXECUTION_DELETE_NOT_ALLOWED,
@@ -17,6 +15,7 @@ from src.apps.task_center.exceptions import (
 from src.apps.task_center.models import Tasks, TasksDetails
 from src.apps.task_center.services.selection.api_case_binding import ApiCaseTaskBindingService
 from src.apps.task_center.services.selection.case_selection import ScheduledTaskCaseSelectionService
+from src.apps.test_center.enums.case import CasePublicationStatusEnum
 from src.apps.test_center.enums import TestCaseTypeEnum
 from src.apps.test_center.services.project.product_module import ProductModuleService
 
@@ -76,12 +75,12 @@ class TaskCaseBindingService:
             | Q(
                 type=TestCaseTypeEnum.UI.value,
                 ui_case__isnull=False,
-                ui_case__publication_status=UiCasePublicationStatusEnum.PUBLISHED.value,
+                ui_case__publication_status=CasePublicationStatusEnum.PUBLISHED.value,
             )
             | Q(
                 type=TestCaseTypeEnum.PYTEST.value,
                 pytest_case__isnull=False,
-                pytest_case__publication_status=PytestCasePublicationStatusEnum.PUBLISHED.value,
+                pytest_case__publication_status=CasePublicationStatusEnum.PUBLISHED.value,
             )
         )
         valid_detail_ids = []
@@ -120,11 +119,11 @@ class TaskCaseBindingService:
         }
         if int(case_type) == TestCaseTypeEnum.PYTEST.value:
             unpublished_ids = list(model.objects.filter(id__in=ids).exclude(
-                publication_status=PytestCasePublicationStatusEnum.PUBLISHED.value,
+                publication_status=CasePublicationStatusEnum.PUBLISHED.value,
             ).values_list('id', flat=True))
         elif int(case_type) == TestCaseTypeEnum.UI.value:
             unpublished_ids = list(model.objects.filter(id__in=ids).exclude(
-                publication_status=UiCasePublicationStatusEnum.PUBLISHED.value,
+                publication_status=CasePublicationStatusEnum.PUBLISHED.value,
             ).values_list('id', flat=True))
         else:
             published_ids = set(ApiQuerySelector.current_published_case_releases().filter(

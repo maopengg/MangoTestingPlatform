@@ -2,7 +2,6 @@ from django.db import transaction
 from mangotools.enums import StatusEnum
 
 from src.apps.auto_pytest.enums import PytestAssetStatusEnum, PytestSourceStatusEnum
-from src.apps.auto_pytest.enums.case import PytestCasePublicationStatusEnum
 from src.apps.auto_pytest.exceptions import AutoPytestError, PYTEST_FILE_PARSE_FAILED
 from src.apps.auto_pytest.exceptions.definitions import (
     PYTEST_PUBLICATION_INVALID_TRANSITION, PYTEST_PUBLICATION_NOT_FOUND,
@@ -10,16 +9,17 @@ from src.apps.auto_pytest.exceptions.definitions import (
 )
 from src.apps.auto_pytest.models import PytestCase
 from src.apps.auto_pytest.selectors.case_publication import PytestCasePublicationSelector
+from src.apps.test_center.enums.case import CasePublicationStatusEnum
 from src.apps.test_center.selectors.querysets import TestCenterQuerySelector
 
 
 class PytestCasePublicationService:
     @staticmethod
     def verify_asset_edit(case, asset_status):
-        published = bool(case and case.publication_status == PytestCasePublicationStatusEnum.PUBLISHED.value)
+        published = bool(case and case.publication_status == CasePublicationStatusEnum.PUBLISHED.value)
         if (asset_status == PytestAssetStatusEnum.PUBLISHED.value) != published:
             raise AutoPytestError(PYTEST_PUBLICATION_INVALID_TRANSITION)
-        if (case and PytestCasePublicationSelector.status(case) == PytestCasePublicationStatusEnum.PREPUBLISHED.value
+        if (case and PytestCasePublicationSelector.status(case) == CasePublicationStatusEnum.PREPUBLISHED.value
                 and asset_status != case.asset_status):
             raise AutoPytestError(PYTEST_PUBLICATION_INVALID_TRANSITION)
 
@@ -30,7 +30,7 @@ class PytestCasePublicationService:
         if case is None or case.project_product is None or not case.project_product.project_product_id:
             raise AutoPytestError(PYTEST_PUBLICATION_NOT_FOUND)
         project_product_id = case.project_product.project_product_id
-        statuses = PytestCasePublicationStatusEnum
+        statuses = CasePublicationStatusEnum
         current = PytestCasePublicationSelector.status(case)
         if target_status not in statuses.get_key_list() or target_status == current:
             raise AutoPytestError(PYTEST_PUBLICATION_INVALID_TRANSITION)

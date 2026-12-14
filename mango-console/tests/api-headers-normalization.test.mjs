@@ -8,7 +8,7 @@ import { parse, compileScript, compileTemplate } from '@vue/compiler-sfc'
 import { harness, deferred, flush } from './helpers/case-details-harness.mjs'
 
 const base = path.resolve('src/views/apitest/headers')
-const row = (id=1) => ({id,key:'X-Example',value:'example-value',status:0,project_product:{id:2,name:'Example product',api_client_type:0}})
+const row = (id=1) => ({id,key:'X-Example',value:'example-value',status:0,project_product:{id:2,name:'Example product'}})
 const columns = {useTableIndexColumn:()=>({key:'index'}),useTableColumn:items=>items}
 
 test('default header copy covers interface debugging and case fallback without changing switch behavior',()=>{
@@ -55,18 +55,17 @@ test('headers entry, editor and shared search component compile',()=>{
   }
 })
 
-test('search factories isolate client and updater collections including enum zero',()=>{
+test('search factories isolate updater collections',()=>{
   const state=editor(),{createConditionItems}=state.load('config.ts')
   const first=createConditionItems(),second=createConditionItems()
-  for(const key of ['project_product__api_client_type','update_user']) {
-    const item=first.find(i=>i.key===key)
-    assert.equal(item.multiple,true)
-    item.value=[0,1]
-    assert.deepEqual(second.find(i=>i.key===key).value,[])
-    const {getFormItems}=state.load('../../../utils/forms/values.ts')
-    assert.equal(getFormItems(first)[key+'__in'],'0,1')
-    item.reset();assert.deepEqual(item.value,[])
-  }
+  const key='update_user'
+  const item=first.find(i=>i.key===key)
+  assert.equal(item.multiple,true)
+  item.value=[0,1]
+  assert.deepEqual(second.find(i=>i.key===key).value,[])
+  const {getFormItems}=state.load('../../../utils/forms/values.ts')
+  assert.equal(getFormItems(first)[key+'__in'],'0,1')
+  item.reset();assert.deepEqual(item.value,[])
   state.close()
 })
 
@@ -119,10 +118,10 @@ test('closing the editor invalidates a pending successful write',async()=>{
 test('list queries strip empty fields, resolve product leaves and retain collection zero',async()=>{
   const queries=[],state=page({getApiHeaders:async query=>{queries.push(query);return {data:[],totalSize:0}}})
   state.projectProductCondition.value.value=[8,9]
-  state.conditionItems.find(i=>i.key==='project_product__api_client_type').value=[0,1]
+  state.conditionItems.find(i=>i.key==='update_user').value=[0,1]
   state.pagination.page=3
   await state.doRefresh()
-  assert.deepEqual(queries,[{project_product:9,project_product__api_client_type__in:'0,1',page:3,pageSize:20}])
+  assert.deepEqual(queries,[{project_product:9,update_user__in:'0,1',page:3,pageSize:20}])
   state.selection.value=[1];state.onResetSearch();await flush()
   assert.equal(state.pagination.page,1);assert.deepEqual(state.selection.value,[])
   assert.deepEqual(queries[1],{page:1,pageSize:20});assert.equal(state.sidebarResetKey.value,1)

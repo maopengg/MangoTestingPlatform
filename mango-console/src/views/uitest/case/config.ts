@@ -7,9 +7,9 @@ import { createUpdateUserCondition, updateTimeColumn, updateUserColumn } from '@
 
 export const publicationTabs = [
   { key: 'all', title: '全部' },
-  { key: 'published', title: '已发布' },
+  { key: 'unpublished', title: '编辑态' },
   { key: 'prepublished', title: '预发布' },
-  { key: 'unpublished', title: '未发布' },
+  { key: 'published', title: '已发布' },
 ]
 export function createSearchItems() {
   const items: Omit<FormItem, 'disabled'>[] = [

@@ -11,7 +11,6 @@ export interface ProductDraft {
   name: string
   owners: ProductId[]
   ui_client_type: ProductId | null
-  api_client_type: ProductId | null
   description: string
 }
 export interface ProductEditorHandle {

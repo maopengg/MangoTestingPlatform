@@ -25,7 +25,6 @@ const products = [
     project: { id: 1, name: '项目甲' },
     owners: [{ id: 7 }],
     ui_client_type: 0,
-    api_client_type: 1,
   },
   {
     id: 2,
@@ -33,7 +32,6 @@ const products = [
     project: { id: 2, name: '项目乙' },
     owners: [{ id: 8 }],
     ui_client_type: 1,
-    api_client_type: 0,
   },
   {
     id: 1,
@@ -41,7 +39,6 @@ const products = [
     project: { id: 1, name: '项目甲' },
     owners: [{ id: 8 }],
     ui_client_type: 0,
-    api_client_type: 0,
   },
 ]
 

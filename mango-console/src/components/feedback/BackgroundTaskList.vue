@@ -3,7 +3,11 @@
     <ul v-if="tasks.length" class="mango-background-task-list__items mango-native-scrollbar">
       <li v-for="task in tasks" :key="task.resource_key">
         <div class="mango-background-task-list__names">
-          <span class="mango-background-task-list__title" :title="task.title">{{ task.title }}</span>
+          <span
+            class="mango-background-task-list__title"
+            :class="{ 'mango-background-task-list__title--cleanup': task.task_type === 'data_factory_cleanup' }"
+            :title="backgroundTaskTitle(task, true)"
+          >{{ backgroundTaskTitle(task, true) }}</span>
           <span v-if="task.task_name" class="mango-background-task-list__detail" :title="task.task_name">
             任务 · {{ task.task_name }}
           </span>
@@ -22,6 +26,7 @@
 <script setup lang="ts">
   import MangoPanelSpin from './MangoPanelSpin.vue'
   import type { FeedbackEvent } from '@/types/realtime-feedback'
+  import { backgroundTaskTitle } from '@/utils/notifications/levels'
 
   defineProps<{ tasks: FeedbackEvent[]; loading: boolean }>()
 
@@ -71,5 +76,9 @@
     margin-top: 3px;
     color: var(--m-muted);
     font-size: var(--m-font-caption);
+  }
+  .mango-background-task-list__title--cleanup {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 </style>
