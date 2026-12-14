@@ -116,7 +116,7 @@ import { reportLoadError } from '@/utils/request/load-error'
       if (!current(window)) return false
       close(); Message.success('保存成功'); emit('saved', payload.id)
       return true
-    } catch { if (current(window)) Message.error('保存失败，请重试'); return false }
+    } catch (error) { if (current(window)) reportLoadError(error, '保存失败，请重试'); return false }
     finally { saving.value = false }
   }
   watch(() => [user.userId, user.roleId, user.token, user.selected_environment, route.fullPath], close, { flush: 'sync' })

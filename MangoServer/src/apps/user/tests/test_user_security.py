@@ -295,23 +295,41 @@ class UserSecurityTests(SimpleTestCase):
         ensure_email_available.assert_called_once_with("user@example.com", exclude_user_id=1)
         current_user.save.assert_called_once_with(update_fields=["password", "username"])
 
-    def test_legacy_digest_is_upgraded_after_successful_login(self):
+    @patch("src.apps.user.api.views.user.User.objects.filter")
+    def test_login_rejects_legacy_digest_without_updating_account(self, filter_users):
         password_digest = double_md5("OldPassword1!")
+        user = SimpleNamespace(password=password_digest, save=MagicMock())
+        filter_users.return_value.first.return_value = user
+        request = SimpleNamespace(
+            data={"username": "target@example.com", "password": password_digest, "type": 1},
+            headers={},
+            META={},
+        )
+        response = LoginViews().login(request)
+        self.assertEqual(response.data["msg"], "用户名或密码错误")
+        user.save.assert_not_called()
 
-        valid, upgraded_password = verify_password_digest(password_digest, password_digest)
+    @patch("src.apps.user.api.views.user.User.objects.filter")
+    def test_login_accepts_existing_pbkdf2_hash_without_rewriting_it(self, filter_users):
+        password = "ExistingPasswordForTest1!"
+        stored_password = encode_plain_password(password)
+        user = SimpleNamespace(
+            id=2, username="target@example.com", name="目标用户", password=stored_password,
+            role=None, is_super_admin=False, config={}, save=MagicMock(),
+        )
+        filter_users.return_value.first.return_value = user
+        request = SimpleNamespace(
+            data={"username": user.username, "password": double_md5(password), "type": 1},
+            headers={},
+            META={"REMOTE_ADDR": "127.0.0.1"},
+        )
 
-        self.assertTrue(valid)
-        self.assertIsNotNone(upgraded_password)
-        self.assertNotEqual(upgraded_password, password_digest)
-        self.assertTrue(check_password(password_digest, upgraded_password))
+        response = LoginViews().login(request)
 
-    def test_django_hash_cannot_be_replayed_as_login_credential(self):
-        password_digest = double_md5("OldPassword1!")
-        stored_password = encode_plain_password("OldPassword1!")
-
-        valid, _ = verify_password_digest(stored_password, stored_password)
-
-        self.assertFalse(valid)
+        self.assertEqual(response.data["code"], 200)
+        self.assertEqual(response.data["data"]["userId"], user.id)
+        self.assertEqual(user.password, stored_password)
+        user.save.assert_called_once_with(update_fields=["ip"])
 
     @patch("src.apps.user.api.views.user.UserCredentialService.send_password")
     @patch("src.apps.user.api.views.user.UserCredentialService.generate_password", return_value="RandomPassword1!")
@@ -324,7 +342,7 @@ class UserSecurityTests(SimpleTestCase):
             id=2,
             username="target@example.com",
             name="目标用户",
-            password="",
+            password=double_md5("OldPassword1!"),
             update_user=None,
             save=MagicMock(),
         )
@@ -337,7 +355,8 @@ class UserSecurityTests(SimpleTestCase):
         response = UserViews().reset_password(request)
 
         self.assertEqual(response.data["code"], 200)
-        self.assertTrue(check_password(double_md5("RandomPassword1!"), target_user.password))
+        self.assertTrue(verify_password_digest(double_md5("RandomPassword1!"), target_user.password))
+        self.assertFalse(verify_password_digest(double_md5("OldPassword1!"), target_user.password))
         self.assertEqual(target_user.update_user, operator)
         generate_password.assert_called_once_with()
         send_password.assert_called_once_with(

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reactive, watch, effectScope } from 'vue'
+import { loadModule } from './helpers/auth-config-harness.mjs'
+import { method } from './helpers/case-details-harness.mjs'
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
 function compile(source, names = [], values = [], result) {
@@ -12,6 +14,40 @@ function compile(source, names = [], values = [], result) {
 }
 const createChangeAwareSave = compile(read('../src/views/apitest/case/details/utils/change-aware-save.ts'), [], [], 'createChangeAwareSave')
 const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b }); return { promise, resolve, reject } }
+
+test('scenario request saves report a failed request once and release their loading state', async () => {
+  const filename = 'src/views/apitest/case/details/components/ApiCaseRequestPanel.vue'
+  for (const name of ['saveHeaders', 'saveParams', 'saveBody']) {
+    const notifications = []
+    const Message = { error: message => notifications.push(message) }
+    const { reportLoadError } = loadModule('src/utils/request/load-error.ts', { '@arco-design/web-vue': { Message } })
+    const draft = { value: { id: 1, headers: [9], __persistedHeaders: [5], params: '' } }
+    const saving = { value: false }
+    const completions = []
+    const save = method(name, {
+      draft, Message, reportLoadError, props: { editLocked: false },
+      headersSaving: saving, paramsSaving: saving, bodySaving: saving,
+      setSaving: (target, state) => { target.value = state },
+      putApiCaseDetailedParameter: async () => {
+        const error = new Error('编辑版本已变化')
+        reportLoadError(error, error.message)
+        throw error
+      },
+    }, filename)
+
+    if (name === 'saveHeaders') {
+      await save([9])
+      assert.deepEqual(draft.value.headers, [5])
+    } else if (name === 'saveBody') {
+      await save({}, result => completions.push(result))
+      assert.deepEqual(completions, [false])
+    } else {
+      await save()
+    }
+    assert.deepEqual(notifications, ['编辑版本已变化'], name)
+    assert.equal(saving.value, false, name)
+  }
+})
 
 test('unchanged blur, nested SQL and JSON formatting do not send requests', async () => {
   const writes = [], guard = createChangeAwareSave(async p => { writes.push(p); return { msg: 'saved' } })

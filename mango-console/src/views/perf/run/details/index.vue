@@ -305,6 +305,7 @@
 <script setup lang="ts">
   import { usePagePolling, type PollingContext } from '@/hooks/request/use-page-polling'
   import { Message, Modal } from '@arco-design/web-vue'
+  import { reportLoadError } from '@/utils/request/load-error'
   import * as echarts from 'echarts'
   import { makeChartDensityAware } from '@/utils/chart/chart-density'
   import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -937,8 +938,8 @@
       Message.success('停止请求已提交')
       pagePolling.start()
       try { await loadOverview(context) } catch { /* A failed overview refresh does not undo the submitted stop. */ }
-    } catch {
-      if (context.isCurrent()) Message.error('停止请求失败，请重试')
+    } catch (error) {
+      if (context.isCurrent()) reportLoadError(error, '停止请求失败，请重试')
     } finally {
       stopping.value = false
     }
@@ -957,8 +958,8 @@
           runData(await setPerfRunBaseline(context.id, name))
           if (context.isCurrent()) Message.success('基线已更新')
           return true
-        } catch {
-          if (context.isCurrent()) Message.error('基线设置失败，请重试')
+        } catch (error) {
+          if (context.isCurrent()) reportLoadError(error, '基线设置失败，请重试')
           return false
         } finally {
           baselineSaving.value = false

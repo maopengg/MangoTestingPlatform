@@ -4,6 +4,7 @@
 # @Time   : 2024-01-12 14:53
 # @Author : 毛鹏
 from datetime import date, datetime, time, timedelta
+from hashlib import sha256
 
 from django.core.cache import cache
 from django.db.models import Count, OuterRef, Q, Subquery
@@ -64,14 +65,19 @@ from src.common.responses.response_msg import (
 
 class IndexViews(ViewSet):
     """首页api"""
-    INDEX_OVERVIEW_CACHE_ACTIONS = frozenset({
-        'case_result_week_sum_v3',
-        'case_sum_v3',
+    PRODUCT_SCOPE_CACHE_ACTIONS = frozenset({
+        'case_result_week_sum_v5',
         'case_run_sum_v3',
-        'activity_level_v3',
         'statistics_v5',
-        'project_quality_v1',
+        'project_quality_v2',
     })
+
+    @classmethod
+    def _product_scope(cls, request: Request):
+        if not hasattr(request, '_index_product_scope'):
+            product_ids = cls._allowed_product_ids(request)
+            request._index_product_scope = None if product_ids is None else tuple(sorted(set(product_ids)))
+        return request._index_product_scope
 
     @staticmethod
     def _allowed_product_ids(request: Request):
@@ -86,7 +92,7 @@ class IndexViews(ViewSet):
 
     @classmethod
     def _filter_project_product_queryset(cls, request: Request, queryset, field_name='project_product_id'):
-        allowed_ids = cls._allowed_product_ids(request)
+        allowed_ids = cls._product_scope(request)
         if allowed_ids is None:
             return queryset
         if not allowed_ids:
@@ -95,12 +101,19 @@ class IndexViews(ViewSet):
 
     @classmethod
     def _index_cache_key(cls, request: Request, action_name: str) -> str:
-        user = getattr(getattr(request, 'user', None), 'user_obj', None)
-        user_id = getattr(user, 'id', 'anonymous')
-        allowed_ids = cls._allowed_product_ids(request)
-        scope_key = 'all' if allowed_ids is None else ','.join(map(str, sorted(allowed_ids)))
-        key = f'index:{action_name}:user:{user_id}:scope:{scope_key}'
+        allowed_ids = cls._product_scope(request)
+        scope_key = 'all' if allowed_ids is None else ','.join(map(str, allowed_ids))
+        if action_name in cls.PRODUCT_SCOPE_CACHE_ACTIONS:
+            if allowed_ids is not None:
+                scope_key = sha256(scope_key.encode()).hexdigest()
+            key = f'index:{action_name}:scope:{scope_key}'
+        else:
+            user = getattr(getattr(request, 'user', None), 'user_obj', None)
+            key = f'index:{action_name}:user:{getattr(user, "id", "anonymous")}:scope:{scope_key}'
         mode = getattr(request, '_api_statistics_by_scenario', None)
+        period = getattr(request, '_index_statistics_period', None)
+        if period is not None:
+            key = f'{key}:period:{period}'
         return f'{key}:api-test-points-v3-floor:{int(mode)}' if mode is not None else key
 
     @staticmethod
@@ -123,11 +136,7 @@ class IndexViews(ViewSet):
         cached_data = cache.get(cache_key)
         if cached_data is None:
             cached_data = build_data()
-            timeout = (
-                SystemConfigService.get_ranged_int('HOME_OVERVIEW_CACHE_SECONDS')
-                if action_name in cls.INDEX_OVERVIEW_CACHE_ACTIONS
-                else SystemConfigService.get_ranged_int('HOME_INDEX_CACHE_SECONDS')
-            )
+            timeout = SystemConfigService.get_ranged_int('HOME_OVERVIEW_CACHE_SECONDS')
             cache.set(cache_key, cached_data, timeout)
         return cached_data
 
@@ -154,61 +163,67 @@ class IndexViews(ViewSet):
     @action(methods=['get'], detail=False)
     @error_response('system')
     def case_result_week_sum(self, request: Request):
-        """
-        获取三个类型的总数
-        @param request:
-        @return:
-        """
-        # 使用数据库连接上下文管理器确保连接被正确释放
+        """近四周按天、近十二周按自然周汇总执行量和通过率。"""
         with db_connection_context():
+            today = self._current_date()
+            weekly = request.query_params.get('weeks') == '12'
+            bucket_count, bucket_days = (12, 7) if weekly else (28, 1)
+            request._index_statistics_period = f'{today.isoformat()}:{bucket_count}'
             by_scenario = self._api_statistics_mode(request)
             def build_data():
-                today = self._current_date()
-                current_monday = today - timedelta(days=today.weekday())
-                first_monday = current_monday - timedelta(weeks=11)
+                last_bucket_start = today - timedelta(days=today.weekday()) if weekly else today
+                first_day = last_bucket_start - timedelta(days=(bucket_count - 1) * bucket_days)
                 queryset = self._filter_project_product_queryset(
                     request,
                     TestSuiteDetails.objects.filter(
-                        create_time__gte=self._day_start(first_monday),
+                        create_time__gte=self._day_start(first_day),
+                        create_time__lt=self._day_start(today + timedelta(days=1)),
                     ),
                 )
                 counts = {
-                    TestCaseTypeEnum.UI.value: [0] * 12,
-                    TestCaseTypeEnum.API.value: [0] * 12,
-                    TestCaseTypeEnum.PYTEST.value: [0] * 12,
+                    kind.value: [TestSuiteSummaryService.empty_execution_status_counts() for _ in range(bucket_count)]
+                    for kind in (TestCaseTypeEnum.UI, TestCaseTypeEnum.API, TestCaseTypeEnum.PYTEST)
                 }
                 rows = ReportStatisticsSelector.rows(queryset,
                     ('create_time', 'type', 'case_sum', 'status', 'success', 'fail', 'warning'), by_scenario)
                 for row in ApiReportCountingService.statistics_rows(rows, by_scenario):
                     row_day = self._local_date(row['create_time'])
-                    week_index = (row_day - first_monday).days // 7
-                    if row['type'] in counts and 0 <= week_index < 12:
-                        counts[row['type']][week_index] += TestSuiteSummaryService.effective_case_sum(row)
+                    bucket_index = (row_day - first_day).days // bucket_days
+                    if row['type'] in counts and 0 <= bucket_index < bucket_count:
+                        TestSuiteSummaryService.add_execution_status_counts(counts[row['type']][bucket_index], row)
 
                 labels = []
                 periods = []
-                for index in range(12):
-                    week_start = first_monday + timedelta(weeks=index)
-                    week_end = min(week_start + timedelta(days=6), today)
-                    labels.append(
-                        f'{week_start.strftime("%m/%d")}-{week_end.strftime("%m/%d")}'
-                    )
+                completed = {
+                    kind: [sum(bucket[key] for key in ('success', 'fail', 'warning')) for bucket in buckets]
+                    for kind, buckets in counts.items()
+                }
+                pass_rates = []
+                for index in range(bucket_count):
+                    start_day = first_day + timedelta(days=index * bucket_days)
+                    end_day = min(start_day + timedelta(days=bucket_days - 1), today)
+                    start_label = start_day.strftime('%m/%d')
+                    labels.append(f'{start_label}-{end_day:%m/%d}' if weekly else start_label)
                     periods.append({
-                        'start_date': week_start.isoformat(),
-                        'end_date': week_end.isoformat(),
+                        'start_date': start_day.isoformat(),
+                        'end_date': end_day.isoformat(),
                     })
+                    total = sum(series[index] for series in completed.values())
+                    success = sum(buckets[index]['success'] for buckets in counts.values())
+                    pass_rates.append(round(success / total * 100, 2) if total else None)
                 return {
                     'labels': labels,
                     'periods': periods,
-                    'api_count': counts[TestCaseTypeEnum.API.value],
-                    'ui_count': counts[TestCaseTypeEnum.UI.value],
-                    'pytest_count': counts[TestCaseTypeEnum.PYTEST.value],
+                    'api_count': completed[TestCaseTypeEnum.API.value],
+                    'ui_count': completed[TestCaseTypeEnum.UI.value],
+                    'pytest_count': completed[TestCaseTypeEnum.PYTEST.value],
+                    'pass_rate': pass_rates,
                     'api_label': 'API用例',
                 }
 
             return self._cached_success(
                 request,
-                'case_result_week_sum_v3',
+                'case_result_week_sum_v5',
                 RESPONSE_MSG_0092,
                 build_data,
             )
@@ -242,17 +257,20 @@ class IndexViews(ViewSet):
     @action(methods=['get'], detail=False)
     @error_response('system')
     def project_quality(self, request: Request):
-        """按项目汇总定时任务生成的执行报告质量。"""
+        """按项目汇总近七天定时任务的执行报告质量。"""
         with db_connection_context():
+            today = self._current_date()
+            request._index_statistics_period = today.isoformat()
             def build_data():
                 queryset = self._filter_project_product_queryset(
                     request,
-                    TestSuite.objects.filter(tasks_id__isnull=False),
+                    TestSuite.objects.filter(
+                        tasks_id__isnull=False,
+                        create_time__gte=self._day_start(today - timedelta(days=6)),
+                        create_time__lt=self._day_start(today + timedelta(days=1)),
+                    ),
                 )
-                rows = queryset.values(
-                    'project_product__project_id',
-                    'project_product__project__name',
-                ).annotate(
+                rows = list(queryset.order_by().values('project_product__project_id').annotate(
                     report_count=Count('id'),
                     success_count=Count(
                         'id',
@@ -266,17 +284,23 @@ class IndexViews(ViewSet):
                         'id',
                         filter=Q(status=TaskEnum.WARNING.value),
                     ),
-                )
+                ))
+                project_names = dict(Project.objects.filter(
+                    id__in=[row['project_product__project_id'] for row in rows],
+                ).order_by().values_list('id', 'name'))
                 result = []
                 for row in rows:
+                    project_id = row['project_product__project_id']
+                    if project_id not in project_names:
+                        continue
                     completed = (
                             int(row['success_count'])
                             + int(row['fail_count'])
                             + int(row['warning_count'])
                     )
                     result.append({
-                        'project_id': row['project_product__project_id'],
-                        'project_name': row['project_product__project__name'],
+                        'project_id': project_id,
+                        'project_name': project_names[project_id],
                         'report_count': int(row['report_count']),
                         'success_count': int(row['success_count']),
                         'fail_count': int(row['fail_count']),
@@ -297,7 +321,7 @@ class IndexViews(ViewSet):
 
             return self._cached_success(
                 request,
-                'project_quality_v1',
+                'project_quality_v2',
                 RESPONSE_MSG_0092,
                 build_data,
             )
@@ -434,7 +458,7 @@ class IndexViews(ViewSet):
         by_scenario = self._api_statistics_mode(request)
 
         def build_data():
-            allowed_product_ids = self._allowed_product_ids(request)
+            allowed_product_ids = self._product_scope(request)
             project_products = ProjectProduct.objects.all()
             if allowed_product_ids is not None:
                 project_products = project_products.filter(id__in=allowed_product_ids)
@@ -451,6 +475,15 @@ class IndexViews(ViewSet):
                 request,
                 PytestCase.objects.all(),
                 'project_product__project_product_id',
+            )
+            pytest_project_counts = pytest_products.aggregate(
+                projectCount=Count('pk'),
+                boundProjectCount=Count('project_product_id'),
+                boundProductCount=Count('project_product_id', distinct=True),
+            )
+            pytest_case_counts = pytest_cases.aggregate(
+                caseCount=Count('pk'),
+                fileCount=Count('file_path', distinct=True),
             )
             api_cases = self._filter_project_product_queryset(request, ApiCase.objects.all())
             return {
@@ -492,15 +525,8 @@ class IndexViews(ViewSet):
                     ).count(),
                 },
                 'pytestStats': {
-                    'projectCount': pytest_products.count(),
-                    'caseCount': pytest_cases.count(),
-                    'fileCount': pytest_cases.values('file_path').distinct().count(),
-                    'boundProjectCount': pytest_products.exclude(
-                        project_product_id__isnull=True
-                    ).count(),
-                    'boundProductCount': pytest_products.exclude(
-                        project_product_id__isnull=True
-                    ).values('project_product_id').distinct().count(),
+                    **pytest_project_counts,
+                    **pytest_case_counts,
                 },
                 'dataFactoryStats': {
                     'datasourceCount': self._filter_project_product_queryset(

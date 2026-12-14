@@ -2,7 +2,14 @@
   <div class="chart-item-container">
     <mango-panel-spin :loading="loading" class="mango-chart-spin">
       <div class="mango-chart-content">
-        <div class="mango-trend-summary" aria-label="近 12 周自动化执行总次数">
+        <div class="mango-trend-toolbar">
+          <slot name="title" />
+          <a-radio-group v-model="weeks" class="mango-trend-period" type="button" size="small" aria-label="趋势时间范围">
+            <a-radio :value="4">近 4 周</a-radio>
+            <a-radio :value="12">近 12 周</a-radio>
+          </a-radio-group>
+        </div>
+        <div class="mango-trend-summary" aria-label="已完成自动化执行量">
           <div class="mango-trend-summary__item is-api">
             <span class="mango-trend-summary__dot"></span>
             <span class="mango-trend-summary__label">{{ apiLabel }}</span>
@@ -36,24 +43,21 @@
   import { emptyExecutionTrend, readExecutionTrend } from '../../records'
   import { scaleDensityPixels } from '@/hooks/app/useDisplayDensity'
   import { getSystemCaseResultWeekSum } from '@/api/system'
+  import type { HomeTrendWeeks } from '@/api/system/home-types'
 
   export default defineComponent({
     name: 'FullYearSalesChart',
     setup() {
       const fullYearSalesChart = ref<HTMLDivElement | null>(null)
+      const weeks = ref<HomeTrendWeeks>(4)
       let resizeObserver: ResizeObserver | null = null
       let resizeFrame = 0
       let visibleLabelSignature = ''
-      const token = (name: string, fallback: string) =>
-        getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback
-      const testTypeColors = () => ({
-        api: token('--m-chart-1', '#5b7cfa'),
-        ui: token('--m-chart-2', '#22c55e'),
-        pytest: token('--m-chart-3', '#f6c143'),
-      })
+      const token = (name: string) =>
+        getComputedStyle(document.documentElement).getPropertyValue(name).trim()
       let drawGeneration = 0
       const { snapshot: data, loading, loadFailed, reload: caseResultWeekSum, isAvailable } = useHomeSnapshot({
-        read: getSystemCaseResultWeekSum, parse: readExecutionTrend, empty: emptyExecutionTrend,
+        read: () => getSystemCaseResultWeekSum(weeks.value), parse: readExecutionTrend, empty: emptyExecutionTrend,
         onInvalidate: clearChart,
       })
       const summary = computed(() => ({
@@ -62,6 +66,10 @@
         pytest: data.value.pytest_count.reduce((sum, value) => sum + value, 0),
       }))
       const apiLabel = computed(() => data.value.api_label)
+      watch(weeks, () => {
+        data.value = emptyExecutionTrend()
+        void caseResultWeekSum()
+      }, { flush: 'sync' })
 
       function clearChart() {
         drawGeneration++
@@ -87,7 +95,7 @@
         if (context) context.font = `${scaleDensityPixels(12)}px system-ui`
         const widestLabel = Math.max(
           ...labels.map((label: string) => context?.measureText(label).width || label.length * scaleDensityPixels(7)),
-          scaleDensityPixels(72)
+          scaleDensityPixels(weeks.value === 4 ? 30 : 72)
         )
         const availableWidth = Math.max(0, chartWidth - scaleDensityPixels(48))
         const visibleCount = Math.max(
@@ -131,52 +139,35 @@
         if (!isAvailable()) return
         const generation = ++drawGeneration
         const option = {
-          color: [testTypeColors().ui, testTypeColors().api, testTypeColors().pytest],
-          grid: {
-            // 为双纵轴标题预留完整高度，避免标题被图表容器顶部裁切。
-            top: 37,
-            left: 10,
-            right: 21,
-            bottom: 7,
-            containLabel: true,
-          },
+          color: [token('--m-chart-1'), token('--m-chart-2'), token('--m-chart-3'), token('--m-chart-5')],
+          grid: { top: 36, left: 10, right: 21, bottom: 7, containLabel: true },
           tooltip: {
             trigger: 'axis',
-            axisPointer: { type: 'line' },
-            backgroundColor: token('--m-surface', '#fff'),
-            borderColor: token('--m-border', '#e5e6eb'),
-            textStyle: {
-              color: token('--m-text', '#1d2129'),
-              fontSize: 14,
-              lineHeight: 18,
-            },
-            padding: 9,
-            formatter(params: Array<{ axisValueLabel?: string; name?: string; marker?: string; seriesName?: string; value?: number | string }>) {
-              if (!params?.length) return ''
+            renderMode: 'richText',
+            confine: true,
+            backgroundColor: token('--m-surface'),
+            borderColor: token('--m-border'),
+            textStyle: { color: token('--m-text'), fontSize: 13 },
+            formatter(params: Array<{ axisValueLabel?: string; seriesName?: string; value?: number | string | null }>) {
+              if (!params.length) return ''
               return [
-                `<strong>${params[0].axisValueLabel || params[0].name}</strong>`,
-                ...params.map(
-                  (item) => `${item.marker}${item.seriesName}：${Number(item.value || 0)} 个`
-                ),
-              ].join('<br />')
+                params[0].axisValueLabel,
+                ...params.map(({ seriesName, value }) => {
+                  const formatted = seriesName === '通过率'
+                    ? value == null || value === '-' ? '—' : `${value}%`
+                    : `${formatNumber(Number(value || 0))} 次`
+                  return `${seriesName}：${formatted}`
+                }),
+              ].join('\n')
             },
           },
           xAxis: {
             type: 'category',
-            data: Array.isArray(data.value.labels) && data.value.labels.length ? data.value.labels : [],
-            axisLine: {
-              show: true,
-              lineStyle: {
-                color: token('--m-border-strong', '#98A3B2'),
-                width: 0,
-                type: 'solid',
-              },
-            },
-            axisTick: {
-              show: false,
-            },
+            data: data.value.labels,
+            axisLine: { lineStyle: { color: token('--m-border-strong') } },
+            axisTick: { show: false },
             axisLabel: {
-              color: token('--m-muted', '#86909c'),
+              color: token('--m-muted'),
               fontSize: 12,
               interval: responsiveAxisLabelInterval(),
               hideOverlap: true,
@@ -185,135 +176,37 @@
           yAxis: [
             {
               type: 'value',
-              name: `${apiLabel.value}（个）`,
-              nameLocation: 'end',
-              nameGap: 9,
+              name: '完成执行量（次）',
               min: 0,
               minInterval: 1,
-              nameTextStyle: {
-                color: token('--m-text-2', '#4e5969'),
-                fontSize: 11,
-                fontWeight: 600,
-                align: 'left',
-              },
-              splitLine: {
-                show: true,
-                lineStyle: {
-                  color: token('--m-border', '#eef0f5'),
-                  type: 'dashed',
-                },
-              },
-              axisLine: {
-                show: true,
-                lineStyle: {
-                  color: token('--m-border-strong', '#98A3B2'),
-                },
-              },
-              axisTick: {
-                show: false,
-              },
-              axisLabel: {
-                color: token('--m-muted', '#86909c'),
-                fontSize: 12,
-              },
+              nameTextStyle: { color: token('--m-text-2'), align: 'left' },
+              axisLabel: { color: token('--m-muted') },
+              splitLine: { lineStyle: { color: token('--m-border'), type: 'dashed' } },
             },
             {
               type: 'value',
-              name: 'UI / Pytest（个）',
-              nameLocation: 'end',
-              nameGap: 9,
+              name: '通过率（%）',
               min: 0,
-              minInterval: 1,
-              nameTextStyle: {
-                color: token('--m-text-2', '#4e5969'),
-                fontSize: 11,
-                fontWeight: 600,
-                align: 'right',
-              },
-              splitLine: {
-                show: false,
-              },
-              axisLine: {
-                show: true,
-                lineStyle: {
-                  color: token('--m-border-strong', '#98A3B2'),
-                },
-              },
-              axisTick: {
-                show: false,
-              },
-              axisLabel: {
-                color: token('--m-muted', '#86909c'),
-                fontSize: 12,
-              },
+              max: 100,
+              interval: 25,
+              nameTextStyle: { color: token('--m-text-2'), align: 'right' },
+              axisLabel: { color: token('--m-muted'), formatter: '{value}%' },
+              splitLine: { show: false },
             },
           ],
           series: [
+            { type: 'bar', name: apiLabel.value, yAxisIndex: 0, stack: 'completed', data: data.value.api_count, barMaxWidth: 40 },
+            { type: 'bar', name: 'UI 用例', yAxisIndex: 0, stack: 'completed', data: data.value.ui_count, barMaxWidth: 40 },
+            { type: 'bar', name: 'Pytest 用例', yAxisIndex: 0, stack: 'completed', data: data.value.pytest_count, barMaxWidth: 40 },
             {
               type: 'line',
-              name: 'UI 用例',
+              name: '通过率',
               yAxisIndex: 1,
-              data: data.value.ui_count || [],
+              data: data.value.pass_rate,
+              connectNulls: false,
               symbol: 'circle',
               symbolSize: 6,
-              smooth: true,
-              lineStyle: {
-                width: 3,
-                color: testTypeColors().ui,
-              },
-              itemStyle: {
-                color: token('--m-surface', '#fff'),
-                borderColor: testTypeColors().ui,
-                borderWidth: 2,
-              },
-              emphasis: {
-                focus: 'none',
-                lineStyle: { width: 4, color: testTypeColors().ui },
-              },
-            },
-            {
-              type: 'line',
-              name: apiLabel.value,
-              yAxisIndex: 0,
-              data: data.value.api_count || [],
-              symbol: 'circle',
-              symbolSize: 6,
-              smooth: true,
-              lineStyle: {
-                width: 3,
-                color: testTypeColors().api,
-              },
-              itemStyle: {
-                color: token('--m-surface', '#fff'),
-                borderColor: testTypeColors().api,
-                borderWidth: 2,
-              },
-              emphasis: {
-                focus: 'none',
-                lineStyle: { width: 4, color: testTypeColors().api },
-              },
-            },
-            {
-              type: 'line',
-              name: 'Pytest 用例',
-              yAxisIndex: 1,
-              data: data.value.pytest_count || [],
-              symbol: 'circle',
-              symbolSize: 6,
-              smooth: true,
-              lineStyle: {
-                width: 3,
-                color: testTypeColors().pytest,
-              },
-              itemStyle: {
-                color: token('--m-surface', '#fff'),
-                borderColor: testTypeColors().pytest,
-                borderWidth: 2,
-              },
-              emphasis: {
-                focus: 'none',
-                lineStyle: { width: 4, color: testTypeColors().pytest },
-              },
+              lineStyle: { width: 2, type: 'dashed' },
             },
           ],
         }
@@ -372,6 +265,7 @@
         fullYearSalesChart,
         summary,
         apiLabel,
+        weeks,
         formatNumber,
         updateChart,
       }
@@ -408,6 +302,18 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
     padding: 6px 8px 2px;
+  }
+
+  .mango-trend-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding-right: 8px;
+  }
+
+  .mango-trend-period {
+    margin-left: auto;
   }
 
   .mango-trend-summary__item {

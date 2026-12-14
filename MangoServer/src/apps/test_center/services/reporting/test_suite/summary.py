@@ -7,6 +7,15 @@ from src.apps.test_center.services.reporting.api_counting import ApiReportCounti
 
 
 class TestSuiteSummaryService:
+    EXECUTION_STATUS_KEYS = {
+        TaskEnum.SUCCESS.value: 'success',
+        TaskEnum.FAIL.value: 'fail',
+        TaskEnum.WARNING.value: 'warning',
+        TaskEnum.PROCEED.value: 'proceed',
+        TaskEnum.STAY_BEGIN.value: 'stay_begin',
+        TaskEnum.STOPPED.value: 'stopped',
+        TaskEnum.INFRASTRUCTURE_BLOCKED.value: 'blocked',
+    }
 
     @staticmethod
     def public_status(status):
@@ -95,10 +104,9 @@ class TestSuiteSummaryService:
             return max(int(value or 0), 0)
         return max(int(value or 0), 1)
 
-    @classmethod
-    def execution_status_counts_from_rows(cls, rows) -> dict:
-        """按报告统一口径汇总真实用例/场景结果，并兼容旧记录的空计数字段。"""
-        result = {
+    @staticmethod
+    def empty_execution_status_counts() -> dict:
+        return {
             'success': 0,
             'fail': 0,
             'warning': 0,
@@ -107,50 +115,43 @@ class TestSuiteSummaryService:
             'stopped': 0,
             'blocked': 0,
         }
-        status_keys = {
-            TaskEnum.SUCCESS.value: 'success',
-            TaskEnum.FAIL.value: 'fail',
-            TaskEnum.WARNING.value: 'warning',
-            TaskEnum.PROCEED.value: 'proceed',
-            TaskEnum.STAY_BEGIN.value: 'stay_begin',
-            TaskEnum.STOPPED.value: 'stopped',
-            TaskEnum.INFRASTRUCTURE_BLOCKED.value: 'blocked',
-        }
+    @classmethod
+    def execution_status_counts_from_rows(cls, rows) -> dict:
+        """按报告统一口径汇总真实用例/场景结果，并兼容旧记录的空计数字段。"""
+        result = cls.empty_execution_status_counts()
         for row in rows:
-            getter = (
-                row.get
-                if isinstance(row, dict)
-                else lambda key, default=0: getattr(row, key, default)
-            )
-            case_sum = cls.effective_case_sum(row)
-            from src.apps.test_center.services.reporting.test_suite.infrastructure import TestSuiteInfrastructureService
-            blocked = (getter('status') == TaskEnum.INFRASTRUCTURE_BLOCKED.value
-                       or TestSuiteInfrastructureService.is_blocked(getter('summary_data', {})))
-            if blocked:
-                # 历史受阻值仍可读取，但未完成执行统一计为失败，原快照不改写。
-                result['fail'] += case_sum
-                continue
-            success = max(int(getter('success', 0) or 0), 0)
-            fail = max(int(getter('fail', 0) or 0), 0)
-            warning = max(int(getter('warning', 0) or 0), 0)
-            recorded = min(success + fail + warning, case_sum)
-            result['success'] += min(success, case_sum)
-            result['fail'] += min(fail, max(case_sum - min(success, case_sum), 0))
-            result['warning'] += min(warning, max(case_sum - min(success + fail, case_sum), 0))
-
-            missing = max(case_sum - recorded, 0)
-            status_key = 'blocked' if blocked else status_keys.get(int(getter('status', TaskEnum.FAIL.value)))
-            from src.apps.test_center.services.reporting.api_counting import ApiReportCountingService
-            if (ApiReportCountingService.test_point_mode(row)
-                    or isinstance(row, dict) and row.get('statistics_test_points')) and missing \
-                    and ApiReportCountingService.metadata(row).get('api_test_point_fallback') is not True \
-                    and status_key in ('success', 'fail', 'warning'):
-                result['not_executed'] = result.get('not_executed', 0) + missing
-                continue
-            if not status_key:
-                status_key = 'fail'
-            result[status_key] += missing
+            cls.add_execution_status_counts(result, row)
         return result
+
+    @classmethod
+    def add_execution_status_counts(cls, result: dict, row) -> None:
+        from src.apps.test_center.services.reporting.test_suite.infrastructure import TestSuiteInfrastructureService
+
+        getter = row.get if isinstance(row, dict) else lambda key, default=0: getattr(row, key, default)
+        case_sum = cls.effective_case_sum(row)
+        if (getter('status') == TaskEnum.INFRASTRUCTURE_BLOCKED.value
+                or TestSuiteInfrastructureService.is_blocked(getter('summary_data', {}))):
+            # 历史受阻值仍可读取，但未完成执行统一计为失败，原快照不改写。
+            result['fail'] += case_sum
+            return
+        success = max(int(getter('success', 0) or 0), 0)
+        fail = max(int(getter('fail', 0) or 0), 0)
+        warning = max(int(getter('warning', 0) or 0), 0)
+        result['success'] += min(success, case_sum)
+        result['fail'] += min(fail, max(case_sum - success, 0))
+        result['warning'] += min(warning, max(case_sum - success - fail, 0))
+
+        missing = max(case_sum - success - fail - warning, 0)
+        if not missing:
+            return
+        status_key = cls.EXECUTION_STATUS_KEYS.get(int(getter('status', TaskEnum.FAIL.value)))
+        if (ApiReportCountingService.test_point_mode(row)
+                or isinstance(row, dict) and row.get('statistics_test_points')) \
+                and ApiReportCountingService.metadata(row).get('api_test_point_fallback') is not True \
+                and status_key in ('success', 'fail', 'warning'):
+            result['not_executed'] = result.get('not_executed', 0) + missing
+            return
+        result[status_key or 'fail'] += missing
 
     @staticmethod
     def completed_execution_count(counts: dict) -> int:

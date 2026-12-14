@@ -184,7 +184,7 @@
           if (key === identity()) needsList = true
           if (!valid()) return false
           closeConfirmation(); Message.success(message); refreshAttempted = true; await doRefresh(); return true
-        } catch { if (valid()) Message.error('删除失败，请重试'); return false }
+        } catch (error) { if (valid()) reportLoadError(error, '删除失败，请重试'); return false }
         finally { deletingId.value = null; if (!refreshAttempted || !current()) resume() }
       },
     })

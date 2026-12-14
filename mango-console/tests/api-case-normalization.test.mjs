@@ -193,6 +193,26 @@ test('trace queries are latest-only, close invalidates requests, cyclic node par
   const third=h.exposed.open({case_id:3});h.exposed.close();pending[2].resolve({data:{trace:{trace_id:'closed'}}});await third
   assert.equal(h.state.trace,null);assert.equal(h.state.loading,false);h.close()
 })
+test('unmatched runtime results use the pending task enum for both steps and scenarios', () => {
+  const runtimeStatus = method('runtimeStatus', {})
+  const enumStore = {
+    task_status: [{ value: 2, label: '待开始' }, { value: 0, label: '失败' }],
+    status_colors: ['red', 'green', 'gold'],
+  }
+  const statusText = method('runtimeStatusText', {
+    enumStore, runtimeStatus, getEnumTitle: method('getEnumTitle', {}),
+  })
+  const statusColor = method('runtimeStatusColor', { enumStore, runtimeStatus })
+  const isFailure = method('isRuntimeFailure', { runtimeStatus })
+  const outdated = { status: 0, runtime_result_outdated: true }
+  assert.equal(statusText(outdated), '待开始')
+  assert.equal(statusColor(outdated), 'gold')
+  assert.equal(isFailure(outdated), false)
+  assert.equal(statusText({}), '待开始')
+  assert.equal(statusText({ status: 0 }), '失败')
+  assert.equal(isFailure({ status: 0 }), true)
+})
+
 test('execution trace resolves environment labels by value regardless of option order', () => {
   const h = harness('ApiCaseExecutionTraceDrawer', 'state,executionEnvironmentLabel', {
     modules: {

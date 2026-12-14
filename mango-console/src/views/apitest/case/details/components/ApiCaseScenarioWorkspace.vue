@@ -7,14 +7,9 @@
           <a-tag v-if="testPointCount !== null" class="mango-scenario-test-point-count" color="arcoblue" size="small">
             {{ testPointCount }} 个测试点
           </a-tag>
-          <a-tag
-            v-if="latestExecutionLabel"
-            class="api-case-latest-time-tag"
-            :color="resultOutdated ? 'orange' : 'arcoblue'"
-            size="small"
-          >
-            {{ latestExecutionLabel }}
-          </a-tag>
+          <a-tooltip v-if="latestExecutionLabel" :content="latestExecutionLabel" position="top">
+            <a-tag color="arcoblue" size="small">最近执行</a-tag>
+          </a-tooltip>
         </div>
         <div class="api-case-panel-subtitle">{{ summary }}</div>
       </div>
@@ -44,7 +39,6 @@
     editLocked: boolean
     latestExecutionLabel: string
     testPointCount: number | null
-    resultOutdated: boolean
     summary: string
     expanded: boolean
   }>()
@@ -92,15 +86,6 @@
     font-size: 15px;
     font-weight: 600;
     line-height: 22px;
-  }
-
-  .api-case-latest-time-tag {
-    max-width: 260px;
-    overflow: hidden;
-    flex: 0 1 auto;
-    font-weight: 500;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .mango-scenario-test-point-count {

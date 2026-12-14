@@ -517,7 +517,7 @@ import { reportLoadError } from '@/utils/request/load-error'
     if (running.value.has(key)) return false
     running.value = new Set([...running.value, key])
     try { batchSuccess(await getPytestCaseTest(id, env, node || {})); if (!current(epoch) || selectedExplorerRecord.value?.id !== id) return false; Message.success(executionStartedMessage); startPollingCaseState(id); return true }
-    catch { if (current(epoch)) Message.error('执行失败，请重试'); return false }
+    catch (error) { if (current(epoch)) reportLoadError(error, '执行失败，请重试'); return false }
     finally { const next = new Set(running.value); next.delete(key); running.value = next }
   }
   function onRun(record: CaseRecord): Promise<boolean> { return execute(record) }
@@ -535,7 +535,7 @@ import { reportLoadError } from '@/utils/request/load-error'
         if (!current(epoch) || serial !== confirmationVersion || mutationBusy.value) return false
         mutationBusy.value = true; deleteCaseId.value = id
         try { batchSuccess(await deletePytestCase(id)); if (!current(epoch)) return false; Message.success('删除成功'); closeConfirmation(); clearPollingTimer(); source.invalidate(); initialFileSelectionPending = true; void loadDirectoryTree(); return true }
-        catch { if (current(epoch)) Message.error('删除失败，请重试'); return false }
+        catch (error) { if (current(epoch)) reportLoadError(error, '删除失败，请重试'); return false }
         finally { mutationBusy.value = false; deleteCaseId.value = null }
       },
     })

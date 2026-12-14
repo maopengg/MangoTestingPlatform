@@ -107,7 +107,6 @@ RANGED_INT_CONFIGS = {
     "UI_RESOLVED_HEAL_RETENTION_DAYS": (90, 1, 3650),
     "UI_INACTIVE_SNAPSHOT_RETENTION_DAYS": (7, 1, 3650),
     # 页面缓存（秒）
-    "HOME_INDEX_CACHE_SECONDS": (300, 0, 86400),
     "HOME_OVERVIEW_CACHE_SECONDS": (600, 0, 86400),
     "REPORT_OVERVIEW_CACHE_SECONDS": (600, 0, 86400),
     "EFFECTIVENESS_CACHE_SECONDS": (600, 0, 86400),
@@ -566,8 +565,7 @@ SYSTEM_CONFIG_REGISTRY.extend([
             SystemConfigManagementLevelEnum.CAUTION.value,
         )
         for sort, (key, describe) in enumerate([
-            ("HOME_INDEX_CACHE_SECONDS", "首页基础缓存时间"),
-            ("HOME_OVERVIEW_CACHE_SECONDS", "首页统计缓存时间"),
+            ("HOME_OVERVIEW_CACHE_SECONDS", "首页缓存时间"),
             ("REPORT_OVERVIEW_CACHE_SECONDS", "测试报告统计缓存时间"),
             ("EFFECTIVENESS_CACHE_SECONDS", "自动化效能统计缓存时间"),
             ("EFFECTIVENESS_AI_CACHE_SECONDS", "AI效能总结缓存时间"),
@@ -678,6 +676,7 @@ SYSTEM_CONFIG_REGISTRY.extend([
 ])
 
 DEPRECATED_SYSTEM_CONFIG_KEYS = {
+    "HOME_INDEX_CACHE_SECONDS",
     "AI_TEMPERATURE",
     "AI_TOP_P",
     "AI_MAX_TOKENS",

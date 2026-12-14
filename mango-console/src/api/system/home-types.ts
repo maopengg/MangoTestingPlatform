@@ -42,7 +42,10 @@ export interface HomeExecutionTrend {
   api_count: number[]
   ui_count: number[]
   pytest_count: number[]
+  pass_rate: Array<number | null>
 }
+
+export type HomeTrendWeeks = 4 | 12
 
 export interface HomeWeeklyTotals extends HomeExecutionTrend { periods: HomeDateRange[] }
 

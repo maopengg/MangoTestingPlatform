@@ -3,6 +3,7 @@ from pathlib import Path
 from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
+from urllib.parse import urlencode
 
 from django.test import SimpleTestCase
 from django.utils import timezone
@@ -17,6 +18,7 @@ from src.apps.system.services.websocket.web_feedback import WebFeedbackService
 from src.apps.system.services.websocket.message_service import SocketMessageService
 from src.apps.system.services.websocket.connection_service import SocketConnectionService
 from src.apps.task_center.services.execution.executor_task import ExecutorTaskService
+from src.apps.user.services.authentication.password import double_md5, encode_plain_password
 from src.processes.realtime.consumer import RealtimeConsumer
 
 
@@ -143,6 +145,21 @@ class ActuatorMessageRoutingTests(SimpleTestCase):
         await consumer.connect()
         consumer.close.assert_awaited_once_with(code=4401)
         web.consumer.send_json.assert_not_awaited()
+
+    @patch("src.processes.realtime.consumer.UserQuerySelector.user")
+    def test_websocket_password_authentication_rejects_legacy_hash(self, users):
+        password = 'ExistingPasswordForTest1!'
+        digest = double_md5(password)
+        user = SimpleNamespace(id=7, username='executor-user', password=digest, save=Mock())
+        users.return_value.get.return_value = user
+        consumer, _ = self.make_consumer()
+        consumer.scope = {"query_string": urlencode({"username": user.username, "password": digest}).encode()}
+        verify = RealtimeConsumer._verify_user.__wrapped__
+
+        self.assertIsNone(verify(consumer))
+        user.password = encode_plain_password(password)
+        self.assertEqual(verify(consumer), (user.id, user.username))
+        user.save.assert_not_called()
 
     def test_all_current_completion_task_types_and_terminal_states_have_safe_feedback(self):
         finished = timezone.now()

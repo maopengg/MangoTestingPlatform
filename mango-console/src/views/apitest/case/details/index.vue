@@ -415,7 +415,6 @@
             :edit-locked="caseEditLocked"
             :test-point-count="selectedStepTestPointCount"
             :latest-execution-label="latestScenarioExecutionLabel"
-            :result-outdated="selectedRuntimeResultOutdated"
             :summary="selectedStepSummary"
             :expanded="scenarioWorkbenchExpanded"
             @add="addParameter"
@@ -1061,7 +1060,8 @@
       : ''
     const outdatedText = selectedRuntimeResultOutdated.value ? ' · 执行后配置已变更' : ''
     const summary = selectedExecutionResultSummary.value
-    const version = summary?.revision_id != null ? `修订 #${summary.revision_id}` : '编辑态'
+    const versionId = summary?.release_id ?? summary?.revision_id
+    const version = versionId != null ? `版本 #${versionId}` : '编辑态'
     const timeLabel = latestExecutionResultData?.test_time || getLatestScenarioTestTime() ? '执行开始' : '结果保存'
     return `${version} · ${timeLabel}：${testTime}${
       environment && environment !== '-' ? ` · ${environment}` : ''
@@ -3368,18 +3368,20 @@ removeFrontSql(item.ass_general, index, 'ass_general', item.id)
     await traceDrawerRef.value?.open(query)
   }
 
+  function runtimeStatus(record: Pick<ApiCaseStep, 'runtime_result_outdated' | 'status'>) {
+    return record.runtime_result_outdated ? 2 : (record.status ?? 2)
+  }
+
   function runtimeStatusText(record: ApiCaseStep) {
-    if (record?.runtime_result_outdated) return '配置变更后未执行'
-    return enumStore.task_status[record?.status]?.label || '-'
+    return getEnumTitle(enumStore.task_status, runtimeStatus(record))
   }
 
   function runtimeStatusColor(record: ApiCaseStep) {
-    if (record?.runtime_result_outdated) return 'orange'
-    return enumStore.status_colors[record?.status]
+    return enumStore.status_colors[runtimeStatus(record)]
   }
 
   function isRuntimeFailure(record: ApiCaseStep) {
-    return !record?.runtime_result_outdated && [0, 4].includes(Number(record?.status))
+    return [0, 4].includes(runtimeStatus(record))
   }
 
   function runtimeFailureMessage(record: ApiCaseStep) {

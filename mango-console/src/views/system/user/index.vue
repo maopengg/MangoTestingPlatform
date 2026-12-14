@@ -136,7 +136,7 @@
     editor.value?.close(); closePassword()
     if (record.requires_email_login_migration) {
       closeConfirmation()
-      confirmation = Modal.warning({ title: '请先切换为邮箱登录', content: '该用户仍使用历史账号登录。请通知用户先在“个人中心”修改密码并绑定登录邮箱，完成后再重置密码。', okText: '知道了' })
+      confirmation = Modal.warning({ title: '请先设置登录邮箱', content: '请在用户列表中编辑该账号，填写登录邮箱并保存，再重置密码。', okText: '知道了' })
       return
     }
     passwordTarget.value = copyUserRecord(record); void resetPasswordDialogRef.value?.show()

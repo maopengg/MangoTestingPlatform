@@ -6,6 +6,7 @@ import * as vue from 'vue'
 import { md5 } from 'js-md5'
 import { parse, compileScript, compileTemplate } from '@vue/compiler-sfc'
 import { harness, deferred, flush } from './helpers/case-details-harness.mjs'
+import { loadModule } from './helpers/auth-config-harness.mjs'
 
 const config = { allow_registration: true, disabled_message: '注册关闭', show_author_info: true }
 const account = { userId: 1, roleId: null, token: 'fixture-token', userName: 'person@example.com', name: 'Example', selected_environment: 0, roles: [{ roleId: null, roleName: null, description: null }], is_super_admin: false }
@@ -14,6 +15,9 @@ function setup(overrides = {}) {
   const route = vue.reactive({ path: '/login', fullPath: '/login', query: {} })
   const user = vue.reactive({ userId: 0, roleId: 0, token: '', saveUser(info) { Object.assign(this, info); return Promise.resolve(info) } })
   const calls = [], messages = [], navigation = [], sockets = []
+  const feedback = loadModule('src/utils/request/load-error.ts', {
+    '@arco-design/web-vue': { Message: { error: message => messages.push(['error', message]) } },
+  })
   const api = {
     loginAccount: async (...args) => { calls.push(['login', ...args]); return { code: 200, data: account } },
     registerAccount: async (...args) => { calls.push(['register', ...args]); return { code: 200, msg: '已注册' } },
@@ -29,6 +33,7 @@ function setup(overrides = {}) {
       'vue-router': { useRoute: () => route, useRouter: () => ({ replace: async target => { navigation.push(target); return overrides.navigate?.(target) } }) },
       'js-md5': { md5 },
       '@/api/user/authentication': api,
+      '@/utils/request/load-error': feedback,
       '@/store/modules/user': { default: () => user },
       '@/store/modules/permission': { default: () => permission },
       '@/store/modules/platform-branding': { default: () => ({ loadPublicConfig: overrides.config || (async () => config) }) },
@@ -42,7 +47,7 @@ function setup(overrides = {}) {
   })
   hooks.mounted.forEach(fn => fn())
   h.loginForm.username = 'person@example.com'; h.loginForm.password = ' secret '
-  return { ...h, hooks, route, user, calls, messages, navigation, sockets }
+  return { ...h, hooks, route, user, calls, messages, navigation, sockets, feedback }
 }
 function dispose(h) { h.hooks.unmounted.forEach(fn => fn()); h.close() }
 
@@ -56,6 +61,21 @@ test('login submits only the existing double digest protocol and allows null rol
 test('empty credentials and actuator-only account never submit', async () => {
   const h = setup(); h.loginForm.username = ''; await h.onLogin(); h.loginForm.username = 'open'; await h.onLogin()
   assert.equal(h.calls.length, 0); dispose(h)
+})
+test('incorrect password shows the request error once and releases the login form', async () => {
+  const message = '用户名或密码错误'
+  const h = setup({ api: { loginAccount: async () => {
+    const error = new Error(message)
+    h.feedback.reportLoadError(error, message)
+    throw error
+  } } })
+  try {
+    await h.onLogin()
+    assert.deepEqual(h.messages, [['error', message]])
+    assert.equal(h.submission.value, null)
+  } finally {
+    dispose(h)
+  }
 })
 test('physical login lock survives deactivate/reactivate and releases on failure for retry', async () => {
   const pending = deferred(); let count = 0
@@ -126,6 +146,22 @@ test('non-success registration and password reset retain drafts and release subm
   await h.onRegister(); assert.equal(h.mode.value, 'register'); assert.equal(h.submission.value, null)
   h.returnToLogin(); h.forgotPassword(); h.resetPassword.email = 'person@example.com'
   assert.equal(await h.resetPasswordByEmail(), false); assert.equal(h.resetPassword.email, 'person@example.com'); assert.equal(h.submission.value, null); dispose(h)
+})
+test('password reset keeps the request error as the only notification', async t => {
+  const message = '邮箱服务不可用'
+  const h = setup({ api: { resetAccountPassword: async () => {
+    const error = new Error(message)
+    h.feedback.reportLoadError(error, message)
+    throw error
+  } } })
+  t.after(() => dispose(h))
+  h.forgotPassword()
+  h.resetPassword.email = 'person@example.com'
+
+  assert.equal(await h.resetPasswordByEmail(), false)
+  assert.deepEqual(h.messages, [['error', message]])
+  assert.equal(h.resetPassword.email, 'person@example.com')
+  assert.equal(h.submission.value, null)
 })
 test('register failure retains draft and retry success maps only name/email and clears draft', async () => {
   let failed = true; const h = setup({ api: { registerAccount: async (...args) => { h.calls.push(['register', ...args]); if (failed) throw new Error('offline'); return { code: 200, msg: 'ok' } } } }); await flush(); await h.register1()

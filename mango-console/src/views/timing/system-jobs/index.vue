@@ -128,7 +128,7 @@ import { reportLoadError } from '@/utils/request/load-error'
               if (!valid()) return false
               closeConfirmation(); Message.success(result.message)
               refreshAttempted = true; await doRefresh(); return true
-            } catch { if (valid()) Message.error('触发失败，请重试'); return false }
+            } catch (error) { if (valid()) reportLoadError(error, '触发失败，请重试'); return false }
             finally {
               triggeringKeys.value = triggeringKeys.value.filter(item => item !== target.key)
               if (!refreshAttempted || !current()) resume()

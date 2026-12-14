@@ -320,8 +320,8 @@
       Message.success(res.msg)
       resetPassword.email = ''
       return true
-    } catch {
-      if (isCurrent(version)) Message.error('密码重置失败，请稍后重试')
+    } catch (error) {
+      if (isCurrent(version)) reportLoadError(error, '密码重置失败，请稍后重试')
       return false
     } finally {
       submission.value = null
@@ -367,8 +367,8 @@
       const navigationFailure = await router.replace(safeRedirect || permissionStore.homePath || '/index/home')
       if (navigationFailure || identity.value !== savedIdentity) return
       Message.success(`登录成功，欢迎用户：${user.name}，您的角色是：${user.roles?.[0]?.roleName || '游客'}，您的权限是：${user.is_super_admin ? '超级管理员' : '普通用户'}`)
-    } catch {
-      if (isCurrent(version)) Message.error('登录未完成，请重试')
+    } catch (error) {
+      if (isCurrent(version)) reportLoadError(error, '登录未完成，请重试')
     } finally {
       submission.value = null
     }

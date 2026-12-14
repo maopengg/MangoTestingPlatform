@@ -22,7 +22,6 @@ from src.apps.test_center.services.reporting.test_suite.report_overview import T
 class SettingsConfigSourceTests(SimpleTestCase):
     defaults = {
         'RESULT_DATA_RETENTION_DAYS': 60,
-        'HOME_INDEX_CACHE_SECONDS': 300,
         'HOME_OVERVIEW_CACHE_SECONDS': 600,
         'REPORT_OVERVIEW_CACHE_SECONDS': 600,
         'EFFECTIVENESS_CACHE_SECONDS': 600,
@@ -51,19 +50,23 @@ class SettingsConfigSourceTests(SimpleTestCase):
                 if key != 'RESULT_DATA_RETENTION_DAYS':
                     self.assertEqual(SystemConfigService.get_ranged_int(key), 0)
 
-    def test_home_cache_uses_the_corresponding_database_config(self):
-        for action, config_key in (
-            ('case_sum', 'HOME_INDEX_CACHE_SECONDS'),
-            ('case_sum_v2', 'HOME_OVERVIEW_CACHE_SECONDS'),
+    def test_home_cache_uses_one_database_config_for_every_action(self):
+        for action in (
+            'case_sum_v3', 'case_result_week_sum_v5', 'case_run_sum_v3',
+            'activity_level_v3', 'statistics_v5', 'project_quality_v2', 'other_home_action',
         ):
             with self.subTest(action=action), \
                     patch.object(IndexViews, '_index_cache_key', return_value='test-home-cache'), \
                     patch.object(cache, 'get', return_value=None), \
                     patch.object(cache, 'set') as save_cache, \
-                    patch.object(SystemConfigService, 'get_ranged_int', return_value=47) as config:
+                    patch.object(SystemConfigService, 'get_ranged_int', return_value=600) as config:
                 data = IndexViews._cached_data(None, action, lambda: {'value': 1})
-                config.assert_called_once_with(config_key)
-                save_cache.assert_called_once_with('test-home-cache', data, 47)
+                config.assert_called_once_with('HOME_OVERVIEW_CACHE_SECONDS')
+                save_cache.assert_called_once_with('test-home-cache', data, 600)
+
+    def test_legacy_home_cache_setting_is_no_longer_editable(self):
+        self.assertNotIn('HOME_INDEX_CACHE_SECONDS', get_config_definition_map())
+        self.assertNotIn('HOME_INDEX_CACHE_SECONDS', SystemConfigService.editable_config_keys())
 
     def test_report_and_effectiveness_cache_allow_database_config_to_disable_caching(self):
         for service, config_key in (

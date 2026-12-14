@@ -81,8 +81,6 @@ class TestCase:
             data_factory_cache_data=self.case_model.data_factory_cache_data,
             data_factory_execution_ids=self.case_model.data_factory_execution_ids,
             data_factory_auto_cleanup_execution_ids=self.case_model.data_factory_auto_cleanup_execution_ids,
-            gray_config_ids=self.case_model.gray_config_ids,
-            gray_execution_log_ids=self.case_model.gray_execution_log_ids,
         )
         send_global_msg(self.case_model.name, MessageEnum.CASE_NAME)
 

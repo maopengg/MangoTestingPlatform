@@ -3,7 +3,7 @@
     <mango-panel-spin :loading="loading" class="mango-project-quality-chart__spin">
       <div v-if="chartData.length" ref="chartRef" class="mango-project-quality-chart__canvas"></div>
       <div v-else-if="!loading" class="mango-empty-state mango-project-quality-chart__empty">
-        暂无定时任务执行报告
+        近 7 天暂无定时任务执行报告
       </div>
     </mango-panel-spin>
   </div>

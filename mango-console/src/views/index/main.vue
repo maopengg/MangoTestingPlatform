@@ -3,7 +3,7 @@
     <div class="main-container mango-home-dashboard">
       <div class="left">
         <div class="item mango-section-card">
-          <Title title="项目自动化质量" />
+          <Title title="近 7 天项目自动化质量" />
           <a-button
             class="mango-home-card-shortcut"
             type="text"
@@ -49,8 +49,9 @@
       </div>
       <div class="center-workspace">
         <div class="trend-panel panel mango-section-card">
-          <Title title="近 12 周自动化执行趋势" />
-          <FullYearSalesChart />
+          <FullYearSalesChart>
+            <template #title><Title title="自动化执行趋势" /></template>
+          </FullYearSalesChart>
         </div>
         <div class="center-bottom">
           <div class="pending-panel panel mango-section-card">

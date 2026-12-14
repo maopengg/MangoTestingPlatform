@@ -73,15 +73,6 @@
   flex: none;
 }
 
-.api-case-latest-time-tag {
-  max-width: 260px;
-  overflow: hidden;
-  flex: 0 1 auto;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .api-case-panel-subtitle {
   overflow: hidden;
   max-width: 680px;

@@ -115,8 +115,8 @@ import { reportLoadError, runLoadRequest } from '@/utils/request/load-error'
       Message.success('停止请求已提交')
       pagePolling.start()
       await load(true)
-    } catch {
-      if (isCurrent()) Message.error('停止请求失败，请重试')
+    } catch (error) {
+      if (isCurrent()) reportLoadError(error, '停止请求失败，请重试')
     } finally { stoppingIds.delete(id) }
   }
   function suspend(clear: boolean) {

@@ -98,6 +98,7 @@ class TestSuiteDetails(models.Model):
         db_table = 'test_suite_details'
         ordering = ['-create_time']
         indexes = [
+            models.Index(fields=['create_time'], name='idx_detail_create_time'),
             models.Index(fields=['case_id', 'type'], name='idx_detail_case_type'),
             models.Index(
                 fields=['type', 'status', 'retry', 'test_suite_id', 'id'],

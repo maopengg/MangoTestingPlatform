@@ -60,7 +60,7 @@ class NonEmailRegistrationTests(SimpleTestCase):
         self.assertEqual(stored['name'], self.payload['name'])
         self.assertIs(stored['role'], default_role.return_value)
         self.assertFalse(stored['is_super_admin'])
-        self.assertTrue(verify_password_digest(double_md5(self.payload['password']), stored['password'])[0])
+        self.assertTrue(verify_password_digest(double_md5(self.payload['password']), stored['password']))
         send_password.assert_not_called()
 
     @patch.object(PermissionMenuService, 'default_role')

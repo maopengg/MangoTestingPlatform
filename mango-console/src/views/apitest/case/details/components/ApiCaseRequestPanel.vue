@@ -77,6 +77,7 @@
   import type { ApiCaseScenario, HeaderReferenceItem, ScenarioPatch } from '../types'
   import { ref } from 'vue'
   import { Message } from '@arco-design/web-vue'
+  import { reportLoadError } from '@/utils/request/load-error'
   import { useApiCaseParameterSave } from '../composables/useApiCaseAutoSave'
   import TipMessage from '@/components/feedback/TipMessage.vue'
   import ApiRequestBodyEditor from '../../../components/ApiRequestBodyEditor.vue'
@@ -142,7 +143,7 @@
       if (response) Message.success(response.msg)
     } catch (error: unknown) {
       scenario.headers = persistedHeaders
-      Message.error((error as { msg?: string })?.msg || '场景请求头保存失败，已恢复上一次配置')
+      reportLoadError(error, '场景请求头保存失败，已恢复上一次配置')
     } finally {
       setSaving(headersSaving, false)
     }
@@ -159,7 +160,7 @@
       })
       if (response) Message.success(response.msg)
     } catch (error: unknown) {
-      Message.error((error as { msg?: string })?.msg || '查询参数保存失败')
+      reportLoadError(error, '查询参数保存失败')
     } finally {
       setSaving(paramsSaving, false)
     }
@@ -188,7 +189,7 @@
       saved = Boolean(response)
       if (response) Message.success(response.msg)
     } catch (error: unknown) {
-      Message.error((error as { msg?: string })?.msg || '请求体保存失败')
+      reportLoadError(error, '请求体保存失败')
     } finally {
       setSaving(bodySaving, false)
       onComplete?.(saved)

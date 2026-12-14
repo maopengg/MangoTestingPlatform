@@ -136,18 +136,9 @@ class UserAccountMutationService:
         return user.api_key
 
     @staticmethod
-    def record_login(
-            user: User,
-            *,
-            ip: str | None,
-            upgraded_password: str | None = None,
-    ) -> None:
-        fields = ["ip"]
+    def record_login(user: User, *, ip: str | None) -> None:
         user.ip = ip
-        if upgraded_password:
-            user.password = upgraded_password
-            fields.append("password")
-        user.save(update_fields=fields)
+        user.save(update_fields=["ip"])
 
 
 __all__ = ["UserAccountMutationService"]

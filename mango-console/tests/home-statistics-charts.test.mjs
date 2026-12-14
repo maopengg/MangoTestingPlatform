@@ -9,7 +9,7 @@ import { parse, compileScript, compileTemplate, compileStyle } from '@vue/compil
 import { harness, deferred, flush } from './helpers/case-details-harness.mjs'
 
 const base = path.resolve('src/views/index')
-const trend = (value = 0) => ({ code: 200, data: { labels: ['01/01-01/07', '01/08-01/14'], api_count: [value, 1], ui_count: [0, 2], pytest_count: [0, 3] } })
+const trend = (value = 0) => ({ code: 200, data: { labels: ['01/01-01/07', '01/08-01/14'], api_count: [value, 1], ui_count: [0, 2], pytest_count: [0, 3], pass_rate: [null, 75] } })
 const activity = (ids = [0], total = ids.length) => ({ code: 200, data: {
   user_ids: ids, name: ids.map(id => `User ${id}`), total_logins: ids.map(id => id), rank_total: total,
   active_users: total, activity_rate: 0, visit_count: 0, daily_activity: [{ date: '11-07', active_users: 0 }],
@@ -203,7 +203,9 @@ test('趋势图聚合口径不变，主题、密度与 resize 只作用于当前
   const p = panel('FullYearSalesChart'); p.fullYearSalesChart.value = { clientWidth: 600 }; p.mount(); p.activate(); await flush(); p.flushFrames()
   assert.deepEqual(p.summary.value, { api: 1, ui: 2, pytest: 3 })
   const chart = p.charts.at(-1), option = chart.options.findLast(option => option.series)
-  assert.deepEqual(option.series.map(series => series.yAxisIndex), [1, 0, 1]); assert.deepEqual(option.series[1].data, [0, 1])
+  assert.deepEqual(option.series.map(series => series.yAxisIndex), [0, 0, 0, 1])
+  assert.deepEqual(option.series[0].data, [0, 1])
+  assert.deepEqual(option.series[3].data, [null, 75])
   p.setPalette('changed-token'); p.emit('mango-theme-change'); await flush(); assert.equal(p.charts.at(-1).options.at(-1).color[0], 'changed-token')
   p.scale.value = 1.35; p.emit('mango-density-change'); p.flushFrames(); assert.ok(p.charts.at(-1).resizes > 0)
   p.updateChart(); const callback = [...p.frames.values()][0], count = p.charts.length
@@ -212,23 +214,59 @@ test('趋势图聚合口径不变，主题、密度与 resize 只作用于当前
   p.activate(); await flush(); assert.equal(p.charts.at(-1).disposed, false); p.close(); assert.equal(p.charts.at(-1).disposed, true)
 })
 
-test('API 统计名称同步到趋势卡片、坐标轴和 tooltip 系列名称', async () => {
+test('API 统计名称同步到趋势卡片和执行量系列，通过率使用独立百分比轴', async () => {
   const p = panel('FullYearSalesChart', { read: async () => ({
     ...trend(2), data: { ...trend(2).data, api_label: 'API 用例' },
   }) })
   p.fullYearSalesChart.value = { clientWidth: 600 }; p.mount(); await flush(); p.flushFrames()
   const option = p.charts.at(-1).options.findLast(option => option.series)
   assert.equal(p.apiLabel.value, 'API用例')
-  assert.equal(option.yAxis[0].name, 'API用例（个）')
-  assert.equal(option.series[1].name, 'API用例')
+  assert.equal(option.yAxis[0].name, '完成执行量（次）')
+  assert.equal(option.yAxis[1].max, 100)
+  assert.equal(option.series[0].name, 'API用例')
   assert.equal(p.records().readExecutionTrend(trend()).api_label, 'API用例')
   assert.equal(p.records().readExecutionTrend({ ...trend(2), data: { ...trend(2).data, api_label: 'API 测试点（无标记按 Case 兜底）' } }).api_label, 'API用例')
+  p.close()
+})
+
+test('趋势默认查近四周，切换十二周后忽略旧请求', async () => {
+  const first = deferred(), second = deferred()
+  const p = panel('FullYearSalesChart', { read: weeks => weeks === 4 ? first.promise : second.promise })
+  p.fullYearSalesChart.value = { clientWidth: 600 }
+  p.mount()
+  assert.deepEqual(p.calls, [4])
+  p.weeks.value = 12
+  assert.deepEqual(p.calls, [4, 12])
+  second.resolve(trend(12))
+  await flush()
+  first.resolve(trend(4))
+  await flush()
+  assert.equal(p.summary.value.api, 13)
+  p.close()
+})
+
+test('按天绘制时保留 28 个日期的数据点，仅按宽度省略部分标签', async () => {
+  const days = Array.from({ length: 28 }, (_, index) => index + 1)
+  const p = panel('FullYearSalesChart', { read: async () => ({ code: 200, data: {
+    labels: days.map(day => `12/${String(day).padStart(2, '0')}`),
+    api_count: days, ui_count: days, pytest_count: days, pass_rate: days.map(() => 90),
+  } }) })
+  p.fullYearSalesChart.value = { clientWidth: 600 }
+  p.mount()
+  await flush()
+  const option = p.charts.at(-1).options.findLast(option => option.series)
+  assert.equal(option.xAxis.data.length, 28)
+  assert.ok(option.series.every(series => series.data.length === 28))
+  assert.equal(option.xAxis.axisLabel.interval(0), true)
+  assert.equal(option.xAxis.axisLabel.interval(27), true)
+  assert.ok(days.some((_, index) => !option.xAxis.axisLabel.interval(index)))
   p.close()
 })
 
 test('趋势解析拒绝错位数组；活跃排行有限解析保留 0 并拒绝失败和错位数组', () => {
   const p = panel('FullYearSalesChart'), records = p.records()
   assert.throws(() => records.readExecutionTrend({ code: 200, data: { ...trend().data, api_count: [] } }))
+  assert.throws(() => records.readExecutionTrend({ code: 200, data: { ...trend().data, pass_rate: [null, 101] } }))
   assert.deepEqual(records.readHomeActivity(activity([0], 0)).rows, [{ id: '0', name: 'User 0', count: 0 }])
   assert.throws(() => records.readHomeActivity({ code: 500, data: activity().data }))
   assert.throws(() => records.readHomeActivity({ code: 200, data: { ...activity().data, user_ids: [] } })); p.close()

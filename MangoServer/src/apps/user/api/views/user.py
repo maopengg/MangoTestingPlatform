@@ -227,8 +227,7 @@ class UserViews(ViewSet):
         confirm_password = request.data.get('confirm_password') or ''
 
         obj = request.user.user_obj
-        valid_password, _ = verify_password_digest(password, obj.password)
-        if not valid_password:
+        if not verify_password_digest(password, obj.password):
             return ResponseData.fail(RESPONSE_MSG_0038)
         if new_password != confirm_password:
             return ResponseData.fail(RESPONSE_MSG_0039)
@@ -404,8 +403,7 @@ class LoginViews(ViewSet):
             user_info = User.objects.filter(username__iexact=username).first()
         if not user_info:
             return ResponseData.fail(RESPONSE_MSG_0042)
-        valid_password, upgraded_password = verify_password_digest(password, user_info.password)
-        if not valid_password:
+        if not verify_password_digest(password, user_info.password):
             return ResponseData.fail(RESPONSE_MSG_0042)
         if username == 'open' and source_type != ClientTypeEnum.ACTUATOR.value:
             return ResponseData.fail(RESPONSE_MSG_0160)
@@ -414,11 +412,7 @@ class LoginViews(ViewSet):
                 return ResponseData.fail(RESPONSE_MSG_0037)
         x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
         ip = x_forwarded_for.split(',')[0] if x_forwarded_for else request.META.get('REMOTE_ADDR')
-        UserAccountMutationService.record_login(
-            user_info,
-            ip=ip,
-            upgraded_password=upgraded_password,
-        )
+        UserAccountMutationService.record_login(user_info, ip=ip)
         return ResponseData.success(RESPONSE_MSG_0043, {
             "name": user_info.name,
             "userName": user_info.username,

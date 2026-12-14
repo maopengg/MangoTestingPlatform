@@ -316,12 +316,8 @@ class RealtimeConsumer(AsyncJsonWebsocketConsumer):
             from src.apps.user.services.authentication.password import verify_password_digest
 
             user = UserQuerySelector.user().get(username=username)
-            valid_password, upgraded_password = verify_password_digest(password_digest, user.password)
-            if not valid_password:
+            if not verify_password_digest(password_digest, user.password):
                 return None
-            if upgraded_password:
-                user.password = upgraded_password
-                user.save(update_fields=["password"])
             return user.id, user.username
         except UserQuerySelector.user().model.DoesNotExist:
             return None

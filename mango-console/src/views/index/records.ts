@@ -208,14 +208,20 @@ export function readStatistics(value: unknown): StatisticsData {
 }
 
 export function emptyExecutionTrend(): HomeExecutionTrend {
-  return { labels: [], api_count: [], ui_count: [], pytest_count: [], api_label: 'API用例' }
+  return { labels: [], api_count: [], ui_count: [], pytest_count: [], pass_rate: [], api_label: 'API用例' }
 }
 export function readExecutionTrend(value: unknown): HomeExecutionTrend {
   const data = object(payload(value)), labels = array(data.labels).map(text)
   const api_count = array(data.api_count).map(count), ui_count = array(data.ui_count).map(count)
   const pytest_count = array(data.pytest_count).map(count)
-  if ([api_count, ui_count, pytest_count].some(values => values.length !== labels.length)) throw Error('Invalid trend series length')
-  return { labels, api_count, ui_count, pytest_count, api_label: 'API用例' }
+  const pass_rate = array(data.pass_rate).map(value => {
+    if (value === null) return null
+    const rate = number(value)
+    if (rate < 0 || rate > 100) throw Error('Invalid trend pass rate')
+    return rate
+  })
+  if ([api_count, ui_count, pytest_count, pass_rate].some(values => values.length !== labels.length)) throw Error('Invalid trend series length')
+  return { labels, api_count, ui_count, pytest_count, pass_rate, api_label: 'API用例' }
 }
 
 export function emptyHomeActivity(): HomeActivitySnapshot {

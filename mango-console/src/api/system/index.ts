@@ -1,6 +1,6 @@
 import { get, post } from '@/api/http'
 import type {
-  HomeActivity, HomeCaseCount, HomePageQuery, HomeReportTotals, HomeStatistics, HomeWeeklyTotals,
+  HomeActivity, HomeCaseCount, HomePageQuery, HomeReportTotals, HomeStatistics, HomeTrendWeeks, HomeWeeklyTotals,
   ProjectQualityItem, WorkbenchTodoPage, WorkbenchTodoQuery, WorkbenchTodoRecord,
 } from './home-types'
 
@@ -36,11 +36,11 @@ export function getSystemIndexStatistics() {
   })
 }
 
-export function getSystemCaseResultWeekSum() {
+export function getSystemCaseResultWeekSum(weeks: HomeTrendWeeks = 4) {
   return get<HomeWeeklyTotals>({
     url: 'system/index/result/week/sum',
     data: () => {
-      return {}
+      return { weeks }
     },
   })
 }
